@@ -13,7 +13,7 @@ provider hosting into the model-host service as part of this work.
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `637d4e7` is deployed and validated in the Mac
+  merged revision. Runtime `52827ad` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
@@ -30,6 +30,40 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Bulk agent binding branch deployment
+
+Both hosted test workflows and the clean ARM64 and AMD64 image jobs passed for
+`52827ad30f55a8862b140950eaefcd108e481e82`. Its ARM64 archive SHA-256 is
+`7aa80f1fa07ab9a3e14fc66a0eb8aae173d21fb0374d8513f3a98e0a562d8555`;
+all 24 OCI blobs, architecture, source revision and 11 loaded layers were
+verified. The imported image is
+`sha256:09e5fde55aa9c1fbab31dcec96913b9c74732b4d248194e22ada8ce87870262c`.
+The complete 63-test workflow fixture passed against this exact image using the
+subsequently expanded bulk-binding test, including a successful update,
+inactive-agent exclusion and a simulated partial failure.
+
+The image now runs both worktree services. After restart, product persistence,
+MCP authentication and published-origin checks, mobile authorization and PDF
+export passed. Browser checks at 390 and 1280 pixels saw both bulk controls and
+cancelled their confirmation without writes. The first browser attempt checked
+model options before their asynchronous load finished; the corrected check
+waited for an option. The 13-section layout check and a real local 15B coding
+request with token-limit handling through Studio MCP passed. The current
+dynamic URL is `http://127.0.0.1:55134/remote`; obtain it from worktree status
+after a restart.
+
+The final online database backup
+`/private/tmp/aruvi-deploy-52827ad/predeploy-final.db` passed `quick_check`,
+and its SHA-256 `0b33c59ef0858ac227d60efab153abd05f19cecb3a238469760a8b876033cd73`
+matched the in-container copy. The immediately preceding image remains tagged
+`aruvi-studio-worktree-backup:pre-52827ad`. For Docker headroom, the unused
+`ee560e4` image and its `pre-637d4e7` rollback tag were removed after checking
+that no container used it and verifying all 24 blobs, checksum, architecture,
+revision and matching layers in the retained
+`/private/tmp/aruvi-deploy-ee560e4/aruvi-branch-arm64.tar.gz`. Docker had about
+8.9 GiB free afterward. Native-window and physical audio, complete parity, the
+merged Mac integration and VPS staging remain unverified.
+
 ### Product Book preview branch deployment
 
 Both hosted test workflows and the clean ARM64 and AMD64 image jobs passed for
@@ -38,9 +72,8 @@ SHA-256 `99f9866f8c7db3158ae9934a67ed3e10bd220d0b0c4540a52cb9ed0b362e9aa9`;
 all 24 OCI blobs, architecture, source revision and 11 loaded image layers
 were verified. The imported Docker image is
 `sha256:e4db3ca61fa1e6e6ce025763b2bab47f08293867ed2dbde5de95daa8817931f8`.
-It now runs the worktree app and PDF services. After restart, the dynamic
-browser address is `http://127.0.0.1:55129/remote`; check the worktree status
-for the current port because it can change.
+It ran the worktree app and PDF services at that checkpoint; the later
+deployment above supersedes it.
 
 Product, MCP authentication and published-origin checks, mobile authorization,
 PDF export and persistence passed across a restart with the expected image ID.
@@ -55,9 +88,9 @@ fixtures passed. The HTTPS fixture is not the VPS ingress.
 Before switching, the online SQLite backup
 `/private/tmp/aruvi-deploy-637d4e7/predeploy.db` passed `quick_check` and its
 SHA-256 `129cc44b3284ecbdc97eb4818480c0cd52186ceef5e5ee0e3217f90ee22ef6a8`
-matched the in-container copy. The preceding image is retained as
-`aruvi-studio-worktree-backup:pre-637d4e7`. This deployment does not include
-the later bulk-agent binding UI, which is awaiting clean-image acceptance.
+matched the in-container copy. The later deployment above records archival and
+removal of its preceding image. This deployment did not include the later
+bulk-agent binding UI.
 Native-window, physical audio, complete parity, integration and staging remain
 unverified.
 
@@ -76,8 +109,9 @@ simulated partial failure and a subsequent complete active-agent update. It
 checked persistence and preservation of an inactive agent's earlier binding.
 The 63-test workflow fixture passed against the deployed container;
 the new test supplied the branch HTML to the existing container backend. The
-terminology check also passed. Clean-image and deployed-worktree checks remain
-pending; this does not establish complete agent-management or desktop parity.
+terminology check also passed. Clean-image and deployed-worktree checks passed
+as recorded above; this does not establish complete agent-management or desktop
+parity.
 
 ### Web Product Book preview
 
