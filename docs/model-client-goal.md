@@ -13,7 +13,7 @@ provider hosting into the model-host service as part of this work.
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `337358e` is deployed and validated in the Mac
+  merged revision. Runtime `cca80c6` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
@@ -29,6 +29,39 @@ provider hosting into the model-host service as part of this work.
   connectivity checks. Production promotion and release require separate work.
 
 ## Checkpoints
+
+### Current Mac worktree deployment
+
+Runtime `cca80c63ad34bff92d66b0bc08a8e9b998b18a87` passed both hosted test
+workflows and clean ARM64/AMD64 image workflows, including packaged browser,
+workflow and CI fixtures. The ARM64 archive SHA-256 was
+`9c40731e5b3130a7f028b8b5bc3a7134f7fd9c15563c9810dd60ca9e57ae7d8c`;
+all 24 blobs, platform, revision and imported layers were verified. The app and
+PDF services run local image
+`sha256:e1f24f1b3ad1771ccc878db88466ac3eb37a272876b636c264055cedcd2558f0`.
+The current dynamic URL is `http://127.0.0.1:55093/remote`.
+
+Worktree acceptance passed product creation, MCP and mobile authorization,
+PDF export, restart and persistence. Six deployed browser/MCP Product Book
+checks passed for Docs/Book references, nested work, locale ordering, image
+EPUB/PDF export and Unicode excerpts. The first attempt used the port from before
+restart and failed to connect; the retry resolved the current Compose port.
+Phone/desktop layout across 13 sections, published-port MCP origin checks, real
+local coding and Piper/Whisper speech through MCP passed. This is not staging
+acceptance.
+
+No workflow or CLI run was active before switching. The final backup at
+`/private/tmp/aruvi-deploy-cca80c6/pre-deploy-final.db` passed immutable
+quick_check and checksum comparison (SHA-256
+`cd144c935db907e23b6b7f88fcb5e59ba9e828c151094844d46b6c88dd838006`).
+The previous image is `aruvi-studio-worktree-backup:pre-cca80c6`. Three redundant
+downloads for `1229644`, `e43161b` and `2e59d32` were removed after verifying
+their retained archives had matching checksums, platform, revision and layers;
+database backups and the separately documented archives remain available.
+Three additional duplicate downloads for `406bce2`, `f6fa27b` and `1245ce5`
+were removed after verifying every blob and comparing them with their retained
+archives. Docker had about 6.6 GiB free and the Mac filesystem about 8.9 GiB
+free after scoped cleanup.
 
 ### Real coding workflow revalidation
 
@@ -68,7 +101,7 @@ for the remaining migration. QuickJS still supplies the input values. Focused
 tests cover the exact size boundary, native parent ordering, a 10,000-item tree
 and comparisons against desktop. The 2,102-item desktop export fixture matched,
 and the full Rust suite passed 409 tests with nine ignored. Clean-image
-validation and deployment are pending.
+validation and worktree deployment passed as recorded above.
 
 ### Direct Product Book assembly (in progress)
 
@@ -85,8 +118,8 @@ renderer. Five native-server browser/MCP scenarios covered scoped links,
 nested chapters, locale ordering, Unicode excerpts and EPUB/PDF image export.
 The frontend build and 143 frontend tests passed, as did 407 Rust tests with
 nine ignored. A terminology check initially rejected a code comment; corrected
-wording passed. Clean-container validation remains pending, and this change is
-not yet deployed.
+wording passed. Clean-container validation and worktree deployment passed as
+recorded above.
 
 ### Live service recheck
 
@@ -108,8 +141,8 @@ JavaScript. All nine mode/trim combinations match desktop output in a focused
 test; the frontend build and 143 frontend tests passed. Request adaptation has
 since moved to Rust as recorded above; the desktop comparison oracle still uses
 QuickJS. The 2,102-item desktop export fixture matched and the full Rust suite
-passed 406 tests with nine ignored. Clean images remain to be validated; this
-change is not yet deployed.
+passed 406 tests with nine ignored. Clean-image validation and worktree
+deployment passed as recorded above.
 
 ### Product Docs stylesheet migration (in progress)
 
@@ -124,10 +157,10 @@ Rust, and the desktop source remains a
 comparison oracle. A fresh isolated native app process started, but computer
 control returned `cgWindowNotFound`; its temporary data was removed and native
 window and physical-audio acceptance remain open. The full Rust suite passed
-405 tests with nine ignored. Clean container validation remains pending; this
-change is not yet deployed.
+405 tests with nine ignored. Clean-image validation and worktree deployment
+passed as recorded above.
 
-### Current Mac worktree deployment
+### Previous Mac worktree deployment
 
 Runtime `337358ea3e52b6dfa8a9de13852316ae18973345` passed both hosted test
 workflows and clean ARM64/AMD64 image workflows, including packaged workflow,
@@ -146,8 +179,13 @@ There were no active workflow or CLI runs before switching. The backup at
 `/private/tmp/aruvi-deploy-337358e/pre-deploy.db` passed immutable quick_check
 and checksum comparison (SHA-256
 `b643cb2bed40c27ac2fad4165193ccfc32568b200429e24d6078655c3f8a38a8`).
-The previous image is `aruvi-studio-worktree-backup:pre-337358e`. Docker had
-approximately 4.3 GiB free after the switch.
+The previous `7663927` image is retained at
+`/private/tmp/aruvi-deploy-7663927/aruvi-branch-arm64.tar.gz` (SHA-256
+`23fe02b3ff8506aca20c8f976805400960bbdba83e76c19f59ae725f6f1e97c7`).
+All 24 blobs, revision, platform and layers were verified before its unused
+Docker tags were removed. Restore it with `docker load --input` and retag
+`aruvi-studio-worktree-backup:pre-337358e` while the artifact exists. Docker
+had approximately 4.3 GiB free after that switch.
 
 ### Work-item creation transaction
 
