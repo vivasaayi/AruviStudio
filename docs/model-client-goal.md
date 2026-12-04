@@ -30,6 +30,20 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native desktop acceptance preparation
+
+On 2026-12-04, source `bfff783` built a current ARM64 debug desktop binary
+and Tauri application bundle. A separate copy at
+`/private/tmp/aruvi-native-acceptance-qt5zpjgl/AruviStudio.app` was ad-hoc
+signed with the hardened runtime and audio-input entitlement; strict deep
+signature verification passed, and the bundle has the microphone purpose
+string. Its signed executable SHA-256 is
+`f6366690f67982a5f7caee5a5152d3943882b6078f11a85fadcd645cfd0807ff`.
+This is an isolated debug fixture, not a notarized release. The Mac console was
+locked, so the app was not launched and native-window, microphone permission,
+physical capture and speaker checks remain open. Use an isolated data directory
+and database when launching it; do not attach it to worktree or production data.
+
 ### HTTPS staging ingress acceptance preparation
 
 An opt-in, read-only `scripts/test https-ingress` probe now checks an exact
@@ -65,8 +79,8 @@ cleanup then reported a closed browser context and obscured that original
 timeout in the summary. The retained trace identifies the field action but does
 not establish the cause. The same product-reference scenario passed locally
 against the packaged `6551e48` backend with current HTML supplied from source.
-The later `ee560e4` exact-image run passed on both architectures; the retry of
-the `425d78a` AMD64 job remains in progress. The earlier failure remains a
+The later `ee560e4` exact-image run passed on both architectures, and attempt 2
+of the `425d78a` AMD64 job subsequently passed. The earlier failure remains a
 failure and its cause is not established.
 
 The browser strategy list now renders parent-before-child hierarchy with
