@@ -274,6 +274,11 @@ text. The worktree database contained no findings at acceptance. The list is
 unbounded and delivery sections are not read as a single snapshot; the goal
 checkpoint records the remaining validation limits.
 
+The current browser source displays approval history from the authenticated
+delivery endpoint. A disposable browser verified persisted approval and
+rejection records and rendered untrusted notes as text. Clean-image and
+deployed checks remain pending; delivery data is not a single snapshot.
+
 Browser work creation now lists child work items as possible parents, matching
 the backend and MCP's support for deeper nesting. A disposable native fixture
 and ARM64/AMD64 clean-image browser suites created a nested child and verified

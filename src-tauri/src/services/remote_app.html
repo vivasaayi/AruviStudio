@@ -4822,6 +4822,21 @@
       } else {
         appendDetailCard("Workflow", "Not started");
       }
+      const approvals = delivery.approvals || [];
+      const approvalHistory = document.createElement("details"), approvalSummary = document.createElement("summary");
+      approvalHistory.className = "tool-card";
+      approvalSummary.textContent = `Approvals · ${approvals.length} record${approvals.length === 1 ? "" : "s"}`;
+      approvalHistory.appendChild(approvalSummary);
+      if (!approvals.length) {
+        const empty = document.createElement("p"); empty.textContent = "No approvals recorded"; approvalHistory.appendChild(empty);
+      }
+      for (const approval of approvals) {
+        const entry = document.createElement("p");
+        entry.textContent = [String(approval.approval_type || "approval").replaceAll("_", " "),
+          String(approval.status || "unknown").replaceAll("_", " "), approval.acted_at || approval.created_at, approval.notes].filter(Boolean).join(" · ");
+        approvalHistory.appendChild(entry);
+      }
+      el.deliveryDetails.appendChild(approvalHistory);
       const findings = delivery.findings || [];
       appendDetailCard("Findings", findings.length ? `${findings.length} logged` : "No findings recorded");
       for (const finding of findings) {

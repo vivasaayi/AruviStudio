@@ -107,6 +107,16 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Work approval-history parity
+
+The browser Work detail now displays the approvals already returned by the
+authenticated delivery endpoint, including type, status, time and notes. A
+disposable source-HTML browser fixture approved and rejected an item, checked
+the two persisted records and verified that markup in rejection notes was
+rendered as text. The endpoint's existing result is unpaginated and combines
+separate reads; this is not a consistent snapshot during concurrent changes.
+Clean-image and deployed validation for this change remain outstanding.
+
 ### Clean-image validation and storage preflight for 81c00c3
 
 Both hosted branch test jobs and the clean ARM64 and AMD64 image jobs passed

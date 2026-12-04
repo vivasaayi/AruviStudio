@@ -797,6 +797,10 @@ test("browser and MCP import JSON and CSV from remote clients", async ({page, re
 
 test("browser approves and rejects work with stale decision protection", async ({ page, request }) => {
   test.skip(process.env.ARUVI_TEST_INSPECT !== "1", "Requires a disposable remote fixture");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({contentType:"text/html", body:html}));
+  }
   const headers = {Authorization:`Bearer ${token}`};
   const post = async (path, data) => { const response = await request.post(path, {headers,data}); expect(response.ok(), await response.text()).toBeTruthy(); return response.json(); };
   const call = async (name, action, args) => {
@@ -815,14 +819,20 @@ test("browser approves and rejects work with stale decision protection", async (
     await expect(page.locator("#status")).toHaveText("Work item approved");
     expect((await (await request.get(`/api/mobile/work-items/${item.id}`,{headers})).json()).status).toBe("approved");
     await call("aruvi_work_items","update_work_item",{id:item.id,description:"Concurrent edit"});
-    page.once("dialog",dialog => dialog.accept("Needs revision")); await page.getByRole("button",{name:"Reject",exact:true}).click();
+    page.once("dialog",dialog => dialog.accept("Needs revision <img src=x>")); await page.getByRole("button",{name:"Reject",exact:true}).click();
     await expect(page.locator("#status")).toContainText("changed");
     await page.locator("#refreshDeliveryButton").click();
-    page.once("dialog",dialog => dialog.accept("Needs revision")); await page.getByRole("button",{name:"Reject",exact:true}).click();
+    page.once("dialog",dialog => dialog.accept("Needs revision <img src=x>")); await page.getByRole("button",{name:"Reject",exact:true}).click();
     await expect(page.locator("#status")).toHaveText("Work item rejected");
     const delivery = await (await request.get(`/api/mobile/work-items/${item.id}/delivery`,{headers})).json();
     expect(delivery.work_item.status).toBe("draft");
     expect(delivery.approvals.filter((entry) => entry.approval_type === "task_approval").map((entry) => entry.status).sort()).toEqual(["approved","rejected"]);
+    const history = page.locator("#deliveryDetails details").filter({hasText:"Approvals · 2 records"});
+    await history.locator("summary").click();
+    await expect(history).toContainText("task approval · approved");
+    await expect(history).toContainText("task approval · rejected");
+    await expect(history).toContainText("Needs revision <img src=x>");
+    await expect(history.locator("img")).toHaveCount(0);
   } finally {
     await call("aruvi_settings","set_setting",{key:"workflow.auto_start_after_work_item_approval",value:"true"});
   }
