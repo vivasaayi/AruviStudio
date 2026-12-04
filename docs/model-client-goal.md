@@ -13,7 +13,7 @@ provider hosting into the model-host service as part of this work.
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `ee560e4` is deployed and validated in the Mac
+  merged revision. Runtime `637d4e7` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
@@ -29,6 +29,37 @@ provider hosting into the model-host service as part of this work.
   connectivity checks. Production promotion and release require separate work.
 
 ## Checkpoints
+
+### Product Book preview branch deployment
+
+Both hosted test workflows and the clean ARM64 and AMD64 image jobs passed for
+`637d4e7a38b9616c7edc52e1d0abec7ff80828e5`. Its downloaded ARM64 archive has
+SHA-256 `99f9866f8c7db3158ae9934a67ed3e10bd220d0b0c4540a52cb9ed0b362e9aa9`;
+all 24 OCI blobs, architecture, source revision and 11 loaded image layers
+were verified. The imported Docker image is
+`sha256:e4db3ca61fa1e6e6ce025763b2bab47f08293867ed2dbde5de95daa8817931f8`.
+It now runs the worktree app and PDF services. After restart, the dynamic
+browser address is `http://127.0.0.1:55129/remote`; check the worktree status
+for the current port because it can change.
+
+Product, MCP authentication and published-origin checks, mobile authorization,
+PDF export and persistence passed across a restart with the expected image ID.
+The direct browser preview test passed against the running image, including the
+synthetic script, image, CSS and automatic-refresh cases. Its first invocation
+used the pre-restart port and failed to connect; the retry obtained the port
+from Docker. The host browser layout check passed all 13 sections at phone and
+desktop sizes. A real local 15B coding request and the token-limit failure
+check passed through Studio MCP, and the published-origin and local HTTPS proxy
+fixtures passed. The HTTPS fixture is not the VPS ingress.
+
+Before switching, the online SQLite backup
+`/private/tmp/aruvi-deploy-637d4e7/predeploy.db` passed `quick_check` and its
+SHA-256 `129cc44b3284ecbdc97eb4818480c0cd52186ceef5e5ee0e3217f90ee22ef6a8`
+matched the in-container copy. The preceding image is retained as
+`aruvi-studio-worktree-backup:pre-637d4e7`. This deployment does not include
+the later bulk-agent binding UI, which is awaiting clean-image acceptance.
+Native-window, physical audio, complete parity, integration and staging remain
+unverified.
 
 ### Bulk agent model binding (in validation)
 
@@ -57,8 +88,8 @@ to prevent a stale product result appearing. EPUB and PDF remain downloads.
 A rebuilt native-server browser/MCP fixture and a mixed-source packaged-backend
 fixture passed both HTML formats, product scoping, script and external-resource
 blocking using a synthetic response, delayed product switching, mobile layout
-and navigation cleanup. Exact clean-image and deployed-worktree validation
-remain pending. The preview is not the desktop's interactive document editor;
+and navigation cleanup. Clean-image and deployed-worktree validation passed as
+recorded above. The preview is not the desktop's interactive document editor;
 edit and Planner actions remain in the browser's product tree.
 
 An additional synthetic `meta refresh` in the preview response was blocked by
