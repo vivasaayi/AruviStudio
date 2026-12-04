@@ -800,7 +800,10 @@ contention and slot reuse. This does not implement automatic workflow-stage
 retries or command isolation.
 
 Main workflow transitions and failure recording commit lifecycle, stage and
-history together and reject stale sources. Manual advancement records the Git
+history together and reject stale sources. Outside Git delivery, the legacy
+generic manual advance moves the recorded stage without executing the skipped
+stage's work; it is not a workflow executor. The current source rejects generic
+advance at approval gates and requires an explicit decision. Manual advancement records the Git
 stage before delivery and completes only after a successful push. Cooperating
 processes on Unix with a shared file-backed database serialize Git delivery per
 run; in-memory and non-Unix databases have only in-process coordination. A stale

@@ -138,7 +138,7 @@ pub(super) fn legacy_tool_definitions() -> Vec<ToolDefinition> {
         ),
         action_tool(
             "aruvi_workflows",
-            "Control workflow execution and inspect workflow/agent run state. At an approval gate, advance_workflow is rejected; use handle_workflow_user_action with approve or reject. For gate actions, provide expected_stage and expected_status together to reject an outdated decision. For mark_workflow_run_failed, provide both values to reject a stale run; this records an override but does not stop an executor.",
+            "Control workflow execution and inspect workflow/agent run state. Outside Git delivery, advance_workflow moves the recorded stage without running the skipped stage's work; it is not a workflow executor. At an approval gate it is rejected; use handle_workflow_user_action with approve or reject. For gate actions, provide expected_stage and expected_status together to reject an outdated decision. For mark_workflow_run_failed, provide both values to reject a stale run; this records an override but does not stop an executor.",
             &[
                 "start_work_item_workflow",
                 "get_workflow_run",
