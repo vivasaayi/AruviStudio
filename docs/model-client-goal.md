@@ -45,6 +45,17 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Empty chat and voice layout
+
+A 390-pixel browser inspection found that the empty Chat and Voice conversation
+containers each reserved 36% of the viewport height, pushing their controls down
+before any messages existed. The browser now collapses only those empty
+containers; conversations with messages retain the existing scroll area. A
+repeat phone-width screenshot showed the Chat settings and composer together,
+and the source-HTML layout check passed at phone and desktop sizes. The
+terminology check passed. Clean-image and deployed-worktree validation remain
+pending; the inspection used headless Chrome and is not physical-device testing.
+
 ### Product Book action parity inventory
 
 The desktop Product Overview controls are now mapped to browser Products,
