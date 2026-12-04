@@ -38,8 +38,10 @@ successful MCP ping through the published loopback origin. The updated script
 passed against the healthy `cca80c6` worktree image, including product creation,
 mobile authorization and PDF export; its fixture product was archived. This
 checks the direct Compose endpoint, not the VPS ingress or a staging deployment.
-The new checks are also invoked after `--restart`, but that path has not yet
-been revalidated with these additions.
+A subsequent worktree `--restart` run passed the same authorization and origin
+checks before and after restart, along with product persistence and PDF export.
+No workflows or CLI runs were present and all four import jobs were completed
+before restart. The test fixture product was archived.
 
 ### IDE action comparison
 
@@ -128,7 +130,7 @@ workflow and CI fixtures. The ARM64 archive SHA-256 was
 all 24 blobs, platform, revision and imported layers were verified. The app and
 PDF services run local image
 `sha256:e1f24f1b3ad1771ccc878db88466ac3eb37a272876b636c264055cedcd2558f0`.
-The current dynamic URL is `http://127.0.0.1:55093/remote`.
+The current dynamic URL is `http://127.0.0.1:55098/remote`.
 
 Worktree acceptance passed product creation, MCP and mobile authorization,
 PDF export, restart and persistence. Six deployed browser/MCP Product Book
