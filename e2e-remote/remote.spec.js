@@ -4071,7 +4071,9 @@ test("work readiness is shared by browser and MCP", async ({ page, request }) =>
   await page.locator("#workList .work-card").filter({hasText:"Other readiness task"}).click();
   await expect(page.locator("#deliveryDetails")).toContainText("Other readiness task");
   await expect(page.locator("#deliveryDetails")).toContainText("approved");
-  releaseOld(); await finished;
+  const responseArrived = page.waitForResponse((response) => response.url().endsWith(`/api/mobile/work-items/${work.id}/readiness`));
+  releaseOld(); await finished; await (await responseArrived).finished();
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   await expect(page.locator("#startWorkButton")).toBeDisabled();
   await expect(page.locator("#deliveryDetails")).not.toContainText("stale result");
 });
