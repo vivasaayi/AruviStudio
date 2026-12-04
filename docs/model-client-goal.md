@@ -30,7 +30,7 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
-### Native Product Book back matter (branch validation in progress)
+### Native Product Book back matter (branch validation)
 
 The reference atlas, node index and export-notes sections of Book output now
 render in Rust, reusing the native reference URI, rich-text and escaping
@@ -42,8 +42,25 @@ render variants. The frontend build, terminology check and 146 frontend tests
 passed, as did 385 Rust tests (nine ignored), 84 mocked desktop browser tests
 and 49 native web/MCP tests (23 skipped). The native output limit and deadline are cooperative; native
 allocations and QuickJS argument/result copies are outside a strict shared
-memory cap. Clean container builds, packaged tests and branch deployment remain in progress. Other Book and Docs layout still runs in
-QuickJS; native-window and physical audio validation remain open.
+memory cap. Runtime revision `ff682870ad493c0601eeef38c17acfddf95505a3` passed both
+hosted test runs and clean ARM64 and AMD64 builds. The ARM64 archive checksum,
+source revision, identity, imported configuration and layers were verified.
+The imported image `sha256:ff79a98568b33d399db59c403113876490369ced65009c53e774fc1de8cdbeb6`
+(hosted ID `sha256:f6e3667e86f2a17900601a86efacae8e2b6f18fbad21f5ccd8c2a7c03d873dd8`)
+passed 70 packaged web/MCP tests (two skipped), 62 workflow tests, one CI test,
+the 2,102-item browser/MCP export fixture and PDF worker isolation/outage
+checks. The branch deployment passed restart and persistence, authenticated
+MCP/mobile, PDF, published-port origin, 13-section mobile/desktop layout,
+four focused Book tests, real local coding via MCP and streaming browser chat,
+and synthetic Piper/Whisper MCP and continuous browser voice checks. The
+checked backup is `/private/tmp/aruvi-deploy-ff68287/pre-deploy.db`; rollback
+image is `aruvi-studio-worktree-backup:pre-ff68287`. To recover Docker space,
+the unused older image was verified and archived at
+`/private/tmp/aruvi-archive-1245ce5/image.tar.gz` (SHA-256
+`049ee8cf43c65f4ddf9deeeb037579dc48607648652cee20928c481d87860daf`);
+`docker load -i` restores it while that temporary archive exists. Other Book and
+Docs layout still runs in QuickJS; native-window and physical audio validation
+remain open.
 
 ### Large Product Book Docker and browser validation
 
