@@ -30,6 +30,21 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book back matter (branch validation in progress)
+
+The reference atlas, node index and export-notes sections of Book output now
+render in Rust, reusing the native reference URI, rich-text and escaping
+implementations. The desktop source remains the oracle. Differential tests
+covered 300 generated cases, including empty lists, markup, malformed links,
+control characters and the web, print and EPUB modes; output and deadline
+limits were also checked. The 2,102-item desktop fixture matched all four
+render variants. The frontend build, terminology check and 146 frontend tests
+passed, as did 385 Rust tests (nine ignored), 84 mocked desktop browser tests
+and 49 native web/MCP tests (23 skipped). The native output limit and deadline are cooperative; native
+allocations and QuickJS argument/result copies are outside a strict shared
+memory cap. Clean container builds, packaged tests and branch deployment remain in progress. Other Book and Docs layout still runs in
+QuickJS; native-window and physical audio validation remain open.
+
 ### Large Product Book Docker and browser validation
 
 The previously verified ARM64 branch image was run with a disposable tmpfs

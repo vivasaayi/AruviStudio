@@ -71,6 +71,7 @@ mod product_book_rich_text;
 mod product_book_toc;
 mod product_book_work_items;
 mod product_book_references;
+mod product_book_back_matter;
 pub mod planner_text_turn_response;
 pub mod planner_tool_loop;
 pub mod planner_turn_policy;

@@ -262,6 +262,9 @@ function renderBackMatter({
   nodeIndex: IndexEntry[];
   renderMode: BookExportRenderMode;
 }) {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_back_matter?: (input: unknown) => string }).__aruvi_product_book_back_matter;
+  if (native) return native({ product, generatedAt, trimPreset, totalNodeCount, metrics, referenceAtlas, nodeIndex, renderMode });
+
   return `
     <section class="page" id="${BOOK_REFERENCE_ATLAS_ID}">
       <div class="chapter-kicker">Back Matter</div>
