@@ -37,7 +37,10 @@ configured integration or staging HTTPS origin with normal certificate
 verification, missing and invalid mobile/MCP tokens, a foreign Origin, and
 authenticated mobile and MCP access. It refuses an origin outside the profile's
 allowlist and disables proxy and redirect following so it does not forward the
-tokens through a redirect. A disposable local TLS proxy connected to the actual
+tokens through a redirect. It also verifies discovery of the product, work-item
+and model tools and exercises catalog dispatch with a generated nonexistent ID,
+without reading or changing user products. Discovery responses are limited to
+2 MiB. A disposable local TLS proxy connected to the actual
 worktree image passed these checks; its test-only trust context accepted the
 fixture certificate, while the default context rejected it. The fixture also
 checked the origin allowlist and that a redirect was not followed. The first run

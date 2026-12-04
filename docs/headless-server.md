@@ -526,6 +526,9 @@ and MCP tokens from that profile's private environment file. It checks page
 delivery, missing and invalid credentials, a foreign Origin, authenticated
 mobile access and an MCP ping. It does not establish image identity, persistence,
 model inference or browser/device behavior; run those checks separately. The
+probe also requires product, work-item and model tool discovery and invokes a
+catalog read for a generated nonexistent ID, without reading or changing user
+products. MCP discovery responses over 2 MiB fail the check. The
 local TLS fixture verifies the probe with its temporary certificate and verifies
 that the probe rejects an untrusted certificate, unconfigured origin and a
 redirect; the actual VPS ingress remains unvalidated.
