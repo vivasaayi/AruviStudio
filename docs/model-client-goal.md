@@ -45,6 +45,13 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Incremental secret scan
+
+Gitleaks 8.30.1 scanned the 41 commits in `2a76621..c594dbc` with secret
+redaction enabled and reported no leaks. The previous scan through `2a76621`
+is recorded below. This is a pattern-based scan of committed history, not a
+review of uncommitted files, runtime credentials or dependency security.
+
 ### Chat and voice branch deployment
 
 Both hosted test workflows and the clean ARM64 and AMD64 image jobs passed for
