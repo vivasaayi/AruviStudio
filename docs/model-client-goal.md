@@ -40,8 +40,31 @@ browser fixture exported a WebP through MCP to EPUB and through the mobile API
 to PDF. Before the last deduplication adjustment, the Rust suite passed 375 tests
 with eight ignored; afterward, the focused image tests and native export fixture
 passed again. The full native remote suite passed 47 tests with 22 skipped, and the
-frontend build, terminology check and 146 frontend tests passed. Native desktop
-window, clean image and deployed checks for this change remain open.
+frontend build, terminology check and 146 frontend tests passed. A disposable
+EPUB had a valid ZIP and PNG manifest entry; a PDF page with a converted WebP
+illustration was visually inspected. EPUBCheck and broader reader validation
+for this new fixture remain open.
+
+The exact runtime revision `beb4822c68d602a6e3da1875db202c8522371938` passed
+clean ARM64 and AMD64 image jobs and one hosted test run; a duplicate test run
+was still in progress at this checkpoint. Its verified ARM64 image was imported
+as `sha256:12db4045f75f907cabb4fb04d45b01972078a817802d86c0ab6e8b61e193ef50`
+(hosted ID `sha256:09a80e06c81a12101eca0b816b891c75c164e883677d084807c981aa023ff860`).
+On the Mac it passed 68 packaged-browser tests (one skipped), 62 workflow tests,
+one CI test, and PDF isolation/outage checks. The worktree deployment passed
+app/PDF identity, persistence, authenticated mobile/MCP and PDF checks across
+restart; live WebP and locale exports, MCP-origin and layout checks also passed.
+Real 7B coding and streaming, plus synthetic Piper/Whisper and continuous browser
+voice, passed after deployment. The pre-switch database backup at
+`/private/tmp/aruvi-deploy-beb4822/pre-deploy.db` passed `quick_check`; the
+previous image is tagged `aruvi-studio-worktree-backup:pre-beb4822`.
+Native-window, physical audio, full parity and staging checks remain open.
+
+To make room, unused image `f1f9a0b` was archived with both tags at
+`/private/tmp/aruvi-archive-f1f9a0b/image.tar.gz`, gzip-tested and checked
+against its configuration and layers before removing those tags. Its SHA-256 is
+`ce87f5d7f22be7a45b70a243084c193ca78552b4be6ef4941f172a7eea4f02c5`;
+`docker load -i` restores it while that temporary archive remains available.
 
 ### Product Book locale parity (branch validation)
 
