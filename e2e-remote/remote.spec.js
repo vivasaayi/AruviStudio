@@ -3773,11 +3773,14 @@ test("browser manages portfolio strategy and product dependencies", async ({ pag
     await page.getByRole('button',{name:'Refresh portfolio'}).click();
     await expect(page.getByLabel('View products in strategy')).toHaveValue(child.id);
     await page.getByLabel('View products in strategy').selectOption(node.id);
+    await expect(rootCard.getByRole('button',{name:`View products for ${node.name}`})).toHaveAttribute('aria-pressed','true');
+    await expect(childCard.getByRole('button',{name:`View products for ${child.name}`})).toHaveAttribute('aria-pressed','false');
     await expect(page.locator('#portfolioScopeSummary')).toContainText('2 product(s) in scope');
     await expect(page.locator('#portfolioScopeProducts').getByRole('button',{name:b.name,exact:true})).toHaveCount(1);
     await call('unlink_product_from_strategy',{product_id:b.id,strategy_node_id:node.id});
     await page.getByRole('button',{name:'Refresh portfolio'}).click();
     await page.getByLabel('View products in strategy').selectOption(child.id);
+    await expect(childCard.getByRole('button',{name:`View products for ${child.name}`})).toHaveAttribute('aria-pressed','true');
     await page.setViewportSize({width:390,height:844});
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.locator('#portfolioScopeProducts').getByRole('button',{name:b.name,exact:true}).click();
@@ -3786,6 +3789,7 @@ test("browser manages portfolio strategy and product dependencies", async ({ pag
     await call('delete_strategy_node',{id:child.id});
     await page.getByRole('button',{name:'Refresh portfolio'}).click();
     await expect(page.getByLabel('View products in strategy')).toHaveValue('');
+    await expect(rootCard.getByRole('button',{name:`View products for ${node.name}`})).toHaveAttribute('aria-pressed','false');
     await expect(page.locator('#portfolioScopeProducts')).toContainText(a.name);
     await expect(page.locator('#portfolioScopeProducts')).toContainText(b.name);
     let releaseOld, markStarted;
