@@ -35,7 +35,15 @@ impl WorkItemWorkspace {
     }
 
     async fn create_workspace_copy(source: &str, workspace_base_path: &Path, workspace_id: &str) -> Result<(PathBuf, PathBuf), AppError> {
+        let source_path = fs::canonicalize(source).await?;
+        if !fs::metadata(&source_path).await?.is_dir() {
+            return Err(AppError::Validation("Repository path must be a directory".into()));
+        }
         fs::create_dir_all(workspace_base_path).await?;
+        let workspace_root = fs::canonicalize(workspace_base_path).await?;
+        if workspace_root.starts_with(&source_path) {
+            return Err(AppError::Validation("Workflow workspace directory must not be inside the source repository".into()));
+        }
         let base_path = workspace_base_path.join(workspace_id);
         // Exclusive creation ensures a collision is never mistaken for a directory we own.
         fs::create_dir(&base_path).await?;
@@ -320,6 +328,30 @@ pub(crate) fn confined_file_path(root: &Path, relative: &Path, allow_missing: bo
 mod delivery_tests {
     use super::*;
     use std::collections::BTreeMap;
+
+    #[tokio::test]
+    async fn workspace_copy_rejects_a_workspace_root_inside_the_repository() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("source");
+        std::fs::create_dir(&source).unwrap();
+        std::fs::write(source.join("sentinel"), "original").unwrap();
+        let nested = source.join("workspaces");
+        let error = WorkItemWorkspace::create_workspace_copy(source.to_str().unwrap(), &nested, "run")
+            .await.unwrap_err().to_string();
+        assert!(error.contains("must not be inside the source repository"));
+        assert!(!nested.join("run").exists());
+        assert_eq!(std::fs::read_to_string(source.join("sentinel")).unwrap(), "original");
+
+        #[cfg(unix)]
+        {
+            let alias = root.path().join("alias");
+            std::os::unix::fs::symlink(&source, &alias).unwrap();
+            let error = WorkItemWorkspace::create_workspace_copy(source.to_str().unwrap(), &alias.join("workspaces"), "run")
+                .await.unwrap_err().to_string();
+            assert!(error.contains("must not be inside the source repository"));
+            assert!(!nested.join("run").exists());
+        }
+    }
 
     #[tokio::test]
     async fn failed_workspace_copy_removes_only_the_new_directory() {

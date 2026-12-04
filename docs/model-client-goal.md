@@ -30,6 +30,20 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Workflow workspace recursion guard (in progress)
+
+Agent workflows copy the registered repository into a private per-run workspace.
+If the configured workspace root resolves inside the source repository, copying
+would otherwise include its own output recursively. Workspace creation now
+resolves both paths and rejects that configuration before creating the per-run
+directory. A focused Rust test covers a nested root, a symlinked root and
+preservation of the source; the other workspace delivery tests passed as well.
+Creating the configured workspace root may leave an empty directory before the
+check. As elsewhere in this copy implementation, unrelated processes changing
+filesystem links concurrently are not coordinated. The full Rust suite passed
+403 tests with nine ignored. Packaged-image validation remains pending; this
+guard is not yet deployed.
+
 ### Current Mac worktree deployment
 
 Runtime `e43161b81ad08406043da3ca6d97e3c68e16b844` passed both hosted test
