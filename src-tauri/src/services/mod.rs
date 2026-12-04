@@ -76,6 +76,7 @@ mod product_book_front_matter;
 mod product_book_work_tree;
 mod product_book_chapter;
 mod product_docs_chapter;
+mod product_docs_assembly;
 mod product_book_assembly;
 pub mod planner_text_turn_response;
 pub mod planner_tool_loop;

@@ -274,6 +274,18 @@ struct Node<'js> {
     numbering: String,
     metrics: Metrics,
 }
+
+pub(super) fn render_refs(refs: Array<'_>, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
+    let mut writer = Writer { output: String::new(), limit, deadline, ticks: 0 };
+    writer.refs(refs)?;
+    Ok(writer.output)
+}
+
+pub(super) fn render_work(roots: Array<'_>, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
+    let mut writer = Writer { output: String::new(), limit, deadline, ticks: 0 };
+    writer.work(roots)?;
+    Ok(writer.output)
+}
 struct Frame {
     children: Vec<usize>,
     next: usize,

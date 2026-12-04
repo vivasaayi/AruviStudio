@@ -1,0 +1,337 @@
+//! Native data preparation and outer HTML assembly for Docs exports.
+use icu_collator::CollatorBorrowed;
+use rquickjs::{Array, Object};
+use std::sync::OnceLock;
+use std::time::Instant;
+
+fn failure(message: &'static str) -> rquickjs::Error {
+    rquickjs::Error::new_from_js_message("Product Docs assembly", "HTML", message)
+}
+struct Writer {
+    output: String,
+    limit: usize,
+    deadline: Instant,
+    ticks: usize,
+}
+impl Writer {
+    fn check(&self) -> rquickjs::Result<()> {
+        if Instant::now() >= self.deadline {
+            Err(failure("Product Docs rendering timed out"))
+        } else {
+            Ok(())
+        }
+    }
+    fn remaining(&self) -> usize {
+        self.limit.saturating_sub(self.output.len())
+    }
+    fn raw(&mut self, text: &str) -> rquickjs::Result<()> {
+        super::product_book_inline::push(&mut self.output, text, self.limit).map_err(failure)
+    }
+    fn escape(&mut self, text: &str) -> rquickjs::Result<()> {
+        super::product_book_inline::append_escaped(
+            &mut self.output,
+            text,
+            false,
+            self.limit,
+            self.deadline,
+            &mut self.ticks,
+        )
+        .map_err(failure)
+    }
+    fn paragraph(&mut self, text: &str) -> rquickjs::Result<()> {
+        for (i, line) in text.split('\n').enumerate() {
+            self.check()?;
+            if i > 0 {
+                self.raw("<br />")?;
+            }
+            self.escape(line)?;
+        }
+        Ok(())
+    }
+    fn metric(&mut self, label: &str, value: u64) -> rquickjs::Result<()> {
+        self.raw("\n    <div class=\"metric\">\n      <div class=\"metric-label\">")?;
+        self.escape(label)?;
+        self.raw("</div>\n      <div class=\"metric-value\">")?;
+        self.raw(&value.to_string())?;
+        self.raw("</div>\n    </div>\n  ")
+    }
+}
+#[derive(serde::Deserialize)]
+struct TocItem {
+    id: String,
+    title: String,
+    level: usize,
+}
+fn toc(out: &mut Writer, items: &[TocItem]) -> rquickjs::Result<()> {
+    let mut start = 0;
+    while start < items.len() {
+        out.check()?;
+        let parent = &items[start];
+        let mut end = start + 1;
+        while end < items.len() && items[end].level > 0 {
+            end += 1;
+        }
+        if end == start + 1 {
+            out.raw("<a href=\"#")?;
+            out.raw(&parent.id)?;
+            out.raw("\" data-level=\"")?;
+            out.raw(&parent.level.to_string())?;
+            out.raw("\">")?;
+            out.escape(&parent.title)?;
+            out.raw("</a>")?;
+        } else {
+            out.raw("\n    <details class=\"toc-group\" open>\n      <summary>\n        <span>")?;
+            out.escape(&parent.title)?;
+            out.raw("</span>\n        <span>")?;
+            out.raw(&(end - start - 1).to_string())?;
+            out.raw("</span>\n      </summary>\n      <div class=\"toc-group-children\">\n        <a href=\"#")?;
+            out.raw(&parent.id)?;
+            out.raw("\" data-level=\"0\">Section overview</a>\n        ")?;
+            for child in &items[start + 1..end] {
+                out.raw("<a href=\"#")?;
+                out.raw(&child.id)?;
+                out.raw("\" data-level=\"")?;
+                out.raw(&child.level.to_string())?;
+                out.raw("\">")?;
+                out.escape(&child.title)?;
+                out.raw("</a>")?;
+            }
+            out.raw("\n      </div>\n    </details>\n  ")?;
+        }
+        start = end;
+    }
+    Ok(())
+}
+
+pub(super) fn render<'js>(
+    input: Object<'js>,
+    collator: &CollatorBorrowed<'static>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    static PARTS: OnceLock<Vec<String>> = OnceLock::new();
+    let parts = PARTS.get_or_init(|| {
+        serde_json::from_str(include_str!("../../resources/product_docs_template.json"))
+            .expect("valid Docs template")
+    });
+    if parts.len() != 32 {
+        return Err(failure("Product Docs template is invalid"));
+    }
+    let mut out = Writer {
+        output: String::new(),
+        limit,
+        deadline,
+        ticks: 0,
+    };
+    out.check()?;
+    let context = input.ctx().clone();
+    let product: Object = input.get("product")?;
+    let tree: Object = input.get("tree")?;
+    let work: Array = input.get("workItems")?;
+    let references: Array = input.get("references")?;
+    let styles: String = input.get("styles")?;
+    let generated: String = input.get("generatedAt")?;
+    let name: String = product.get("name")?;
+    let id: String = product.get("id")?;
+    let roots: Array = tree.get("roots")?;
+    let areas: Array = tree.get("product_areas")?;
+    if work.len().saturating_add(references.len()) > 100_000 {
+        return Err(failure(
+            "Product Docs assembly exceeds the source row limit",
+        ));
+    }
+    let plan = super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?;
+    let plan: Vec<(usize, Option<usize>)> =
+        serde_json::from_str(&plan).map_err(|_| failure("Product Docs work plan is invalid"))?;
+    let sorted = Array::new(context.clone())?;
+    let mut direct = Vec::new();
+    let (mut done, mut blocked, mut active) = (0_u64, 0_u64, 0_u64);
+    for (i, (original, _)) in plan.into_iter().enumerate() {
+        out.check()?;
+        let item: Object = work.get(original)?;
+        let cap: Option<String> = item.get("capability_id")?;
+        let area: Option<String> = item.get("product_area_id")?;
+        let source_id: Option<String> = item.get("source_node_id")?;
+        let source_type: Option<String> = item.get("source_node_type")?;
+        let has_source = source_id.as_deref().is_some_and(|s| !s.is_empty())
+            && source_type.as_deref().is_some_and(|s| !s.is_empty());
+        if !has_source
+            && cap.as_deref().is_none_or(str::is_empty)
+            && area.as_deref().is_none_or(str::is_empty)
+        {
+            direct.push(i);
+        }
+        let status: String = item.get("status")?;
+        if status == "done" {
+            done += 1;
+        }
+        if status == "blocked" || status == "failed" {
+            blocked += 1;
+        }
+        if status != "done" && status != "cancelled" {
+            active += 1;
+        }
+        sorted.set(i, item)?;
+    }
+    let total = sorted.len() as u64;
+    let completion = if total == 0 {
+        0
+    } else {
+        (done * 200 + total) / (2 * total)
+    };
+    let direct_roots = super::product_book_chapter::work_roots(
+        &context,
+        &sorted,
+        Some(&direct),
+        collator,
+        limit,
+        deadline,
+    )?;
+    let (mut node_count, mut leaf_count) = (0_u64, 0_u64);
+    let mut stack = vec![(roots.clone(), 0_usize)];
+    while let Some((nodes, index)) = stack.last_mut() {
+        out.check()?;
+        if *index == nodes.len() {
+            stack.pop();
+            continue;
+        }
+        if node_count >= 100_000 {
+            return Err(failure(
+                "Product Docs assembly exceeds the source row limit",
+            ));
+        }
+        let node: Object = nodes.get(*index)?;
+        *index += 1;
+        node_count += 1;
+        let children: Array = node.get("children")?;
+        if children.is_empty() {
+            leaf_count += 1;
+        } else {
+            stack.push((children, 0));
+        }
+    }
+    let chosen = super::product_book_references::filter(
+        &id,
+        roots.clone(),
+        references.clone(),
+        limit,
+        deadline,
+    )?;
+    let chosen: Vec<usize> = serde_json::from_str(&chosen)
+        .map_err(|_| failure("Product Docs reference selection is invalid"))?;
+    let book_refs = Array::new(context.clone())?;
+    let product_refs = Array::new(context.clone())?;
+    let mut product_ref_count = 0;
+    for (i, index) in chosen.into_iter().enumerate() {
+        out.check()?;
+        let reference: Object = references.get(index)?;
+        if reference.get::<_, String>("scope_type")? == "product"
+            && reference.get::<_, String>("scope_id")? == id
+        {
+            product_refs.set(product_ref_count, reference.clone())?;
+            product_ref_count += 1;
+        }
+        book_refs.set(i, reference)?;
+    }
+    let toc_json = super::product_book_toc::docs_items(
+        roots.clone(),
+        !direct_roots.is_empty(),
+        limit,
+        deadline,
+    )?;
+    let items: Vec<TocItem> = serde_json::from_str(&toc_json)
+        .map_err(|_| failure("Product Docs contents are invalid"))?;
+    let description: Option<String> = product.get("description")?;
+    let vision: Option<String> = product.get("vision")?;
+    let goals: Array = product.get("goals")?;
+    let tags: Array = product.get("tags")?;
+    for index in 0..31 {
+        out.check()?;
+        out.raw(&parts[index])?;
+        match index {
+            0 | 2 | 9 => out.escape(&name)?,
+            1 => out.raw(&styles)?,
+            3 => toc(&mut out, &items)?,
+            4..=7 => {
+                let (label, color) = [("Done", "var(--done)"), ("WIP", "var(--wip)"), ("TBD", "var(--tbd)"), ("Blocked", "var(--blocked)")][index - 4];
+                out.raw("<div class=\"legend-row\"><span class=\"legend-dot\" style=\"background: ")?; out.raw(color)?; out.raw(";\"></span>")?; out.escape(label)?; out.raw("</div>")?;
+            }
+            8 => out.raw("product-overview-top")?,
+            10 => out.paragraph(description.as_deref().filter(|s| !s.is_empty()).unwrap_or("Add a product description in Aruvi Studio to anchor the book before coding starts."))?,
+            11 => out.escape(&product.get::<_, String>("status")?)?,
+            12 => { let html = super::product_docs_chapter::render_refs(product_refs.clone(), out.remaining(), deadline)?; out.raw(&html)?; }
+            13 => out.raw(&done.to_string())?,
+            14 => out.raw(&total.to_string())?,
+            15 | 16 => out.raw(&completion.to_string())?,
+            17 => out.metric("Product Areas", roots.len() as u64)?,
+            18 => out.metric("Total Nodes", node_count)?,
+            19 => out.metric("Leaf Nodes", leaf_count)?,
+            20 => out.metric("Active Stories", active)?,
+            21 => out.metric("Done", done)?,
+            22 => out.metric("Blocked", blocked)?,
+            23 => out.paragraph(vision.as_deref().filter(|s| !s.is_empty()).unwrap_or("No product vision recorded yet."))?,
+            24 | 25 => {
+                let values = if index == 24 { &goals } else { &tags };
+                if values.is_empty() { out.raw(if index == 24 { "<p>No goals recorded yet.</p>" } else { "<p>No product tags recorded yet.</p>" })?; }
+                else {
+                    out.raw(if index == 24 { "<ul>" } else { "<div class=\"tag-row\">" })?;
+                    for i in 0..values.len() { out.check()?; out.raw(if index == 24 { "<li>" } else { "<span class=\"tag\">" })?; out.escape(&values.get::<String>(i)?)?; out.raw(if index == 24 { "</li>" } else { "</span>" })?; }
+                    out.raw(if index == 24 { "</ul>" } else { "</div>" })?;
+                }
+            }
+            26 => out.raw(&book_refs.len().to_string())?,
+            27 => out.raw(if book_refs.len() == 1 { "reference" } else { "references" })?,
+            28 => if !direct_roots.is_empty() {
+                out.raw("\n          <section class=\"section\" id=\"product-delivery\">\n            <div class=\"section-header\">\n              <div class=\"eyebrow\">Product</div>\n              <h3>Product Delivery</h3>\n              <p>Cross-cutting work attached directly to the book rather than a single chapter or feature.</p>\n            </div>\n            <div class=\"section-body\">\n              ")?;
+                let html = super::product_docs_chapter::render_work(direct_roots.clone(), out.remaining(), deadline)?; out.raw(&html)?;
+                out.raw("\n            </div>\n          </section>\n        ")?;
+            },
+            29 => if !areas.is_empty() {
+                for i in 0..areas.len() {
+                    out.check()?;
+                    let args = Object::new(context.clone())?;
+                    args.set("area", areas.get::<Object>(i)?)?; args.set("number", (i + 1) as u64)?;
+                    args.set("work", sorted.clone())?; args.set("refs", book_refs.clone())?;
+                    let html = super::product_docs_chapter::render(args, collator, out.remaining(), deadline)?; out.raw(&html)?;
+                }
+            } else { out.raw("\n            <section class=\"section\">\n              <div class=\"section-header\">\n                <div class=\"eyebrow\">Product</div>\n                <h3>No Product Areas Yet</h3>\n                <p>Create the first product area in Aruvi Studio to turn the product into a navigable system map.</p>\n              </div>\n            </section>\n          ")?; },
+            30 => out.escape(&generated)?,
+            _ => unreachable!(),
+        }
+    }
+    out.raw(&parts[31])?;
+    out.check()?;
+    Ok(out.output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use icu_collator::{options::CollatorOptions, Collator};
+    use icu_locale_core::Locale;
+    use std::time::Duration;
+
+    #[test]
+    fn rejects_expired_and_oversized_assembly() {
+        let source: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/product_book_source.json"
+        ))
+        .unwrap();
+        let input = serde_json::json!({"product":source["tree"]["product"], "tree":source["tree"], "workItems":source["work_items"], "references":source["references"], "styles":"", "generatedAt":"time"}).to_string();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        let locale: Locale = "en-US".parse().unwrap();
+        let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+        context.with(|ctx| {
+            let input = ctx.json_parse(input).unwrap().into_object().unwrap();
+            assert!(render(
+                input.clone(),
+                &collator,
+                100,
+                Instant::now() + Duration::from_secs(2)
+            )
+            .is_err());
+            assert!(render(input, &collator, 1024 * 1024, Instant::now()).is_err());
+        });
+    }
+}

@@ -101,9 +101,11 @@ limitations and validation items below are not complete.
   assemble delivery and reference scopes and traverse hierarchy iteratively.
   Docs descendant metrics preserve its legacy scope rules. Book assembly and
   its data preparation now run in Rust; the embedded layer still generates
-  styles, formats timestamps and adapts the request/result. Docs contents-item
-  traversal and numbering also run in Rust, preserving the desktop's distinct
-  node-ID rules. The rest of Docs assembly still uses the embedded renderer.
+  styles, formats timestamps and adapts the request/result. Docs data
+  preparation and outer page assembly also run in Rust, including contents
+  traversal and numbering with the desktop's distinct node-ID rules. The
+  embedded layer supplies styles and the formatted generation timestamp; the
+  desktop implementation remains an output comparison oracle.
   Native callbacks bound output and
   check a cooperative deadline; serialization, sorting, a single comparison
   and some other operations cannot be interrupted. Native allocations and

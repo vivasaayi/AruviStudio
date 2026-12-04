@@ -14,7 +14,7 @@ provider hosting into the model-host service as part of this work.
 
 - [ ] Build and check the latest runtime revision on ARM64 and AMD64, and
   validate and deploy the Mac worktree candidate. Repeat for the eventual
-  merged revision; the previous `38d0acb` runtime passed these checks.
+  merged revision; the deployed `b015567` runtime passed these checks.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
   behavior. Validate actual native-window and physical audio interaction when
@@ -29,6 +29,22 @@ provider hosting into the model-host service as part of this work.
   connectivity checks. Production promotion and release require separate work.
 
 ## Checkpoints
+
+### Native Docs assembly (validation in progress)
+
+Docs data preparation and outer page assembly now run in Rust: work ordering
+and direct ownership, metrics, hierarchy counts, reference scoping, contents,
+and native chapter rendering. The embedded layer still supplies styles and a
+formatted timestamp, and the desktop implementation remains the comparison
+oracle. The static shell is extracted from that source; CI checks its contents
+and requires review if the source's interpolated expressions change. The 270
+generated full Docs cases and the 2,102-item desktop fixture matched. The
+frontend build, terminology check and 146 frontend tests passed. The Rust suite
+passed 397 tests (nine ignored), the mocked desktop browser suite passed 84,
+and the native browser/MCP suite passed 50 with 23 fixture-dependent skips.
+Hosted-image and deployment checks are pending. As with
+Book, native deadlines are cooperative and native allocations and QuickJS
+copies are outside the JavaScript heap limit.
 
 ### Native Docs contents navigation (branch validation in progress)
 

@@ -95,7 +95,7 @@ jobs:
         id: terminology
         run: |
           set +e
-          npm run terminology-check && node scripts/check-workflow-topology.mjs
+          npm run terminology-check && node scripts/check-workflow-topology.mjs && node scripts/build-product-docs-template.mjs --check
           status=$?
           echo "status=$status" >> "$GITHUB_OUTPUT"
           exit 0

@@ -741,6 +741,8 @@ var AruviProductBook = (() => {
     workItems = [],
     references = []
   }) {
+    const native = globalThis.__aruvi_product_docs_assembly;
+    if (native && tree) return native({ product, tree, workItems, references, styles: PRODUCT_OVERVIEW_DOCUMENT_STYLES, generatedAt: (/* @__PURE__ */ new Date()).toLocaleString() });
     const allWorkItems = sortWorkItems(workItems);
     const metrics = buildWorkItemMetrics(allWorkItems);
     const rootSectionCount = tree?.roots.length ?? 0;

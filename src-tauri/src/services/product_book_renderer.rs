@@ -129,6 +129,7 @@ fn render_request_with_locale_and_assembly(request: &str, locale: Option<&str>, 
     let chapter_collator = book_collator(locale)?;
     let docs_collator = book_collator(locale)?;
     let assembly_collator = book_collator(locale)?;
+    let docs_assembly_collator = book_collator(locale)?;
     let runtime = Runtime::new().map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
     runtime.set_memory_limit(MAX_RUNTIME_BYTES);
     runtime.set_max_stack_size(1024 * 1024);
@@ -197,6 +198,10 @@ fn render_request_with_locale_and_assembly(request: &str, locale: Option<&str>, 
         })?;
         ctx.globals().set("__aruvi_product_docs_chapter", docs_chapter)?;
         if native_assembly {
+            let docs_assembly = Function::new(ctx.clone(), move |input: rquickjs::Object| -> rquickjs::Result<String> {
+                super::product_docs_assembly::render(input, &docs_assembly_collator, MAX_RUNTIME_BYTES, deadline)
+            })?;
+            ctx.globals().set("__aruvi_product_docs_assembly", docs_assembly)?;
             let assembly = Function::new(ctx.clone(), move |input: rquickjs::Object| -> rquickjs::Result<String> {
                 super::product_book_assembly::render(input, &assembly_collator, MAX_RUNTIME_BYTES, deadline)
             })?;
