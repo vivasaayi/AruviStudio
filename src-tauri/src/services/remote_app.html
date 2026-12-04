@@ -4173,7 +4173,10 @@
         String(workItem.status || "draft").replaceAll("_", " "),
         workItem.status === "done" ? "ok" : ""
       );
-      appendDetailCard("Work item workspace", workItem.repo_override_id ? "Override: " + workItem.repo_override_id + " · branch: " + (workItem.branch_name || "workspace default") : "Uses the product or area scope default");
+      const workspace = delivery.workspace;
+      appendDetailCard("Work item workspace", workspace
+        ? workspace.name + " · " + workspace.local_path + " · branch: " + (workItem.branch_name || workspace.default_branch) + " · " + (workspace.remote_configured ? "remote configured" : "no remote configured")
+        : "No workspace resolved for this work item. Attach one to the product or area, or choose an override.");
       if (workflow) {
         appendDetailCard(
           "Workflow",

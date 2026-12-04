@@ -785,6 +785,7 @@ test("work item workspace can be assigned in browser and MCP with conflict prote
   const item = await create("/api/mobile/work-items", { product_id: product.id, title: "Workspace task" });
   const first = await create("/api/mobile/repositories", { name: "Choice A", local_path: process.env.ARUVI_TEST_WORKSPACE_CHOICE_A || "/repositories/workspace-choice-a" });
   const second = await create("/api/mobile/repositories", { name: "Choice B", local_path: process.env.ARUVI_TEST_WORKSPACE_CHOICE_B || "/repositories/workspace-choice-b" });
+  await create("/api/mobile/repository-attachments", { product_id: product.id, repository_id: second.id });
   const mcp = async (arguments_) => {
     const response = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${mcpToken}` }, data: { jsonrpc:"2.0", id:1, method:"tools/call", params:{name:"aruvi_work_items", arguments:{action:"assign_work_item_workspace", arguments:arguments_}} } });
     return (await response.json()).result;
@@ -793,12 +794,19 @@ test("work item workspace can be assigned in browser and MCP with conflict prote
   await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
   await page.getByRole("button", { name: "Work", exact: true }).click();
   await page.locator("#workProductSelect").selectOption(product.id);
+  await expect(page.locator("#deliveryDetails")).toContainText("Choice B");
+  let delivery = await (await request.get(`/api/mobile/work-items/${item.id}/delivery`, { headers })).json();
+  expect(delivery.workspace).toMatchObject({ id: second.id, name: "Choice B", remote_configured: false });
+  expect(delivery.workspace).not.toHaveProperty("remote_url");
+  expect(delivery.workspace).not.toHaveProperty("auth_profile");
   await page.getByRole("button", { name: "Change work item workspace" }).click();
   await page.getByLabel("Work item workspace", { exact: true }).selectOption(first.id);
   await page.getByLabel("Work item branch option").selectOption("work_item");
   await expect(page.locator("#workWorkspacePreview")).toContainText("work/workspace-task");
   await page.getByRole("button", { name: "Save work item workspace" }).click();
   await expect(page.locator("#status")).toHaveText("Work item workspace saved");
+  await expect(page.locator("#deliveryDetails")).toContainText("Choice A");
+  await expect(page.locator("#deliveryDetails")).toContainText("work/workspace-task");
   let saved = await (await request.get(`/api/mobile/work-items/${item.id}`, { headers })).json();
   expect(saved).toMatchObject({ repo_override_id:first.id, active_repo_id:first.id, branch_name:"work/workspace-task" });
   await page.getByRole("button", { name: "Change work item workspace" }).click();
@@ -815,6 +823,7 @@ test("work item workspace can be assigned in browser and MCP with conflict prote
   await expect(page.locator("#status")).toHaveText("Work item workspace saved");
   saved = await (await request.get(`/api/mobile/work-items/${item.id}`, { headers })).json();
   expect(saved).toMatchObject({ repo_override_id:null, active_repo_id:null, branch_name:null });
+  await expect(page.locator("#deliveryDetails")).toContainText("Choice B");
 });
 
 test("work list loads later pages and can retry a failed page", async ({ page, request }) => {

@@ -162,6 +162,16 @@ provider. Live-provider behavior and full IDE parity remain open.
 
 ### Audit findings before merge
 
+The browser Work detail now shows the workspace actually resolved for the
+selected item, including its name, server path, effective branch and whether a
+remote is configured. The authenticated delivery endpoint uses the same
+repository resolver as desktop and MCP and returns a reduced summary without
+the remote URL or auth profile. An isolated browser/MCP fixture checked an
+inherited workspace, an explicit override, a conflicting MCP change and return
+to the inherited workspace. The delivery response combines separate database
+reads, so it is not a consistent snapshot during concurrent workspace changes;
+refresh before acting. See the goal checkpoint for validation and deployment.
+
 Work detail now lists direct child work on demand in pages of 50, navigates to
 children or their parent, and can select a work item as the parent for a new
 draft. The list also shows each child's priority, complexity and description,

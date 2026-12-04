@@ -1133,6 +1133,7 @@ async fn remote_work_api_auth_create_start_approve_and_delivery_flow() {
     assert_eq!(status, StatusCode::OK, "{body}");
     let delivery = parse_json(&body);
     assert_eq!(delivery["work_item"]["status"], "approved");
+    assert!(delivery["workspace"].is_null());
     assert_eq!(delivery["workflow_run"]["id"], seeded_run.id);
     assert_eq!(delivery["findings"].as_array().unwrap().len(), 1);
     assert_eq!(delivery["findings"][0]["title"], "Review fixture");

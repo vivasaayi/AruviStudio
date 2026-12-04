@@ -30,6 +30,22 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Work-item resolved workspace (branch validation in progress)
+
+The browser Work detail now displays the server-resolved workspace, path,
+effective branch and remote-presence state, including inherited product/area
+attachments and work-item overrides. The delivery API returns a reduced summary
+without remote URL or auth profile. A disposable native browser/MCP test covered
+inherited and overridden workspaces, concurrent stale edit rejection and return
+to the inherited workspace; the first attempt failed because its fixture
+directories were not Git repositories, and the corrected run passed. The
+authenticated Rust delivery test and frontend build/terminology check passed.
+The broader native browser/MCP suite passed 50 tests with 23 fixture-dependent
+skips, and the full Rust suite passed 397 tests with nine ignored.
+Delivery uses separate reads rather than a single database snapshot; the display
+can become stale and does not guarantee a future workflow will use that exact
+workspace. Hosted image and deployment checks remain pending.
+
 ### Real Aruvici protocol candidate revalidation
 
 The deployed `57e0809` image subsequently passed a disposable real Rust/OCI
