@@ -30,6 +30,18 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Post-restart real model checks
+
+After the 2026-12-04 worktree restart, a synthetic Piper-to-Whisper round trip
+passed through Studio MCP. The 7B coding model passed general Copilot, coding
+assertions and the explicit one-token truncation check. The initial default
+15B coding fixture failed an MCP call; a follow-up general-Copilot diagnostic
+reported a truncated response with the previous 256-token budget. Raising the
+normal-response fixture budgets to 1,024 for general Copilot and 512 for coding
+allowed a subsequent 15B run to pass those same checks, including the separate
+one-token truncation check. These are individual samples, not a guarantee of
+model behavior; physical audio remains unverified.
+
 ### Environment acceptance authentication
 
 On 2026-12-04, the environment acceptance script was extended to reject missing
