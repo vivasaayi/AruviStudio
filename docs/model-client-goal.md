@@ -103,7 +103,12 @@ No workflows or CLI runs were active before switching. The SQLite backup at
 `/private/tmp/aruvi-deploy-7663927/pre-deploy.db` passed immutable quick_check
 and checksum comparison (SHA-256
 `2b6310e2aebcd0fa472bf7e60ba3cf580b21fc8fdb1d0be7afa574ffa54bcc96`).
-The immediately previous image is `aruvi-studio-worktree-backup:pre-7663927`.
+The previous `e43161b` image was archived to
+`/private/tmp/aruvi-archive-e43161b/image.tar.gz` (SHA-256
+`9043d676d1e02536b4c3cb925e6dc727d35e6730008d7412d37cde398c87813f`).
+Its 13 blobs, manifest, tags, platform, revision and layers were verified
+before removing the unused Docker tags; restore with `docker load --input
+/private/tmp/aruvi-archive-e43161b/image.tar.gz` while the archive exists.
 
 ### Workflow workspace recursion guard
 
