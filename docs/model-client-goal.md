@@ -30,6 +30,22 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Independent client and branch checks
+
+On 2026-12-04, the independent client pin and offline package checks passed,
+including 67 packaged-client tests. The pinned client passed real discovery,
+completion, streaming, JSON-object completion and token-limit handling against
+the coding-validation host using `qwen25-coder-7b-q4`. A combined speech probe
+against that host reported that the requested voice models were not advertised.
+Against the separate native integration host, the pinned client passed discovery,
+completion, streaming, token-limit handling and a synthetic `piper-ljspeech` to
+`whisper-tiny-metal` round trip using `qwen-05b-comparison` for text. These
+checks do not validate physical audio devices.
+
+Gitleaks scanned the 590 commits through `2a76621` relative to `origin/main`
+and reported no leaks. The merge diff whitespace check and shell syntax check
+passed after removing an extra blank line from the workflow fixture setup script.
+
 ### Dependency audit refresh
 
 On 2026-12-04, npm audit reported zero vulnerabilities for both the full and
