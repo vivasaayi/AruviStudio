@@ -152,8 +152,8 @@ of changing selection; a source-HTML browser fixture checked creation and the
 retained draft. Explicit product changes from Products, Portfolio and Planner
 now use the work-draft confirmation; creating a product retains a dirty Work
 edit and its current product. The source-HTML fixture rejected changes in
-Products and Planner, verified creation and retention, and accepted a Work
-product switch after confirming draft discard. If the selected
+Products and Planner, verified creation and retention, and accepted Work and
+Planner product switches after confirming draft discard. If the selected
 product disappears from the returned list, a dirty Work edit now stays bound
 to that product, with an unavailable-product option and a warning rather than
 automatic fallback. A source-HTML browser fixture simulated the missing list
@@ -161,7 +161,7 @@ entry and verified draft and selection retention; archiving the fixture product
 did not remove it from the server's product list, so it did not exercise this
 case. A source-HTML preview fixture verified both rejecting the work-item
 shortcut while retaining the draft and accepting it while closing the editor.
-Portfolio, accepted product changes outside Work, and physical unload
+Portfolio, accepted product changes from other views, and physical unload
 interaction still need direct lifecycle checks. This follow-up has not
 yet been built into the running image.
 

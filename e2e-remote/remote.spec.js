@@ -3438,9 +3438,25 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     await expect(page.locator("#workProductSelect")).toHaveValue(product.id);
     await expect(page.getByLabel("Edit outcome and context")).toHaveValue("Unsaved browser edit");
     await page.unroute("**/api/mobile/products");
+    await page.getByRole("button", { name:"Planner", exact:true }).click();
+    await expect(page.locator("#plannerProductSelect")).toBeEnabled();
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#plannerProductSelect").selectOption(otherProduct.id);
+    await expect(page.locator("#plannerProductSelect")).toHaveValue(otherProduct.id);
+    await page.getByRole("button", { name:"Work", exact:true }).click();
+    await expect(page.locator("#workProductSelect")).toHaveValue(otherProduct.id);
+    await expect(page.locator("#editWorkForm")).toBeHidden();
+    await page.getByRole("button", { name:"Products", exact:true }).click();
+    await page.locator("#refreshProductsButton").click();
+    await expect(page.locator("#productList .product-card").filter({hasText:product.name})).toBeVisible();
+    await page.getByRole("button", { name:"Work", exact:true }).click();
+    await page.locator("#workProductSelect").selectOption(product.id);
+    await page.locator("#workList .work-card").filter({hasText:"Updated task"}).click();
+    await expect(page.locator("#deliveryDetails")).toContainText("Updated task");
+    await page.getByRole("button", { name:"Edit task", exact:true }).click();
+    await page.getByLabel("Edit outcome and context").fill("Another unsaved edit");
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("#workProductSelect").selectOption(otherProduct.id);
-    await expect(page.locator("#workProductSelect")).toHaveValue(otherProduct.id);
     await expect(page.locator("#editWorkForm")).toBeHidden();
   } finally {
     if (createdWhileEditing) await mcp("aruvi_work_items", "delete_work_item", { id: createdWhileEditing.id });
