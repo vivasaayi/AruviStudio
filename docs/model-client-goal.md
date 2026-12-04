@@ -103,9 +103,14 @@ lint and three template tests passed. Nginx validated default staging,
 candidate staging and production configurations; an isolated TLS proxy test
 checked routing, Host/Origin forwarding and request-size limits against a mock
 upstream. The first syntax-test harness failed to import its helper; the
-corrected run passed. These tests do not establish live ingress or app-level
-authentication. The infra branch is not merged or applied; a host `--check
---diff` and live checks remain required after a candidate is ready.
+corrected run passed. The same rendered Nginx candidate was subsequently
+tested over TLS against an isolated container of the actual `57e0809` Studio
+image. Headless Chrome verified authenticated MCP and mobile requests, 401
+responses without their tokens, a static asset and a 403 for a foreign browser
+origin. The local fixture used a synthetic hostname and certificate; it does
+not establish the actual VPS ingress. The infra branch is not merged or
+applied; a host `--check --diff` and live checks remain required after a
+candidate is ready.
 
 ### Model-client packaging and yanked dependency
 
