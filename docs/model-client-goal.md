@@ -30,7 +30,7 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
-### Native Product Docs chapters (branch validation in progress)
+### Native Product Docs chapters (branch validation)
 
 Product-area and nested capability/feature sections of Docs HTML now render in
 Rust, including legacy note and reference presentation, scoped delivery trees
@@ -47,12 +47,30 @@ passed. The native web suite was repeated after its first worker stayed idle
 after emitting all results; closing that disposable server led to a 50-pass,
 23-skip result after 6.2 minutes, and the independent repeat exited normally
 in 45.5 seconds. A focused nested Docs/Book MCP/browser test and a native
-310-page PDF fixture passed. Clean images, packaged tests and branch deployment
-remain pending. Native deadlines are cooperative; sorting, serialization and
-individual native operations cannot be preempted, and native allocations and
-QuickJS copies are outside a strict shared memory cap. Outer Book and Docs
-assembly remains in QuickJS; native-window and physical audio validation remain
-open.
+310-page PDF fixture passed. Native deadlines are cooperative; sorting,
+serialization and individual native operations cannot be preempted, and native
+allocations and QuickJS copies are outside a strict shared memory cap.
+
+Runtime revision `b05e6a3b6b4096841764f5bfda66dfb13cf002cf` passed both
+hosted test runs and clean ARM64 and AMD64 image jobs. The ARM64 archive
+checksum, revision, identity, imported configuration and layers were verified.
+Imported image
+`sha256:de0242fda28e7528552883d136e33fe97033610cdbdc77e1ea0a1556fe40a43e`
+(hosted ID `sha256:748eabdadc74c29b23a2085f87156c7c9438c264c1f35dfb5b42099241f5f4ff`)
+passed 71 packaged web/MCP tests (two skipped), 62 workflow tests, one CI test,
+the 2,102-item browser/MCP export fixture and PDF worker isolation/outage
+checks. The branch deployment passed restart and persistence, authenticated
+MCP/mobile, PDF, published-port origin, 13-section mobile/desktop layout,
+five focused Book/Docs tests, real local coding via MCP and streaming browser
+chat, and synthetic Piper/Whisper MCP and continuous browser voice checks. The
+checked backup is `/private/tmp/aruvi-deploy-b05e6a3/pre-deploy.db`; rollback
+image is `aruvi-studio-worktree-backup:pre-b05e6a3`. To recover Docker space,
+the unused older image was verified and archived at
+`/private/tmp/aruvi-archive-ff68287/image.tar.gz` (SHA-256
+`c56891e2c0e4cd1b95016dad462eeceff86df14853ddc0f918a82cfffde364f7`);
+`docker load -i` restores it while that temporary archive exists. Outer Book
+and Docs assembly remains in QuickJS; native-window and physical audio
+validation remain open.
 
 ### Native Product Book chapters (branch validation)
 
