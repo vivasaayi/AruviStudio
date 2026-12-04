@@ -44,8 +44,29 @@ passed for web, print and EPUB render modes. The frontend build and 146 frontend
 tests passed; 84 mocked desktop browser tests, 383 Rust tests (eight ignored)
 and 48 native web/MCP tests (22 skipped) passed. Native output and deadline
 checks are cooperative; input/result copies are outside a strict process-memory
-cap. Other Product Book layout and chapter code remains in QuickJS. Native-window,
-clean-image and deployment checks for this revision remain open.
+cap. Other Product Book layout and chapter code remains in QuickJS. Native-window
+validation remains open.
+
+The exact runtime revision `dedde6314f1ee2ad37911c27e8bc90bb8420a693` passed
+both hosted test runs and clean ARM64 and AMD64 image jobs. Its verified ARM64
+image was imported as
+`sha256:6e86b964a46a5b19faf706df80a2d9c990ac7ec998ba8aab98387470e2bf5cc3`
+(hosted ID `sha256:c38d635fca2277abef16c1e572f5b78c8df67a4ab898491f39df1b87e3dc9ae3`).
+The Mac candidate passed 69 packaged-browser tests (one skipped), 62 workflow
+tests, one CI test, and PDF isolation/outage checks. The worktree deployment
+passed app/PDF identity, persistence, authenticated mobile/MCP and PDF checks
+across restart. The formerly failing emoji-boundary fixture passed live MCP in
+web, print and EPUB modes; live locale and WebP exports, MCP origin and layout
+checks passed. Real 7B coding and streaming, plus synthetic Piper/Whisper and
+continuous browser voice, passed after deployment. The pre-switch database backup
+at `/private/tmp/aruvi-deploy-dedde63/pre-deploy.db` passed `quick_check`; the
+previous image is tagged `aruvi-studio-worktree-backup:pre-dedde63`.
+
+To make room, unused image `3ea0e8f` was archived with both tags at
+`/private/tmp/aruvi-archive-3ea0e8f/image.tar.gz`, gzip-tested and checked
+against its configuration and layers before removing those tags. Its SHA-256 is
+`f235552ade18a1d1370ea9dce727924c0faf5b72814f2b58bba09b9db04f7719`;
+`docker load -i` restores it while that temporary archive remains available.
 
 ### Native Product Book contents-tree construction (branch validation)
 
