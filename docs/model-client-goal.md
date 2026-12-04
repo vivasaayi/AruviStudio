@@ -13,7 +13,7 @@ provider hosting into the model-host service as part of this work.
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `e43161b` is deployed and validated in the Mac
+  merged revision. Runtime `7663927` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
@@ -30,7 +30,31 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
-### Workflow workspace recursion guard (in progress)
+### Current Mac worktree deployment
+
+Runtime `7663927deeb42abb1f5b58bdd33510b373044baa` passed both hosted test
+workflows and clean ARM64/AMD64 image workflows including packaged browser,
+workflow and CI fixtures. Its ARM64 archive SHA-256 was
+`23fe02b3ff8506aca20c8f976805400960bbdba83e76c19f59ae725f6f1e97c7`;
+all 24 blob digests, platform, revision and imported layers were verified.
+The app and PDF services run local image
+`sha256:b422b5821e53570e680de75c90c0892f7195003f67d0f86f511ae916108b9891`;
+the dynamic loopback URL is `http://127.0.0.1:55085/remote`.
+
+Worktree acceptance passed product, MCP, mobile authentication, PDF, restart
+and persistence checks; phone/desktop layout and published-port MCP origin
+checks passed. The first real coding fixture failed with an MCP error whose
+details the fixture does not expose. A separate direct model request and a
+full fixture retry passed, as did a real Piper/Whisper round trip through MCP;
+the initial failure's cause remains unknown. This is not staging acceptance.
+
+No workflows or CLI runs were active before switching. The SQLite backup at
+`/private/tmp/aruvi-deploy-7663927/pre-deploy.db` passed immutable quick_check
+and checksum comparison (SHA-256
+`2b6310e2aebcd0fa472bf7e60ba3cf580b21fc8fdb1d0be7afa574ffa54bcc96`).
+The immediately previous image is `aruvi-studio-worktree-backup:pre-7663927`.
+
+### Workflow workspace recursion guard
 
 Agent workflows copy the registered repository into a private per-run workspace.
 If the configured workspace root resolves inside the source repository, copying
@@ -41,10 +65,10 @@ preservation of the source; the other workspace delivery tests passed as well.
 Creating the configured workspace root may leave an empty directory before the
 check. As elsewhere in this copy implementation, unrelated processes changing
 filesystem links concurrently are not coordinated. The full Rust suite passed
-403 tests with nine ignored. Packaged-image validation remains pending; this
-guard is not yet deployed.
+403 tests with nine ignored. Packaged-image validation and worktree deployment
+passed as recorded above.
 
-### Current Mac worktree deployment
+### Previous Mac worktree deployment
 
 Runtime `e43161b81ad08406043da3ca6d97e3c68e16b844` passed both hosted test
 workflows and the clean ARM64 and AMD64 image workflows, including their
