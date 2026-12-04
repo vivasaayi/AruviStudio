@@ -13,8 +13,9 @@ provider hosting into the model-host service as part of this work.
 ## Remaining acceptance work
 
 - [ ] Build and check the latest runtime revision on ARM64 and AMD64, and
-  validate and deploy the Mac worktree candidate. The current `4214a71`
-  runtime passed these branch checks; repeat for the eventual merged revision.
+  validate and deploy the latest Mac worktree candidate. The interim `2e59d32`
+  runtime is deployed; the newer Copilot candidate is still in hosted checks.
+  Repeat for the eventual merged revision.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
   behavior. Validate actual native-window and physical audio interaction when
@@ -29,6 +30,42 @@ provider hosting into the model-host service as part of this work.
   connectivity checks. Production promotion and release require separate work.
 
 ## Checkpoints
+
+### Interim workflow-readiness deployment
+
+Runtime `2e59d327664ad1b4e517658ff6419bc50b2e039c` passed both hosted test
+runs and clean ARM64/AMD64 image builds with their browser fixtures. The ARM64
+archive SHA-256 was `fdedda6729e2a78b40ca216cf2d602cf75e1816692602789a18fd704db21e089`;
+its source label, configuration and 24 image blobs were verified before import.
+The hosted image identity was `sha256:b92d79245d5a2dc9070d92f26e2ae550721ef7204de6b40603d3c4ed0b6509a9`,
+and Docker imported it as `sha256:0526229f706c5b4e449f70f786a416b117717fc0c23e357945a7ebf98e9e2cb2`
+with matching layer identities. Both worktree containers run that image and are
+healthy at `http://127.0.0.1:55080/remote` (the dynamic port can change).
+The worktree acceptance check passed product creation, MCP and mobile auth,
+PDF export, image identity, restart and persistence. A live headless browser
+fixture confirmed readiness HTTP/MCP equality, auth, refresh and the disabled
+Start gate, and its fixture product was archived. The first live helper used
+Node fetch's `ok` property as a function and failed after creating a product;
+that exact product was found and archived, and the corrected run passed.
+
+The previous `4214a71` runtime is retained as
+`aruvi-studio-worktree-backup:pre-2e59d32`. The consistent SQLite backup at
+`/private/tmp/aruvi-deploy-2e59d32/pre-deploy-retry.db` has SHA-256
+`3a347d9edd010ec001bf057082b3a2331a4a57efffc8073d9162c221fb250e26`
+and passed immutable `quick_check`. The first verification attempt used a
+Python function unavailable on this Mac; a fresh backup passed with a compatible
+hash implementation. To restore Docker headroom, one unused `d617cc4` image
+was archived as `/private/tmp/aruvi-archive-d617cc4/image.tar.gz` with SHA-256
+`58e3418340a41105250638b1835c9a827061078d1fe9829b7ed8e20fcb26ddb8`.
+Its OCI manifest, configuration, layers and two tags were verified, and no
+container used it before its two tags were removed. Restore with `docker load
+--input /private/tmp/aruvi-archive-d617cc4/image.tar.gz` while that archive
+exists. Docker had about 6.5 GiB free afterward.
+
+This is an interim worktree deployment, not the latest branch runtime: the
+unsaved-context Copilot and keyboard changes still require clean-image validation
+and deployment. Mac integration, VPS staging, full feature parity and physical
+native-window/audio acceptance remain open.
 
 ### Copilot patch proposals with unsaved context (in progress)
 
