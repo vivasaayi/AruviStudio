@@ -3137,7 +3137,7 @@
       const list = portfolioElement("portfolioScopeProducts"); list.replaceChildren();
       if (!products.length) { const empty = document.createElement("p"); empty.className = "empty"; empty.textContent = "No products in this strategy scope."; list.appendChild(empty); return; }
       for (const product of products) {
-        const button = portfolioButton(product.name, () => { if (confirmDiscardProductTree()) void loadProductSummary(product.id).catch((error) => setStatus(error.message || String(error), "error")); });
+        const button = portfolioButton(product.name, () => { if ((product.id === state.selectedProductId ? confirmDiscardProductTree() : prepareProductScopeChange(product.id))) void loadProductSummary(product.id).catch((error) => setStatus(error.message || String(error), "error")); });
         list.appendChild(button);
       }
     }
@@ -3280,6 +3280,8 @@
         const products = await request("/api/mobile/products");
         if (mayReplace && !mayReplace()) return false;
         state.products = products;
+        const retainedWorkEdit = selectedProductId && selectedProductId !== state.selectedProductId && workEditDirty();
+        if (retainedWorkEdit) selectedProductId = null;
         if (selectedProductId) { state.selectedProductId = selectedProductId; localStorage.setItem(storageKeys.selectedProduct, selectedProductId); }
         renderProducts();
         if (state.selectedProductId && state.products.some((product) => product.id === state.selectedProductId)) {
@@ -3287,7 +3289,7 @@
         } else if (state.products[0]) {
           await loadProductSummary(state.products[0].id);
         }
-        setStatus("Connected", "ok");
+        setStatus(retainedWorkEdit ? "Product created; unsaved work edit retained" : "Connected", retainedWorkEdit ? "warn" : "ok");
         return true;
       } catch (error) {
         setStatus(error.message || String(error), "error");
@@ -3344,7 +3346,7 @@
         card.type = "button";
         card.className = "product-card" + (product.id === state.selectedProductId ? " selected" : "");
         card.onclick = () => {
-          if (!confirmDiscardProductTree()) return;
+          if (!(product.id === state.selectedProductId ? confirmDiscardProductTree() : prepareProductScopeChange(product.id))) return;
           void loadProductSummary(product.id).catch((error) => {
             if (state.selectedProductId !== product.id) return;
             el.productStatus.textContent = "Unable to load product";
@@ -3717,7 +3719,9 @@
     }
     function prepareProductScopeChange(productId) {
       if (productId === state.selectedProductId) return true;
+      if (!confirmDiscardWorkEdit()) return false;
       if (!confirmDiscardProductTree()) return false;
+      cancelWorkEdit();
       clearProductBookPreview();
       el.productTree.replaceChildren(); document.getElementById("productReferences").replaceChildren();
       productTreeDirty = false; productTreeDirtyForms.clear(); referenceDrafts.clear(); productTreeInputRevision++;
@@ -7527,9 +7531,7 @@
     el.discoveredModels.addEventListener("change", () => { if (el.discoveredModels.value) el.newModelName.value = el.discoveredModels.value; });
     el.agentBindingForm.addEventListener("submit", saveAgentBinding);
     el.workProductSelect.addEventListener("change", () => {
-      if (!confirmDiscardWorkEdit()) { el.workProductSelect.value = state.selectedProductId; return; }
       if (!prepareProductScopeChange(el.workProductSelect.value)) { el.workProductSelect.value = state.selectedProductId; return; }
-      cancelWorkEdit();
       cancelWorkWorkspace();
       resetWorkScope();
       resetWorkFilterScopes();

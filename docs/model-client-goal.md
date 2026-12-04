@@ -129,9 +129,13 @@ an unsaved edit remains selected outside the list with a warning; a filtered
 fixture checked that behavior. A synthetic beforeunload event was canceled for
 the dirty draft. Creating another work item retains an open dirty edit instead
 of changing selection; a source-HTML browser fixture checked creation and the
-retained draft. The preview shortcut, physical unload interaction, product
-switch acceptance and product changes initiated outside Work still need direct
-lifecycle checks. This follow-up has not yet been built into the running image.
+retained draft. Explicit product changes from Products, Portfolio and Planner
+now use the work-draft confirmation; creating a product retains a dirty Work
+edit and its current product. The source-HTML fixture rejected changes in
+Products and Planner and verified creation and retention. Portfolio, accepted
+product changes, automatic fallback when a product disappears, the preview
+shortcut and physical unload interaction still need direct lifecycle checks.
+This follow-up has not yet been built into the running image.
 
 ### Current-image large Product Book acceptance
 

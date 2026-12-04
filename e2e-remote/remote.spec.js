@@ -3291,7 +3291,7 @@ test("browser edits task details and preserves conflicting edits", async ({ page
   }
   const product = await mcp("aruvi_catalog", "create_product", { name: `Edit task ${Date.now()}` });
   const otherProduct = await mcp("aruvi_catalog", "create_product", { name: `Other edit product ${Date.now()}` });
-  let item, otherItem, createdWhileEditing;
+  let item, otherItem, createdWhileEditing, createdProduct;
   try {
     const created = await request.post("/api/mobile/work-items", { headers, data: { product_id: product.id, title: "Original task", description: "Original description", acceptance_criteria: "Original criteria" } });
     expect(created.status()).toBe(201);
@@ -3337,6 +3337,24 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     page.once("dialog", (dialog) => dialog.dismiss());
     await page.locator("#workProductSelect").selectOption(otherProduct.id);
     await expect(page.locator("#workProductSelect")).toHaveValue(product.id);
+    await expect(page.getByLabel("Edit outcome and context")).toHaveValue("First pending edit");
+    await page.getByRole("button", { name:"Products", exact:true }).click();
+    await expect(page.locator("#productList .product-card").filter({hasText:otherProduct.name})).toBeVisible();
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await page.locator("#productList .product-card").filter({hasText:otherProduct.name}).click();
+    await expect(page.locator("#productStatus")).toHaveText(product.name);
+    await page.locator("#newProductName").fill("Product created with work draft");
+    const productResponse = page.waitForResponse((response) => response.url().endsWith("/api/mobile/products") && response.request().method() === "POST");
+    await page.locator("#createProductButton").click();
+    createdProduct = await (await productResponse).json();
+    await expect(page.locator("#status")).toHaveText("Product created; unsaved work edit retained");
+    await expect(page.locator("#productStatus")).toHaveText(product.name);
+    await page.getByRole("button", { name:"Planner", exact:true }).click();
+    await expect(page.locator("#plannerProductSelect")).toBeEnabled();
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await page.locator("#plannerProductSelect").selectOption(otherProduct.id);
+    await expect(page.locator("#plannerProductSelect")).toHaveValue(product.id);
+    await page.getByRole("button", { name:"Work", exact:true }).click();
     await expect(page.getByLabel("Edit outcome and context")).toHaveValue("First pending edit");
     await page.locator("#workStatusFilter").selectOption("done");
     await expect(page.locator("#status")).toHaveText("Unsaved work edit retained outside the current list");
@@ -3394,6 +3412,7 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     if (item) await mcp("aruvi_work_items", "delete_work_item", { id: item.id });
     await mcp("aruvi_catalog", "archive_product", { id: product.id });
     await mcp("aruvi_catalog", "archive_product", { id: otherProduct.id });
+    if (createdProduct) await mcp("aruvi_catalog", "archive_product", { id: createdProduct.id });
   }
 });
 
