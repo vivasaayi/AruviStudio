@@ -116,6 +116,10 @@ fn book_collator(locale: Option<&str>) -> Result<CollatorBorrowed<'static>, AppE
 }
 
 fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Value, AppError> {
+    render_request_with_locale_and_assembly(request, locale, true)
+}
+
+fn render_request_with_locale_and_assembly(request: &str, locale: Option<&str>, native_assembly: bool) -> Result<Value, AppError> {
     if request.len() > MAX_INPUT_BYTES {
         return Err(AppError::Validation("Product Book source exceeds the renderer input limit".into()));
     }
@@ -124,6 +128,7 @@ fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Val
     let work_collator = book_collator(locale)?;
     let chapter_collator = book_collator(locale)?;
     let docs_collator = book_collator(locale)?;
+    let assembly_collator = book_collator(locale)?;
     let runtime = Runtime::new().map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
     runtime.set_memory_limit(MAX_RUNTIME_BYTES);
     runtime.set_max_stack_size(1024 * 1024);
@@ -185,6 +190,12 @@ fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Val
             super::product_docs_chapter::render(input, &docs_collator, MAX_RUNTIME_BYTES, deadline)
         })?;
         ctx.globals().set("__aruvi_product_docs_chapter", docs_chapter)?;
+        if native_assembly {
+            let assembly = Function::new(ctx.clone(), move |input: rquickjs::Object| -> rquickjs::Result<String> {
+                super::product_book_assembly::render(input, &assembly_collator, MAX_RUNTIME_BYTES, deadline)
+            })?;
+            ctx.globals().set("__aruvi_product_book_assembly", assembly)?;
+        }
         let reference_uri = Function::new(ctx.clone(), move |uri: String, mode: String| -> rquickjs::Result<String> {
             super::product_book_references::uri(&uri, &mode, MAX_RUNTIME_BYTES, deadline)
         })?;
@@ -232,6 +243,45 @@ mod tests {
         assert!(matches!(book_collator(Some("en-@bad")), Err(AppError::Validation(_))));
         assert!(matches!(book_collator(Some(&"a".repeat(65))), Err(AppError::Validation(_))));
     }
+    #[test]
+    fn native_book_assembly_matches_embedded_oracle() {
+        let fixture: Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
+        let names = ["", "Zebra", "Ångström", "İstanbul", "<x>&", "😀", "text `x&y`"];
+        let statuses = ["done", "in_progress", "blocked", "failed", "draft", "cancelled"];
+        for case in 0..90 {
+            let mut source = fixture.clone();
+            if case % 5 == 0 {
+                source["tree"]["roots"] = serde_json::json!([]);
+                source["tree"]["product_areas"] = serde_json::json!([]);
+            }
+            source["tree"]["product"]["name"] = serde_json::json!(names[case % names.len()]);
+            source["tree"]["product"]["description"] = serde_json::json!(names[(case + 1) % names.len()]);
+            if case % 3 == 0 { source["tree"]["product"]["goals"] = serde_json::json!([]); }
+            if case % 4 == 0 { source["references"] = serde_json::json!([]); }
+            let items = source["work_items"].as_array_mut().unwrap();
+            items.truncate(case % 10);
+            for (i, item) in items.iter_mut().enumerate() {
+                item["title"] = serde_json::json!(names[(case + i) % names.len()]);
+                item["sort_order"] = serde_json::json!(((case + i) % 3) as i64 - 1);
+                item["status"] = serde_json::json!(statuses[(case + i) % statuses.len()]);
+                if i % 3 == 0 {
+                    item["product_area_id"] = Value::Null;
+                    item["capability_id"] = Value::Null;
+                    item["source_node_id"] = if case % 2 == 0 { Value::Null } else { serde_json::json!("source") };
+                    item["source_node_type"] = if case % 3 == 0 { Value::Null } else { serde_json::json!("product_area") };
+                }
+            }
+            for (locale, mode, trim) in [("en-US", "web", "trade-6x9"), ("sv-SE", "print", "a5"), ("tr-TR", "epub", "us-letter")] {
+                let request = serde_json::json!({"source":source,"format":"book","renderMode":mode,"trimPreset":trim}).to_string();
+                let actual = render_request_with_locale_and_assembly(&request, Some(locale), true).unwrap();
+                let expected = render_request_with_locale_and_assembly(&request, Some(locale), false).unwrap();
+                assert_eq!(actual["tocItems"], expected["tocItems"], "toc: case {case} {locale}");
+                assert_eq!(actual["trimPreset"], expected["trimPreset"], "trim: case {case} {locale}");
+                assert_eq!(remove_generation_time(actual["html"].as_str().unwrap(), "book"), remove_generation_time(expected["html"].as_str().unwrap(), "book"), "html: case {case} {locale}");
+            }
+        }
+    }
+
     #[test]
     fn rejects_oversized_input_before_starting_runtime() {
         assert!(matches!(render_request(&" ".repeat(MAX_INPUT_BYTES + 1)), Err(AppError::Validation(_))));

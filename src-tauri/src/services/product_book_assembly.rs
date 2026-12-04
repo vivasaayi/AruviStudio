@@ -1,0 +1,405 @@
+//! Native orchestration of Product Book output and its section renderers.
+use super::product_book_chapter::work_roots;
+use icu_collator::CollatorBorrowed;
+use rquickjs::{Array, Object};
+use serde::Serialize;
+use std::time::Instant;
+
+fn failure(message: &'static str) -> rquickjs::Error {
+    rquickjs::Error::new_from_js_message("Product Book assembly", "HTML", message)
+}
+struct Writer {
+    output: String,
+    limit: usize,
+    deadline: Instant,
+    ticks: usize,
+}
+impl Writer {
+    fn check(&self) -> rquickjs::Result<()> {
+        if Instant::now() >= self.deadline {
+            Err(failure("Product Book rendering timed out"))
+        } else {
+            Ok(())
+        }
+    }
+    fn remaining(&self) -> usize {
+        self.limit.saturating_sub(self.output.len())
+    }
+    fn raw(&mut self, value: &str) -> rquickjs::Result<()> {
+        super::product_book_inline::push(&mut self.output, value, self.limit).map_err(failure)
+    }
+    fn escape(&mut self, value: &str) -> rquickjs::Result<()> {
+        super::product_book_inline::append_escaped(
+            &mut self.output,
+            value,
+            false,
+            self.limit,
+            self.deadline,
+            &mut self.ticks,
+        )
+        .map_err(failure)
+    }
+}
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ResultData {
+    html: String,
+    toc_items: serde_json::Value,
+}
+
+pub(super) fn render<'js>(
+    input: Object<'js>,
+    collator: &CollatorBorrowed<'static>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut out = Writer {
+        output: String::new(),
+        limit,
+        deadline,
+        ticks: 0,
+    };
+    out.check()?;
+    let context = input.ctx().clone();
+    let product: Object = input.get("product")?;
+    let tree: Object = input.get("tree")?;
+    let work: Array = input.get("workItems")?;
+    let references: Array = input.get("references")?;
+    let trim: Object = input.get("trimPreset")?;
+    let mode: String = input.get("renderMode")?;
+    let styles: String = input.get("styles")?;
+    let generated_at: String = input.get("generatedAt")?;
+    let include_front: bool = input.get("includeFrontMatter")?;
+    let include_back: bool = input.get("includeBackMatter")?;
+    let name: String = product.get("name")?;
+    let product_id: String = product.get("id")?;
+    let roots: Array = tree.get("roots")?;
+    let areas: Array = tree.get("product_areas")?;
+    if work.len().saturating_add(references.len()) > 100_000 {
+        return Err(failure(
+            "Product Book assembly exceeds the source row limit",
+        ));
+    }
+    let sorted_json = super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?;
+    let sorted_plan: Vec<(usize, Option<usize>)> = serde_json::from_str(&sorted_json)
+        .map_err(|_| failure("Product Book work plan is invalid"))?;
+    let sorted = Array::new(context.clone())?;
+    let mut direct = Vec::new();
+    let mut done = 0_u64;
+    let mut wip = 0_u64;
+    let mut tbd = 0_u64;
+    let mut blocked = 0_u64;
+    for (i, (original, _)) in sorted_plan.into_iter().enumerate() {
+        out.check()?;
+        let item: Object = work.get(original)?;
+        let cap: Option<String> = item.get("capability_id")?;
+        let area: Option<String> = item.get("product_area_id")?;
+        let source_id: Option<String> = item.get("source_node_id")?;
+        let source_type: Option<String> = item.get("source_node_type")?;
+        let has_source = source_id.as_deref().is_some_and(|s| !s.is_empty())
+            && source_type.as_deref().is_some_and(|s| !s.is_empty());
+        if !has_source
+            && cap.as_deref().is_none_or(str::is_empty)
+            && area.as_deref().is_none_or(str::is_empty)
+        {
+            direct.push(i);
+        }
+        let status: String = item.get("status")?;
+        match status.as_str() {
+            "done" => done += 1,
+            "in_progress"
+            | "in_planning"
+            | "in_validation"
+            | "waiting_human_review"
+            | "ready_for_review" => wip += 1,
+            "blocked" | "failed" => blocked += 1,
+            _ => tbd += 1,
+        }
+        sorted.set(i, item)?;
+    }
+    let total = done + wip + tbd + blocked;
+    let completion = if total == 0 {
+        0
+    } else {
+        (done * 100 * 2 + total) / (2 * total)
+    };
+    let metrics = Object::new(context.clone())?;
+    metrics.set("done", done)?;
+    metrics.set("wip", wip)?;
+    metrics.set("tbd", tbd)?;
+    metrics.set("blocked", blocked)?;
+    metrics.set("total", total)?;
+    metrics.set("completion", completion)?;
+    let direct_roots = work_roots(&context, &sorted, Some(&direct), collator, limit, deadline)?;
+    let mut total_nodes = 0_u64;
+    let mut stack = vec![(roots.clone(), 0_usize)];
+    while let Some((nodes, index)) = stack.last_mut() {
+        out.check()?;
+        if *index == nodes.len() {
+            stack.pop();
+            continue;
+        }
+        if total_nodes >= 100_000 {
+            return Err(failure(
+                "Product Book assembly exceeds the source row limit",
+            ));
+        }
+        let node: Object = nodes.get(*index)?;
+        *index += 1;
+        total_nodes += 1;
+        let children: Array = node.get("children")?;
+        if !children.is_empty() {
+            stack.push((children, 0));
+        }
+    }
+    let selected_json = super::product_book_references::filter(
+        &product_id,
+        roots.clone(),
+        references.clone(),
+        limit,
+        deadline,
+    )?;
+    let selected: Vec<usize> = serde_json::from_str(&selected_json)
+        .map_err(|_| failure("Product Book reference selection is invalid"))?;
+    let book_refs = Array::new(context.clone())?;
+    for (i, index) in selected.into_iter().enumerate() {
+        out.check()?;
+        book_refs.set(i, references.get::<Object>(index)?)?;
+    }
+    let atlas_json = super::product_book_references::atlas(
+        &product_id,
+        &name,
+        roots.clone(),
+        book_refs.clone(),
+        limit,
+        deadline,
+    )?;
+    let atlas = context
+        .json_parse(atlas_json)?
+        .into_array()
+        .ok_or_else(|| failure("Product Book reference atlas is invalid"))?;
+    let index_json = super::product_book_toc::index(roots.clone(), collator, limit, deadline)?;
+    let node_index = context
+        .json_parse(index_json)?
+        .into_array()
+        .ok_or_else(|| failure("Product Book node index is invalid"))?;
+    let toc_json = super::product_book_toc::items(
+        roots.clone(),
+        !direct_roots.is_empty(),
+        include_back,
+        limit,
+        deadline,
+    )?;
+    let toc_items = context
+        .json_parse(toc_json.as_str())?
+        .into_array()
+        .ok_or_else(|| failure("Product Book contents are invalid"))?;
+    let toc_tree_json = super::product_book_toc::tree(toc_items.clone(), limit, deadline)?;
+    let toc_tree = context
+        .json_parse(toc_tree_json)?
+        .into_array()
+        .ok_or_else(|| failure("Product Book contents tree is invalid"))?;
+    out.raw(
+        r####"<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>"####,
+    )?;
+    out.escape(&name)?;
+    out.raw(
+        r####" - Book</title>
+    <style>
+"####,
+    )?;
+    out.raw(&styles)?;
+    out.raw(
+        r####"
+    </style>
+  </head>
+  <body>
+    <div class="book-shell">
+      "####,
+    )?;
+    if mode == "web" {
+        let html =
+            super::product_book_toc::sidebar(&name, toc_tree.clone(), out.remaining(), deadline)?;
+        out.raw(&html)?;
+    }
+    out.raw(
+        r####"
+      <main class="book-main">
+        <article class="book">
+          "####,
+    )?;
+
+    if include_front {
+        let front = Object::new(context.clone())?;
+        front.set("product", product.clone())?;
+        front.set("metrics", metrics.clone())?;
+        front.set("rootSectionCount", roots.len() as u64)?;
+        front.set("totalNodeCount", total_nodes)?;
+        front.set("productLevelWorkItems", direct_roots.clone())?;
+        front.set("references", book_refs.clone())?;
+        front.set("generatedAt", generated_at.clone())?;
+        front.set("tocTree", toc_tree.clone())?;
+        front.set("renderMode", mode.clone())?;
+        let html = super::product_book_front_matter::render(front, out.remaining(), deadline)?;
+        out.raw(&html)?;
+    }
+    out.raw(
+        r####"
+          "####,
+    )?;
+
+    if !direct_roots.is_empty() {
+        out.raw(
+            r####"
+            <section class="page" id=""####,
+        )?;
+        out.raw("product-delivery")?;
+        out.raw(r####"">
+              <div class="chapter-kicker">Prelude</div>
+              <h2 class="chapter-title">Product Delivery Themes</h2>
+              <div class="chapter-intro">Cross-cutting work attached directly to the book, presented as implementation themes rather than ticket-level execution details.</div>
+              "####)?;
+        let html = super::product_book_work_items::render(
+            direct_roots.clone(),
+            false,
+            out.remaining(),
+            deadline,
+        )?;
+        out.raw(&html)?;
+        out.raw(
+            r####"
+            </section>
+          "####,
+        )?;
+    }
+    out.raw(
+        r####"
+          "####,
+    )?;
+
+    if areas.is_empty() {
+        out.raw(r####"
+              <section class="page">
+                <div class="chapter-kicker">Catalog</div>
+                <h2 class="chapter-title">No Product Areas Yet</h2>
+                <div class="chapter-intro">Create the first product area in Aruvi Studio to turn this product into a readable book.</div>
+              </section>
+            "####)?;
+    } else {
+        for i in 0..areas.len() {
+            out.check()?;
+            let chapter = Object::new(context.clone())?;
+            chapter.set("area", areas.get::<Object>(i)?)?;
+            chapter.set("number", (i + 1) as u64)?;
+            chapter.set("work", sorted.clone())?;
+            chapter.set("refs", book_refs.clone())?;
+            chapter.set("mode", mode.clone())?;
+            let html =
+                super::product_book_chapter::render(chapter, collator, out.remaining(), deadline)?;
+            out.raw(&html)?;
+        }
+    }
+    out.raw(
+        r####"
+          "####,
+    )?;
+
+    if include_back {
+        let back = Object::new(context.clone())?;
+        back.set("product", product.clone())?;
+        back.set("generatedAt", generated_at.clone())?;
+        back.set("trimPreset", trim)?;
+        back.set("totalNodeCount", total_nodes)?;
+        back.set("metrics", metrics)?;
+        back.set("referenceAtlas", atlas)?;
+        back.set("nodeIndex", node_index)?;
+        back.set("renderMode", mode)?;
+        let html = super::product_book_back_matter::render(back, out.remaining(), deadline)?;
+        out.raw(&html)?;
+    }
+    out.raw(
+        r####"
+        </article>
+      </main>
+    </div>
+  </body>
+</html>"####,
+    )?;
+
+    out.check()?;
+    let toc_items: serde_json::Value = serde_json::from_str(&toc_json)
+        .map_err(|_| failure("Product Book contents are invalid"))?;
+    let result = super::product_book_renderer::serialize_bounded(
+        &ResultData {
+            html: out.output,
+            toc_items,
+        },
+        limit,
+    )
+    .map_err(|_| failure("Product Book assembly exceeds the renderer limit"))?;
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use icu_collator::{options::CollatorOptions, Collator};
+    use icu_locale_core::Locale;
+    use std::time::Duration;
+
+    #[test]
+    fn optional_sections_and_limits_are_respected() {
+        let source: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/product_book_source.json"
+        ))
+        .unwrap();
+        let input = serde_json::json!({
+            "product":source["tree"]["product"],"tree":source["tree"],"workItems":source["work_items"],"references":source["references"],
+            "trimPreset":{"label":"Test","description":"Test"},"renderMode":"web","styles":"","generatedAt":"Fixed",
+            "includeFrontMatter":false,"includeBackMatter":false
+        });
+        let locale: Locale = "en-US".parse().unwrap();
+        let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let input = ctx
+                .json_parse(input.to_string())
+                .unwrap()
+                .into_object()
+                .unwrap();
+            let result = render(
+                input.clone(),
+                &collator,
+                4 * 1024 * 1024,
+                Instant::now() + Duration::from_secs(3),
+            )
+            .unwrap();
+            let result: serde_json::Value = serde_json::from_str(&result).unwrap();
+            let html = result["html"].as_str().unwrap();
+            assert!(!html.contains("class=\"page title-page\""));
+            assert!(!html.contains("id=\"book-reference-atlas\""));
+            assert!(!result["tocItems"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|item| item["id"] == "book-reference-atlas"));
+            assert!(render(
+                input.clone(),
+                &collator,
+                10,
+                Instant::now() + Duration::from_secs(3)
+            )
+            .is_err());
+            assert!(render(input, &collator, 4 * 1024 * 1024, Instant::now()).is_err());
+        });
+    }
+}

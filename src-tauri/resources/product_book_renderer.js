@@ -1820,6 +1820,11 @@ var AruviProductBook = (() => {
     const renderMode = options.renderMode ?? "web";
     const includeFrontMatter = options.includeFrontMatter ?? true;
     const includeBackMatter = options.includeBackMatter ?? true;
+    const native = globalThis.__aruvi_product_book_assembly;
+    if (native) {
+      const assembled = JSON.parse(native({ product, tree, workItems, references, trimPreset, renderMode, includeFrontMatter, includeBackMatter, styles: renderBookExportStyles({ trimPreset, renderMode }), generatedAt: (/* @__PURE__ */ new Date()).toLocaleString() }));
+      return { ...assembled, trimPreset };
+    }
     const allWorkItems = sortWorkItems(workItems);
     const metrics = buildWorkItemMetrics(allWorkItems);
     const rootSectionCount = tree?.roots.length ?? 0;

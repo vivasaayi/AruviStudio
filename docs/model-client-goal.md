@@ -30,6 +30,27 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book assembly (branch validation in progress)
+
+Book data preparation and outer HTML assembly now run in Rust, including work
+ordering and direct ownership, metrics, reference scoping, contents and index
+construction, and calls to the native front matter, chapter and back matter
+renderers. The embedded layer still generates styles, formats timestamps and
+adapts the request/result; Docs assembly still uses the embedded renderer.
+The original embedded orchestration remains a comparison oracle. A synthetic
+fixture covered 270 combinations of empty and populated areas, work ownership,
+status, reference scope, locale, trim and render mode; optional sections and
+output/deadline limits were checked separately. The 2,102-item desktop fixture
+matched all four variants. The frontend build, terminology check and 146 tests
+passed, as did 84 mocked desktop tests, 50 native web/MCP tests (23 skipped),
+and the native 310-page PDF fixture. The full Rust suite passed 394 tests
+(nine ignored). Clean images, packaged tests and branch deployment remain in
+progress. Native output limits and
+deadlines are cooperative; sorting, serialization and individual native
+operations cannot be preempted, and native allocations plus QuickJS copies are
+outside a strict shared memory cap. Native-window and physical audio validation
+remain open.
+
 ### Native Product Docs chapters (branch validation)
 
 Product-area and nested capability/feature sections of Docs HTML now render in
