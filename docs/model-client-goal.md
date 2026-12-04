@@ -54,7 +54,11 @@ subsequent history, and a separate voice fixture checks automatic transcription
 still submits. The 64-test workflow fixture passed with the changed HTML supplied
 to an isolated existing container backend. The frontend build, terminology check,
 13-section phone/desktop layout check, and expanded Chat settings at phone width
-passed. Clean-image and deployed-worktree validation remain pending.
+passed. With branch HTML supplied to the deployed backend, a browser also sent
+the selected prompt, temperature and token limit to the real local 15B coding
+model in buffered and streaming modes; both returned code, and chat clear was
+checked afterward. This is a pair of real-model samples, not a general model
+quality guarantee. Clean-image and deployed-worktree validation remain pending.
 
 ### Bulk agent binding branch deployment
 
