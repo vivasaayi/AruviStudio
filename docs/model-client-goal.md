@@ -132,15 +132,24 @@ of changing selection; a source-HTML browser fixture checked creation and the
 retained draft. Explicit product changes from Products, Portfolio and Planner
 now use the work-draft confirmation; creating a product retains a dirty Work
 edit and its current product. The source-HTML fixture rejected changes in
-Products and Planner and verified creation and retention. If the selected
+Products and Planner, verified creation and retention, and accepted a Work
+product switch after confirming draft discard. If the selected
 product disappears from the returned list, a dirty Work edit now stays bound
 to that product, with an unavailable-product option and a warning rather than
 automatic fallback. A source-HTML browser fixture simulated the missing list
 entry and verified draft and selection retention; archiving the fixture product
 did not remove it from the server's product list, so it did not exercise this
-case. Portfolio, accepted product changes, the preview shortcut and physical
+case. Portfolio, accepted product changes outside Work, the preview shortcut and physical
 unload interaction still need direct lifecycle checks. This follow-up has not
 yet been built into the running image.
+
+The full source-HTML remote fixture passed 77 cases with two intentionally
+skipped, and the workflow fixture passed 67 cases. Host browser layout checked
+13 sections at phone and desktop widths. The updated source also passed a real
+Model Host streaming-chat sample and synthetic Piper-to-Whisper browser capture
+with zero word errors in the nine-word fixture. These checks used the existing
+deployed backend and source-served HTML, not a newly built image; they do not
+establish physical audio, native-window or complete parity.
 
 ### Current-image large Product Book acceptance
 

@@ -3418,6 +3418,11 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     await page.getByRole("button", { name:"Work", exact:true }).click();
     await expect(page.locator("#workProductSelect")).toHaveValue(product.id);
     await expect(page.getByLabel("Edit outcome and context")).toHaveValue("Unsaved browser edit");
+    await page.unroute("**/api/mobile/products");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#workProductSelect").selectOption(otherProduct.id);
+    await expect(page.locator("#workProductSelect")).toHaveValue(otherProduct.id);
+    await expect(page.locator("#editWorkForm")).toBeHidden();
   } finally {
     if (createdWhileEditing) await mcp("aruvi_work_items", "delete_work_item", { id: createdWhileEditing.id });
     if (otherItem) await mcp("aruvi_work_items", "delete_work_item", { id: otherItem.id });
