@@ -13,7 +13,7 @@ provider hosting into the model-host service as part of this work.
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `6551e48` is deployed and validated in the Mac
+  merged revision. Runtime `ee560e4` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
@@ -61,9 +61,9 @@ cleanup then reported a closed browser context and obscured that original
 timeout in the summary. The retained trace identifies the field action but does
 not establish the cause. The same product-reference scenario passed locally
 against the packaged `6551e48` backend with current HTML supplied from source.
-The failed AMD64 job was retried; independent later clean-image runs are also
-in progress. Do not treat the failed run as a pass until the retry or another
-complete exact-image run succeeds.
+The later `ee560e4` exact-image run passed on both architectures; the retry of
+the `425d78a` AMD64 job remains in progress. The earlier failure remains a
+failure and its cause is not established.
 
 The browser strategy list now renders parent-before-child hierarchy with
 individual and global expand/collapse controls, closing a desktop navigation
@@ -82,16 +82,50 @@ scope filtering, guarded changes and a phone viewport. The native server built
 and the terminology check passed. The same browser/MCP fixture subsequently
 passed against a disposable `6551e48` container backend with the new browser
 page supplied from branch source; PDF isolation and outage checks passed too.
-That mixed-source fixture is not an exact-image build. Clean-image and
-deployed-branch validation remain pending; the running `6551e48` image does not
-contain this change.
+That mixed-source fixture was not an exact-image build. Clean-image and deployed
+worktree validation subsequently passed as recorded below.
 The add-child action passed both a rebuilt native-server browser/MCP fixture
 and the mixed-source packaged-backend fixture, including creation, type and
 parent selection, draft preservation and absence on leaf nodes. The first
 mixed-source run failed on an ambiguous test label; scoping the selector to the
-creation form resolved it. Exact-image validation remains pending.
+creation form resolved it. Exact-image validation subsequently passed.
 
 ### Current Mac worktree deployment
+
+Runtime `ee560e49ce3e4773aee241012723f0954a73a2e6` passed both hosted test
+workflows and clean ARM64/AMD64 image jobs, including browser, workflow and CI
+fixtures. Changes since that revision affect acceptance scripts, CI and
+documentation, not application image source. The ARM64 archive SHA-256 is
+`e9a9be07dc7cda00cc2fd28ae06c89609830b0c49d211494a8e09874b4d85fe4`;
+all 24 OCI blobs, configuration, platform and source revision were verified.
+The imported image
+`sha256:01583bb2e303c325952df35c1d53f8bebbf14a4b048d4a3714eff637594f2305`
+has matching 11 layers and runs both app and PDF services. The current dynamic
+URL is `http://127.0.0.1:55118/remote`.
+
+Worktree acceptance passed product persistence across restart, MCP credentials
+and published-origin protection, mobile authorization and PDF export. The live
+portfolio browser/MCP scenario passed hierarchy, child creation, selection,
+guarded edits and phone viewport checks. Published-port MCP origin, real 15B
+coding and token-limit handling, synthetic Piper/Whisper speech, and layout of
+13 sections at phone and desktop sizes passed. The isolated HTTPS proxy fixture
+also passed against this image. The current frontend build, 143 frontend tests
+and 85 mocked desktop browser tests passed. These results do not establish
+native-window or physical-audio behavior, full parity or staging acceptance.
+
+There were no workflow or CLI runs and import jobs were complete before the
+switch. The online SQLite backup `/private/tmp/aruvi-deploy-ee560e4/predeploy.db`
+passed immutable `quick_check` and matched its in-container copy (SHA-256
+`db81b6cd5643fdde9e314ee2c5d2514ce99df275bc388d189d2164a2ae2e62e1`).
+The previous image remains tagged `aruvi-studio-worktree-backup:pre-ee560e4`.
+For Docker headroom, the unused `cca80c6` image's tags, including
+`pre-6551e48`, were removed after confirming no container used it and verifying
+the checksum, all 24 blobs, platform, revision and matching layers in
+`/private/tmp/aruvi-deploy-cca80c6/aruvi-branch-arm64.tar.gz`; load that archive
+to restore those tags while it remains available. Docker had about 6.6 GiB and
+the Mac about 6.1 GiB free after cleanup.
+
+### Previous Mac worktree deployment
 
 Runtime `6551e483f419f50e90cffcc8f70d9cf3820c1227` passed both hosted test
 workflows and clean ARM64/AMD64 image jobs, including their browser, workflow
@@ -118,8 +152,9 @@ before switching. The online SQLite backup
 `/private/tmp/aruvi-deploy-6551e48/predeploy.db` passed immutable `quick_check`
 and matched the in-container copy (SHA-256
 `d3817b1b9f223d5edb88a003dd8cc209e375da030a07b4ab5a29fa21a07949b5`).
-The previous worktree image remains tagged
-`aruvi-studio-worktree-backup:pre-6551e48`; the verified archive is retained at
+The previous worktree image was tagged
+`aruvi-studio-worktree-backup:pre-6551e48` at that checkpoint; its later
+archival and tag removal are recorded above. The verified archive is retained at
 `/private/tmp/aruvi-deploy-6551e48/aruvi-branch-arm64.tar.gz`.
 To restore Docker headroom, the older unused `337358e` image's two local tags,
 including `pre-cca80c6`, were removed after confirming no container used it and

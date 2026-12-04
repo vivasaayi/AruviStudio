@@ -448,8 +448,9 @@ three levels, preservation of unsaved edit fields while toggling, refresh and a
 phone viewport. Root and domain nodes also have add-child shortcuts that select
 the correct kind and parent while preserving other creation fields. Native and
 mixed-source packaged-backend browser fixtures exercised those shortcuts and
-direct node selection of the product scope. This latest hierarchy change is not yet in the deployed image;
-clean-image and native-window validation remain open.
+direct node selection of the product scope. Clean ARM64/AMD64 image suites and
+the deployed `ee560e4` browser/MCP scenario also passed; native-window
+validation remains open.
 
 #### Settings and outbound contact comparison — 2026-11-14
 
