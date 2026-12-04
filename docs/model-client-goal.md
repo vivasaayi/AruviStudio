@@ -30,6 +30,20 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Work-item creation transaction (in progress)
+
+Direct work-item creation now resolves parent, hierarchy scope and sibling
+ordering under the same SQLite write reservation as the insert. This shared
+path is used by desktop, browser and MCP; Planner already creates inside its
+own transaction. Previously, independent reads could observe an older parent
+or assign the same sibling order during concurrent creation. Tests using
+concurrent database connections cover a parent scope change and 16 sibling
+inserts. A browser API test also exercises a concurrent parent move. The caller
+does not provide a parent snapshot, so a change made before the reservation is
+acquired is inherited rather than reported as a stale edit. The complete Rust
+suite passed 405 tests with nine ignored; packaged-image validation remains
+pending and this change is not yet deployed.
+
 ### Current Mac worktree deployment
 
 Runtime `7663927deeb42abb1f5b58bdd33510b373044baa` passed both hosted test

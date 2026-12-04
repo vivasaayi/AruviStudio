@@ -193,8 +193,12 @@ async fn resolve_source_scope(
 }
 
 pub async fn create_work_item(pool: &SqlitePool, input: CreateWorkItemInput<'_>) -> Result<WorkItem, AppError> {
-    let mut conn = pool.acquire().await?;
-    create_work_item_in_conn(&mut conn, input).await
+    // Scope, parent, and sibling ordering must be resolved under the same write
+    // reservation as the insert, including across separate Studio processes.
+    let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let item = create_work_item_in_conn(&mut transaction, input).await?;
+    transaction.commit().await?;
+    Ok(item)
 }
 
 pub(crate) async fn create_work_item_in_conn(conn: &mut SqliteConnection, input: CreateWorkItemInput<'_>) -> Result<WorkItem, AppError> {

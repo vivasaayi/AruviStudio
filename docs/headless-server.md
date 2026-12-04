@@ -893,6 +893,10 @@ The mobile work-item creation API accepts `product_area_id`, `capability_id`,
 `source_node_id`, `source_node_type` and `parent_work_item_id`, with their
 camel-case equivalents. The shared backend validates that a requested area
 matches the selected hierarchy scope and that the scope belongs to the product.
+Direct desktop, HTTP and MCP creation resolve the parent, placement and sibling
+order under one database write reservation. The current parent placement is
+inherited when that reservation is acquired; callers cannot yet submit an
+expected parent snapshot to reject an earlier change.
 
 The readiness card and `aruvi_work_items` action `inspect_workflow_readiness`
 accept a work-item ID and return blockers, warnings, checks and suggested

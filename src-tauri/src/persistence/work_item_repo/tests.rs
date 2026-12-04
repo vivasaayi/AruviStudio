@@ -6,6 +6,61 @@ use sqlx::SqlitePool;
 
 mod read_queries;
 
+#[tokio::test]
+async fn concurrent_creation_resolves_parent_scope_under_write_lock() {
+    let pool = create_test_pool("create_parent_scope_lock").await;
+    create_test_product(&pool, "scope-product").await;
+    create_test_product_area(&pool, "old-area", "scope-product", "Old area").await;
+    create_test_product_area(&pool, "new-area", "scope-product", "New area").await;
+    let mut parent = test_work_item_input("scope-parent", "scope-product", "Parent");
+    parent.product_area_id = Some("old-area");
+    create_work_item(&pool, parent).await.unwrap();
+
+    let mut writer = pool.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    sqlx::query("UPDATE work_items SET product_area_id='new-area', source_node_id='new-area', source_node_type='product_area' WHERE id='scope-parent'")
+        .execute(&mut *writer).await.unwrap();
+    let (started, ready) = tokio::sync::oneshot::channel();
+    let child_pool = pool.clone();
+    let child = tokio::spawn(async move {
+        let mut input = test_work_item_input("scope-child", "scope-product", "Child");
+        input.parent_work_item_id = Some("scope-parent");
+        started.send(()).unwrap();
+        create_work_item(&child_pool, input).await
+    });
+    ready.await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert!(!child.is_finished(), "creation must wait for the writer");
+    writer.commit().await.unwrap();
+    let child = child.await.unwrap().unwrap();
+    assert_eq!(child.product_area_id.as_deref(), Some("new-area"));
+    assert_eq!(child.source_node_id.as_deref(), Some("new-area"));
+    assert_eq!(child.parent_work_item_id.as_deref(), Some("scope-parent"));
+}
+
+#[tokio::test]
+async fn concurrent_sibling_creation_assigns_distinct_sort_orders() {
+    let pool = create_test_pool("create_sibling_order_lock").await;
+    create_test_product(&pool, "order-product").await;
+    create_work_item(&pool, test_work_item_input("order-parent", "order-product", "Parent")).await.unwrap();
+    let gate = std::sync::Arc::new(tokio::sync::Barrier::new(16));
+    let mut tasks = Vec::new();
+    for n in 0..16 {
+        let pool = pool.clone();
+        let gate = gate.clone();
+        tasks.push(tokio::spawn(async move {
+            let id = format!("order-child-{n}");
+            let mut input = test_work_item_input(&id, "order-product", "Child");
+            input.parent_work_item_id = Some("order-parent");
+            gate.wait().await;
+            create_work_item(&pool, input).await.unwrap().sort_order
+        }));
+    }
+    let mut orders = Vec::new();
+    for task in tasks { orders.push(task.await.unwrap()); }
+    orders.sort_unstable();
+    assert_eq!(orders, (0..16).collect::<Vec<_>>());
+}
+
 fn make_temp_dir(name: &str) -> std::path::PathBuf {
     std::env::temp_dir().join(format!(
         "aruvi_work_item_repo_{}_{}",

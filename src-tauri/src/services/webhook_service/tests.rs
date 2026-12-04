@@ -1666,4 +1666,23 @@ async fn remote_work_creation_honors_explicit_area_and_capability_scope() {
     let (status,_)=send_json(&router,Method::POST,"/api/mobile/work-items",Some("scope-token"),Some(json!({"product_id":"scope-p","product_area_id":"scope-sibling","capability_id":"scope-c","title":"Contradictory scope"}))).await;
     assert_eq!(status,StatusCode::BAD_REQUEST);
     let count: i64=sqlx::query_scalar("SELECT COUNT(*) FROM work_items WHERE title='Contradictory scope'").fetch_one(&state.db).await.unwrap(); assert_eq!(count,0);
+
+    // A concurrent parent move must be observed before the child is inserted.
+    let mut writer=state.db.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    sqlx::query("UPDATE work_items SET product_area_id='scope-sibling',source_node_id='scope-sibling',source_node_type='product_area' WHERE id=?")
+        .bind(area["id"].as_str().unwrap()).execute(&mut *writer).await.unwrap();
+    let router_copy=router.clone();
+    let parent_id=area["id"].as_str().unwrap().to_string();
+    let (started,ready)=tokio::sync::oneshot::channel();
+    let request=tokio::spawn(async move {
+        started.send(()).unwrap();
+        send_json(&router_copy,Method::POST,"/api/mobile/work-items",Some("scope-token"),Some(json!({"product_id":"scope-p","parent_work_item_id":parent_id,"title":"Concurrent child"}))).await
+    });
+    ready.await.unwrap(); tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    assert!(!request.is_finished());
+    writer.commit().await.unwrap();
+    let (status,body)=request.await.unwrap(); assert_eq!(status,StatusCode::CREATED,"{body}");
+    let concurrent: Value=serde_json::from_str(&body).unwrap();
+    assert_eq!(concurrent["product_area_id"],"scope-sibling");
+    assert_eq!(concurrent["source_node_id"],"scope-sibling");
 }
