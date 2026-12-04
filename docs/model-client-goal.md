@@ -109,7 +109,7 @@ remained healthy afterward. This is preparation only: no Studio candidate,
 data migration or ingress change was deployed. See `headless-server.md`.
 
 An opt-in Compose staging ingress is prepared in the separate infrastructure
-branch `codex/aruvi-compose-staging` at `855748d` and draft
+branch `codex/aruvi-compose-staging` at `aacd938` and draft
 [infrastructure PR #1](https://github.com/vivasaayi/infra/pull/1). It retains the native
 staging and production routes by default, rejects selecting production with the
 Compose option, and routes staging UI, assets, authenticated mobile API and
@@ -124,7 +124,9 @@ tested over TLS against an isolated container of the actual `57e0809` Studio
 image. Headless Chrome verified authenticated MCP and mobile requests, 401
 responses without their tokens, a static asset and a 403 for a foreign browser
 origin. The local fixture used a synthetic hostname and certificate; it does
-not establish the actual VPS ingress. The infra branch is not merged or
+not establish the actual VPS ingress. A repeatable disposable-container script
+in the infra branch passed against the same image, also rejecting invalid
+tokens, mismatched Host/Origin and null Origin. The infra branch is not merged or
 applied; a host `--check --diff` and live checks remain required after a
 candidate is ready.
 
