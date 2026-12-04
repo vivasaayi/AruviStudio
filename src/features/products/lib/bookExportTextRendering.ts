@@ -1,4 +1,6 @@
 export function renderRichTextHtml(text: string) {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_rich_text?: (value: string) => string }).__aruvi_product_book_rich_text;
+  if (native) return native(text);
   const normalized = text.replace(/\r\n/g, "\n").trim();
   if (!normalized) {
     return "";

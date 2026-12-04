@@ -30,6 +30,20 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book rich-text blocks (branch validation)
+
+Product Book paragraphs, lists, quotes, code blocks, figures and tables now
+render in Rust alongside the previously migrated inline text. The desktop
+implementation remains the reference. Direct differential tests compared
+4,000 generated mixed inputs plus explicit whitespace, Unicode and markup
+cases; an expanded 501-item desktop fixture matched Docs HTML, Book HTML, EPUB
+and PDF modes. The frontend build and 146 frontend tests passed; 84 mocked
+desktop browser tests, 379 Rust tests (eight ignored) and 47 native web/MCP
+tests (22 skipped) passed. The callbacks use bounded output and a cooperative
+deadline, not a strict per-render process-memory limit. Other Product Book
+sections still run in QuickJS. Native-window, clean-image and deployment checks
+for this revision remain open.
+
 ### Native Product Book inline rendering (branch validation)
 
 The backend now renders Product Book inline escaping and backtick spans in

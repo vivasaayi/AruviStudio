@@ -140,6 +140,11 @@ fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Val
                 .map_err(|message| rquickjs::Error::new_from_js_message("string", "Product Book inline HTML", message))
         })?;
         ctx.globals().set("__aruvi_product_book_inline", inline)?;
+        let rich_text = Function::new(ctx.clone(), move |text: String| -> rquickjs::Result<String> {
+            super::product_book_rich_text::render(&text, MAX_RUNTIME_BYTES, deadline)
+                .map_err(|message| rquickjs::Error::new_from_js_message("string", "Product Book rich-text HTML", message))
+        })?;
+        ctx.globals().set("__aruvi_product_book_rich_text", rich_text)?;
         ctx.eval::<(), _>("String.prototype.localeCompare = function(other) { return __aruvi_product_book_compare(String(this), String(other)); };")?;
         ctx.eval::<(), _>(RENDERER)?;
         let api: Object = ctx.globals().get("AruviProductBook")?;

@@ -35,13 +35,13 @@ pub(super) fn render(text: &str, limit: usize, deadline: Instant) -> Result<Stri
     Ok(output)
 }
 
-fn push(output: &mut String, value: &str, limit: usize) -> Result<(), &'static str> {
+pub(super) fn push(output: &mut String, value: &str, limit: usize) -> Result<(), &'static str> {
     if value.len() > limit.saturating_sub(output.len()) { return Err("Product Book inline output exceeds the renderer limit"); }
     output.push_str(value);
     Ok(())
 }
 
-fn append_escaped(output: &mut String, input: &str, twice: bool, limit: usize, deadline: Instant, since_check: &mut usize) -> Result<(), &'static str> {
+pub(super) fn append_escaped(output: &mut String, input: &str, twice: bool, limit: usize, deadline: Instant, since_check: &mut usize) -> Result<(), &'static str> {
     for c in input.chars() {
         *since_check += 1;
         if *since_check >= 4096 {

@@ -1637,6 +1637,7 @@
       }
       const product = getState().products.find((item) => item.id === "example-product-calculator");
       product.goals.push("Use `<b>&` safely, then ``a` and `quoted 'value'`.");
+      product.description = 'Paragraph `<x>&` across\nmultiple lines.\n\n- First `item`\n* Second & item\n\n1. Ordered item\n2. Another item\n\n> A quote\n> with `<markup>`\n\n| Name | Value |\n| :-- | --: |\n| `A&B` | <x> |\n\n```rust\nlet x = "<&>";\n```\n\n![Diagram & text](https://example.org/diagram.png "Title & more")';
     },
     invoke(command, args) {
       invokeCalls.push({ command, args: deepClone(args ?? null) });
