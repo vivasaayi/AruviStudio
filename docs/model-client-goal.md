@@ -12,10 +12,9 @@ provider hosting into the model-host service as part of this work.
 
 ## Remaining acceptance work
 
-- [ ] Build and check the latest runtime revision on ARM64 and AMD64, and
-  validate and deploy the latest Mac worktree candidate. The interim `2e59d32`
-  runtime is deployed; the newer Copilot candidate is still in hosted checks.
-  Repeat for the eventual merged revision.
+- [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
+  merged revision. Runtime `1229644` is deployed and validated in the Mac
+  worktree; subsequent branch commits recorded deployment evidence only.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
   behavior. Validate actual native-window and physical audio interaction when
@@ -30,6 +29,48 @@ provider hosting into the model-host service as part of this work.
   connectivity checks. Production promotion and release require separate work.
 
 ## Checkpoints
+
+### Current Mac worktree deployment
+
+Runtime `122964455465b111b1e099f00ffed99e54b04677` passed both hosted test
+runs and clean ARM64/AMD64 image jobs and their browser fixtures. Its ARM64
+archive SHA-256 was `20aab4b7a33a916daae5a4515fce9dc1e72685dd531ddd41ad9e050e483a1c6d`;
+the revision, platform, configuration and 24 blobs were verified before import.
+Hosted image identity `sha256:b69d672398a66ff57f6c9537df0c0b0c5fcab9aa2f8c01f9780277fb159ea97d`
+was imported as `sha256:db4485f77c6ac01c81b8d03e80858559c5d839b3e5f948389376aa6ebbf8e444`,
+with matching layers. Both worktree services are healthy on that image. The
+current loopback URL is `http://127.0.0.1:55082/remote`; the port is dynamic.
+
+The deployed worktree passed image identity, product/MCP, authorization, PDF,
+restart and persistence acceptance. A live browser fixture verified readiness
+HTTP/MCP equality, refresh and the Start gate; its product was archived. A
+separate disposable workspace used the browser patch shortcut with the real
+local `qwen25-coder-7b-q4` Model Host and received a patch containing the
+unsaved function name while the editor buffer and saved file remained intact;
+the fixture repository record and files were removed. MCP origin protection,
+13-section phone/desktop layout, real coding assertions and token-limit handling,
+Piper/Whisper speech through MCP, and continuous browser voice with synthetic
+audio also passed; the nine-word transcription had zero word errors. Physical
+microphone, playback and native-window validation remain open.
+
+The previous `2e59d32` image is retained as
+`aruvi-studio-worktree-backup:pre-1229644`; the pre-switch SQLite backup at
+`/private/tmp/aruvi-deploy-1229644/pre-deploy.db` passed checksum comparison
+and immutable `quick_check` (SHA-256
+`4e42b12dfe7f848cd6b2fc83d9f6bd66e75d7c6ce224a273bcf149601d605aea`).
+For Docker headroom, the unused older `57e0809` image was archived at
+`/private/tmp/aruvi-archive-57e0809/image.tar.gz` (SHA-256
+`730644b185d9adafe951a58a9f588bcfbb9111bd18d4ae0913eb42dd3412a7f0`),
+its OCI manifest/configuration/layers and tags verified, and its two tags removed
+only after confirming no container used it. This supersedes earlier references
+to the `pre-4214a71` tag: restore that tag with `docker load --input
+/private/tmp/aruvi-archive-57e0809/image.tar.gz` while the archive exists.
+Docker had about 6.5 GiB free. The prior interim deployment's MCP-origin and
+13-section layout checks also passed after its checkpoint was written.
+
+This is a worktree deployment, not Mac integration or VPS staging. Full parity,
+real external-provider and deployed Aruvici validation remain open; do not
+merge or promote solely on this evidence.
 
 ### Interim workflow-readiness deployment
 
