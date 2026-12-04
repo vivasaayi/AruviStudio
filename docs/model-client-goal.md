@@ -13,7 +13,7 @@ provider hosting into the model-host service as part of this work.
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `7663927` is deployed and validated in the Mac
+  merged revision. Runtime `337358e` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
@@ -30,7 +30,29 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
-### Work-item creation transaction (in progress)
+### Current Mac worktree deployment
+
+Runtime `337358ea3e52b6dfa8a9de13852316ae18973345` passed both hosted test
+workflows and clean ARM64/AMD64 image workflows, including packaged workflow,
+remote browser and CI fixtures. Its ARM64 archive SHA-256 was
+`62cf898cebb9da233f7ad651d1116294af740ba509994fee47d2b3a955f5ff2b`;
+all 24 blob digests, platform, revision and imported layers were verified.
+The app and PDF services run local image
+`sha256:ee3247f7119928e290183d0fd539fa0879dcdf34764536e7ca1e11bd7c573d6d`.
+The dynamic loopback URL is `http://127.0.0.1:55087/remote`.
+
+Worktree acceptance passed product creation, MCP and mobile authorization,
+PDF export, restart and persistence. Phone/desktop layout across 13 sections,
+published-port MCP origin protection, a real local coding request and
+Piper/Whisper speech through MCP passed. This is not staging acceptance.
+There were no active workflow or CLI runs before switching. The backup at
+`/private/tmp/aruvi-deploy-337358e/pre-deploy.db` passed immutable quick_check
+and checksum comparison (SHA-256
+`b643cb2bed40c27ac2fad4165193ccfc32568b200429e24d6078655c3f8a38a8`).
+The previous image is `aruvi-studio-worktree-backup:pre-337358e`. Docker had
+approximately 4.3 GiB free after the switch.
+
+### Work-item creation transaction
 
 Direct work-item creation now resolves parent, hierarchy scope and sibling
 ordering under the same SQLite write reservation as the insert. This shared
@@ -41,10 +63,10 @@ concurrent database connections cover a parent scope change and 16 sibling
 inserts. A browser API test also exercises a concurrent parent move. The caller
 does not provide a parent snapshot, so a change made before the reservation is
 acquired is inherited rather than reported as a stale edit. The complete Rust
-suite passed 405 tests with nine ignored; packaged-image validation remains
-pending and this change is not yet deployed.
+suite passed 405 tests with nine ignored. Packaged-image validation and
+worktree deployment passed as recorded above.
 
-### Current Mac worktree deployment
+### Previous Mac worktree deployment
 
 Runtime `7663927deeb42abb1f5b58bdd33510b373044baa` passed both hosted test
 workflows and clean ARM64/AMD64 image workflows including packaged browser,
