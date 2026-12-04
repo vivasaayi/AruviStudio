@@ -30,6 +30,23 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Bulk agent model binding (in validation)
+
+An action-by-action source comparison found that the desktop agent page can
+bind groups of agents to DeepSeek while the browser had only individual binding.
+The browser Models section now offers bulk binding of either enabled coding or
+developer agents, or all enabled active agents, to the explicitly selected
+enabled model. It confirms the target names and warns that existing bindings
+will be replaced. Writes are sequential and not atomic: on failure the UI reports
+how many earlier writes succeeded. MCP callers can issue the existing individual
+binding action for each agent; there is no atomic MCP bulk operation. A
+disposable browser/server test passed cancellation, coding-agent selection and a
+simulated partial failure, and checked that the first binding was actually
+persisted. The 63-test workflow fixture passed against the deployed container;
+the new test supplied the branch HTML to the existing container backend. The
+terminology check also passed. Clean-image and deployed-worktree checks remain
+pending; this does not establish complete agent-management or desktop parity.
+
 ### Web Product Book preview
 
 The browser now previews Docs and Book HTML returned by the existing

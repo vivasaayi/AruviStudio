@@ -1009,6 +1009,11 @@
                   <button id="saveAgentBindingButton" type="submit">Save agent model</button>
                   <button id="checkAgentModelButton" class="secondary" type="button">Check selected agent model</button>
                 </form>
+                <div class="stack">
+                  <button id="bindCodingAgentsButton" class="secondary" type="button">Bind enabled coding agents to selected model</button>
+                  <button id="bindActiveAgentsButton" class="secondary" type="button">Bind all active agents to selected model</button>
+                  <p class="empty">Bulk binding replaces each selected agent's existing bindings. If an operation fails, earlier changes remain and the last request may also have been applied.</p>
+                </div>
                 <div id="agentModelReadiness" aria-live="polite">Discovery does not test inference or model quality.</div>
                 <div id="agentBindingList" class="tool-list"></div>
               </div>
@@ -6593,9 +6598,14 @@
       finally { el.createModelButton.disabled = false; }
     }
 
+    let agentBindingBusy = false;
     async function saveAgentBinding(event) {
       event.preventDefault();
+      if (agentBindingBusy) return;
+      agentBindingBusy = true;
       el.saveAgentBindingButton.disabled = true;
+      bindCodingAgentsButton.disabled = true;
+      bindActiveAgentsButton.disabled = true;
       try {
         await request("/api/mobile/agent-model-bindings", { method: "POST", body: { agent_id: el.bindingAgent.value, model_id: el.bindingModel.value } });
         agentReadinessRequestId++;
@@ -6603,8 +6613,50 @@
         await loadModelConfiguration();
         setStatus("Agent model saved", "ok");
       } catch (error) { setStatus(error.message || String(error), "error"); }
-      finally { el.saveAgentBindingButton.disabled = false; }
+      finally { agentBindingBusy = false; el.saveAgentBindingButton.disabled = false; bindCodingAgentsButton.disabled = false; bindActiveAgentsButton.disabled = false; }
     }
+
+    const bindCodingAgentsButton = document.getElementById("bindCodingAgentsButton");
+    const bindActiveAgentsButton = document.getElementById("bindActiveAgentsButton");
+    async function bindAgentGroup(group) {
+      if (agentBindingBusy) return;
+      const modelId = el.bindingModel.value;
+      if (!modelId) { setStatus("Select an agent model first", "error"); return; }
+      agentBindingBusy = true;
+      bindCodingAgentsButton.disabled = true;
+      bindActiveAgentsButton.disabled = true;
+      el.saveAgentBindingButton.disabled = true;
+      let saved = 0, attempted = false;
+      try {
+        const [agents, models] = await Promise.all([request("/api/mobile/agents"), request("/api/mobile/models")]);
+        const model = models.find((item) => item.id === modelId && item.enabled);
+        if (!model) throw new Error("The selected model is no longer enabled; refresh and select another model");
+        const targets = agents.filter((agent) => agent.enabled && (group === "coding"
+          ? /coding|developer/i.test(agent.role || "") : agent.employment_status === "active"));
+        if (!targets.length) throw new Error(group === "coding" ? "No enabled coding or developer agents found" : "No active enabled agents found");
+        const names = targets.map((agent) => agent.name).join(", ");
+        if (!window.confirm("Replace the existing model bindings for " + targets.length + " agents (" + names + ") with " + model.name + "? Earlier changes remain if a later update fails.")) return;
+        for (const agent of targets) {
+          attempted = true;
+          await request("/api/mobile/agent-model-bindings", { method: "POST", body: { agent_id: agent.id, model_id: modelId } });
+          saved++;
+        }
+        agentReadinessRequestId++;
+        document.getElementById("agentModelReadiness").textContent = "Bindings changed. Check the selected agent model again.";
+        await loadModelConfiguration();
+        setStatus("Bound " + saved + " agents to " + model.name, "ok");
+      } catch (error) {
+        if (saved) { agentReadinessRequestId++; document.getElementById("agentModelReadiness").textContent = "Bindings changed. Check the selected agent model again."; await loadModelConfiguration(); }
+        setStatus((saved ? saved + " agent bindings saved before failure. " : "") + (error.message || String(error)) + (attempted ? ". Refresh to verify whether the last request was applied." : ""), "error");
+      } finally {
+        agentBindingBusy = false;
+        bindCodingAgentsButton.disabled = false;
+        bindActiveAgentsButton.disabled = false;
+        el.saveAgentBindingButton.disabled = false;
+      }
+    }
+    bindCodingAgentsButton.addEventListener("click", () => bindAgentGroup("coding"));
+    bindActiveAgentsButton.addEventListener("click", () => bindAgentGroup("active"));
 
     let modelCallRequestId = 0;
     let modelCallListRequestId = 0;

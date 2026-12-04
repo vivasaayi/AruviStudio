@@ -2415,6 +2415,58 @@ test("browser reviews and updates server database settings", async ({ page, requ
   await expect.poll(async () => (await (await request.get("/api/mobile/database-settings", { headers })).json()).override_path).toBeNull();
 });
 
+test("bulk agent model binding confirms targets and reports partial failure", async ({ page, request }) => {
+  test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  }
+  const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };
+  const post = async (url, data) => {
+    const response = await request.post(url, { headers, data });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return response.json();
+  };
+  const provider = await post("/api/mobile/providers", { name: "Bulk fixture", base_url: process.env.ARUVI_TEST_MODEL_URL });
+  const model = await post("/api/mobile/models", { provider_id: provider.id, name: "bulk-fixture-model" });
+  const secondModel = await post("/api/mobile/models", { provider_id: provider.id, name: "bulk-second-model" });
+  for (const [name, role, enabled, employment_status] of [["Bulk developer", "developer", true, "active"], ["Bulk coder disabled", "coding", false, "active"], ["Bulk reviewer", "reviewer", true, "active"]]) {
+    await post("/api/mobile/agents", { name, role, enabled, employment_status, description: "", prompt_template_ref: "", allowed_tools: [], skill_tags: [], boundaries: {} });
+  }
+  const agents = await (await request.get("/api/mobile/agents", { headers })).json();
+  const coding = agents.filter((agent) => agent.enabled && /coding|developer/i.test(agent.role));
+  const active = agents.filter((agent) => agent.enabled && agent.employment_status === "active");
+  const bindings = async (modelId = model.id) => (await (await request.get("/api/mobile/agent-model-bindings", { headers })).json()).filter((binding) => binding.model_id === modelId);
+  await page.goto("/remote");
+  await page.locator("#tokenInput").fill(process.env.ARUVI_MOBILE_API_TOKEN);
+  await page.locator("#saveButton").click();
+  await page.getByRole("button", { name: "Models", exact: true }).click();
+  await expect(page.locator("#bindingModel option", { hasText: "bulk-fixture-model" })).toHaveCount(1);
+  await page.locator("#bindingModel").selectOption(model.id);
+  const dismissed = page.waitForEvent("dialog").then((dialog) => dialog.dismiss());
+  await page.locator("#bindCodingAgentsButton").click();
+  await dismissed;
+  await expect(page.locator("#bindCodingAgentsButton")).toBeEnabled();
+  expect(await bindings()).toHaveLength(0);
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#bindCodingAgentsButton").click();
+  await expect(page.locator("#status")).toContainText(`Bound ${coding.length} agents`);
+  expect((await bindings()).map((item) => item.agent_id).sort()).toEqual(coding.map((item) => item.id).sort());
+  await page.locator("#bindingModel").selectOption(secondModel.id);
+  let writes = 0;
+  await page.route("**/api/mobile/agent-model-bindings", async (route) => {
+    if (route.request().method() === "POST" && ++writes === 2) return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "fixture failure" }) });
+    await route.continue();
+  });
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#bindActiveAgentsButton").click();
+  await expect(page.locator("#status")).toContainText("1 agent bindings saved before failure");
+  expect(writes).toBe(2);
+  expect(active.length).toBeGreaterThan(1);
+  expect((await bindings(secondModel.id)).map((item) => item.agent_id)).toEqual([active[0].id]);
+  await page.unroute("**/api/mobile/agent-model-bindings");
+});
+
 test("agent model inspection reports bindings and discovery in browser and MCP", async ({ page, request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server and simulated provider");
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };

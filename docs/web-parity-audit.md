@@ -371,6 +371,28 @@ is not native-window acceptance or proof that all editor behavior is identical.
 | Select provider and model; configure temperature, token budget, instructions and active-file context | Browser Copilot model and settings; MCP general and file Copilot actions | Browser chooses a registered model or the Connection model; desktop shows separate provider and model selectors. MCP requests supply their own parameters. Provider capability and actual model behavior vary. |
 | Ask, clear conversation, propose a patch, review and apply | Browser chat, reset, proposal and review; MCP Copilot and reviewed-patch operations | Browser also offers streaming and cancellation; MCP Copilot is buffered. Tests cover simulated-provider browser interactions, stale/dirty file guards and representative real local-model requests. Applying a multi-file proposal can partially succeed. |
 
+#### Agent management action comparison — 2026-12-04
+
+This source inventory compares the desktop agent-management page, its five tabs,
+the web Agents, Teams, Skills, Models and Routing sections, and the
+`aruvi_agents` MCP handler. It does not replace native-window acceptance or
+prove every field and error path through all three interfaces.
+
+| Desktop action | Browser and MCP counterpart | Remaining distinction |
+| --- | --- | --- |
+| Create, edit, enable, disable and delete an agent; choose its skills | Agents editor, Skills links, and `aruvi_agents` definition and skill-link actions | Browser profile edits use a displayed snapshot; desktop and generic MCP edits do not have the same conflict check. |
+| Select an agent's primary model | Models binding form and `set_primary_agent_model_binding` | The browser places this in Models instead of the agent editor. |
+| Bind all active enabled agents, or enabled coding/developer agents, to a DeepSeek model | Browser bulk binding chooses an enabled model explicitly; MCP can repeat `set_primary_agent_model_binding` | The browser asks for confirmation and writes one agent at a time; a failure leaves earlier writes in place and reports their count. Desktop chooses a model by name, its coding shortcut does not filter disabled models, and its parallel writes can partially succeed. MCP has no single bulk operation. An isolated browser test covered cancellation, selection and partial failure with the branch HTML and existing container backend; clean-image validation remains. |
+| Create, edit and delete teams; add or remove members | Teams controls and `aruvi_agents` team and membership actions | Browser and desktop arrange the team roster differently; browser team updates use a snapshot guard. |
+| Assign and remove team ownership for product, area or capability | Teams scope controls and `aruvi_agents` team-assignment actions | Browser also exposes nested feature scopes. |
+| Create, edit, enable, disable and delete skills; link skills to agents and teams | Skills controls and `aruvi_agents` skill and link actions | Browser edits use snapshot guards. Model use of an instruction still depends on execution and the model. |
+| Set or reset workflow-stage routing policies | Routing controls and `aruvi_agents` stage-policy actions | Browser changes are conflict checked; coordinator availability and system-only push stages still affect execution. |
+
+The desktop's expandable agent-by-team presentation and direct navigation to
+team editing are not reproduced as the same view in the browser; the Teams
+section provides the underlying membership operations. These are source-level
+findings, not new end-to-end test results.
+
 #### Product references
 
 The browser can load references on demand for a product, area, capability or
