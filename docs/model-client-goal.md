@@ -30,6 +30,17 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Environment acceptance authentication
+
+On 2026-12-04, the environment acceptance script was extended to reject missing
+and invalid MCP credentials and an unrelated browser Origin, and to require a
+successful MCP ping through the published loopback origin. The updated script
+passed against the healthy `cca80c6` worktree image, including product creation,
+mobile authorization and PDF export; its fixture product was archived. This
+checks the direct Compose endpoint, not the VPS ingress or a staging deployment.
+The new checks are also invoked after `--restart`, but that path has not yet
+been revalidated with these additions.
+
 ### IDE action comparison
 
 On 2026-12-04, the desktop IDE page and Copilot controls were compared

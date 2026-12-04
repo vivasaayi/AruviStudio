@@ -55,9 +55,10 @@ try:
 
     check_image_identity()
 
-    def request(path, token=None, body=None, timeout=30):
+    def request(path, token=None, body=None, timeout=30, origin=None):
         headers = {'Accept': 'application/json'}
         if token: headers['Authorization'] = 'Bearer ' + token
+        if origin is not None: headers['Origin'] = origin
         if body is not None: headers['Content-Type'] = 'application/json'
         req = urllib.request.Request(base + path, headers=headers, data=json.dumps(body).encode() if body is not None else None)
         return opener.open(req, timeout=timeout)
@@ -75,13 +76,30 @@ try:
         with request('/api/mobile/products/' + product_id + '/book-export', mobile_token, {'format': 'pdf', 'trim_preset': 'a5'}, timeout=90) as response:
             if response.headers.get_content_type() != 'application/pdf' or response.read(5) != b'%PDF-': raise ValueError('Product PDF export failed')
 
-    with request('/health') as response:
-        if response.status != 200: raise ValueError('Health check failed')
-    for path in ('/api/mobile/products',):
+    def check_authorization():
         try:
-            with request(path): raise ValueError('Unauthenticated mobile request unexpectedly succeeded')
+            with request('/api/mobile/products'): raise ValueError('Unauthenticated mobile request unexpectedly succeeded')
         except urllib.error.HTTPError as error:
             if error.code != 401: raise
+        ping = {'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}
+        for candidate in (None, 'invalid-' + uuid.uuid4().hex):
+            try:
+                with request('/api/mcp', candidate, ping):
+                    raise ValueError('MCP accepted missing or invalid credentials')
+            except urllib.error.HTTPError as error:
+                if error.code != 401: raise
+        with request('/api/mcp', mcp_token, ping, origin=base) as response:
+            if response.status != 200 or json.load(response).get('result') != {}:
+                raise ValueError('Published-origin MCP ping failed')
+        try:
+            with request('/api/mcp', mcp_token, ping, origin='https://origin.invalid'):
+                raise ValueError('MCP accepted an unrelated browser origin')
+        except urllib.error.HTTPError as error:
+            if error.code != 403: raise
+
+    with request('/health') as response:
+        if response.status != 200: raise ValueError('Health check failed')
+    check_authorization()
     name = 'Environment acceptance fixture ' + uuid.uuid4().hex
     product_id = mcp('aruvi_catalog', 'create_product', {'name': name, 'tags': ['environment_acceptance_fixture']})['id']
     print('Created acceptance fixture product ' + product_id, flush=True)
@@ -104,8 +122,9 @@ try:
             if time.monotonic() >= deadline: raise ValueError('Environment did not become healthy after restart')
             time.sleep(.5)
         check_image_identity()
+        check_authorization()
         check_product()
-    print('Environment product, MCP, mobile authorization and PDF checks passed' + (' after restart' if args.restart else '') + '.')
+    print('Environment product, MCP credentials and published-origin protection, mobile authorization and PDF checks passed' + (' after restart' if args.restart else '') + '.')
 except (OSError, KeyError, ValueError, subprocess.SubprocessError, urllib.error.URLError) as error:
     print('Environment acceptance failed: ' + type(error).__name__ + ': ' + (str(error) if isinstance(error, ValueError) else 'request or environment operation failed'), file=sys.stderr)
     sys.exit(1)
