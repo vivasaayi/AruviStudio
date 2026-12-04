@@ -455,6 +455,17 @@ async fn find_active_workflow_returns_latest_non_terminal_running_workflow() {
 }
 
 #[tokio::test]
+async fn latest_workflow_uses_insertion_order_when_timestamps_tie() {
+    let pool = create_test_pool("latest_run_tie").await;
+    create_test_work_item(&pool, "latest-product", "latest-item").await;
+    create_workflow_run(&pool, "older-run", "latest-item").await.unwrap();
+    create_workflow_run(&pool, "newer-run", "latest-item").await.unwrap();
+    sqlx::query("UPDATE workflow_runs SET started_at='2026-01-01 00:00:00', updated_at=CASE id WHEN 'older-run' THEN '2026-01-02 00:00:00' ELSE '2026-01-01 00:00:00' END WHERE work_item_id='latest-item'").execute(&pool).await.unwrap();
+    let latest = get_latest_workflow_run_for_work_item(&pool, "latest-item").await.unwrap().unwrap();
+    assert_eq!(latest.id, "newer-run");
+}
+
+#[tokio::test]
 async fn close_orphaned_coordinator_reviews_only_closes_invalid_running_reviews() {
     let pool = create_test_pool("workflow_orphans").await;
     create_test_work_item(&pool, "product-workflow-orphans", "work-item-orphans").await;

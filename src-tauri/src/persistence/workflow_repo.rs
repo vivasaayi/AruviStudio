@@ -50,7 +50,7 @@ pub async fn get_latest_workflow_run_for_work_item(
         "SELECT id,work_item_id,workflow_version,status,current_stage,assigned_team_id,coordinator_agent_id,pending_stage_name,retry_count,max_retries,error_message,started_at,ended_at,updated_at
          FROM workflow_runs
          WHERE work_item_id=?
-         ORDER BY started_at DESC, updated_at DESC
+         ORDER BY rowid DESC
          LIMIT 1",
     )
     .bind(work_item_id)

@@ -25,6 +25,7 @@ for workflow,model in [('first','first-model'),('second','other-model')]:
  c.execute("INSERT INTO workflow_stage_history(id,workflow_run_id,from_stage,to_stage) VALUES(?,?,?,?)",(workflow+'-transition',workflow,workflow+'-stage','done'))
  c.execute("INSERT INTO workflow_stage_history(id,workflow_run_id,from_stage,to_stage) VALUES(?,?,?,?)",(workflow+'-planning',workflow,'draft','planning'))
  c.execute("INSERT INTO artifacts(id,work_item_id,workflow_run_id,artifact_type,storage_path,summary) VALUES(?,?,?,?,?,?)",(workflow+'-artifact',sys.argv[2],workflow,workflow+'-stage_note',sys.argv[3],workflow+' artifact'))
+c.execute("UPDATE workflow_runs SET started_at='2026-01-01 00:00:00', updated_at=CASE id WHEN 'first' THEN '2026-01-02 00:00:00' ELSE '2026-01-01 00:00:00' END WHERE work_item_id=?",(sys.argv[2],))
 c.commit()`,db,task.id,join(root,'artifacts','stage.txt')]);
   assert.equal((await fetch(base+'/api/mobile/workflows/first/model-calls')).status,401);
   const a=await call('aruvi_workflows','list_agent_model_calls_for_workflow',{workflow_run_id:'first'});
@@ -36,6 +37,8 @@ c.commit()`,db,task.id,join(root,'artifacts','stage.txt')]);
   browser=await chromium.launch({executablePath:process.env.ARUVI_CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
   const page=await browser.newPage();await page.goto(base+'/remote');await page.locator('#tokenInput').fill(token);await page.locator('#saveButton').click();await page.getByRole('button',{name:'Work',exact:true}).click();await page.locator('#workProductSelect').selectOption(product.id);await page.getByText('Calls fixture task',{exact:false}).first().click();
   const delivery=await (await fetch(base+`/api/mobile/work-items/${task.id}/delivery`,{headers})).json();
+  assert.equal(delivery.workflow_run.id,'second');
+  assert.equal((await call('aruvi_workflows','get_latest_workflow_run_for_work_item',{work_item_id:task.id})).id,'second');
   const expected=delivery.workflow_run.id==='first'?'first-model':'other-model';
   const unexpected=delivery.workflow_run.id==='first'?'other-model':'first-model';
   await page.getByRole('button',{name:'Review workflow stages'}).click();await page.getByLabel('Workflow stage').selectOption(delivery.workflow_run.id+'-stage');

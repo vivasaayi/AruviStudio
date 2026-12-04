@@ -107,6 +107,17 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Consistent latest-workflow selection
+
+The browser delivery endpoint and MCP latest-run query now use the same SQLite
+insertion ordering as Git-delivery retry. Previously equal start timestamps
+could allow an older run updated later to be selected. A native database test
+and disposable native-server/browser/MCP fixture checked two runs with equal
+start times and a newer update on the older run; both selected the later inserted
+run. Insertion order, not an imported timestamp, defines latest. Clean-image and
+deployed validation remain pending. The native Rust library suite passed 417
+tests with nine ignored after this change.
+
 ### Distinguish standalone checkpoint records from workflow decisions
 
 The legacy MCP checkpoint actions for plan approval, plan rejection and test
