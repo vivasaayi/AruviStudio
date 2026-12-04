@@ -36,6 +36,10 @@ The browser strategy list now renders parent-before-child hierarchy with
 individual and global expand/collapse controls, closing a desktop navigation
 gap. Root and domain nodes also offer a direct add-child action that selects the
 valid child type and parent without clearing the creation form's other fields.
+Each node can select the product-scope view directly; its `aria-pressed` state
+stays synchronized with the scope dropdown. Rebuilt native-server and
+mixed-source container fixtures checked parent and child selection and
+descendant product filtering.
 Toggling preserves unsaved edit forms; expansion state survives a portfolio
 refresh for existing nodes. An isolated native-server browser/MCP fixture
 covered three levels, individual and global toggles, unsaved edits, refresh,

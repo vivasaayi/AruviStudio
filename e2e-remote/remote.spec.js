@@ -3756,11 +3756,16 @@ test("browser manages portfolio strategy and product dependencies", async ({ pag
     await rootCard.getByRole('button',{name:`Expand ${node.name}`}).click();
     await expect(childCard).toBeVisible(); await expect(grandchildCard).toBeVisible();
     await expect(page.getByLabel('View products in strategy').locator(`option[value="${child.id}"]`)).toHaveText(`${node.name} › ${child.name}`);
-    await page.getByLabel('View products in strategy').selectOption(node.id);
+    await rootCard.getByRole('button',{name:`View products for ${node.name}`}).click();
+    await expect(page.getByLabel('View products in strategy')).toHaveValue(node.id);
+    await expect(rootCard.getByRole('button',{name:`View products for ${node.name}`})).toHaveAttribute('aria-pressed','true');
     await expect(page.locator('#portfolioScopeSummary')).toContainText('2 product(s) in scope');
     await expect(page.locator('#portfolioScopeProducts')).toContainText(a.name);
     await expect(page.locator('#portfolioScopeProducts')).toContainText(b.name);
-    await page.getByLabel('View products in strategy').selectOption(child.id);
+    await childCard.getByRole('button',{name:`View products for ${child.name}`}).click();
+    await expect(page.getByLabel('View products in strategy')).toHaveValue(child.id);
+    await expect(childCard.getByRole('button',{name:`View products for ${child.name}`})).toHaveAttribute('aria-pressed','true');
+    await expect(rootCard.getByRole('button',{name:`View products for ${node.name}`})).toHaveAttribute('aria-pressed','false');
     await expect(page.locator('#portfolioScopeSummary')).toContainText('1 product(s) in scope');
     await expect(page.locator('#portfolioScopeProducts')).not.toContainText(a.name);
     await expect(page.locator('#portfolioScopeProducts')).toContainText(b.name);
