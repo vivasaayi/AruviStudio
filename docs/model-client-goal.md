@@ -107,6 +107,15 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Current native server with Model Host
+
+After the latest-workflow lookup change, a freshly built native server used a
+temporary database and private credentials to discover the real local 7B coding
+model and obtain MCP coding and general Copilot replies. A headless browser also
+used the registered model for buffered and streaming Chat. This is a limited
+real-model sample, not Docker deployment, native-window or broad model-quality
+acceptance.
+
 ### Native debug-strip warning
 
 On this Mac, Cargo's `rust-objcopy` failed to find its bundled `libLLVM.dylib`
