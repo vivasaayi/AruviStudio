@@ -30,6 +30,18 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book work planning (in progress)
+
+Work-item sorting and parent planning now return a native Rust plan to Docs,
+Book and chapter assembly instead of serializing and parsing an intermediate
+JSON string. The planner retains its previous serialized-size bound using a
+counting writer, and its sort/parent logic is isolated from the value container
+for the remaining migration. QuickJS still supplies the input values. Focused
+tests cover the exact size boundary, native parent ordering, a 10,000-item tree
+and comparisons against desktop. The 2,102-item desktop export fixture matched,
+and the full Rust suite passed 409 tests with nine ignored. Clean-image
+validation and deployment are pending.
+
 ### Direct Product Book assembly (in progress)
 
 Production Docs and Book requests now call the Rust assembly services directly

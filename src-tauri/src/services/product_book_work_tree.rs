@@ -3,6 +3,7 @@ use icu_collator::CollatorBorrowed;
 use rquickjs::{Array, Object};
 use std::cmp::Ordering;
 use std::collections::HashMap;
+use std::io::{self, Write};
 use std::time::Instant;
 
 struct Item {
@@ -23,7 +24,7 @@ pub(super) fn plan(
     collator: &CollatorBorrowed<'_>,
     limit: usize,
     deadline: Instant,
-) -> rquickjs::Result<String> {
+) -> rquickjs::Result<Vec<(usize, Option<usize>)>> {
     if Instant::now() >= deadline {
         return Err(failure("Product Book rendering timed out"));
     }
@@ -65,6 +66,20 @@ pub(super) fn plan(
             created_at,
         });
     }
+    plan_items(sorted, collator, limit, deadline).map_err(failure)
+}
+
+// Keep sorting and parent planning independent of the value container so the
+// remaining export input conversion can move to native Rust incrementally.
+fn plan_items(
+    mut sorted: Vec<Item>,
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> Result<Vec<(usize, Option<usize>)>, &'static str> {
+    if sorted.iter().any(|item| !item.sort_order.is_finite()) {
+        return Err("Product Book work tree has an invalid sort order");
+    }
     let mut comparisons = 0_usize;
     let mut timed_out = false;
     sorted.sort_by(|left, right| {
@@ -81,21 +96,21 @@ pub(super) fn plan(
             .then_with(|| collator.compare(&left.created_at, &right.created_at))
     });
     if timed_out || Instant::now() >= deadline {
-        return Err(failure("Product Book rendering timed out"));
+        return Err("Product Book rendering timed out");
     }
     let mut positions = HashMap::with_capacity(sorted.len());
     for (position, item) in sorted.iter().enumerate() {
         if Instant::now() >= deadline {
-            return Err(failure("Product Book rendering timed out"));
+            return Err("Product Book rendering timed out");
         }
         if positions.insert(item.id.as_str(), position).is_some() {
-            return Err(failure("Product Book work tree has duplicate IDs"));
+            return Err("Product Book work tree has duplicate IDs");
         }
     }
     let mut plan = Vec::with_capacity(sorted.len());
     for item in &sorted {
         if Instant::now() >= deadline {
-            return Err(failure("Product Book rendering timed out"));
+            return Err("Product Book rendering timed out");
         }
         let parent = item
             .parent
@@ -104,12 +119,27 @@ pub(super) fn plan(
             .and_then(|id| positions.get(id).copied());
         plan.push((item.original_index, parent));
     }
-    let result = super::product_book_renderer::serialize_bounded(&plan, limit)
-        .map_err(|_| failure("Product Book work tree exceeds the renderer limit"))?;
+    // Keep the prior serialized-plan size bound without allocating and parsing
+    // a JSON string on each production call.
+    let mut counter = BoundedCounter { count: 0, limit };
+    serde_json::to_writer(&mut counter, &plan)
+        .map_err(|_| "Product Book work tree exceeds the renderer limit")?;
     if Instant::now() >= deadline {
-        return Err(failure("Product Book rendering timed out"));
+        return Err("Product Book rendering timed out");
     }
-    Ok(result)
+    Ok(plan)
+}
+
+struct BoundedCounter { count: usize, limit: usize }
+impl Write for BoundedCounter {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        if bytes.len() > self.limit.saturating_sub(self.count) {
+            return Err(io::Error::other("Product Book work plan exceeds its limit"));
+        }
+        self.count += bytes.len();
+        Ok(bytes.len())
+    }
+    fn flush(&mut self) -> io::Result<()> { Ok(()) }
 }
 
 #[cfg(test)]
@@ -118,6 +148,33 @@ mod tests {
     use icu_collator::{options::CollatorOptions, Collator};
     use icu_locale_core::Locale;
     use std::time::Duration;
+
+    #[test]
+    fn native_plan_orders_items_and_resolves_parents() {
+        let locale: Locale = "en-US".parse().unwrap();
+        let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+        let item = |original_index, id: &str, parent: Option<&str>, sort_order| Item {
+            original_index, id: id.into(), parent: parent.map(str::to_owned), sort_order,
+            title: id.into(), created_at: "2024-01-01".into(),
+        };
+        let rows = vec![item(0, "child", Some("parent"), 1.0), item(1, "parent", None, 0.0)];
+        assert_eq!(plan_items(rows, &collator, 1024, Instant::now()+Duration::from_secs(2)).unwrap(), vec![(1, None), (0, Some(0))]);
+    }
+
+    #[test]
+    fn plan_preserves_exact_serialized_size_limit() {
+        let locale: Locale = "en-US".parse().unwrap();
+        let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let rows = ctx.json_parse(r#"[{"id":"x","parent_work_item_id":null,"sort_order":0,"title":"","created_at":""}]"#).unwrap().into_array().unwrap();
+            let expected = vec![(0_usize, None::<usize>)];
+            let size = serde_json::to_vec(&expected).unwrap().len();
+            assert_eq!(plan(rows.clone(), &collator, size, Instant::now()+Duration::from_secs(2)).unwrap(), expected);
+            assert!(plan(rows, &collator, size-1, Instant::now()+Duration::from_secs(2)).is_err());
+        });
+    }
 
     #[test]
     fn deep_tree_plan_is_iterative() {
@@ -131,8 +188,7 @@ mod tests {
                 "sort_order": i, "title": "story", "created_at": "2024-01-01"
             })).collect::<Vec<_>>();
             let array = ctx.json_parse(serde_json::to_string(&rows).unwrap()).unwrap().into_array().unwrap();
-            let result = plan(array, &collator, 8*1024*1024, Instant::now()+Duration::from_secs(5)).unwrap();
-            let plan: Vec<(usize, Option<usize>)> = serde_json::from_str(&result).unwrap();
+            let plan = plan(array, &collator, 8*1024*1024, Instant::now()+Duration::from_secs(5)).unwrap();
             assert_eq!(plan.len(), 10_000);
             for (i, (index, parent)) in plan.into_iter().enumerate() {
                 assert_eq!(index, i);
@@ -191,7 +247,7 @@ mod tests {
                     let array=ctx.json_parse(serde_json::to_string(&rows).unwrap()).unwrap().into_array().unwrap();
                     let wanted: String=expected.call((array.clone(),)).unwrap();
                     let result=plan(array.clone(), &collator, 1024*1024, Instant::now()+Duration::from_secs(2)).unwrap();
-                    let found: String=actual.call((array.clone(),result)).unwrap();
+                    let found: String=actual.call((array.clone(),serde_json::to_string(&result).unwrap())).unwrap();
                     assert_eq!(found,wanted,"{language}, case {case}");
                     assert!(plan(array, &collator, 1024*1024, Instant::now()).is_err());
                 }

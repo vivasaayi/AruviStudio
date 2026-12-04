@@ -132,8 +132,6 @@ pub(super) fn work_roots<'js>(
 ) -> rquickjs::Result<Array<'js>> {
     let items = selected(context, values, indices)?;
     let plan = super::product_book_work_tree::plan(items.clone(), collator, limit, deadline)?;
-    let plan: Vec<(usize, Option<usize>)> =
-        serde_json::from_str(&plan).map_err(|_| failure("Product Book work plan is invalid"))?;
     let mut nodes = Vec::with_capacity(plan.len());
     let mut children = Vec::with_capacity(plan.len());
     for (item_index, _) in &plan {

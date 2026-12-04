@@ -200,7 +200,9 @@ fn render_request_oracle(request: &str, locale: Option<&str>) -> Result<Value, A
         })?;
         ctx.globals().set("__aruvi_product_book_work_items", work_items)?;
         let work_tree = Function::new(ctx.clone(), move |items: rquickjs::Array| -> rquickjs::Result<String> {
-            super::product_book_work_tree::plan(items, &work_collator, MAX_RUNTIME_BYTES, deadline)
+            let plan = super::product_book_work_tree::plan(items, &work_collator, MAX_RUNTIME_BYTES, deadline)?;
+            serialize_bounded(&plan, MAX_RUNTIME_BYTES)
+                .map_err(|_| rquickjs::Error::new_from_js_message("plan", "Product Book", "Work tree exceeds the renderer limit"))
         })?;
         ctx.globals().set("__aruvi_product_book_work_tree", work_tree)?;
         let chapter = Function::new(ctx.clone(), move |input: rquickjs::Object| -> rquickjs::Result<String> {

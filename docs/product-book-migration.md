@@ -84,8 +84,8 @@ limitations and validation items below are not complete.
   is stable and checks the deadline between ICU
   comparisons. A single comparison and JSON serialization cannot be forcibly
   interrupted, and the native copies are outside the JavaScript heap limit.
-  Delivery work-item sorting and parent planning also run in Rust; the embedded
-  renderer attaches the original items to the resulting plan. Duplicate IDs or
+  Delivery work-item sorting and parent planning also run in Rust; assembly
+  attaches the original items to the native plan without a JSON round trip. Duplicate IDs or
   non-finite sort values fail rather than producing an ambiguous tree. Sorting
   uses the same ICU locale as the backend renderer. As with other native
   callbacks, its allocations are outside the QuickJS heap limit. A sort and

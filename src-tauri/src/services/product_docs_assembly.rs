@@ -145,8 +145,6 @@ pub(super) fn render<'js>(
         ));
     }
     let plan = super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?;
-    let plan: Vec<(usize, Option<usize>)> =
-        serde_json::from_str(&plan).map_err(|_| failure("Product Docs work plan is invalid"))?;
     let sorted = Array::new(context.clone())?;
     let mut direct = Vec::new();
     let (mut done, mut blocked, mut active) = (0_u64, 0_u64, 0_u64);

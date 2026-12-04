@@ -110,9 +110,7 @@ pub(super) fn render<'js>(
             "Product Book assembly exceeds the source row limit",
         ));
     }
-    let sorted_json = super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?;
-    let sorted_plan: Vec<(usize, Option<usize>)> = serde_json::from_str(&sorted_json)
-        .map_err(|_| failure("Product Book work plan is invalid"))?;
+    let sorted_plan = super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?;
     let sorted = Array::new(context.clone())?;
     let mut direct = Vec::new();
     let mut done = 0_u64;
