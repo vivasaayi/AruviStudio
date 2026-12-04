@@ -125,6 +125,7 @@ try:
         if args.browser:
             browser_env = dict(os.environ, ARUVI_FIXTURE_URL=address, ARUVI_FIXTURE_TOKEN=token,
                                ARUVI_FIXTURE_PROVIDER=provider["id"], ARUVI_FIXTURE_MODEL=args.model)
+            if args.unsaved_patch: browser_env["ARUVI_FIXTURE_REPOSITORY"] = repository["id"]
             subprocess.run(["node", str(root / "scripts/test-native-model-host-copilot.mjs")],
                            env=browser_env, cwd=root, check=True, timeout=180)
         if speech:

@@ -43,10 +43,13 @@ stale saved-file hash were also checked. The first fixture attempted to edit a
 mixed-line-ending file and hit the existing read-only safeguard; it passed after
 using an editable file. A disposable MCP fixture then used the real local
 `qwen25-coder-7b-q4` Model Host to produce a valid patch proposal containing
-the unsaved function name while confirming the saved file was unchanged. Its
-first run used a noncanonical macOS temporary path and correctly failed the
-workspace guard; the canonical-path retry passed. This is one model scenario;
-packaged-image validation is pending. The browser's outdated instruction to
+the unsaved function name while confirming the saved file was unchanged. A
+headless browser also used the real model and patch keyboard shortcut to receive
+a proposal containing the unsaved function name, then verified both the editor
+buffer and saved file remained intact. The MCP fixture's first run used a
+noncanonical macOS temporary path and correctly failed the workspace guard; the
+canonical-path retry passed. This is one model scenario; packaged-image
+validation is pending. The browser's outdated instruction to
 save before proposing was corrected. Ctrl/Command+Enter now submits a Copilot
 question, and adding Shift requests a patch; a simulated-provider browser test
 checked both shortcuts and that patch submission stays disabled without a workspace.

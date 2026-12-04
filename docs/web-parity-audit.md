@@ -165,7 +165,9 @@ blocks application to a dirty target, and applies an unrelated patch while
 preserving the buffer. Saved-file hashes and workspace guards remain in force;
 a disposable MCP fixture also received a valid proposal using unsaved context
 from the real local `qwen25-coder-7b-q4` model without changing the saved file.
-This is one model scenario; packaged-image validation remains open.
+A headless browser also received an unsaved-context patch from that model and
+verified both the editor buffer and saved file remained intact. This is one
+model scenario; packaged-image validation remains open.
 
 ### Audit findings before merge
 
