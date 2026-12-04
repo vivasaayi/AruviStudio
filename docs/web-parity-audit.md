@@ -278,6 +278,10 @@ The current browser source displays approval history from the authenticated
 delivery endpoint. A disposable browser verified persisted approval and
 rejection records and rendered untrusted notes as text. Clean-image and
 deployed checks remain pending; delivery data is not a single snapshot.
+The current Rust source also records manual plan and test-review gate decisions
+atomically with their workflow transitions; previously those decisions appeared
+only in stage history. Existing historical decisions are not backfilled. See
+the goal checkpoint for focused tests and outstanding image validation.
 
 Browser work creation now lists child work items as possible parents, matching
 the backend and MCP's support for deeper nesting. A disposable native fixture

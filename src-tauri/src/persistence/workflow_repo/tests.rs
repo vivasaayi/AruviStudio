@@ -167,6 +167,42 @@ async fn workflow_transition_is_atomic_and_rejects_stale_writers() {
     }
 }
 
+#[tokio::test]
+async fn manual_gate_decisions_commit_with_transition_and_reject_stale_writers() {
+    let pool = create_test_pool("manual_gate_decisions").await;
+    create_test_work_item(&pool, "gate-product", "gate-item").await;
+    create_workflow_run(&pool, "gate-run", "gate-item").await.unwrap();
+    sqlx::query("UPDATE workflow_runs SET current_stage='pending_plan_approval' WHERE id='gate-run'").execute(&pool).await.unwrap();
+    sqlx::query("CREATE TRIGGER fail_gate_approval BEFORE INSERT ON approvals BEGIN SELECT RAISE(ABORT, 'injected approval failure'); END").execute(&pool).await.unwrap();
+    assert!(commit_workflow_transition(&pool, "gate-run", "pending_plan_approval", "coding", "running", None, false, "user_approval", "Approved plan").await.is_err());
+    assert_eq!(get_workflow_run(&pool, "gate-run").await.unwrap().current_stage, "pending_plan_approval");
+    assert!(get_workflow_history(&pool, "gate-run").await.unwrap().is_empty());
+    sqlx::query("DROP TRIGGER fail_gate_approval").execute(&pool).await.unwrap();
+    let (approved, rejected) = tokio::join!(
+        commit_workflow_transition(&pool, "gate-run", "pending_plan_approval", "coding", "running", None, false, "user_approval", "Approved plan"),
+        commit_workflow_transition(&pool, "gate-run", "pending_plan_approval", "requirement_analysis", "running", None, false, "user_rejection", "Revise plan")
+    );
+    assert_ne!(approved.is_ok(), rejected.is_ok());
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item").await.unwrap();
+    assert_eq!(approvals.len(), 1);
+    assert_eq!(approvals[0].approval_type.to_string(), "plan_approval");
+    assert_eq!(approvals[0].status.to_string(), if approved.is_ok() { "approved" } else { "rejected" });
+    assert!(approvals[0].acted_at.is_some());
+    assert_eq!(get_workflow_history(&pool, "gate-run").await.unwrap().len(), 1);
+    sqlx::query("UPDATE workflow_runs SET current_stage='pending_test_review' WHERE id='gate-run'").execute(&pool).await.unwrap();
+    commit_workflow_transition(&pool, "gate-run", "pending_test_review", "coding", "running", None, false, "user_rejection", "Revise tests").await.unwrap();
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item").await.unwrap();
+    assert!(approvals.iter().any(|a| a.approval_type.to_string() == "test_review" && a.status.to_string() == "rejected" && a.notes == "Revise tests"));
+    assert_eq!(approvals.len(), 2);
+    sqlx::query("UPDATE workflow_runs SET current_stage='pending_test_review' WHERE id='gate-run'").execute(&pool).await.unwrap();
+    commit_workflow_transition(&pool, "gate-run", "pending_test_review", "push_preparation", "running", None, false, "user_approval", "Accept tests").await.unwrap();
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item").await.unwrap();
+    assert!(approvals.iter().any(|a| a.approval_type.to_string() == "test_review" && a.status.to_string() == "approved" && a.notes == "Accept tests"));
+    sqlx::query("UPDATE workflow_runs SET current_stage='pending_plan_approval' WHERE id='gate-run'").execute(&pool).await.unwrap();
+    commit_workflow_transition(&pool, "gate-run", "pending_plan_approval", "coding", "running", None, false, "automatic", "Auto-approved elsewhere").await.unwrap();
+    assert_eq!(crate::persistence::approval_repo::list_approvals(&pool, "gate-item").await.unwrap().len(), 3);
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn workflow_transition_process_child() {

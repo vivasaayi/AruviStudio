@@ -145,6 +145,22 @@ pub async fn commit_workflow_transition(
     sqlx::query("INSERT INTO workflow_stage_history (id,workflow_run_id,from_stage,to_stage,trigger,notes,transitioned_at) VALUES (?,?,?,?,?,?,datetime('now'))")
         .bind(uuid::Uuid::new_v4().to_string()).bind(id).bind(from).bind(to).bind(trigger).bind(notes)
         .execute(&mut *tx).await?;
+    let approval_type = match from {
+        "pending_plan_approval" => Some("plan_approval"),
+        "pending_test_review" => Some("test_review"),
+        _ => None,
+    };
+    let approval_status = match trigger {
+        "user_approval" => Some("approved"),
+        "user_rejection" => Some("rejected"),
+        _ => None,
+    };
+    if let (Some(approval_type), Some(approval_status)) = (approval_type, approval_status) {
+        sqlx::query("INSERT INTO approvals (id,work_item_id,workflow_run_id,approval_type,status,notes,acted_at) SELECT ?,work_item_id,id,?,?,?,? FROM workflow_runs WHERE id=?")
+            .bind(uuid::Uuid::new_v4().to_string()).bind(approval_type).bind(approval_status)
+            .bind(notes).bind(chrono::Utc::now().to_rfc3339()).bind(id)
+            .execute(&mut *tx).await?;
+    }
     tx.commit().await?;
     Ok(())
 }

@@ -346,6 +346,10 @@ test("workspace provisioning preserves existing paths and validates scope", asyn
 for (const scenario of ["passed", "failed", "skipped"]) test(`isolated workflow records ${scenario} test execution`, async ({ page, request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable isolated server and simulated provider");
   test.setTimeout(180000);
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({contentType:"text/html", body:html}));
+  }
   const mobileToken = process.env.ARUVI_MOBILE_API_TOKEN;
   const mcpToken = process.env.ARUVI_MCP_API_TOKEN;
   if (mobileToken !== "workflow-mobile-test" || mcpToken !== "workflow-mcp-test" || process.env.ARUVI_TEST_REPOSITORY_PATH !== "/repositories/workflow-test") {
@@ -457,6 +461,10 @@ for (const scenario of ["passed", "failed", "skipped"]) test(`isolated workflow 
   const delivery = await (await request.get(`/api/mobile/work-items/${workItem.id}/delivery`, { headers })).json();
   expect(delivery.artifacts.some((artifact) => artifact.artifact_type === "coding_applied_files")).toBeTruthy();
   if (scenario === "passed") {
+    expect(delivery.approvals.some((approval) => approval.approval_type === "plan_approval" && approval.status === "approved")).toBeTruthy();
+    const approvalHistory = page.locator("#deliveryDetails details").filter({hasText:/Approvals · \d+ records?/});
+    await approvalHistory.locator("summary").click();
+    await expect(approvalHistory).toContainText("plan approval · approved");
     const artifact = delivery.artifacts.find((entry) => entry.artifact_type === "coding_applied_files");
     const artifactPath = `/api/mobile/work-items/${workItem.id}/artifacts/${artifact.id}`;
     expect((await request.get(artifactPath)).status()).toBe(401);

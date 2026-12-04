@@ -148,6 +148,9 @@ async fn plan_approval_continues_to_coding_and_records_history_and_artifacts() {
         .await
         .expect("failed to approve plan and continue workflow");
 
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, &work_item.id).await.unwrap();
+    assert!(approvals.iter().any(|approval| approval.workflow_run_id.as_deref() == Some(workflow_run.id.as_str()) && approval.approval_type.to_string() == "plan_approval" && approval.status.to_string() == "approved" && approval.notes.contains("approve test plan")));
+
     let post_approval = workflow_service
         .get_workflow_run(&workflow_run.id)
         .await

@@ -117,6 +117,23 @@ rendered as text. The endpoint's existing result is unpaginated and combines
 separate reads; this is not a consistent snapshot during concurrent changes.
 Clean-image and deployed validation for this change remain outstanding.
 
+A workflow fixture then exposed that manual plan and test-review decisions were
+in stage history but absent from the approvals table. The current Rust source
+now records those decisions in the same transaction as the guarded workflow
+transition and history, so a stale competing request cannot add a duplicate and
+an approval insert failure rolls back the transition. Automatic decisions retain
+their existing recording path. Focused database and service tests cover forced
+rollback, concurrent plan decisions, manual plan approval/rejection and both
+test-review outcomes. Existing historical manual decisions are not backfilled.
+The expanded browser workflow assertion initially failed against the older
+deployed backend; it still needs to pass against a newly built backend and
+clean image. The full native Rust library suite passed 414 tests with nine
+ignored. A disposable newly built native server accepted a plan approval and
+exposed it through workflow history, delivery and the browser; its subsequent
+coding stage returned a repository-readiness error because the fixture had no
+repository. That verifies recording after a downstream failure, not a completed
+workflow. No running deployment contains this change yet.
+
 ### Clean-image validation and storage preflight for 81c00c3
 
 Both hosted branch test jobs and the clean ARM64 and AMD64 image jobs passed
