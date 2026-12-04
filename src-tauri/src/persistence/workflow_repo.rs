@@ -153,6 +153,7 @@ pub async fn commit_workflow_transition(
     let approval_status = match trigger {
         "user_approval" => Some("approved"),
         "user_rejection" => Some("rejected"),
+        "automatic" if matches!((from, to), ("pending_plan_approval", "coding") | ("pending_test_review", "push_preparation")) => Some("approved"),
         _ => None,
     };
     if let (Some(approval_type), Some(approval_status)) = (approval_type, approval_status) {

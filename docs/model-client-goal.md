@@ -138,12 +138,17 @@ A workflow fixture then exposed that manual plan and test-review decisions were
 in stage history but absent from the approvals table. The current Rust source
 now records those decisions in the same transaction as the guarded workflow
 transition and history, so a stale competing request cannot add a duplicate and
-an approval insert failure rolls back the transition. Automatic decisions retain
-their existing recording path. Focused database and service tests cover forced
+an approval insert failure rolls back the transition. Automatic plan and test
+approvals now use that atomic transition instead of a separate prior insert,
+preventing phantom or duplicate records if a transition fails or races. Focused
+database and service tests cover forced
 rollback, concurrent plan decisions, manual plan approval/rejection and both
 test-review outcomes. Two independent native processes also raced approval and
 rejection against one SQLite database: exactly one transition and one matching
 approval were recorded. Existing historical manual decisions are not backfilled.
+The automatic path's focused tests cover rollback and competing transitions,
+and the full native Rust library suite passed 416 tests with nine ignored after
+the change. Clean-image validation and deployment remain pending.
 The expanded browser workflow assertion initially failed against the older
 deployed backend; it still needs to pass against a newly built backend and
 clean image. The native Rust library and `--tests` runs each passed 414 tests
