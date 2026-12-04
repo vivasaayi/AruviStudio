@@ -30,6 +30,22 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book references (branch validation in progress)
+
+Product Book reference scoping, atlas generation, URI safety and reference
+HTML now run in Rust; the original desktop implementation remains the parity
+oracle. Differential checks covered 2,000 generated URIs across three render
+modes and 1,000 generated scope trees. The expanded desktop export fixture
+matched all four modes. A browser/MCP test checked unsafe, external and
+relative links plus product isolation in web, print and EPUB rendering and
+the browser HTML export. The frontend build and 146 frontend tests passed;
+84 mocked desktop browser tests, 384 Rust tests (eight ignored) and 48 native
+web/MCP tests (22 skipped) passed. The focused new web/MCP test also passed.
+Native output limits and deadline checks are cooperative, and input/result
+copies are outside a strict process-memory cap. Other Product Book layout and
+chapter code remains in QuickJS. Clean image builds, packaged browser tests and
+deployment of this revision remain pending.
+
 ### Native Product Book delivery lists and Unicode excerpts (branch validation)
 
 Nested delivery work-item lists now render in Rust for both existing desktop

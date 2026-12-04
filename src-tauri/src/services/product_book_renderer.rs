@@ -170,6 +170,22 @@ fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Val
             super::product_book_work_items::render(nodes, legacy, MAX_RUNTIME_BYTES, deadline)
         })?;
         ctx.globals().set("__aruvi_product_book_work_items", work_items)?;
+        let reference_uri = Function::new(ctx.clone(), move |uri: String, mode: String| -> rquickjs::Result<String> {
+            super::product_book_references::uri(&uri, &mode, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_reference_uri", reference_uri)?;
+        let references = Function::new(ctx.clone(), move |refs: rquickjs::Array, mode: String| -> rquickjs::Result<String> {
+            super::product_book_references::render(refs, &mode, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_references", references)?;
+        let filter = Function::new(ctx.clone(), move |id: String, nodes: rquickjs::Array, refs: rquickjs::Array| -> rquickjs::Result<String> {
+            super::product_book_references::filter(&id, nodes, refs, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_filter_references", filter)?;
+        let atlas = Function::new(ctx.clone(), move |id: String, name: String, nodes: rquickjs::Array, refs: rquickjs::Array| -> rquickjs::Result<String> {
+            super::product_book_references::atlas(&id, &name, nodes, refs, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_reference_atlas", atlas)?;
         ctx.eval::<(), _>("String.prototype.localeCompare = function(other) { return __aruvi_product_book_compare(String(this), String(other)); };")?;
         ctx.eval::<(), _>(RENDERER)?;
         let api: Object = ctx.globals().get("AruviProductBook")?;

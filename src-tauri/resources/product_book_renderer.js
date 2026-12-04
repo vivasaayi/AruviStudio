@@ -417,6 +417,8 @@ var AruviProductBook = (() => {
 
   // src/features/products/lib/bookExportReferences.ts
   function renderReferenceUri(uri, renderMode) {
+    const native = globalThis.__aruvi_product_book_reference_uri;
+    if (native) return native(uri, renderMode);
     if (!uri) return "";
     const escaped = escapeHtml(uri);
     const safeExternal = /^(?:https?:\/\/|mailto:|tel:)/i.test(uri) && !/[\u0000-\u0020\u007f]/.test(uri);
@@ -424,6 +426,8 @@ var AruviProductBook = (() => {
     return safeExternal || renderMode !== "epub" && safeRelative ? `<a class="reference-uri" href="${escaped}">${escaped}</a>` : `<span class="reference-uri">${escaped}</span>`;
   }
   function renderBookReferencesHtml(references, renderMode) {
+    const native = globalThis.__aruvi_product_book_references;
+    if (native) return native(references, renderMode);
     if (references.length === 0) {
       return "";
     }
@@ -441,10 +445,14 @@ var AruviProductBook = (() => {
   `;
   }
   function filterBookReferences(product, tree, references) {
+    const native = globalThis.__aruvi_product_book_filter_references;
+    if (native) return JSON.parse(native(product.id, tree?.roots ?? [], references)).map((index) => references[index]);
     const scopeLabels = buildReferenceScopeLabels(product, tree);
     return references.filter((reference) => scopeLabels.has(getReferenceScopeKey(reference)));
   }
   function buildReferenceAtlas(product, tree, references) {
+    const native = globalThis.__aruvi_product_book_reference_atlas;
+    if (native) return JSON.parse(native(product.id, product.name, tree?.roots ?? [], references));
     const scopeLabels = buildReferenceScopeLabels(product, tree);
     return references.map((reference) => ({
       id: reference.id,

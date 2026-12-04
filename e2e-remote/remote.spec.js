@@ -139,6 +139,51 @@ test("Docs exports keep unsafe reference URLs as text", async ({ page, request }
   }
 });
 
+test("Product Book reference links are safe and scoped through MCP and browser API", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires mobile and MCP tokens");
+  async function call(action, args) {
+    const response = await request.post("/api/mcp", {
+      headers: { Authorization: `Bearer ${mcpToken}`, Accept: "application/json" },
+      data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aruvi_catalog", arguments: { action, arguments: args } } },
+    });
+    expect(response.ok()).toBeTruthy();
+    const result = (await response.json()).result;
+    expect(result.isError, JSON.stringify(result)).not.toBeTruthy();
+    return result.structuredContent.result;
+  }
+  const product = await call("create_product", { name: `Book link fixture ${Date.now()}` });
+  let other;
+  try {
+    other = await call("create_product", { name: `Other link fixture ${Date.now()}` });
+    for (const uri of ["javascript:alert(1)", "data:text/html,evil", "//evil.example/path", "https://example.org/safe", "docs/architecture.md"]) {
+      await call("create_reference", { scope_type: "product", scope_id: product.id, title: "Reference", uri });
+    }
+    await call("create_reference", { scope_type: "product", scope_id: other.id, title: "Other product secret reference", uri: "https://example.org/other" });
+    const response = await request.post(`/api/mobile/products/${product.id}/book-export`, {
+      headers: { Authorization: `Bearer ${token}` }, data: { format: "book_html" },
+    });
+    expect(response.ok()).toBeTruthy();
+    const mobileHtml = await response.text();
+    for (const mode of ["web", "print", "epub"]) {
+      const rendered = await call("render_product_book", { product_id: product.id, format: "book", render_mode: mode });
+      for (const html of mode === "web" ? [rendered.html, mobileHtml] : [rendered.html]) {
+        await page.setContent(html);
+        for (const unsafe of ["javascript:alert(1)", "data:text/html,evil", "//evil.example/path"]) {
+          await expect(page.locator(".reference-uri").filter({ hasText: unsafe }).first()).toBeVisible();
+          await expect(page.locator("a.reference-uri").filter({ hasText: unsafe })).toHaveCount(0);
+        }
+        await expect(page.locator('a[href="https://example.org/safe"]').first()).toBeVisible();
+        if (mode === "epub") await expect(page.locator('a[href="docs/architecture.md"]')).toHaveCount(0);
+        else await expect(page.locator('a[href="docs/architecture.md"]').first()).toBeVisible();
+        await expect(page.locator("body")).not.toContainText("Other product secret reference");
+      }
+    }
+  } finally {
+    if (other) await call("archive_product", { id: other.id });
+    await call("archive_product", { id: product.id });
+  }
+});
+
 test("Product Book index honors the requested locale through MCP and browser API", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Requires mobile and MCP tokens");
   async function call(action, args) {

@@ -87,6 +87,10 @@ limitations and validation items below are not complete.
   and Book variants. The shared excerpt truncation replaces a split UTF-16
   surrogate with U+FFFD: previously, truncating an emoji at that boundary could
   leave invalid Unicode and cause a backend export serialization error.
+  Product Book reference scoping, atlas entries, URI safety decisions and
+  reference HTML also run in Rust. The native callbacks retain bounded output
+  and cooperative deadline checks; intermediate native allocations are outside
+  the QuickJS heap limit, and individual native operations are not preemptible.
   Desktop HTML, EPUB and PDF exports call this same backend renderer and retain
   their native file writers. Browser and MCP HTML/EPUB/PDF exports use it as well;
   image-resource packaging and broad visual comparison remain open.
