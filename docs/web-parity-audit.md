@@ -356,6 +356,21 @@ passed locally, including cross-run artifact rejection. A simulated CI service o
 establish compatibility with the actually deployed Aruvici version. Reconcile
 and validate the service protocol before claiming staging CI parity.
 
+#### IDE action comparison — 2026-12-04
+
+This source comparison covers `IDEPage`, its Copilot panel and the browser
+workspace controls. Automated fixtures exercise the scenarios cited below; it
+is not native-window acceptance or proof that all editor behavior is identical.
+
+| Desktop IDE action | Browser and MCP equivalent | Remaining distinction or evidence |
+| --- | --- | --- |
+| Select product and an attached workspace; create one or attach a folder | Workspace registration, attachment and creation controls; `aruvi_repositories` registration, attachment, resolution and creation actions | Browser and MCP paths are on the server, and the desktop folder picker has no browser equivalent. A browser/MCP fixture checks creation and competing attachment rejection. |
+| Reveal the selected workspace in Finder | No browser or MCP Finder action | Finder belongs to the desktop machine. Browser users can browse or download server files; this does not reveal the server folder in a local file manager. |
+| Refresh and filter the workspace tree; expand folders and open files | Workspace tree and filter; MCP `list_repository_tree` and file reads | Browser/MCP workspace fixture covers file reads and guarded writes. Tree and local filesystem behavior depend on the server's mounted workspace. |
+| Edit multiple files, switch and close tabs, save with the button or keyboard | Browser plain-text editor and optional Monaco editor, in-memory tabs and guarded save; MCP file read/write | The packaged browser fixture covers tabs and guarded saves. Tabs and unsaved edits do not persist through page reload; desktop and browser interaction still require native-window comparison. |
+| Select provider and model; configure temperature, token budget, instructions and active-file context | Browser Copilot model and settings; MCP general and file Copilot actions | Browser chooses a registered model or the Connection model; desktop shows separate provider and model selectors. MCP requests supply their own parameters. Provider capability and actual model behavior vary. |
+| Ask, clear conversation, propose a patch, review and apply | Browser chat, reset, proposal and review; MCP Copilot and reviewed-patch operations | Browser also offers streaming and cancellation; MCP Copilot is buffered. Tests cover simulated-provider browser interactions, stale/dirty file guards and representative real local-model requests. Applying a multi-file proposal can partially succeed. |
+
 #### Product references
 
 The browser can load references on demand for a product, area, capability or

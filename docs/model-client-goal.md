@@ -30,6 +30,15 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### IDE action comparison
+
+On 2026-12-04, the desktop IDE page and Copilot controls were compared
+action-by-action with browser controls and the repository MCP handlers; see
+`web-parity-audit.md`. The comparison identifies the desktop Finder and folder
+picker as machine-specific, documents server-side path semantics and browser
+tab persistence, and links existing fixture evidence. This source comparison
+does not complete native-window acceptance or establish full IDE parity.
+
 ### Unicode voice selection
 
 Existing catalog selection by voice now compares Unicode lowercase mappings in
