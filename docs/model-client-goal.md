@@ -38,8 +38,12 @@ gap. Toggling preserves unsaved edit forms; expansion state survives a portfolio
 refresh for existing nodes. An isolated native-server browser/MCP fixture
 covered three levels, individual and global toggles, unsaved edits, refresh,
 scope filtering, guarded changes and a phone viewport. The native server built
-and the terminology check passed. Clean-image and deployed-branch validation
-remain pending; the running `6551e48` image does not contain this change.
+and the terminology check passed. The same browser/MCP fixture subsequently
+passed against a disposable `6551e48` container backend with the new browser
+page supplied from branch source; PDF isolation and outage checks passed too.
+That mixed-source fixture is not an exact-image build. Clean-image and
+deployed-branch validation remain pending; the running `6551e48` image does not
+contain this change.
 
 ### Current Mac worktree deployment
 

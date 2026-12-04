@@ -3664,6 +3664,10 @@ test("planner contact asks before sending and displays routed outcomes", async (
 
 test("browser manages portfolio strategy and product dependencies", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType:"text/html", body:html }));
+  }
   async function call(action, args) {
     const response = await request.post('/api/mcp', {headers:{Authorization:`Bearer ${mcpToken}`}, data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'aruvi_catalog',arguments:{action,arguments:args}}}});
     const body = await response.json();
