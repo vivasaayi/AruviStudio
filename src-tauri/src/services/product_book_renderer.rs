@@ -77,7 +77,7 @@ fn render_product_book_with_locale(source: &ProductBookSource, format: ProductBo
         return Err(AppError::Validation("Docs output supports web mode only".into()));
     }
     let request = serialize_bounded(&RenderRequest { source, format, render_mode, trim_preset }, MAX_INPUT_BYTES)?;
-    render_request_with_locale(&request, locale)
+    render_request_direct(&request, locale, Some(&source.work_items))
 }
 
 struct BoundedWriter { bytes: Vec<u8>, limit: usize, exceeded: bool }
@@ -126,7 +126,7 @@ fn render_request_with_locale_and_assembly(request: &str, locale: Option<&str>, 
         return Err(AppError::Validation("Product Book source exceeds the renderer input limit".into()));
     }
     if native_assembly {
-        return render_request_direct(request, locale);
+        return render_request_direct(request, locale, None);
     }
     #[cfg(test)]
     { render_request_oracle(request, locale) }
@@ -215,11 +215,11 @@ fn render_request_oracle(request: &str, locale: Option<&str>) -> Result<Value, A
         ctx.globals().set("__aruvi_product_docs_chapter", docs_chapter)?;
         if native_assembly {
             let docs_assembly = Function::new(ctx.clone(), move |input: rquickjs::Object| -> rquickjs::Result<String> {
-                super::product_docs_assembly::render(input, &docs_assembly_collator, MAX_RUNTIME_BYTES, deadline)
+                super::product_docs_assembly::render(input, &docs_assembly_collator, MAX_RUNTIME_BYTES, deadline, None)
             })?;
             ctx.globals().set("__aruvi_product_docs_assembly", docs_assembly)?;
             let assembly = Function::new(ctx.clone(), move |input: rquickjs::Object| -> rquickjs::Result<String> {
-                super::product_book_assembly::render(input, &assembly_collator, MAX_RUNTIME_BYTES, deadline)
+                super::product_book_assembly::render(input, &assembly_collator, MAX_RUNTIME_BYTES, deadline, None)
             })?;
             ctx.globals().set("__aruvi_product_book_assembly", assembly)?;
         }
@@ -258,7 +258,7 @@ fn render_request_oracle(request: &str, locale: Option<&str>) -> Result<Value, A
 
 // Assemble directly in Rust. QuickJS remains as the bounded value container
 // used by the existing assembly code; the desktop renderer is test-only.
-fn render_request_direct(request: &str, locale: Option<&str>) -> Result<Value, AppError> {
+fn render_request_direct(request: &str, locale: Option<&str>, native_work: Option<&[crate::domain::work_item::WorkItem]>) -> Result<Value, AppError> {
     let collator = book_collator(locale)?;
     let runtime = Runtime::new().map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
     runtime.set_memory_limit(MAX_RUNTIME_BYTES);
@@ -284,7 +284,7 @@ fn render_request_direct(request: &str, locale: Option<&str>) -> Result<Value, A
         input.set("generatedAt", format_generation_time(chrono::Local::now()))?;
         match format.as_str() {
             "docs" => {
-                let html = super::product_docs_assembly::render(input, &collator, MAX_RUNTIME_BYTES, deadline)?;
+                let html = super::product_docs_assembly::render(input, &collator, MAX_RUNTIME_BYTES, deadline, native_work)?;
                 Ok(serde_json::json!({"html": html}))
             }
             "book" => {
@@ -296,7 +296,7 @@ fn render_request_direct(request: &str, locale: Option<&str>) -> Result<Value, A
                 input.set("renderMode", mode.as_deref().unwrap_or("web"))?;
                 input.set("includeFrontMatter", true)?;
                 input.set("includeBackMatter", true)?;
-                let rendered = super::product_book_assembly::render(input, &collator, MAX_RUNTIME_BYTES, deadline)?;
+                let rendered = super::product_book_assembly::render(input, &collator, MAX_RUNTIME_BYTES, deadline, native_work)?;
                 let mut result: Value = serde_json::from_str(&rendered).map_err(|_| rquickjs::Error::new_from_js_message("assembly", "Product Book", "Invalid assembly result"))?;
                 result.as_object_mut().ok_or_else(|| rquickjs::Error::new_from_js_message("assembly", "Product Book", "Expected an object"))?.insert("trimPreset".into(), trim.clone());
                 Ok(result)
@@ -338,6 +338,43 @@ mod tests {
         assert!(matches!(book_collator(Some("en-@bad")), Err(AppError::Validation(_))));
         assert!(matches!(book_collator(Some(&"a".repeat(65))), Err(AppError::Validation(_))));
     }
+    #[test]
+    fn typed_work_planning_matches_value_container_for_docs_and_book() {
+        let mut source: Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
+        // The desktop comparison fixture includes legacy feature work items;
+        // a current Rust snapshot only contains supported WorkItemType values.
+        for item in source["work_items"].as_array_mut().unwrap() {
+            if item["work_item_type"] == "feature" { item["work_item_type"] = "story".into(); }
+        }
+        let items: Vec<crate::domain::work_item::WorkItem> = serde_json::from_value(source["work_items"].clone()).unwrap();
+        assert!(!items.is_empty());
+        for locale in ["en-US", "sv-SE", "tr-TR"] {
+            for format in ["docs", "book"] {
+                let request = serde_json::json!({"source":source,"format":format,"renderMode":"web"}).to_string();
+                let typed = render_request_direct(&request, Some(locale), Some(&items)).unwrap();
+                let legacy = render_request_direct(&request, Some(locale), None).unwrap();
+                assert_eq!(remove_generation_time(typed["html"].as_str().unwrap(), format), remove_generation_time(legacy["html"].as_str().unwrap(), format));
+                if format == "book" { assert_eq!(typed["tocItems"], legacy["tocItems"]); }
+                assert!(render_request_direct(&request, Some(locale), Some(&items[..items.len()-1])).is_err());
+            }
+        }
+        let mut large = Vec::new();
+        for i in 0..2102 {
+            let mut item = items[i % items.len()].clone();
+            item.id = format!("typed-work-{i}");
+            item.parent_work_item_id = if i == 0 { None } else { Some(format!("typed-work-{}", i - 1)) };
+            item.sort_order = (i % 7) as i32;
+            large.push(item);
+        }
+        source["work_items"] = serde_json::to_value(&large).unwrap();
+        for format in ["docs", "book"] {
+            let request = serde_json::json!({"source":source,"format":format,"renderMode":"web"}).to_string();
+            let typed = render_request_direct(&request, Some("sv-SE"), Some(&large)).unwrap();
+            let legacy = render_request_direct(&request, Some("sv-SE"), None).unwrap();
+            assert_eq!(remove_generation_time(typed["html"].as_str().unwrap(), format), remove_generation_time(legacy["html"].as_str().unwrap(), format));
+        }
+    }
+
     #[test]
     fn native_book_styles_match_desktop_for_all_modes_and_trims() {
         let source: Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();

@@ -19,6 +19,43 @@ fn failure(message: &'static str) -> rquickjs::Error {
     rquickjs::Error::new_from_js_message("Product Book work tree", "plan", message)
 }
 
+/// Plan directly from the persisted Rust snapshot, without reading work-item
+/// fields back from the temporary JavaScript value container.
+pub(super) fn plan_native(
+    items: &[crate::domain::work_item::WorkItem],
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> Result<Vec<(usize, Option<usize>)>, &'static str> {
+    if items.len() > 100_000 {
+        return Err("Product Book work tree exceeds the source row limit");
+    }
+    let mut sorted = Vec::with_capacity(items.len());
+    let mut bytes = 0_usize;
+    for (original_index, item) in items.iter().enumerate() {
+        if Instant::now() >= deadline {
+            return Err("Product Book rendering timed out");
+        }
+        bytes = bytes.checked_add(item.id.len())
+            .and_then(|n| n.checked_add(item.parent_work_item_id.as_ref().map_or(0, String::len)))
+            .and_then(|n| n.checked_add(item.title.len()))
+            .and_then(|n| n.checked_add(item.created_at.len()))
+            .ok_or("Product Book work tree exceeds the renderer limit")?;
+        if bytes > limit {
+            return Err("Product Book work tree exceeds the renderer limit");
+        }
+        sorted.push(Item {
+            original_index,
+            id: item.id.clone(),
+            parent: item.parent_work_item_id.clone(),
+            sort_order: f64::from(item.sort_order),
+            title: item.title.clone(),
+            created_at: item.created_at.clone(),
+        });
+    }
+    plan_items(sorted, collator, limit, deadline)
+}
+
 pub(super) fn plan(
     items: Array<'_>,
     collator: &CollatorBorrowed<'_>,
@@ -148,6 +185,36 @@ mod tests {
     use icu_collator::{options::CollatorOptions, Collator};
     use icu_locale_core::Locale;
     use std::time::Duration;
+
+    #[test]
+    fn typed_snapshot_plan_matches_value_plan_and_enforces_limits() {
+        let source: serde_json::Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
+        let mut row = source["work_items"][0].clone();
+        row["work_item_type"] = "story".into();
+        let base: crate::domain::work_item::WorkItem = serde_json::from_value(row).unwrap();
+        let mut rows = Vec::new();
+        for i in 0..2102 {
+            let mut item = base.clone();
+            item.id = format!("work-{i}");
+            item.parent_work_item_id = if i == 0 { None } else { Some(format!("work-{}", i - 1)) };
+            item.title = ["Ångström", "Zebra", "İstanbul"][i % 3].into();
+            item.sort_order = (i % 7) as i32;
+            rows.push(item);
+        }
+        let locale: Locale = "sv-SE".parse().unwrap();
+        let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let array = ctx.json_parse(serde_json::to_string(&rows).unwrap()).unwrap().into_array().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(10);
+            assert_eq!(plan_native(&rows, &collator, 8 * 1024 * 1024, deadline).unwrap(), plan(array, &collator, 8 * 1024 * 1024, deadline).unwrap());
+            assert!(plan_native(&rows, &collator, 10, deadline).is_err());
+            assert!(plan_native(&rows, &collator, 8 * 1024 * 1024, Instant::now()).is_err());
+            rows[1].id = rows[0].id.clone();
+            assert!(plan_native(&rows, &collator, 8 * 1024 * 1024, deadline).is_err());
+        });
+    }
 
     #[test]
     fn native_plan_orders_items_and_resolves_parents() {

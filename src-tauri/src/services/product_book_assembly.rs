@@ -83,6 +83,7 @@ pub(super) fn render<'js>(
     collator: &CollatorBorrowed<'static>,
     limit: usize,
     deadline: Instant,
+    native_work: Option<&[crate::domain::work_item::WorkItem]>,
 ) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
@@ -110,7 +111,11 @@ pub(super) fn render<'js>(
             "Product Book assembly exceeds the source row limit",
         ));
     }
-    let sorted_plan = super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?;
+    let sorted_plan = match native_work {
+        Some(items) if items.len() == work.len() => super::product_book_work_tree::plan_native(items, collator, limit, deadline).map_err(failure)?,
+        Some(_) => return Err(failure("Product Book work tree does not match the source snapshot")),
+        None => super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?,
+    };
     let sorted = Array::new(context.clone())?;
     let mut direct = Vec::new();
     let mut done = 0_u64;
@@ -409,6 +414,7 @@ mod tests {
                 &collator,
                 4 * 1024 * 1024,
                 Instant::now() + Duration::from_secs(3),
+                None,
             )
             .unwrap();
             let result: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -426,10 +432,10 @@ mod tests {
                 input.clone(),
                 &collator,
                 10,
-                Instant::now() + Duration::from_secs(3)
+                Instant::now() + Duration::from_secs(3), None
             )
             .is_err());
-            assert!(render(input, &collator, 4 * 1024 * 1024, Instant::now()).is_err());
+            assert!(render(input, &collator, 4 * 1024 * 1024, Instant::now(), None).is_err());
         });
     }
 }

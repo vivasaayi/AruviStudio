@@ -124,6 +124,17 @@ unusual-ID checks were native renderer tests, not a deployed-data test.
   attaches the original items to the native plan without a JSON round trip. Duplicate IDs or
   non-finite sort values fail rather than producing an ambiguous tree. Sorting
   uses the same ICU locale as the backend renderer. As with other native
+  paths, the production top-level work-item plan now reads typed Rust snapshot
+  records rather than extracting their fields from QuickJS values. The rest of
+  assembly and scoped chapter planning still use the QuickJS value container.
+  A 2,102-item comparison checks the typed plan and Docs/Book output against the
+  existing path, including a deep parent chain; smaller comparisons cover three
+  locales, size and time limits, duplicate IDs and mismatched snapshot lengths.
+  The full Rust library suite passed 418 tests with nine ignored before the
+  added large comparison, which also passed independently. A desktop export
+  comparison and five browser/MCP Product Book checks passed against a freshly
+  built native server. Clean-image and worktree deployment remain pending.
+  As with other native
   callbacks, its allocations are outside the QuickJS heap limit. A sort and
   an individual collation comparison cannot be interrupted; an expired deadline
   is reported after sorting to keep the comparator consistent. Nested delivery work-item lists now render in Rust

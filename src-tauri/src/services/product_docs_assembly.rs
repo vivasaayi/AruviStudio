@@ -108,6 +108,7 @@ pub(super) fn render<'js>(
     collator: &CollatorBorrowed<'static>,
     limit: usize,
     deadline: Instant,
+    native_work: Option<&[crate::domain::work_item::WorkItem]>,
 ) -> rquickjs::Result<String> {
     static PARTS: OnceLock<Vec<String>> = OnceLock::new();
     let parts = PARTS.get_or_init(|| {
@@ -144,7 +145,11 @@ pub(super) fn render<'js>(
             "Product Docs assembly exceeds the source row limit",
         ));
     }
-    let plan = super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?;
+    let plan = match native_work {
+        Some(items) if items.len() == work.len() => super::product_book_work_tree::plan_native(items, collator, limit, deadline).map_err(failure)?,
+        Some(_) => return Err(failure("Product Docs work tree does not match the source snapshot")),
+        None => super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?,
+    };
     let sorted = Array::new(context.clone())?;
     let mut direct = Vec::new();
     let (mut done, mut blocked, mut active) = (0_u64, 0_u64, 0_u64);
@@ -326,7 +331,7 @@ mod tests {
         let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
         context.with(|ctx| {
             let input = ctx.json_parse(input).unwrap().into_object().unwrap();
-            let html = render(input.clone(), &collator, 1024 * 1024, Instant::now() + Duration::from_secs(2)).unwrap();
+            let html = render(input.clone(), &collator, 1024 * 1024, Instant::now() + Duration::from_secs(2), None).unwrap();
             let shared: String = serde_json::from_str(include_str!("../../resources/product_docs_styles.json")).unwrap();
             assert!(html.contains(&shared));
             assert!(!html.contains("UNTRUSTED_STYLE_SENTINEL"));
@@ -334,10 +339,10 @@ mod tests {
                 input.clone(),
                 &collator,
                 100,
-                Instant::now() + Duration::from_secs(2)
+                Instant::now() + Duration::from_secs(2), None
             )
             .is_err());
-            assert!(render(input, &collator, 1024 * 1024, Instant::now()).is_err());
+            assert!(render(input, &collator, 1024 * 1024, Instant::now(), None).is_err());
         });
     }
 }
