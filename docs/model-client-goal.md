@@ -22,13 +22,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures, actual local-model samples and remaining differences. | Finish the complete action-level comparison, resolve outstanding differences and validate the native window and physical audio. The Mac console was locked at the latest check. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; renderer comparison, EPUB and PDF fixtures are recorded below. | Inline desktop document interactions, broad visual and reader checks, and remaining runtime value-container migration are not complete. |
-| Builds, tests and security | Latest deployed runtime `279ad58` passed both clean Linux architectures and its recorded worktree checks; current branch changes have additional CI runs underway. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
+| Builds, tests and security | Latest deployed runtime `4a60e3c` passed both clean Linux architectures and its recorded worktree checks; current branch changes have additional CI runs underway. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `279ad58` is deployed and validated in the Mac
+  merged revision. Runtime `4a60e3c` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
@@ -44,6 +44,38 @@ An individual passing scenario does not prove the whole row.
   connectivity checks. Production promotion and release require separate work.
 
 ## Checkpoints
+
+### Empty conversation layout branch deployment
+
+Both hosted test workflows and the clean ARM64 and AMD64 image jobs passed for
+`4a60e3c4ce22e4c133aeb93029af1fb3484cb545`. The ARM64 archive SHA-256 is
+`02054c1cd6f62bdd32d84f28fd9df7579b3e56aa96ddf6b9b7775b8b3730d28d`;
+its published configuration, 24 OCI blobs, architecture, source revision and
+11 imported layers were verified. The imported Docker image is
+`sha256:534dd64b337c176da6b37bd1ded5697ae9d52178e25a8f72cdd980b5b8c48cfe`.
+Since `279ad58`, runtime source changed only by the empty-conversation CSS;
+the remaining changes were tests and documentation.
+
+Both worktree services now run the image. Product persistence, MCP credentials
+and published-origin handling, mobile authorization and PDF checks passed
+across restart. In the deployed page, Chat and Voice empty conversation areas
+measured zero pixels at both 390 and 1280 pixels; after a synthetic message,
+they retained a scroll area of approximately 304 and 354 pixels respectively,
+without document-level horizontal overflow. The preceding image's real-model
+and voice checks are recorded below. The current dynamic address is
+`http://127.0.0.1:55143/remote`; check worktree status after a restart.
+
+The online SQLite backup `/private/tmp/aruvi-deploy-4a60e3c/predeploy.db`
+passed `quick_check` and its SHA-256
+`f397fad95c4749c6c9eb9c9a541ce528fb19c7f81f07e9c0e8393df03c2fea82` matched
+the in-container copy. The preceding image is retained as
+`aruvi-studio-worktree-backup:pre-4a60e3c`. Seven redundant temporary archive
+copies for `861ffbe`, `beb4822`, `d617cc4`, `dbc2d64`, `dedde63`, `ed58023`
+and `ff68287` were removed only after both copies' blobs, published
+configurations, architectures, revisions and layer lists matched; the hosted
+archives and checksum files remain in their `aruvi-verified-*` directories.
+The Mac and Docker filesystems had about 6.4 GiB and 6.6 GiB free respectively.
+Full parity, native-window and physical audio, integration and staging remain open.
 
 ### Incremental secret scan
 
@@ -65,19 +97,18 @@ The imported image is
 `sha256:73d028326f8bea33315957918fcea7bfb09b693e048da0ee4d0768822dcf3d1d`.
 The 64-test workflow fixture passed against that exact image.
 
-Both worktree services now run this image. Product persistence, MCP credentials
+Both worktree services ran this image at that checkpoint. Product persistence, MCP credentials
 and published-origin handling, mobile authorization and PDF checks passed across
 restart. The browser passed buffered and streaming coding-model requests with
 custom Chat settings, and synthetic Piper audio was transcribed by real local
 Whisper and inserted into an existing Chat draft without sending. Phone and
-desktop layout checks across 13 sections passed. The current dynamic URL is
-`http://127.0.0.1:55141/remote`; check worktree status after a restart. The
-subsequent empty-conversation layout adjustment is not in this image.
+desktop layout checks across 13 sections passed. The later layout deployment
+above supersedes this image.
 
 Before the switch, the online SQLite backup
 `/private/tmp/aruvi-deploy-279ad58/predeploy.db` passed `quick_check`; its
 SHA-256 `18f0850845cf2dc522447da877256d9950d610844523dc17a288c2c10a0ddb2a`
-matched the in-container copy. The preceding image remains tagged
+matched the in-container copy. At that checkpoint the preceding image was tagged
 `aruvi-studio-worktree-backup:pre-279ad58`. To recover Docker headroom, the
 unused `637d4e7` image and `pre-52827ad` tag were removed after confirming no
 container used it and verifying the checksum, published configuration, all 24
@@ -94,8 +125,8 @@ before any messages existed. The browser now collapses only those empty
 containers; conversations with messages retain the existing scroll area. A
 repeat phone-width screenshot showed the Chat settings and composer together,
 and the source-HTML layout check passed at phone and desktop sizes. The
-terminology check passed. Clean-image and deployed-worktree validation remain
-pending; the inspection used headless Chrome and is not physical-device testing.
+terminology check passed. Clean-image and deployed-worktree validation passed as
+recorded above; the inspection used headless Chrome and is not physical-device testing.
 
 ### Product Book action parity inventory
 
