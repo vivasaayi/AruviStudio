@@ -48,8 +48,12 @@ credentials, filesystem access, capacity or later workflow stages. Desktop and b
 cannot be loaded, and refresh the report periodically. A disposable native
 server/browser test covered blockers, refresh, request failure and recovery; the
 first attempt used the earlier compiled HTML and failed, and the corrected
-source-HTML run passed. Approve-and-start and other callers still rely on server
-validation. Clean-image and deployment checks for this change remain pending.
+source-HTML run passed. The freshly compiled native server then passed the same
+browser/MCP scenario with its embedded HTML; the broader native remote suite
+passed 50 tests with 24 fixture-dependent skips. npm audit reported zero
+vulnerabilities and the SQLx vendor-provenance check passed. Approve-and-start
+and other callers still rely on server validation. Clean-image and deployment
+checks for this change remain pending.
 
 ### Work-item resolved workspace (branch validation)
 
