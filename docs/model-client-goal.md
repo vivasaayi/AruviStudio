@@ -30,6 +30,21 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book front matter (branch validation in progress)
+
+Book title, publishing details and contents front matter now render in Rust,
+including product-reference scoping and goal rendering. The desktop source
+remains the comparison oracle. Differential tests covered 300 generated cases
+with empty goals, fallback text, product-scoped and unrelated references,
+nested contents and all three render modes, as well as output and deadline
+limits. The 2,102-item desktop fixture matched all four render variants.
+The frontend build, terminology check and 146 frontend tests passed, as did
+386 Rust tests (nine ignored), 84 mocked desktop browser tests and 49 native
+web/MCP tests (23 skipped). A native 310-page PDF fixture retained all 2,101
+stories and its child task. Native output and deadline limits are cooperative; native allocations and
+QuickJS argument/result copies are outside a strict shared memory cap. Clean images, packaged tests and branch deployment remain in progress. Book chapters and portions of Docs layout still use QuickJS;
+native-window and physical-audio validation remain open.
+
 ### Native Product Book back matter (branch validation)
 
 The reference atlas, node index and export-notes sections of Book output now

@@ -1894,6 +1894,8 @@ ${renderBookExportStyles({ trimPreset, renderMode })}
     tocTree,
     renderMode
   }) {
+    const native = globalThis.__aruvi_product_book_front_matter;
+    if (native) return native({ product, metrics, rootSectionCount, totalNodeCount, productLevelWorkItems, references, generatedAt, tocTree, renderMode });
     const productReferences = filterReferencesForScope(references, { scopeType: "product", scopeId: product.id });
     return `
     <section class="page title-page" id="${PRODUCT_OVERVIEW_TOP_ID}">

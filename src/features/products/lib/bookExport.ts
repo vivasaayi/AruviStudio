@@ -183,6 +183,9 @@ function renderFrontMatter({
   tocTree: BookTocNode[];
   renderMode: BookExportRenderMode;
 }) {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_front_matter?: (input: unknown) => string }).__aruvi_product_book_front_matter;
+  if (native) return native({ product, metrics, rootSectionCount, totalNodeCount, productLevelWorkItems, references, generatedAt, tocTree, renderMode });
+
   const productReferences = filterReferencesForScope(references, { scopeType: "product", scopeId: product.id });
 
   return `

@@ -190,6 +190,10 @@ fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Val
             super::product_book_back_matter::render(input, MAX_RUNTIME_BYTES, deadline)
         })?;
         ctx.globals().set("__aruvi_product_book_back_matter", back_matter)?;
+        let front_matter = Function::new(ctx.clone(), move |input: rquickjs::Object| -> rquickjs::Result<String> {
+            super::product_book_front_matter::render(input, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_front_matter", front_matter)?;
         ctx.eval::<(), _>("String.prototype.localeCompare = function(other) { return __aruvi_product_book_compare(String(this), String(other)); };")?;
         ctx.eval::<(), _>(RENDERER)?;
         let api: Object = ctx.globals().get("AruviProductBook")?;

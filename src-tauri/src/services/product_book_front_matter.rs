@@ -1,0 +1,330 @@
+//! Native rendering of Book front matter; layout matches the desktop renderer.
+use rquickjs::{Array, Object};
+use std::time::Instant;
+
+struct Writer {
+    output: String,
+    limit: usize,
+    deadline: Instant,
+    ticks: usize,
+}
+fn failure(message: &'static str) -> rquickjs::Error {
+    rquickjs::Error::new_from_js_message("Product Book front matter", "HTML", message)
+}
+impl Writer {
+    fn check(&self) -> rquickjs::Result<()> {
+        if Instant::now() >= self.deadline {
+            Err(failure("Product Book rendering timed out"))
+        } else {
+            Ok(())
+        }
+    }
+    fn raw(&mut self, value: &str) -> rquickjs::Result<()> {
+        super::product_book_inline::push(&mut self.output, value, self.limit).map_err(failure)
+    }
+    fn number(&mut self, value: u64) -> rquickjs::Result<()> {
+        self.raw(&value.to_string())
+    }
+    fn escape(&mut self, value: &str) -> rquickjs::Result<()> {
+        super::product_book_inline::append_escaped(
+            &mut self.output,
+            value,
+            false,
+            self.limit,
+            self.deadline,
+            &mut self.ticks,
+        )
+        .map_err(failure)
+    }
+    fn rich(&mut self, value: &str, fallback: &str) -> rquickjs::Result<()> {
+        let html = super::product_book_rich_text::render(
+            if value.is_empty() { fallback } else { value },
+            self.limit.saturating_sub(self.output.len()),
+            self.deadline,
+        )
+        .map_err(failure)?;
+        self.raw(&html)
+    }
+    fn inline(&mut self, value: &str) -> rquickjs::Result<()> {
+        let html = super::product_book_inline::render(
+            value,
+            self.limit.saturating_sub(self.output.len()),
+            self.deadline,
+        )
+        .map_err(failure)?;
+        self.raw(&html)
+    }
+    fn references(&mut self, refs: Array<'_>, mode: &str) -> rquickjs::Result<()> {
+        let html = super::product_book_references::render(
+            refs,
+            mode,
+            self.limit.saturating_sub(self.output.len()),
+            self.deadline,
+        )?;
+        self.raw(&html)
+    }
+    fn contents(&mut self, nodes: Array<'_>) -> rquickjs::Result<()> {
+        let html = super::product_book_toc::contents(
+            nodes,
+            self.limit.saturating_sub(self.output.len()),
+            self.deadline,
+        )?;
+        self.raw(&html)
+    }
+}
+pub(super) fn render(
+    input: Object<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut out = Writer {
+        output: String::new(),
+        limit,
+        deadline,
+        ticks: 0,
+    };
+    out.check()?;
+    let product: Object = input.get("product")?;
+    let product_id: String = product.get("id")?;
+    let metrics: Object = input.get("metrics")?;
+    let references: Array = input.get("references")?;
+    let work: Array = input.get("productLevelWorkItems")?;
+    let toc: Array = input.get("tocTree")?;
+    let goals: Array = product.get("goals")?;
+    let mode: String = input.get("renderMode")?;
+    if references.len().saturating_add(goals.len()) > 100_000 {
+        return Err(failure(
+            "Product Book front matter exceeds the source row limit",
+        ));
+    }
+    let scoped = Array::new(input.ctx().clone())?;
+    for i in 0..references.len() {
+        out.check()?;
+        let reference: Object = references.get(i)?;
+        let scope_type: String = reference.get("scope_type")?;
+        let scope_id: String = reference.get("scope_id")?;
+        if scope_type == "product" && scope_id == product_id {
+            scoped.set(scoped.len(), reference)?;
+        }
+    }
+    out.raw(
+        r####"
+    <section class="page title-page" id=""####,
+    )?;
+    out.raw("product-overview-top")?;
+    out.raw(
+        r####"">
+      <div class="kicker">Aruvi Studio Book</div>
+      <h1>"####,
+    )?;
+    out.escape(&product.get::<_, String>("name")?)?;
+    out.raw(
+        r####"</h1>
+      <div class="deck">"####,
+    )?;
+    out.rich(
+        &product.get::<_, String>("description")?,
+        "A durable product narrative generated from Aruvi Studio.",
+    )?;
+    out.raw(
+        r####"</div>
+      <div class="book-meta">
+        <div class="meta-item"><strong>Product Areas</strong>"####,
+    )?;
+    out.number(input.get("rootSectionCount")?)?;
+    out.raw(
+        r####"</div>
+        <div class="meta-item"><strong>Total Nodes</strong>"####,
+    )?;
+    out.number(input.get("totalNodeCount")?)?;
+    out.raw(
+        r####"</div>
+        <div class="meta-item"><strong>References</strong>"####,
+    )?;
+    out.number(references.len() as u64)?;
+    out.raw(
+        r####"</div>
+        <div class="meta-item"><strong>Delivery</strong>"####,
+    )?;
+    out.number(metrics.get("done")?)?;
+    out.raw(r####" done, "####)?;
+    out.number(metrics.get("wip")?)?;
+    out.raw(r####" active, "####)?;
+    out.number(metrics.get("tbd")?)?;
+    out.raw(
+        r####" planned</div>
+        <div class="meta-item"><strong>Generated</strong>"####,
+    )?;
+    out.escape(&input.get::<_, String>("generatedAt")?)?;
+    out.raw(
+        r####"</div>
+      </div>
+    </section>
+
+    <section class="page" id=""####,
+    )?;
+    out.raw("book-publishing-details")?;
+    out.raw(r####"">
+      <div class="chapter-kicker">Front Matter</div>
+      <h2 class="chapter-title">Publishing Details</h2>
+      <div class="front-grid">
+        <div class="panel">
+          <h3>Rights</h3>
+          <div class="index-copy">Generated from the Aruvi Studio semantic product tree for review, EPUB export, and print-ready PDF creation.</div>
+        </div>
+        <div class="panel">
+          <h3>Edition</h3>
+          <div class="index-copy">Prepared on "####)?;
+    out.escape(&input.get::<_, String>("generatedAt")?)?;
+    out.raw(
+        r####" from the current live product structure and attached delivery stories.</div>
+        </div>
+        <div class="panel">
+          <h3>Catalog Shape</h3>
+          <div class="index-copy">"####,
+    )?;
+    out.number(input.get("rootSectionCount")?)?;
+    out.raw(r####" product areas, "####)?;
+    out.number(input.get("totalNodeCount")?)?;
+    out.raw(r####" total management nodes, "####)?;
+    out.number(work.len() as u64)?;
+    out.raw(
+        r####" product-level delivery themes.</div>
+        </div>
+        <div class="panel">
+          <h3>Evidence</h3>
+          <div class="index-copy">"####,
+    )?;
+    out.number(references.len() as u64)?;
+    out.raw(r####" scoped "####)?;
+    out.raw(if references.len() == 1 {
+        "reference"
+    } else {
+        "references"
+    })?;
+    out.raw(
+        r####" included in this edition.</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="page" id=""####,
+    )?;
+    out.raw("book-contents")?;
+    out.raw(r####"">
+      <div class="toc-title">Contents</div>
+      <div class="lead">This edition keeps the product tree readable as a technical book: orientation first, then product areas, capabilities, and features, with delivery stories shown as concise implementation notes.</div>
+      <div class="section-grid">
+        <div class="panel">
+          <h3>Vision</h3>
+          <div class="body-copy">"####)?;
+    out.rich(
+        &product.get::<_, String>("vision")?,
+        "No product vision recorded yet.",
+    )?;
+    out.raw(
+        r####"</div>
+        </div>
+        <div class="panel">
+          <h3>Goals</h3>
+          "####,
+    )?;
+    if !goals.is_empty() {
+        out.raw("<ol class=\"goal-list\">")?;
+        for i in 0..goals.len() {
+            out.check()?;
+            out.raw("<li>")?;
+            out.inline(&goals.get::<String>(i)?)?;
+            out.raw("</li>")?;
+        }
+        out.raw("</ol>")?;
+    } else {
+        out.raw("<div class=\"body-copy\">No goals recorded yet.</div>")?;
+    }
+    out.raw(
+        r####"
+        </div>
+      </div>
+      "####,
+    )?;
+    out.references(scoped, &mode)?;
+    out.raw(
+        r####"
+      <div class="toc-list">
+        "####,
+    )?;
+    out.contents(toc)?;
+    out.raw(
+        r####"
+      </div>
+    </section>
+  "####,
+    )?;
+    out.check()?;
+    Ok(out.output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn front_matter_matches_desktop_source() {
+        let source = include_str!("../../../src/features/products/lib/bookExport.ts");
+        let source = &source[source.find("function renderFrontMatter(").unwrap()..];
+        let body = &source[source.find("  const productReferences =").unwrap()..];
+        let body = &body[..body.find("\n}").unwrap()];
+        let refs = include_str!("../../../src/features/products/lib/bookExportReferences.ts");
+        let refs = &refs[refs.find("export function renderReferenceUri").unwrap()
+            ..refs.find("export function filterBookReferences").unwrap()];
+        let toc = include_str!("../../../src/features/products/lib/bookExportToc.ts");
+        let toc = &toc[toc.find("export function renderBookContentsHtml").unwrap()
+            ..toc.find("export function collectNodeIndex").unwrap()];
+        let rich = include_str!("../../../src/features/products/lib/bookExportTextRendering.ts");
+        let labels = include_str!("../../../src/features/products/lib/productReferences.ts");
+        let labels = &labels[labels
+            .find("export function getReferenceKindLabel")
+            .unwrap()..];
+        let js = format!("{rich}\n{refs}\n{toc}\n{labels}\nconst PRODUCT_OVERVIEW_TOP_ID='product-overview-top', BOOK_PUBLISHING_DETAILS_ID='book-publishing-details', BOOK_CONTENTS_ID='book-contents';\nfunction filterReferencesForScope(refs,scope) {{ return refs.filter(r=>r.scope_type===scope.scopeType && r.scope_id===scope.scopeId); }}\nfunction oracle({{product,metrics,rootSectionCount,totalNodeCount,productLevelWorkItems,references,generatedAt,tocTree,renderMode}}) {{\n{body}\n}}");
+        let js = js
+            .lines()
+            .filter(|line| {
+                !line.contains("__aruvi_product_book_") && !line.trim().starts_with("if (native)")
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+            .replace("export function", "function")
+            .replace(": ProductReference[\"reference_kind\"]", "")
+            .replace(": ProductReference[]", "")
+            .replace(": BookExportRenderMode", "")
+            .replace(": BookTocNode[]", "")
+            .replace(": BookTocNode", "")
+            .replace(": string[]", "")
+            .replace(": string", "");
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            ctx.eval::<(), _>(js).unwrap();
+            let oracle: rquickjs::Function = ctx.globals().get("oracle").unwrap();
+            let texts = ["", "<&\"'", "a `code & x`", "é 😀", "Line 1\n\n- point", "\u{0} bad"];
+            let uris = ["", "https://example.org/a", "javascript:alert(1)", "docs/page", "//host/a"];
+            for count in 0..300 {
+                let input = serde_json::json!({
+                    "product":{"id":"p","name":texts[count % 6],"description":texts[(count+1)%6],"vision":texts[(count+2)%6],"goals":(0..count%5).map(|i| texts[(count+i)%6]).collect::<Vec<_>>()},
+                    "generatedAt":texts[(count+3)%6],"rootSectionCount":count%5,"totalNodeCount":count,
+                    "metrics":{"done":count,"wip":count%7,"tbd":0},"productLevelWorkItems":vec![0;count%3],
+                    "references":(0..count%5).map(|i| serde_json::json!({"scope_type":if i%2==0 {"product"} else {"feature"},"scope_id":if i%3==0 {"p"} else {"other"},"reference_kind":"external_doc","title":texts[(count+i)%6],"content":texts[(count+i+1)%6],"uri":uris[(count+i)%5]})).collect::<Vec<_>>(),
+                    "tocTree":if count%2==0 {serde_json::json!([])} else {serde_json::json!([{"id":"area","level":0,"title":texts[count%6],"children":[{"id":"child","level":1,"title":texts[(count+1)%6],"children":[]}]}])},
+                    "renderMode":(["web","print","epub"][count%3]),
+                });
+                let object = ctx.json_parse(input.to_string()).unwrap().into_object().unwrap();
+                let expected: String = oracle.call((object.clone(),)).unwrap();
+                let actual = render(object.clone(), 1024 * 1024, Instant::now() + Duration::from_secs(2)).unwrap();
+                assert_eq!(actual, expected, "case {count}");
+                assert!(render(object.clone(), 10, Instant::now() + Duration::from_secs(2)).is_err());
+                assert!(render(object, 1024 * 1024, Instant::now()).is_err());
+            }
+        });
+    }
+}

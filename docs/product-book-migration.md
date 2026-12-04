@@ -89,8 +89,8 @@ limitations and validation items below are not complete.
   leave invalid Unicode and cause a backend export serialization error.
   Product Book reference scoping, atlas entries, URI safety decisions and
   reference HTML also run in Rust. The Book back matter (reference atlas, node
-  index and export notes) is rendered in Rust as well; desktop source remains
-  the differential oracle. The native callbacks retain bounded output
+  index and export notes) and Book front matter are rendered in Rust as well;
+  desktop source remains the differential oracle. The native callbacks retain bounded output
   and cooperative deadline checks; intermediate native allocations are outside
   the QuickJS heap limit, and individual native operations are not preemptible.
   Desktop HTML, EPUB and PDF exports call this same backend renderer and retain
