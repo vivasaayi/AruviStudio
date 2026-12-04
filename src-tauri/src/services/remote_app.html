@@ -1557,6 +1557,11 @@
     }
 
     let externalCliBusy = false;
+    let workflowReadinessGate = null;
+    function updateStartWorkButton() {
+      el.startWorkButton.disabled = state.busy || !state.selectedWorkItemId ||
+        !workflowReadinessGate || workflowReadinessGate.id !== state.selectedWorkItemId || !workflowReadinessGate.allowed;
+    }
     function setBusy(nextBusy) {
       state.busy = nextBusy;
       [
@@ -1608,7 +1613,7 @@
       el.approveWorkButton.disabled = nextBusy || !state.selectedWorkItemId;
       document.getElementById("approveDecisionButton").disabled = nextBusy || !state.selectedWorkItemId || !state.delivery;
       document.getElementById("rejectDecisionButton").disabled = nextBusy || !state.selectedWorkItemId || !state.delivery;
-      el.startWorkButton.disabled = nextBusy || !state.selectedWorkItemId;
+      updateStartWorkButton();
       document.getElementById("deleteWorkButton").disabled = nextBusy || !state.selectedWorkItemId || !state.delivery;
       document.getElementById("editWorkWorkspaceButton").disabled = nextBusy || !state.selectedWorkItemId || !state.delivery;
       document.getElementById("externalCliRun").disabled = nextBusy || externalCliBusy || !state.selectedWorkItemId || !state.delivery;
@@ -4146,6 +4151,8 @@
     }
 
     function renderDelivery() {
+      workflowReadinessGate = null;
+      updateStartWorkButton();
       el.deliveryDetails.innerHTML = "";
       const delivery = state.delivery;
       el.retryGitDeliveryButton.hidden = !delivery || !delivery.retryable_git_delivery;
@@ -4180,17 +4187,34 @@
       const readinessCard = document.createElement("div"), readinessHeading = document.createElement("strong"), readinessBody = document.createElement("div"), readinessRefresh = document.createElement("button");
       readinessCard.className = "tool-card"; readinessHeading.textContent = "Workflow readiness";
       readinessBody.setAttribute("aria-live", "polite"); readinessRefresh.type = "button"; readinessRefresh.className = "secondary"; readinessRefresh.textContent = "Refresh readiness";
+      let readinessSequence = 0, readinessTimer;
       const loadReadiness = async () => {
-        readinessRefresh.disabled = true; readinessBody.textContent = "Checking workflow readiness…";
+        if (!readinessCard.isConnected || state.selectedWorkItemId !== workItem.id) return;
+        clearTimeout(readinessTimer);
+        const sequence = ++readinessSequence;
+        readinessRefresh.disabled = true;
+        if (!workflowReadinessGate || workflowReadinessGate.id !== workItem.id) readinessBody.textContent = "Checking workflow readiness…";
         try {
           const report = await request("/api/mobile/work-items/" + encodeURIComponent(workItem.id) + "/readiness");
-          if (!readinessCard.isConnected || state.selectedWorkItemId !== workItem.id) return;
+          if (!readinessCard.isConnected || state.selectedWorkItemId !== workItem.id || sequence !== readinessSequence) return;
+          if (![report.blockers, report.warnings, report.checks].every(Array.isArray)) throw new Error("Invalid readiness report");
+          workflowReadinessGate = { id: workItem.id, allowed: report.blockers.length === 0 };
           readinessBody.textContent = "";
           for (const [label, entries] of [["Blocker", report.blockers], ["Warning", report.warnings], ["OK", report.checks]]) {
             for (const entry of entries) { const line = document.createElement("p"); line.textContent = label + ": " + entry; readinessBody.appendChild(line); }
           }
-        } catch (error) { if (readinessCard.isConnected && state.selectedWorkItemId === workItem.id) readinessBody.textContent = "Could not load readiness: " + (error.message || String(error)); }
-        finally { readinessRefresh.disabled = false; }
+        } catch (error) {
+          if (readinessCard.isConnected && state.selectedWorkItemId === workItem.id && sequence === readinessSequence) {
+            workflowReadinessGate = { id: workItem.id, allowed: false };
+            readinessBody.textContent = "Could not load readiness: " + (error.message || String(error));
+          }
+        } finally {
+          if (readinessCard.isConnected && state.selectedWorkItemId === workItem.id && sequence === readinessSequence) {
+            readinessRefresh.disabled = false;
+            updateStartWorkButton();
+            readinessTimer = setTimeout(loadReadiness, 5000);
+          }
+        }
       };
       readinessRefresh.addEventListener("click", loadReadiness); readinessCard.append(readinessHeading, readinessBody, readinessRefresh); el.deliveryDetails.appendChild(readinessCard); loadReadiness();
       if (workflow) {

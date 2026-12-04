@@ -4017,6 +4017,10 @@ test("long header status remains readable and keyboard-scrollable", async ({ pag
 
 test("work readiness is shared by browser and MCP", async ({ page, request }) => {
   test.skip(process.env.ARUVI_TEST_INSPECT !== "1" || !mcpToken, "Requires a disposable remote fixture and MCP token");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType:"text/html", body:html }));
+  }
   const headers = { Authorization: `Bearer ${token}` };
   const post = async (path, data) => {
     const response = await request.post(path, { headers, data });
@@ -4036,6 +4040,17 @@ test("work readiness is shared by browser and MCP", async ({ page, request }) =>
   await page.locator("#workProductSelect").selectOption(product.id);
   await expect(page.locator("#deliveryDetails")).toContainText("Workflow readiness");
   await expect(page.locator("#deliveryDetails")).toContainText(report.blockers[0]);
+  await expect(page.locator("#startWorkButton")).toBeDisabled();
+  await page.route(`**/api/mobile/work-items/${work.id}/readiness`, (route) => route.fulfill({json:{mode:"start",blockers:[],warnings:["fixture"],checks:[]}}));
+  await page.getByRole("button", { name:"Refresh readiness" }).click();
+  await expect(page.locator("#startWorkButton")).toBeEnabled();
+  await page.unroute(`**/api/mobile/work-items/${work.id}/readiness`);
+  await page.route(`**/api/mobile/work-items/${work.id}/readiness`, (route) => route.fulfill({status:500,body:"fixture failure"}));
+  await page.getByRole("button", { name:"Refresh readiness" }).click();
+  await expect(page.locator("#deliveryDetails")).toContainText("Could not load readiness");
+  await expect(page.locator("#startWorkButton")).toBeDisabled();
+  await page.unroute(`**/api/mobile/work-items/${work.id}/readiness`);
   await page.getByRole("button", { name:"Refresh readiness" }).click();
   await expect(page.locator("#deliveryDetails")).toContainText(report.blockers[0]);
+  await expect(page.locator("#startWorkButton")).toBeDisabled();
 });

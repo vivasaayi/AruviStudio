@@ -172,9 +172,10 @@ and compared authenticated HTTP with MCP. Desktop browser interaction passed wit
 server and browser passed readiness display, refresh, HTTP authentication and
 MCP agreement. Packaged-image checks remain pending. Reads are not an atomic snapshot; the report does not test
 provider reachability, credentials, filesystem access, team capacity or later
-stages and does not guarantee execution will succeed. Desktop disables Start for
-reported blockers, while browser Start / Retry remains available and delegates
-validation to the backend; this interaction difference remains open.
+stages and does not guarantee execution will succeed. Desktop and browser disable Start for reported blockers or an unavailable report
+and refresh periodically; a disposable native-server/browser test covered
+blockers, refresh, failure and recovery. Approve-and-start and other callers
+still rely on backend validation. Packaged-image validation remains pending.
 
 The browser Work detail now shows the workspace actually resolved for the
 selected item, including its name, server path, effective branch and whether a
