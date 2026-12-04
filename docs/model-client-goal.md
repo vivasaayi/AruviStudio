@@ -13,8 +13,8 @@ provider hosting into the model-host service as part of this work.
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `1229644` is deployed and validated in the Mac
-  worktree; later branch changes have not yet been deployed there.
+  merged revision. Runtime `e43161b` is deployed and validated in the Mac
+  worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
   behavior. Validate actual native-window and physical audio interaction when
@@ -29,6 +29,31 @@ provider hosting into the model-host service as part of this work.
   connectivity checks. Production promotion and release require separate work.
 
 ## Checkpoints
+
+### Current Mac worktree deployment
+
+Runtime `e43161b81ad08406043da3ca6d97e3c68e16b844` passed both hosted test
+workflows and the clean ARM64 and AMD64 image workflows, including their
+packaged workflow, remote browser and CI fixtures. The ARM64 archive SHA-256
+was `b665baa48cf4ade4040d23afe6fe56da13dba4ab5e3c322181d59a01635cb957`;
+all 24 blob digests, revision, platform and imported layers were verified.
+Both worktree services are healthy on local image
+`sha256:12c3b88f93ab87e286fd74236044a2bddead12cb71496e3f841d6291769f9680`.
+The current dynamic loopback URL is `http://127.0.0.1:55083/remote`.
+
+Worktree acceptance passed product creation, MCP and mobile authentication,
+PDF export, restart and persistence. Browser layout passed for 13 sections at
+phone and desktop widths; same-origin MCP and rejection of missing credentials
+and cross-origin requests passed. A real local coding request and token-limit
+case passed through MCP, as did a real Piper/Whisper speech round trip. This is
+worktree acceptance, not complete feature parity or staging acceptance.
+
+There were no active workflow or CLI runs before switching. The pre-switch
+SQLite backup at `/private/tmp/aruvi-deploy-e43161b/pre-deploy.db` passed
+immutable `quick_check` and checksum comparison (SHA-256
+`e3d846fa583c3baa3d8435e7d7e6ac644cd1b7d31c404229487ba06eba2495f7`).
+The previous image is retained as `aruvi-studio-worktree-backup:pre-e43161b`.
+The switched Docker disk had approximately 4.3 GiB free.
 
 ### Work-item workspace creation (in progress)
 
@@ -59,14 +84,15 @@ The database reservation spans Git/filesystem initialization, so slow storage
 can delay other writes; independent filesystem writers are not coordinated.
 The frontend build, 143 frontend tests, 85 desktop browser tests, terminology
 check and both focused native browser tests passed. The full Rust suite passed
-402 tests with nine ignored. Clean-image validation is pending, and the running
-worktree is still on the previous image.
+402 tests with nine ignored. Clean-image browser fixtures passed on both
+architectures and the corrected image is deployed to the worktree as above.
 
 The first clean ARM64 image built, but its workflow fixture expected the older
 "path already exists" message when retrying an already registered workspace.
 The server correctly rejected the retry with its more specific registered-path
 message. The fixture now checks that message and confirms the existing default
-attachment remains visible; the corrected image workflow must be rerun.
+attachment remains visible; the corrected image workflow passed on both
+architectures.
 
 ### Suggested work-item steps (in progress)
 
@@ -81,10 +107,9 @@ browser/MCP scenario passed. Frontend build, 143 frontend tests and 85 desktop
 browser tests passed. The Rust suite passed 399 tests with nine ignored before
 an empty-workspace-name edge-case adjustment; the focused type test passed
 afterward. Hosted test workflows and clean ARM64/AMD64 images and their browser
-fixtures passed for commit `ac33ea6`; the deployed worktree still runs the
-previous candidate.
+fixtures passed for commit `ac33ea6`; the newer deployed image includes it.
 
-### Current Mac worktree deployment
+### Previous Mac worktree deployment
 
 Runtime `122964455465b111b1e099f00ffed99e54b04677` passed both hosted test
 runs and clean ARM64/AMD64 image jobs and their browser fixtures. Its ARM64
