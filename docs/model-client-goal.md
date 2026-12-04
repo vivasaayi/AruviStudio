@@ -74,6 +74,24 @@ branch revision was queued for a fresh clean ARM64/AMD64 build.
 
 ### Native Planner snapshot rendering
 
+A fresh rebuild of `f6fa27b001125992e48f36c4c37b8ce335099fcb` passed ARM64
+and AMD64 clean-image jobs after its earlier artifact expired. The ARM64 archive
+checksum, source revision, configuration and layers were verified; Docker
+imported it as `sha256:532c0db03ca63a9d71621c8677813c4fe0d83c68e4509512fee151aabe6075c6`
+(hosted ID `sha256:987b1909954b38e56c503c5191c3a1dd0f8d9c0ce1697285e1ac9f34f0a30987`).
+The Mac packaged browser suite passed 66 tests with one skipped, workflow passed
+62, CI passed one, and PDF isolation and outage checks passed. With no active
+workflow, CLI or import jobs, a checked SQLite backup was retained at
+`/private/tmp/aruvi-deploy-f6fa27b` and the previous image tagged
+`aruvi-studio-worktree-backup:pre-f6fa27b`. App and PDF image identity,
+persistence, authenticated MCP/mobile and PDF passed across restart. The live
+MCP/browser legacy comparison and injection regression, published-port origin,
+13-section layout, real coding and synthetic speech passed. A disposable
+real-model Planner fixture staged an existing area and confirmed it through MCP
+after one format retry. This interim worktree image predates the `cookie`
+lockfile update in `406bce2`; its replacement clean images are building. This
+is not integration or VPS staging.
+
 The no-session and proposal snapshot path now renders in Rust rather than
 executing the bundled TypeScript in QuickJS. It preserves the ten packet
 sections, offline diagram and complete hierarchy, action summaries, caller
@@ -89,8 +107,8 @@ legacy renderer; visible content, hierarchy and parsed structured data matched.
 The frontend suite passed 146 tests; the frontend
 build passed; the mocked desktop suite passed 84; and the native browser suite
 passed 45 with 22 fixture-dependent skips. The full native Rust suite passed 372 tests with eight ignored after the
-limit and coercion refinements; the terminology guard also passed. The running worktree still uses `f1f9a0b`;
-clean-image, deployed and physical native-window validation remain open.
+limit and coercion refinements; the terminology guard also passed. The `f6fa27b` candidate passed clean-image and deployed worktree checks as
+recorded below; physical native-window validation remains open.
 
 The new implementation retains the 8 MiB serialized input cap and two render
 slots, adds a 64 MiB output cap, a 32 MiB combined action-summary cap and
