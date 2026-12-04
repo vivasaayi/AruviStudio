@@ -13,7 +13,7 @@ provider hosting into the model-host service as part of this work.
 ## Remaining acceptance work
 
 - [ ] Build and check the latest runtime revision on ARM64 and AMD64, and
-  validate and deploy the Mac worktree candidate. The current `57e0809`
+  validate and deploy the Mac worktree candidate. The current `4214a71`
   runtime passed these branch checks; repeat for the eventual merged revision.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
@@ -41,7 +41,7 @@ is an unresolved functional parity gap: implement and validate shared backend
 readiness against execution before using it to gate or describe web workflows.
 Details and limitations are recorded in `web-parity-audit.md`.
 
-### Work-item resolved workspace (branch validation in progress)
+### Work-item resolved workspace (branch validation)
 
 The browser Work detail now displays the server-resolved workspace, path,
 effective branch and remote-presence state, including inherited product/area
@@ -58,7 +58,34 @@ workspace takes precedence over the product workspace and that detaching it
 falls back to the product; both interfaces agreed on the resolved repository.
 Delivery uses separate reads rather than a single database snapshot; the display
 can become stale and does not guarantee a future workflow will use that exact
-workspace. Hosted image and deployment checks remain pending.
+workspace.
+
+Runtime revision `4214a71d86df54bfba34b7d9cd8000baca38ace6` passed both hosted
+test runs and ARM64/AMD64 image jobs. The ARM64 archive checksum, source
+revision, configuration and layer digests were verified. Hosted image ID
+`sha256:a7cec81d947e2dddf44caad4764c5fb95e31c1aad20ed1da036dd9c8a8591b3d`
+was imported as
+`sha256:4694e8eb97b1a9fdf50113aa3c696a60fe208f8b14233bd620cfc86c3ad11ba4`.
+The imported image passed 71 packaged browser/MCP tests (two skipped), 62
+workflow tests, one CI test, the large 2,102-item export fixture, and PDF
+worker isolation/outage checks. The worktree deployment passed image identity,
+restart, persistence, product, MCP, mobile authorization and PDF acceptance.
+A disposable live product and repository record confirmed that the browser and
+MCP agreed on the inherited workspace and that the delivery summary omitted
+remote URL and auth profile; the product was archived and repository record
+deleted afterward. Live MCP origin, layout, six export checks, local coding,
+synthetic speech, coding UI and continuous voice passed; the voice sample had
+zero word errors. Physical audio and native-window validation remain open.
+
+The pre-switch backup at `/private/tmp/aruvi-deploy-4214a71/pre-deploy.db`
+matched its source hash and passed immutable SQLite `quick_check`. The prior
+image remains tagged `aruvi-studio-worktree-backup:pre-4214a71`. To keep Docker
+above the free-space target, an unused older image was removed after verifying
+its retained archive at `/private/tmp/aruvi-verified-b05e6a3/aruvi-branch-arm64.tar.gz`
+(SHA-256 `410fab556df93cfa5d7726cf7365bd9ba61bc7619039df486d4288c0dd116ed8`)
+against its image configuration and layers and confirming no container used it.
+Restore with `docker load -i` and retag as `aruvi-studio-worktree-backup:pre-b015567`
+if needed while the temporary archive exists.
 
 ### Real Aruvici protocol candidate revalidation
 
