@@ -254,6 +254,18 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
       await frame.locator(`[data-work-item-id="${work.id}"]`).getByRole('button',{name:'Open work item Preview work item'}).click();
       await expect.poll(() => page.evaluate(() => localStorage.getItem('aruvi.remote.selected_work_item'))).toBe(work.id);
       await expect(page.locator('#deliveryDetails')).toContainText('Preview work item');
+      if (format === 'docs_html') {
+        await page.getByRole('button',{name:'Edit task',exact:true}).click();
+        await page.getByLabel('Edit outcome and context').fill('Unsaved preview work edit');
+        await page.getByRole('button',{name:'Products',exact:true}).click();
+        await preview.click();
+        page.once('dialog', (dialog) => dialog.dismiss());
+        await frame.locator(`[data-work-item-id="${work.id}"]`).getByRole('button',{name:'Open work item Preview work item'}).click();
+        await expect(panel).toBeVisible();
+        await page.getByRole('button',{name:'Work',exact:true}).click();
+        await expect(page.getByLabel('Edit outcome and context')).toHaveValue('Unsaved preview work edit');
+        await page.getByRole('button',{name:'Cancel edit',exact:true}).click();
+      }
       await page.getByRole('button',{name:'Products',exact:true}).click(); await expect(panel).toBeHidden();
     }
     await page.locator('#productBookFormat').selectOption('epub'); await expect(preview).toBeDisabled();
