@@ -30,6 +30,16 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Live cloud-provider availability recheck
+
+On 2026-12-04, the running worktree listed three enabled OpenAI-compatible
+providers, none using the standard OpenAI, Anthropic or DeepSeek API hostnames.
+The current shell had no nonblank `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or
+`DEEPSEEK_API_KEY`. This read-only check did not inspect credential values or
+other projects' configuration. It does not establish that credentials or
+providers are unavailable elsewhere; live cloud-provider validation remains
+open for an authorized configured environment.
+
 ### Chat voice handoff (in validation)
 
 Chat now has an opt-in device-speech toggle for completed replies. A failed or
