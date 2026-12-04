@@ -94,6 +94,22 @@ impl Write for BoundedWriter {
     fn flush(&mut self) -> io::Result<()> { Ok(()) }
 }
 
+struct SizeCounter { count: usize, limit: usize }
+impl Write for SizeCounter {
+    fn write(&mut self, input: &[u8]) -> io::Result<usize> {
+        if input.len() > self.limit.saturating_sub(self.count) {
+            return Err(io::Error::other("Product Book result exceeds the renderer limit"));
+        }
+        self.count += input.len();
+        Ok(input.len())
+    }
+    fn flush(&mut self) -> io::Result<()> { Ok(()) }
+}
+
+pub(super) fn check_serialized_size<T: Serialize>(value: &T, limit: usize) -> Result<(), serde_json::Error> {
+    serde_json::to_writer(&mut SizeCounter { count: 0, limit }, value)
+}
+
 pub(super) fn serialize_bounded<T: Serialize>(value: &T, limit: usize) -> Result<String, AppError> {
     let mut writer = BoundedWriter { bytes: Vec::new(), limit, exceeded: false };
     if let Err(error) = serde_json::to_writer(&mut writer, value) {
@@ -219,7 +235,9 @@ fn render_request_oracle(request: &str, locale: Option<&str>) -> Result<Value, A
             })?;
             ctx.globals().set("__aruvi_product_docs_assembly", docs_assembly)?;
             let assembly = Function::new(ctx.clone(), move |input: rquickjs::Object| -> rquickjs::Result<String> {
-                super::product_book_assembly::render(input, &assembly_collator, MAX_RUNTIME_BYTES, deadline, None)
+                let result = super::product_book_assembly::render(input, &assembly_collator, MAX_RUNTIME_BYTES, deadline, None)?;
+                super::product_book_renderer::serialize_bounded(&result, MAX_RUNTIME_BYTES)
+                    .map_err(|_| rquickjs::Error::new_from_js_message("assembly", "Product Book", "Result exceeds renderer limit"))
             })?;
             ctx.globals().set("__aruvi_product_book_assembly", assembly)?;
         }
@@ -297,9 +315,11 @@ fn render_request_direct(request: &str, locale: Option<&str>, native_work: Optio
                 input.set("includeFrontMatter", true)?;
                 input.set("includeBackMatter", true)?;
                 let rendered = super::product_book_assembly::render(input, &collator, MAX_RUNTIME_BYTES, deadline, native_work)?;
-                let mut result: Value = serde_json::from_str(&rendered).map_err(|_| rquickjs::Error::new_from_js_message("assembly", "Product Book", "Invalid assembly result"))?;
-                result.as_object_mut().ok_or_else(|| rquickjs::Error::new_from_js_message("assembly", "Product Book", "Expected an object"))?.insert("trimPreset".into(), trim.clone());
-                Ok(result)
+                let mut result = serde_json::Map::new();
+                result.insert("html".into(), Value::String(rendered.html));
+                result.insert("tocItems".into(), rendered.toc_items);
+                result.insert("trimPreset".into(), trim.clone());
+                Ok(Value::Object(result))
             }
             _ => Err(rquickjs::Error::new_from_js_message("format", "Product Book", "Unsupported format")),
         }
@@ -465,6 +485,9 @@ mod tests {
         assert_eq!(serialize_bounded(&value, expected.len()).unwrap(), expected);
         assert!(matches!(serialize_bounded(&value, expected.len() - 1), Err(AppError::Validation(_))));
         assert!(matches!(serialize_bounded(&value, 0), Err(AppError::Validation(_))));
+        assert!(check_serialized_size(&value, expected.len()).is_ok());
+        assert!(check_serialized_size(&value, expected.len() - 1).is_err());
+        assert!(check_serialized_size(&value, 0).is_err());
     }
 
     #[test]

@@ -149,7 +149,15 @@ unusual-ID checks were native renderer tests, not a deployed-data test.
   assemble delivery and reference scopes and traverse hierarchy iteratively.
   Docs descendant metrics preserve its legacy scope rules. Book assembly and
   its data preparation and request adaptation now run in Rust; QuickJS still
-  supplies the assembly value types. Docs data
+  supplies the assembly value types. Book assembly now returns its HTML and
+  contents as native values without encoding and parsing an intermediate JSON
+  result. A counting serializer preserves the previous exact encoded-size
+  limit without allocating that intermediate string; individual serialization
+  operations remain cooperative and cannot be forcibly interrupted. The full
+  Rust library suite passed 419 tests with nine ignored, the desktop export
+  comparison passed, and five browser/MCP checks passed against a freshly
+  rebuilt native server. Clean-image and worktree validation remain pending.
+  Docs data
   preparation and outer page assembly also run in Rust, including contents
   traversal and numbering with the desktop's distinct node-ID rules. The
   Docs styles now come from a shared backend resource read directly by Rust.

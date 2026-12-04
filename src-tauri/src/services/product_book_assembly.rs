@@ -44,9 +44,9 @@ impl Writer {
 }
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct ResultData {
-    html: String,
-    toc_items: serde_json::Value,
+pub(super) struct ResultData {
+    pub(super) html: String,
+    pub(super) toc_items: serde_json::Value,
 }
 
 #[derive(serde::Deserialize)]
@@ -84,7 +84,7 @@ pub(super) fn render<'js>(
     limit: usize,
     deadline: Instant,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
-) -> rquickjs::Result<String> {
+) -> rquickjs::Result<ResultData> {
     let mut out = Writer {
         output: String::new(),
         limit,
@@ -367,14 +367,9 @@ pub(super) fn render<'js>(
     out.check()?;
     let toc_items: serde_json::Value = serde_json::from_str(&toc_json)
         .map_err(|_| failure("Product Book contents are invalid"))?;
-    let result = super::product_book_renderer::serialize_bounded(
-        &ResultData {
-            html: out.output,
-            toc_items,
-        },
-        limit,
-    )
-    .map_err(|_| failure("Product Book assembly exceeds the renderer limit"))?;
+    let result = ResultData { html: out.output, toc_items };
+    super::product_book_renderer::check_serialized_size(&result, limit)
+        .map_err(|_| failure("Product Book assembly exceeds the renderer limit"))?;
     if Instant::now() >= deadline {
         return Err(failure("Product Book rendering timed out"));
     }
@@ -417,7 +412,7 @@ mod tests {
                 None,
             )
             .unwrap();
-            let result: serde_json::Value = serde_json::from_str(&result).unwrap();
+            let result: serde_json::Value = serde_json::to_value(result).unwrap();
             let html = result["html"].as_str().unwrap();
             assert!(html.contains("--page-width: 6in;"));
             assert!(!html.contains("UNTRUSTED_STYLE_SENTINEL"));
