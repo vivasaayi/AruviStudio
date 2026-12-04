@@ -1603,6 +1603,8 @@ var AruviProductBook = (() => {
     return entries.sort((left, right) => left.title.localeCompare(right.title));
   }
   function buildBookTocItems(tree, hasProductLevelWorkItems, includeBackMatter) {
+    const native = globalThis.__aruvi_product_book_toc_items;
+    if (native) return JSON.parse(native(tree?.roots ?? [], hasProductLevelWorkItems, includeBackMatter));
     const items = [
       { id: PRODUCT_OVERVIEW_TOP_ID, title: "Title Page", level: 0 },
       { id: BOOK_PUBLISHING_DETAILS_ID, title: "Publishing Details", level: 0 },
@@ -1634,6 +1636,8 @@ var AruviProductBook = (() => {
     return node.node_type === "product_area" ? `product-area-${node.id}` : `capability-${node.capability_id ?? node.id}`;
   }
   function buildBookTocTree(items) {
+    const native = globalThis.__aruvi_product_book_toc_tree;
+    if (native) return JSON.parse(native(items));
     const roots = [];
     const stack = [];
     items.forEach((item) => {

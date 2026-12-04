@@ -65,6 +65,8 @@ export function buildBookTocItems(
   hasProductLevelWorkItems: boolean,
   includeBackMatter: boolean,
 ): ProductOverviewTocItem[] {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_toc_items?: (nodes: HierarchyTreeNode[], hasWork: boolean, backMatter: boolean) => string }).__aruvi_product_book_toc_items;
+  if (native) return JSON.parse(native(tree?.roots ?? [], hasProductLevelWorkItems, includeBackMatter)) as ProductOverviewTocItem[];
   const items: ProductOverviewTocItem[] = [
     { id: PRODUCT_OVERVIEW_TOP_ID, title: "Title Page", level: 0 },
     { id: BOOK_PUBLISHING_DETAILS_ID, title: "Publishing Details", level: 0 },
@@ -110,6 +112,8 @@ function getTreeNodeSectionId(node: HierarchyTreeNode) {
 }
 
 export function buildBookTocTree(items: ProductOverviewTocItem[]): BookTocNode[] {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_toc_tree?: (items: ProductOverviewTocItem[]) => string }).__aruvi_product_book_toc_tree;
+  if (native) return JSON.parse(native(items)) as BookTocNode[];
   const roots: BookTocNode[] = [];
   const stack: BookTocNode[] = [];
 

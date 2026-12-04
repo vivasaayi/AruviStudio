@@ -30,6 +30,22 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book contents-tree construction (branch validation)
+
+Product Book contents-item numbering and tree construction now run in Rust,
+joining the previously migrated contents and sidebar HTML and index generation.
+The desktop implementation remains the comparison reference. Differential
+tests covered 1,000 generated hierarchies with all four delivery/back-matter
+combinations and irregular levels, plus output/deadline limits. The 501-item
+desktop fixture matched all four export modes. The frontend build, terminology
+check and 146 frontend tests passed; 382 Rust tests (eight ignored), 47 native
+web/MCP tests (22 skipped), and three focused desktop Product Book tests passed.
+The full 84-test desktop run emitted 84 progress marks without a failure but its
+worker had not exited at this checkpoint, so the run is not counted as passed.
+Native-window, clean-image and deployed validation remain open. Other Product
+Book layout and chapter code remains in QuickJS; native copies and JSON
+serialization are not covered by a strict per-render process-memory limit.
+
 ### Native Product Book contents and index (branch validation)
 
 Product Book contents HTML, the web sidebar and hierarchy index collection and

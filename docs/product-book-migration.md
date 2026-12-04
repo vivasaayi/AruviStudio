@@ -78,9 +78,9 @@ limitations and validation items below are not complete.
   a single strict process-memory cap, and individual native operations cannot
   be forcibly interrupted. The rest of the Docs and Book renderer still runs
   in QuickJS.
-  Contents and web-sidebar HTML plus hierarchy-index collection and sorting
-  now run in Rust; construction of the table-of-contents tree remains in
-  JavaScript. Index sorting is stable and checks the deadline between ICU
+  Contents item numbering and tree construction, contents and web-sidebar HTML,
+  and hierarchy-index collection and sorting now run in Rust. Index sorting
+  is stable and checks the deadline between ICU
   comparisons. A single comparison and JSON serialization cannot be forcibly
   interrupted, and the native copies are outside the JavaScript heap limit.
   Desktop HTML, EPUB and PDF exports call this same backend renderer and retain

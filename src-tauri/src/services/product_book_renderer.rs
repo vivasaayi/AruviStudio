@@ -158,6 +158,14 @@ fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Val
             super::product_book_toc::index(nodes, &index_collator, MAX_RUNTIME_BYTES, deadline)
         })?;
         ctx.globals().set("__aruvi_product_book_index", index)?;
+        let toc_items = Function::new(ctx.clone(), move |nodes: rquickjs::Array, has_work: bool, back_matter: bool| -> rquickjs::Result<String> {
+            super::product_book_toc::items(nodes, has_work, back_matter, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_toc_items", toc_items)?;
+        let toc_tree = Function::new(ctx.clone(), move |items: rquickjs::Array| -> rquickjs::Result<String> {
+            super::product_book_toc::tree(items, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_toc_tree", toc_tree)?;
         ctx.eval::<(), _>("String.prototype.localeCompare = function(other) { return __aruvi_product_book_compare(String(this), String(other)); };")?;
         ctx.eval::<(), _>(RENDERER)?;
         let api: Object = ctx.globals().get("AruviProductBook")?;

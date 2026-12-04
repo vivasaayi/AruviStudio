@@ -31,6 +31,19 @@ struct IndexEntry {
     kind_label: &'static str,
 }
 
+#[derive(Serialize)]
+struct TocItem {
+    id: String,
+    title: String,
+    level: usize,
+}
+
+struct TocFrame<'js> {
+    nodes: Array<'js>,
+    index: usize,
+    prefix: String,
+}
+
 fn failure(message: &'static str) -> rquickjs::Error {
     rquickjs::Error::new_from_js_message("Product Book nodes", "HTML", message)
 }
@@ -50,6 +63,213 @@ impl Writer {
         )
         .map_err(failure)
     }
+    fn json(&mut self, value: &str) -> rquickjs::Result<()> {
+        let encoded = super::product_book_renderer::serialize_bounded(
+            &value,
+            self.limit.saturating_sub(self.output.len()),
+        )
+        .map_err(|_| failure("Product Book contents exceeds the renderer limit"))?;
+        self.raw(&encoded)
+    }
+}
+
+pub(super) fn items<'js>(
+    nodes: Array<'js>,
+    has_work: bool,
+    back_matter: bool,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut result = Vec::<TocItem>::new();
+    let mut total_bytes = 0_usize;
+    fn add(
+        result: &mut Vec<TocItem>,
+        total_bytes: &mut usize,
+        item: TocItem,
+        limit: usize,
+    ) -> rquickjs::Result<()> {
+        if result.len() >= 100_007 {
+            return Err(failure(
+                "Product Book contents exceeds the source row limit",
+            ));
+        }
+        *total_bytes = total_bytes
+            .checked_add(item.id.len())
+            .and_then(|n| n.checked_add(item.title.len()))
+            .ok_or_else(|| failure("Product Book contents exceeds the renderer limit"))?;
+        if *total_bytes > limit {
+            return Err(failure("Product Book contents exceeds the renderer limit"));
+        }
+        result.push(item);
+        Ok(())
+    }
+    for (id, title) in [
+        ("product-overview-top", "Title Page"),
+        ("book-publishing-details", "Publishing Details"),
+        ("book-contents", "Contents"),
+    ] {
+        add(
+            &mut result,
+            &mut total_bytes,
+            TocItem {
+                id: id.into(),
+                title: title.into(),
+                level: 0,
+            },
+            limit,
+        )?;
+    }
+    if has_work {
+        add(
+            &mut result,
+            &mut total_bytes,
+            TocItem {
+                id: "product-delivery".into(),
+                title: "Product Delivery Themes".into(),
+                level: 0,
+            },
+            limit,
+        )?;
+    }
+    let mut stack = vec![TocFrame {
+        nodes,
+        index: 0,
+        prefix: String::new(),
+    }];
+    while let Some(frame) = stack.last_mut() {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        if frame.index == frame.nodes.len() {
+            stack.pop();
+            continue;
+        }
+        let node: Object = frame.nodes.get(frame.index)?;
+        frame.index += 1;
+        let suffix = frame.index.to_string();
+        if frame
+            .prefix
+            .len()
+            .saturating_add(suffix.len())
+            .saturating_add(1)
+            > limit
+        {
+            return Err(failure("Product Book contents exceeds the renderer limit"));
+        }
+        let numbering = if frame.prefix.is_empty() {
+            suffix
+        } else {
+            format!("{}.{}", frame.prefix, suffix)
+        };
+        let node_type: String = node.get("node_type")?;
+        let node_id: String = node.get("id")?;
+        let id = if node_type == "product_area" {
+            format!("product-area-{node_id}")
+        } else {
+            let capability_id: Option<String> = node.get("capability_id")?;
+            format!(
+                "capability-{}",
+                capability_id.as_deref().unwrap_or(&node_id)
+            )
+        };
+        let name: String = node.get("name")?;
+        if numbering.len().saturating_add(name.len()).saturating_add(2) > limit {
+            return Err(failure("Product Book contents exceeds the renderer limit"));
+        }
+        let title = format!("{numbering}. {name}");
+        let children: Array = node.get("children")?;
+        add(
+            &mut result,
+            &mut total_bytes,
+            TocItem {
+                id,
+                title,
+                level: stack.len() - 1,
+            },
+            limit,
+        )?;
+        if !children.is_empty() {
+            stack.push(TocFrame {
+                nodes: children,
+                index: 0,
+                prefix: numbering,
+            });
+        }
+    }
+    if back_matter {
+        for (id, title) in [
+            ("book-reference-atlas", "Reference Atlas"),
+            ("book-node-index", "Node Index"),
+            ("book-export-notes", "Export Notes"),
+        ] {
+            add(
+                &mut result,
+                &mut total_bytes,
+                TocItem {
+                    id: id.into(),
+                    title: title.into(),
+                    level: 0,
+                },
+                limit,
+            )?;
+        }
+    }
+    let output = super::product_book_renderer::serialize_bounded(&result, limit)
+        .map_err(|_| failure("Product Book contents exceeds the renderer limit"))?;
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
+    Ok(output)
+}
+
+pub(super) fn tree(items: Array<'_>, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
+    if items.len() > 100_007 {
+        return Err(failure(
+            "Product Book contents exceeds the source row limit",
+        ));
+    }
+    let mut out = Writer {
+        output: String::new(),
+        limit,
+        deadline,
+        ticks: 0,
+    };
+    let mut open = Vec::<i64>::new();
+    out.raw("[")?;
+    for i in 0..items.len() {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        let item: Object = items.get(i)?;
+        let level: i64 = item.get("level")?;
+        let id: String = item.get("id")?;
+        let title: String = item.get("title")?;
+        let mut closed = false;
+        while open.last().is_some_and(|previous| *previous >= level) {
+            out.raw("]}")?;
+            open.pop();
+            closed = true;
+        }
+        if closed {
+            out.raw(",")?;
+        }
+        out.raw("{\"id\":")?;
+        out.json(&id)?;
+        out.raw(",\"title\":")?;
+        out.json(&title)?;
+        out.raw(",\"level\":")?;
+        out.raw(&level.to_string())?;
+        out.raw(",\"children\":[")?;
+        open.push(level);
+    }
+    while open.pop().is_some() {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        out.raw("]}")?;
+    }
+    out.raw("]")?;
+    Ok(out.output)
 }
 
 pub(super) fn contents(
@@ -311,6 +531,64 @@ fn end_node(out: &mut Writer, _style: Style) -> rquickjs::Result<()> {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn toc_items_and_tree_match_desktop_for_generated_hierarchies() {
+        let source = include_str!("../../../src/features/products/lib/bookExportToc.ts");
+        let reference = &source[source.find("export function buildBookTocItems").unwrap()
+            ..source.find("export function renderWebSidebar").unwrap()];
+        let constants = "const PRODUCT_OVERVIEW_TOP_ID='product-overview-top', PRODUCT_DELIVERY_ID='product-delivery', BOOK_PUBLISHING_DETAILS_ID='book-publishing-details', BOOK_CONTENTS_ID='book-contents', BOOK_REFERENCE_ATLAS_ID='book-reference-atlas', BOOK_NODE_INDEX_ID='book-node-index', BOOK_EXPORT_NOTES_ID='book-export-notes';";
+        let js = format!("{constants}\n{reference}\nglobalThis.refItems=(nodes,work,back)=>JSON.stringify(buildBookTocItems({{roots:nodes}},work,back));globalThis.refTree=(items)=>JSON.stringify(buildBookTocTree(items));")
+            .lines().filter(|line| !line.contains("__aruvi_product_book_") && !line.trim().starts_with("if (native)"))
+            .collect::<Vec<_>>().join("\n")
+            .replace("export function", "function")
+            .replace(": ProductTree | undefined", "").replace(": ProductOverviewTocItem[]", "")
+            .replace(": HierarchyTreeNode[]", "").replace(": HierarchyTreeNode", "")
+            .replace(": BookTocNode[]", "").replace(": BookTocNode", "")
+            .replace(": boolean", "").replace(": string", "").replace(": number", "");
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            ctx.eval::<(), _>(js).unwrap();
+            let reference_items: rquickjs::Function = ctx.globals().get("refItems").unwrap();
+            let reference_tree: rquickjs::Function = ctx.globals().get("refTree").unwrap();
+            let names = ["plain", "A & <B>", "\"quoted\"", "é 😀", "\u{0}\u{ffff}", "", "`code`"];
+            let mut seed = 0x8642a123_u64;
+            fn make_nodes(seed: &mut u64, names: &[&str], depth: usize) -> Vec<serde_json::Value> {
+                *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                let count = ((*seed >> 32) as usize) % 4;
+                (0..count).map(|i| {
+                    *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    let name = names[((*seed >> 32) as usize) % names.len()];
+                    let children = if depth < 4 { make_nodes(seed, names, depth + 1) } else { Vec::new() };
+                    serde_json::json!({"id":format!("{depth}-{i}"),"node_type":if depth == 0 { "product_area" } else { "capability" },"capability_id":if depth == 0 { None } else { Some(format!("cap-{depth}-{i}")) },"name":name,"children":children})
+                }).collect()
+            }
+            for _ in 0..1000 {
+                let source = serde_json::to_string(&make_nodes(&mut seed, &names, 0)).unwrap();
+                for (work, back) in [(false, false), (true, false), (false, true), (true, true)] {
+                    let nodes = ctx.json_parse(source.as_str()).unwrap().into_array().unwrap();
+                    let expected: String = reference_items.call((nodes.clone(), work, back)).unwrap();
+                    let actual = items(nodes, work, back, 4 * 1024 * 1024, Instant::now() + Duration::from_secs(2)).unwrap();
+                    assert_eq!(serde_json::from_str::<serde_json::Value>(&actual).unwrap(), serde_json::from_str::<serde_json::Value>(&expected).unwrap());
+                    let toc = ctx.json_parse(actual.as_str()).unwrap().into_array().unwrap();
+                    let expected: String = reference_tree.call((toc.clone(),)).unwrap();
+                    let actual = tree(toc, 4 * 1024 * 1024, Instant::now() + Duration::from_secs(2)).unwrap();
+                    assert_eq!(serde_json::from_str::<serde_json::Value>(&actual).unwrap(), serde_json::from_str::<serde_json::Value>(&expected).unwrap());
+                }
+            }
+            let irregular = r#"[{"id":"a","title":"A","level":2},{"id":"b","title":"B","level":0},{"id":"c","title":"C","level":4},{"id":"d","title":"D","level":3},{"id":"e","title":"E","level":-1}]"#;
+            let toc = ctx.json_parse(irregular).unwrap().into_array().unwrap();
+            let expected: String = reference_tree.call((toc.clone(),)).unwrap();
+            let actual = tree(toc.clone(), 4096, Instant::now() + Duration::from_secs(2)).unwrap();
+            assert_eq!(serde_json::from_str::<serde_json::Value>(&actual).unwrap(), serde_json::from_str::<serde_json::Value>(&expected).unwrap());
+            assert!(tree(toc.clone(), 10, Instant::now() + Duration::from_secs(1)).is_err());
+            assert!(tree(toc, 4096, Instant::now()).is_err());
+            let nodes = ctx.json_parse("[]").unwrap().into_array().unwrap();
+            assert!(items(nodes.clone(), false, false, 10, Instant::now() + Duration::from_secs(1)).is_err());
+            assert!(items(nodes, false, false, 4096, Instant::now()).is_err());
+        });
+    }
 
     #[test]
     fn contents_and_sidebar_match_desktop_for_generated_trees() {
