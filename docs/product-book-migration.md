@@ -52,8 +52,9 @@ limitations and validation items below are not complete.
 - [ ] Port the Docs HTML and Book renderers to shared backend services, including
   all rich text, reference, index, numbering, layout and trim semantics. Compare
   output against desktop fixtures and inspect representative rendered pages.
-  The existing TypeScript renderer is now bundled into an isolated QuickJS
-  runtime inside the Rust service. An authenticated MCP `aruvi_catalog` action
+  Production now calls the Rust assembly directly; the bundled TypeScript
+  renderer remains a test-only comparison oracle. QuickJS still provides the
+  assembly value container and legacy timestamp formatting. An authenticated MCP `aruvi_catalog` action
   `render_product_book` returns Docs or Book HTML; Book output also includes
   table of contents and trim metadata. Book supports web, print and EPUB modes
   and all three trim presets; Docs supports web mode.
@@ -76,8 +77,8 @@ limitations and validation items below are not complete.
   callbacks bound their output at 256 MiB and check the shared deadline while
   rendering. Their allocations and QuickJS argument/result copies are outside
   a single strict process-memory cap, and individual native operations cannot
-  be forcibly interrupted. The embedded layer remains responsible for formatted
-  timestamps and request/result adaptation.
+  be forcibly interrupted. QuickJS remains responsible for formatted timestamps
+  and the values consumed by the assembly modules.
   Contents item numbering and tree construction, contents and web-sidebar HTML,
   and hierarchy-index collection and sorting now run in Rust. Index sorting
   is stable and checks the deadline between ICU
@@ -100,14 +101,14 @@ limitations and validation items below are not complete.
   in Rust; desktop source remains the differential oracle. The chapter callbacks
   assemble delivery and reference scopes and traverse hierarchy iteratively.
   Docs descendant metrics preserve its legacy scope rules. Book assembly and
-  its data preparation now run in Rust; the embedded layer still formats
-  timestamps and adapts the request/result. Docs data
+  its data preparation and request adaptation now run in Rust; QuickJS still
+  formats timestamps and supplies the assembly value types. Docs data
   preparation and outer page assembly also run in Rust, including contents
   traversal and numbering with the desktop's distinct node-ID rules. The
   Docs styles now come from a shared backend resource read directly by Rust.
   Book styles are assembled by Rust from precomputed templates generated from
   the desktop style oracle; the frontend test verifies those templates remain
-  synchronized. The embedded layer supplies the formatted generation timestamp.
+  synchronized. QuickJS supplies the formatted generation timestamp.
   The desktop implementation remains an output comparison oracle.
   Native callbacks bound output and
   check a cooperative deadline; serialization, sorting, a single comparison
@@ -194,7 +195,7 @@ limitations and validation items below are not complete.
   file writers and reveal flow. Tauri IPC is exercised with a real database and
   the export UI is tested with mocked native file writes. Actual native window,
   file reveal, and real PDF/EPUB reader checks remain open; the TypeScript
-  renderer remains the shared source for the embedded bundle and is not removed.
+  renderer remains available as a test oracle and is not removed.
 - [ ] Validate multi-product isolation, nested stories/tasks, more than 2,000
   work items, empty products, malformed content, concurrent edits, unauthorized
   requests and export failures. Test all artifact formats, trim presets and the

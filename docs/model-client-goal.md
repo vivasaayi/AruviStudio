@@ -30,6 +30,33 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Direct Product Book assembly (in progress)
+
+Production Docs and Book requests now call the Rust assembly services directly
+instead of executing the bundled desktop renderer to prepare their arguments.
+Trim preset metadata is generated from the desktop oracle and checked for drift;
+the desktop renderer is compiled only for differential tests. QuickJS remains
+the bounded value container used by the assembly modules and still formats the
+legacy generation timestamp, so removing it remains future work. All nine
+mode/trim combinations, randomized comparisons and the 2,102-item desktop
+export fixture passed; the production server binary built without the bundled
+renderer. Five native-server browser/MCP scenarios covered scoped links,
+nested chapters, locale ordering, Unicode excerpts and EPUB/PDF image export.
+The frontend build and 143 frontend tests passed, as did 406 Rust tests with
+nine ignored. A terminology check initially rejected a code comment; corrected
+wording passed. Clean-container validation remains pending, and this change is
+not yet deployed.
+
+### Live service recheck
+
+On 2026-12-04, no Aruvici-named process or container was running on the Mac.
+The clean local Aruvici protocol worktree remained at `33e5a08`, four commits
+ahead of current `origin/main`; the inference-scope Model Host worktree remained
+at `ffb4cfb`, two commits ahead of its current `origin/main`. These are local
+read-only observations: they do not establish whether either candidate is deployed
+elsewhere, and neither service nor working tree was modified. The previously recorded
+disposable protocol fixture is still the available Aruvici integration evidence.
+
 ### Product Book stylesheet migration (in progress)
 
 Book web, print and EPUB styles are assembled in Rust from checked-in templates
@@ -37,9 +64,9 @@ generated from the desktop style oracle. The generator preserves trim-value
 slots and the frontend test checks that its templates stay synchronized. The
 native Book assembly no longer receives a completed stylesheet from the embedded
 JavaScript. All nine mode/trim combinations match desktop output in a focused
-test; the frontend build and 143 frontend tests passed. Timestamp formatting,
-request adaptation and the desktop comparison oracle still use the embedded
-layer. The 2,102-item desktop export fixture matched and the full Rust suite
+test; the frontend build and 143 frontend tests passed. Request adaptation has
+since moved to Rust as recorded above; timestamp formatting and the desktop
+comparison oracle still use QuickJS. The 2,102-item desktop export fixture matched and the full Rust suite
 passed 406 tests with nine ignored. Clean images remain to be validated; this
 change is not yet deployed.
 
@@ -51,8 +78,8 @@ embedded JavaScript no longer supplies Docs styles to that service. The clean
 frontend build and 143 frontend tests passed; a 2,102-work-item desktop export
 fixture matched backend output, and randomized Docs/Book comparisons and the
 Docs output-limit/style test passed. Book styles have since moved to Rust as
-recorded above; timestamp formatting and the request adapter still use the
-embedded layer, and the desktop source remains a
+recorded above; request adaptation has since moved to Rust. Timestamp formatting
+still uses QuickJS, and the desktop source remains a
 comparison oracle. A fresh isolated native app process started, but computer
 control returned `cgWindowNotFound`; its temporary data was removed and native
 window and physical-audio acceptance remain open. The full Rust suite passed
