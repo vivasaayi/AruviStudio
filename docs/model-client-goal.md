@@ -97,8 +97,13 @@ and abandons its pending refresh if the form changes again or the preview is
 closed. The native browser fixture checked cancellation, edits during the refresh
 and closure during the refresh. Product selection, explicit product refresh,
 creation and browser reload now also guard changed tree forms; the fixture
-checks cancellation and edits made during refresh or creation. Other
-mutation-triggered product refreshes still need equivalent protection.
+checks cancellation and edits made during refresh or creation. Hierarchy form
+saves, creation and reorder retain other changed tree forms rather than
+refreshing them away. Deleting a node or resetting a plan asks before discarding
+tree drafts, and a new edit during either request prevents automatic refresh.
+`bash scripts/test native-hierarchy-drafts` checks an in-flight edit during save,
+a product save with a tree draft, delete cancellation, creation and reorder.
+Other product mutations and reference-form draft handling still need audit.
 
 ### Agents grouped by team (in validation)
 

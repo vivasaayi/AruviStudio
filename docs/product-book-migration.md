@@ -24,8 +24,9 @@ does not replace them if the user edits again or closes the preview while its
 refresh is in flight. Product selection, manual product refresh and product
 creation also ask before discarding changed tree forms; refresh and creation
 preserve newer edits made while their requests are in flight. Browser reload
-receives an unsaved-form warning. Other mutation-triggered refresh paths do not
-yet have the same unsaved-form protection.
+receives an unsaved-form warning. Hierarchy saves, creation and reorder preserve
+other drafts, and deleting a node or resetting a plan asks before discarding them.
+Other product mutations and reference-form draft handling still need audit.
 
 Record IDs used in Docs and Book HTML chapter, contents, reference and index
 attributes are escaped by both the backend renderer and the desktop comparison

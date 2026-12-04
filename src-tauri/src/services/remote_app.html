@@ -3273,7 +3273,7 @@
         setBusy(true);
         setStatus("Loading products...", "warn");
         const products = await request("/api/mobile/products");
-        if (mayReplace && !mayReplace()) return;
+        if (mayReplace && !mayReplace()) return false;
         state.products = products;
         if (selectedProductId) { state.selectedProductId = selectedProductId; localStorage.setItem(storageKeys.selectedProduct, selectedProductId); }
         renderProducts();
@@ -3283,6 +3283,7 @@
           await loadProductSummary(state.products[0].id);
         }
         setStatus("Connected", "ok");
+        return true;
       } catch (error) {
         setStatus(error.message || String(error), "error");
         renderProducts(error.message || String(error));
@@ -3547,11 +3548,14 @@
       const f = productEditForm.elements;
       const list = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
       const fields = {...expected, name:f.name.value.trim(), description:f.description.value, vision:f.vision.value, goals:list(f.goals.value), tags:list(f.tags.value), lifecycle:f.lifecycle.value, health:f.health.value, owner_label:f.owner.value, investment_status:f.investment.value, roadmap:f.roadmap.value, evidence:f.evidence.value};
+      const treeRevision = productTreeInputRevision;
       const save = document.getElementById("productEditSave"); save.disabled = true;
       try {
         await request(`/api/mobile/products/${encodeURIComponent(expected.id)}/update`, {method:"POST", body:{expected, fields}});
+        if (state.selectedProductId !== expected.id) return;
         productEditSection.open = false; productEditSnapshot = null;
-        await loadProducts(); setStatus("Product saved", "ok");
+        if (!canRefreshTreeAfterMutation(null, treeRevision, "Product saved")) return;
+        if (await loadProducts(() => canRefreshTreeAfterMutation(null, treeRevision, "Product saved"))) setStatus("Product saved", "ok");
       } catch (error) { setStatus(error.message || String(error), "error"); }
       finally { save.disabled = false; }
     });
@@ -3571,7 +3575,7 @@
       el.resetPlanButton.disabled = true;
       el.productMetrics.replaceChildren();
       el.productTree.replaceChildren();
-      productTreeDirty = false; productTreeInputRevision++;
+      productTreeDirty = false; productTreeDirtyForms.clear(); productTreeInputRevision++;
       document.getElementById("productPlannerActions").replaceChildren();
       const summary = await request("/api/mobile/products/" + encodeURIComponent(productId) + "/summary");
       if (state.selectedProductId !== productId) return;
@@ -3677,7 +3681,18 @@
     }
 
     let productTreeDirty = false, productTreeInputRevision = 0;
-    for (const eventName of ["input", "change"]) el.productTree.addEventListener(eventName, () => { productTreeDirty = true; productTreeInputRevision++; });
+    const productTreeDirtyForms = new Map();
+    for (const eventName of ["input", "change"]) el.productTree.addEventListener(eventName, (event) => {
+      productTreeDirty = true; productTreeInputRevision++;
+      productTreeDirtyForms.set(event.target.closest("form") || event.target, productTreeInputRevision);
+    });
+    function canRefreshTreeAfterMutation(submittedForm, revision, successMessage) {
+      const changed = productTreeInputRevision !== revision;
+      if (submittedForm && (productTreeDirtyForms.get(submittedForm) || 0) <= revision) productTreeDirtyForms.delete(submittedForm);
+      productTreeDirty = productTreeDirtyForms.size > 0;
+      if (changed || productTreeDirty) { setStatus(successMessage + "; preserve unsaved tree changes and refresh afterward", "warn"); return false; }
+      return true;
+    }
     function confirmDiscardProductTree() {
       return !productTreeDirty || confirm("This action refreshes the product tree and discards its unsaved form changes. Continue?");
     }
@@ -3692,7 +3707,7 @@
     function renderProductSummary() {
       el.productMetrics.innerHTML = "";
       el.productTree.innerHTML = "";
-      productTreeDirty = false; productTreeInputRevision++;
+      productTreeDirty = false; productTreeDirtyForms.clear(); productTreeInputRevision++;
       const plannerActions = document.getElementById("productPlannerActions"); plannerActions.replaceChildren();
       const summary = state.productSummary;
       el.productBookDownload.disabled = !summary || productBookExporting;
@@ -3726,13 +3741,14 @@
     }
 
     async function loadProductTree(productId, button, mayReplace = null) {
+      const previousText = button.textContent, previousDisabled = button.disabled;
       button.disabled = true;
       button.textContent = "Loading tree…";
       try {
         const tree = await request("/api/mobile/products/" + encodeURIComponent(productId) + "/tree");
-        if (state.selectedProductId !== productId || (mayReplace && !mayReplace())) return false;
+        if (state.selectedProductId !== productId || (mayReplace && !mayReplace())) { button.textContent = previousText; button.disabled = previousDisabled; return false; }
         el.productTree.replaceChildren();
-        productTreeDirty = false; productTreeInputRevision++;
+        productTreeDirty = false; productTreeDirtyForms.clear(); productTreeInputRevision++;
         const areas = tree.product_areas || [];
         if (!areas.length) {
           el.productTree.textContent = "No product areas yet.";
@@ -3778,9 +3794,17 @@
                 controls.querySelectorAll("button").forEach((entry) => { entry.disabled = true; });
                 setStatus("Updating hierarchy order…", "info");
                 const ordered = siblingIds.slice(); [ordered[index], ordered[index + delta]] = [ordered[index + delta], ordered[index]];
+                const treeRevision = productTreeInputRevision;
                 try {
                   await request("/api/mobile/products/" + encodeURIComponent(productId) + "/hierarchy/reorder", { method:"POST", body:{ area_id:item.node_kind === "product_area" ? null : areaId, parent_id:parentId, expected_order:siblingIds, ordered_ids:ordered } });
-                  if (state.selectedProductId === productId) { await loadProductTree(productId, move); setStatus("Hierarchy order saved", "ok"); }
+                  if (state.selectedProductId === productId) {
+                    if (!canRefreshTreeAfterMutation(null, treeRevision, "Hierarchy order saved")) {
+                      controls.querySelectorAll("button").forEach((entry, buttonIndex) => { entry.disabled = buttonIndex === 0 ? index === 0 : index === siblingIds.length - 1; }); return;
+                    }
+                    const loaded = await loadProductTree(productId, move, () => canRefreshTreeAfterMutation(null, treeRevision, "Hierarchy order saved"));
+                    if (loaded) setStatus("Hierarchy order saved", "ok");
+                    else controls.querySelectorAll("button").forEach((entry, buttonIndex) => { entry.disabled = buttonIndex === 0 ? index === 0 : index === siblingIds.length - 1; });
+                  }
                 } catch (error) { setStatus(error.message || String(error), "error"); controls.querySelectorAll("button").forEach((entry, buttonIndex) => { entry.disabled = buttonIndex === 0 ? index === 0 : index === siblingIds.length - 1; }); }
               });
               controls.appendChild(move);
@@ -3818,6 +3842,7 @@
           editForm.append(save); editSection.append(editTitle, editForm); details.appendChild(editSection);
           editForm.addEventListener("submit", async (event) => {
             event.preventDefault(); save.disabled = true;
+            const treeRevision = productTreeInputRevision;
             try {
               await request("/api/mobile/products/" + encodeURIComponent(productId) + "/hierarchy/update", { method: "POST", body: {
                 node_type: item.node_kind === "product_area" ? "product_area" : "capability", id: item.id,
@@ -3826,6 +3851,7 @@
                 ...(purposeInput ? {expected_purpose:item.purpose || "", purpose:purposeInput.value} : {})
               }});
               if (state.selectedProductId === productId) {
+                if (!canRefreshTreeAfterMutation(editForm, treeRevision, "Hierarchy details saved")) return;
                 await loadProductSummary(productId);
                 const reload = el.productTree.querySelector("button");
                 if (reload && state.selectedProductId === productId) await loadProductTree(productId, reload);
@@ -3847,12 +3873,16 @@
           deleteForm.addEventListener("submit", async (event) => {
             event.preventDefault();
             if (confirmName.value !== item.name || !confirmCheck.checked) { setStatus("Type the exact node name and confirm deletion", "error"); return; }
+            if (Array.from(productTreeDirtyForms.keys()).some((form) => form !== deleteForm) && !confirm("Deleting this node refreshes the tree and discards other unsaved form changes. Continue?")) return;
+            const treeRevision = productTreeInputRevision;
             remove.disabled = true;
             try {
               await request("/api/mobile/products/" + encodeURIComponent(productId) + "/hierarchy/delete", { method: "POST", body: {
                 node_type: item.node_kind === "product_area" ? "product_area" : "capability", id: item.id, expected_name: item.name
               }});
               if (state.selectedProductId === productId) {
+                if (treeRevision !== productTreeInputRevision) { canRefreshTreeAfterMutation(deleteForm, treeRevision, "Hierarchy node deleted"); return; }
+                productTreeDirtyForms.clear(); productTreeDirty = false;
                 await loadProductSummary(productId);
                 const reload = el.productTree.querySelector("button");
                 if (reload && state.selectedProductId === productId) await loadProductTree(productId, reload);
@@ -3878,7 +3908,7 @@
             form.append(input, optional, submit);
             form.addEventListener("submit", async (event) => {
               event.preventDefault(); submit.disabled = true;
-              try { await createHierarchyNode(productId, areaId, item.node_kind === "product_area" ? null : item.id, input.value, null, Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value]))); }
+              try { await createHierarchyNode(productId, areaId, item.node_kind === "product_area" ? null : item.id, input.value, null, Object.fromEntries(Object.entries(fields).map(([key, field]) => [key, field.value])), form); }
               finally { submit.disabled = false; }
             });
             details.appendChild(form);
@@ -3903,6 +3933,8 @@
       if (!product || el.resetPlanName.value !== product.name || !el.resetPlanConfirm.checked) {
         setStatus("Type the exact product name and confirm the reset", "error"); return;
       }
+      if (!confirmDiscardProductTree()) return;
+      const treeRevision = productTreeInputRevision;
       el.resetPlanButton.disabled = true;
       try {
         const result = await request("/api/mobile/products/" + encodeURIComponent(productId) + "/reset-plan", { method: "POST", body: {
@@ -3910,18 +3942,23 @@
         }});
         if (state.selectedProductId !== productId) return;
         el.resetPlanForm.reset(); el.resetPlanSection.open = false;
+        if (treeRevision !== productTreeInputRevision) { canRefreshTreeAfterMutation(null, treeRevision, "Plan reset"); return; }
+        productTreeDirtyForms.clear(); productTreeDirty = false;
         await loadProductSummary(productId);
         setStatus("Plan reset: " + result.productAreasDeleted + " areas and " + result.capabilitiesDeleted + " nodes removed", "ok");
       } catch (error) { setStatus(error.message || String(error), "error"); }
       finally { if (state.selectedProductId === productId) el.resetPlanButton.disabled = !state.productSummary; }
     }
 
-    async function createHierarchyNode(productId, areaId, parentId, name, purpose = null, details = {}) {
+    async function createHierarchyNode(productId, areaId, parentId, name, purpose = null, details = {}, submittedForm = null) {
       if (!productId || !name.trim()) { setStatus("Enter a name", "error"); return; }
+      const treeRevision = productTreeInputRevision;
       try {
         await request("/api/mobile/products/" + encodeURIComponent(productId) + "/hierarchy", { method: "POST", body: { name: name.trim(), product_area_id: areaId, parent_capability_id: parentId, purpose, ...details } });
         if (state.selectedProductId !== productId) return;
         if (!areaId) { el.newAreaName.value = ""; document.getElementById("newAreaPurpose").value = ""; document.getElementById("newAreaDescription").value = ""; }
+        if (submittedForm && (productTreeDirtyForms.get(submittedForm) || 0) <= treeRevision) submittedForm.reset();
+        if (!canRefreshTreeAfterMutation(submittedForm, treeRevision, "Product hierarchy updated")) return;
         await loadProductSummary(productId);
         const button = el.productTree.querySelector("button");
         if (button && state.selectedProductId === productId) await loadProductTree(productId, button);

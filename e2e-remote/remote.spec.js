@@ -3335,6 +3335,72 @@ test("browser edits task details and preserves conflicting edits", async ({ page
   }
 });
 
+test("hierarchy mutations preserve other unsaved forms", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
+  async function catalog(action, args) {
+    const response = await request.post('/api/mcp', {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'aruvi_catalog',arguments:{action,arguments:args}}}});
+    const result = (await response.json()).result; expect(result.isError).not.toBeTruthy(); return result.structuredContent.result;
+  }
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === '1') {
+    const html = await readFile('src-tauri/src/services/remote_app.html','utf8'); await page.route('**/remote', (route) => route.fulfill({contentType:'text/html',body:html}));
+  }
+  const product = await catalog('create_product',{name:`Hierarchy drafts ${Date.now()}`});
+  try {
+    const area = await catalog('create_product_area',{product_id:product.id,name:'Draft area'});
+    const capability = await catalog('create_capability',{product_area_id:area.id,name:'Draft capability'});
+    await catalog('create_product_area',{product_id:product.id,name:'Other area'});
+    await page.goto('/remote'); await page.locator('#tokenInput').fill(token); await page.locator('#saveButton').click();
+    await page.getByRole('button',{name:'Products',exact:true}).click(); await page.locator('#productList .product-card').filter({hasText:product.name}).click();
+    await page.getByRole('button',{name:'Load product tree'}).click();
+    const areaNode = page.locator('#productTree details[data-hierarchy-id]').filter({has:page.locator(':scope > summary', {hasText:'Draft area'})}).first();
+    await areaNode.locator(':scope > summary').click();
+    const capNode = page.locator('#productTree details[data-hierarchy-id]').filter({has:page.locator(':scope > summary', {hasText:'Draft capability'})}).first();
+    await capNode.locator(':scope > summary').click();
+    await areaNode.locator(':scope > details[data-hierarchy-edit] > summary').click();
+    await capNode.locator(':scope > details[data-hierarchy-edit] > summary').click();
+    await page.getByLabel('Edit name for Draft area').fill('Saved area');
+    await page.getByLabel('Edit name for Draft capability').fill('Unsaved capability');
+    await page.getByLabel('Move down Draft area').click();
+    await expect(page.locator('#status')).toContainText('Hierarchy order saved; preserve unsaved tree changes');
+    await expect(page.getByLabel('Edit name for Draft capability')).toHaveValue('Unsaved capability');
+    let releaseSave, notifySave;
+    const heldSave = new Promise((resolve) => { notifySave = resolve; });
+    const updatePath = `**/api/mobile/products/${product.id}/hierarchy/update`;
+    await page.route(updatePath, async (route) => { await new Promise((resolve) => { releaseSave = resolve; notifySave(); }); await route.continue(); });
+    await areaNode.locator(':scope > details[data-hierarchy-edit]').getByRole('button',{name:'Save details'}).click(); await heldSave;
+    await page.getByLabel('Edit name for Draft capability').fill('Newer capability'); releaseSave();
+    await expect(page.locator('#status')).toContainText('Hierarchy details saved; preserve unsaved tree changes');
+    await page.unroute(updatePath);
+    await expect(page.getByLabel('Edit name for Draft capability')).toHaveValue('Newer capability');
+    const response = await request.get(`/api/mobile/products/${product.id}/tree`,{headers:{Authorization:`Bearer ${token}`}});
+    expect((await response.json()).product_areas.find((entry) => entry.product_area.id === area.id).product_area.name).toBe('Saved area');
+    await page.locator('#productEditSection > summary').click();
+    await page.getByLabel('Product description').fill('Saved while hierarchy draft exists');
+    await page.locator('#productEditSave').click();
+    await expect(page.locator('#status')).toContainText('Product saved; preserve unsaved tree changes');
+    await expect(page.getByLabel('Edit name for Draft capability')).toHaveValue('Newer capability');
+    await capNode.locator(':scope > details[data-hierarchy-edit]').getByRole('button',{name:'Save details'}).click();
+    await expect(page.locator('#status')).toHaveText('Hierarchy details saved');
+    const refreshedArea = page.locator(`#productTree details[data-hierarchy-id="${area.id}"]`);
+    const refreshedCap = page.locator(`#productTree details[data-hierarchy-id="${capability.id}"]`);
+    await refreshedArea.locator(':scope > summary').click();
+    await refreshedArea.locator(':scope > details[data-hierarchy-edit] > summary').click();
+    await page.getByLabel('Edit name for Saved area').fill('Draft before deletion');
+    await refreshedCap.locator(':scope > summary').click();
+    const deletePanel = refreshedCap.locator(':scope > details').filter({has:page.locator(':scope > summary', {hasText:'Delete node'})});
+    await deletePanel.locator(':scope > summary').click();
+    await deletePanel.getByLabel('Type name to delete Newer capability').fill('Newer capability');
+    await deletePanel.getByRole('checkbox').check();
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await deletePanel.getByRole('button',{name:'Delete node',exact:true}).click();
+    await expect(page.getByLabel('Edit name for Saved area')).toHaveValue('Draft before deletion');
+    expect((await (await request.get(`/api/mobile/products/${product.id}/tree`,{headers:{Authorization:`Bearer ${token}`}})).json()).product_areas.find((entry) => entry.product_area.id === area.id).features).toHaveLength(1);
+    page.once('dialog', (dialog) => dialog.accept());
+    await deletePanel.getByRole('button',{name:'Delete node',exact:true}).click();
+    await expect(page.locator('#status')).toHaveText('Hierarchy node deleted');
+  } finally { await catalog('archive_product',{id:product.id}); }
+});
+
 test("browser builds a product hierarchy", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Set mobile and MCP tokens for a running remote server");
   async function catalog(action, arguments_) {
