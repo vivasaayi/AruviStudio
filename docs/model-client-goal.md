@@ -30,7 +30,7 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
-### Native Product Book assembly (branch validation in progress)
+### Native Product Book assembly (branch validation)
 
 Book data preparation and outer HTML assembly now run in Rust, including work
 ordering and direct ownership, metrics, reference scoping, contents and index
@@ -44,8 +44,26 @@ output/deadline limits were checked separately. The 2,102-item desktop fixture
 matched all four variants. The frontend build, terminology check and 146 tests
 passed, as did 84 mocked desktop tests, 50 native web/MCP tests (23 skipped),
 and the native 310-page PDF fixture. The full Rust suite passed 394 tests
-(nine ignored). Clean images, packaged tests and branch deployment remain in
-progress. Native output limits and
+(nine ignored). Runtime revision `b015567c2feec66c369351bb309c600c0aeffe10`
+passed hosted tests and ARM64/AMD64 image builds. The verified ARM64 image
+(`sha256:8d21d4c324ffee2baf851be7714b84348cba7234df554e541dfeed89fbff0c5d`;
+imported image ID `sha256:41c5bb8e946023c8d2425afa6e2367ce60692062ecc1633c758dd4d4e5ec0246`)
+passed 71 packaged remote tests (two skipped), 62 workflow tests, one CI test,
+the large 2,102-item export fixture, and PDF worker isolation and outage checks.
+The worktree deployment passed restart, persistence, product, MCP, mobile
+authorization and PDF acceptance, plus five focused live Book tests, MCP origin,
+layout, real local coding, synthetic speech and coding UI checks. Continuous
+browser voice passed on repeat using synthetic Piper audio, real Whisper and a
+local coding model; its first run transcribed “dog” as “doll” and failed the
+exact-word assertion. This does not validate physical audio.
+
+The pre-deployment database backup passed SQLite `quick_check` and is at
+`/private/tmp/aruvi-deploy-b015567/pre-deploy.db`; the previous image is tagged
+`aruvi-studio-worktree-backup:pre-b015567`. An older image was archived at
+`/private/tmp/aruvi-archive-34f13eb/image.tar.gz` (SHA-256
+`dece6bf0d093ec458b4341e27e986e09b9aac5459c640120705b775211838823`)
+and can be restored with `docker load -i` while the temporary archive exists.
+Native output limits and
 deadlines are cooperative; sorting, serialization and individual native
 operations cannot be preempted, and native allocations plus QuickJS copies are
 outside a strict shared memory cap. Native-window and physical audio validation
