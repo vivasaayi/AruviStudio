@@ -76,8 +76,8 @@ limitations and validation items below are not complete.
   callbacks bound their output at 256 MiB and check the shared deadline while
   rendering. Their allocations and QuickJS argument/result copies are outside
   a single strict process-memory cap, and individual native operations cannot
-  be forcibly interrupted. The embedded layer remains responsible for styles,
-  formatted timestamps and request/result adaptation.
+  be forcibly interrupted. The embedded layer remains responsible for Book
+  styles, formatted timestamps and request/result adaptation.
   Contents item numbering and tree construction, contents and web-sidebar HTML,
   and hierarchy-index collection and sorting now run in Rust. Index sorting
   is stable and checks the deadline between ICU
@@ -104,8 +104,9 @@ limitations and validation items below are not complete.
   styles, formats timestamps and adapts the request/result. Docs data
   preparation and outer page assembly also run in Rust, including contents
   traversal and numbering with the desktop's distinct node-ID rules. The
-  embedded layer supplies styles and the formatted generation timestamp; the
-  desktop implementation remains an output comparison oracle.
+  Docs styles now come from a shared backend resource read directly by Rust;
+  the embedded layer still supplies Book styles and the formatted generation
+  timestamp. The desktop implementation remains an output comparison oracle.
   Native callbacks bound output and
   check a cooperative deadline; serialization, sorting, a single comparison
   and some other operations cannot be interrupted. Native allocations and

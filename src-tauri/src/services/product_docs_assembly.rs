@@ -129,7 +129,11 @@ pub(super) fn render<'js>(
     let tree: Object = input.get("tree")?;
     let work: Array = input.get("workItems")?;
     let references: Array = input.get("references")?;
-    let styles: String = input.get("styles")?;
+    static STYLES: OnceLock<String> = OnceLock::new();
+    let styles = STYLES.get_or_init(|| {
+        serde_json::from_str(include_str!("../../resources/product_docs_styles.json"))
+            .expect("valid shared Product Docs styles")
+    });
     let generated: String = input.get("generatedAt")?;
     let name: String = product.get("name")?;
     let id: String = product.get("id")?;
@@ -312,18 +316,22 @@ mod tests {
     use std::time::Duration;
 
     #[test]
-    fn rejects_expired_and_oversized_assembly() {
+    fn uses_shared_styles_and_enforces_assembly_limits() {
         let source: serde_json::Value = serde_json::from_str(include_str!(
             "../../tests/fixtures/product_book_source.json"
         ))
         .unwrap();
-        let input = serde_json::json!({"product":source["tree"]["product"], "tree":source["tree"], "workItems":source["work_items"], "references":source["references"], "styles":"", "generatedAt":"time"}).to_string();
+        let input = serde_json::json!({"product":source["tree"]["product"], "tree":source["tree"], "workItems":source["work_items"], "references":source["references"], "styles":"UNTRUSTED_STYLE_SENTINEL", "generatedAt":"time"}).to_string();
         let runtime = rquickjs::Runtime::new().unwrap();
         let context = rquickjs::Context::full(&runtime).unwrap();
         let locale: Locale = "en-US".parse().unwrap();
         let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
         context.with(|ctx| {
             let input = ctx.json_parse(input).unwrap().into_object().unwrap();
+            let html = render(input.clone(), &collator, 1024 * 1024, Instant::now() + Duration::from_secs(2)).unwrap();
+            let shared: String = serde_json::from_str(include_str!("../../resources/product_docs_styles.json")).unwrap();
+            assert!(html.contains(&shared));
+            assert!(!html.contains("UNTRUSTED_STYLE_SENTINEL"));
             assert!(render(
                 input.clone(),
                 &collator,

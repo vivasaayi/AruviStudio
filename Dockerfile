@@ -5,6 +5,7 @@ RUN npm ci
 COPY index.html tsconfig*.json vite.config.ts ./
 COPY src ./src
 COPY src-tauri/resources/workflow-topology.json ./src-tauri/resources/workflow-topology.json
+COPY src-tauri/resources/product_docs_styles.json ./src-tauri/resources/product_docs_styles.json
 RUN npm run build
 
 FROM rust:1-bookworm AS build

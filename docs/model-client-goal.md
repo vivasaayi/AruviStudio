@@ -30,6 +30,21 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Product Docs stylesheet migration (in progress)
+
+Product Docs now reads its shared stylesheet directly in the Rust assembly
+service from a resource also used by the desktop comparison renderer. The
+embedded JavaScript no longer supplies Docs styles to that service. The clean
+frontend build and 143 frontend tests passed; a 2,102-work-item desktop export
+fixture matched backend output, and randomized Docs/Book comparisons and the
+Docs output-limit/style test passed. Book styles, timestamp formatting and the
+request adapter still use the embedded layer, and the desktop source remains a
+comparison oracle. A fresh isolated native app process started, but computer
+control returned `cgWindowNotFound`; its temporary data was removed and native
+window and physical-audio acceptance remain open. The full Rust suite passed
+405 tests with nine ignored. Clean container validation remains pending; this
+change is not yet deployed.
+
 ### Current Mac worktree deployment
 
 Runtime `337358ea3e52b6dfa8a9de13852316ae18973345` passed both hosted test
