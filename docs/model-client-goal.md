@@ -55,6 +55,16 @@ yet completed.
 
 ### Browser portfolio hierarchy
 
+Clean-image run `47377711394` for `425d78a` passed ARM64 but its AMD64
+remote-browser suite timed out while filling a product-reference content field;
+cleanup then reported a closed browser context and obscured that original
+timeout in the summary. The retained trace identifies the field action but does
+not establish the cause. The same product-reference scenario passed locally
+against the packaged `6551e48` backend with current HTML supplied from source.
+The failed AMD64 job was retried; independent later clean-image runs are also
+in progress. Do not treat the failed run as a pass until the retry or another
+complete exact-image run succeeds.
+
 The browser strategy list now renders parent-before-child hierarchy with
 individual and global expand/collapse controls, closing a desktop navigation
 gap. Root and domain nodes also offer a direct add-child action that selects the
