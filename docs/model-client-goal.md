@@ -40,8 +40,9 @@ active run. A database-backed fixture passed team specificity, team-first agent
 selection, shared fallback, disabled providers, resume handling, HTTP auth and
 MCP/HTTP equality. The frontend build and 143 frontend tests pass; the Rust library suite passed
 398 tests with nine ignored, and the desktop browser suite passed 84 tests plus
-a new readiness interaction test using installed Chrome. Packaged browser/image
-checks are pending; do not treat this as staging-ready.
+a new readiness interaction test using installed Chrome. A disposable native
+server and Chrome also passed the browser readiness, refresh, HTTP auth and MCP
+comparison. Packaged browser/image checks are pending; do not treat this as staging-ready.
 The report is advisory, uses separate reads and does not check network access,
 credentials, filesystem access, capacity or later workflow stages.
 

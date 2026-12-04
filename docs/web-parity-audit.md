@@ -168,8 +168,9 @@ selection functions, including shared-model fallback. Workspace absence is a
 warning for later stages; existing runs are reported as possible resumes rather
 than evaluated as new runs. A database-backed fixture checked team precedence,
 team-first routing, shared fallback, unavailable providers and an active run,
-and compared authenticated HTTP with MCP. The desktop browser interaction passed with mocked IPC. Browser and packaged-image checks
-remain pending. Reads are not an atomic snapshot; the report does not test
+and compared authenticated HTTP with MCP. Desktop browser interaction passed with mocked IPC, and a disposable native
+server and browser passed readiness display, refresh, HTTP authentication and
+MCP agreement. Packaged-image checks remain pending. Reads are not an atomic snapshot; the report does not test
 provider reachability, credentials, filesystem access, team capacity or later
 stages and does not guarantee execution will succeed.
 
