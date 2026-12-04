@@ -24,7 +24,8 @@ const providers = JSON.parse(execFileSync("scripts/mcp", ["call", "aruvi_models"
 const plannerMode = process.argv.includes("--planner");
 const continuousMode = process.argv.includes("--continuous");
 const chatDraftMode = process.argv.includes("--chat-draft");
-if (chatDraftMode && (plannerMode || continuousMode)) throw new Error("Chat draft cannot be combined with planner or continuous mode");
+const chatInlineMode = process.argv.includes("--chat-inline");
+if ((chatDraftMode || chatInlineMode) && (plannerMode || continuousMode || (chatDraftMode && chatInlineMode))) throw new Error("Chat modes cannot be combined with another voice mode");
 const provider = providers.find((item) => item.name === "Aruvi Model Host (Native Staging)");
 if (!provider) throw new Error("Native Model Host provider is not configured");
 const args = { action: "generate_speech", arguments: { provider_id: provider.id, model: "piper-ljspeech", text: plannerMode ? "Show draft." : sentence } };
@@ -90,7 +91,21 @@ sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "2" : plannerMode ? "
   await page.getByLabel("Transcription provider", { exact: true }).selectOption(provider.id);
   await page.getByLabel("Transcription model", { exact: true }).fill("whisper-tiny-metal");
   await page.getByLabel("Speech locale", { exact: true }).fill("en");
-  if (continuousMode) {
+  if (chatInlineMode) {
+    await page.getByRole("button", { name: "Chat", exact: true }).click();
+    await page.locator("#chatComposer").fill("Existing draft");
+    await page.getByRole("button", { name: "Record for Chat" }).click();
+    await page.getByRole("button", { name: "Stop recording" }).waitFor();
+    await page.waitForTimeout(5000);
+    await page.getByRole("button", { name: "Stop recording" }).click();
+    await page.locator("#chatVoiceMeta").getByText("Transcript added to Chat draft.").waitFor({ timeout: 120000 });
+    const draft = await page.locator("#chatComposer").inputValue();
+    assert.ok(draft.startsWith("Existing draft "), "Existing chat draft was not preserved");
+    checkSentence(draft.slice("Existing draft ".length));
+    assert.equal(await page.locator("#chatConversation .bubble").count(), 0, "Transcript was sent instead of added to the draft");
+    assert.ok(capturedRate >= 8000 && capturedRate <= 192000, "Browser sent an unsupported WAV sample rate");
+    console.log(`Chat recorded synthetic Piper audio at ${capturedRate} Hz and inserted the real Whisper transcript into the draft.`);
+  } else if (continuousMode) {
     await page.getByRole("button", { name: "Speak On" }).click();
     const chat = page.waitForResponse((response) => response.url().endsWith("/api/mobile/chat/completions"), { timeout: 120000 });
     await page.getByRole("button", { name: "Start voice conversation" }).click();

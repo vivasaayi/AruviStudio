@@ -9,6 +9,7 @@ const root = await mkdtemp(join(tmpdir(), "aruvi-native-chat-model-"));
 const agentTeams = process.argv[2] === "agent-teams";
 const agentBindings = process.argv[2] === "agent-bindings";
 const workspacePatches = process.argv[2] === "workspace-patches";
+const chatRecording = process.argv[2] === "chat-recording";
 const bookPreview = process.argv[2] === "book-preview";
 const plannerActions = process.argv[2] === "planner-actions";
 const hierarchyDrafts = process.argv[2] === "hierarchy-drafts";
@@ -73,10 +74,10 @@ try {
     env.ARUVI_MONACO_ASSETS_DIR = resolve("node_modules/monaco-editor/min/vs");
   }
   delete env.ARUVI_TEST_REMOTE_HTML_SOURCE;
-  if (bookPreview || plannerActions || hierarchyDrafts) env.ARUVI_TEST_REMOTE_HTML_SOURCE = "1";
+  if ((bookPreview || plannerActions || hierarchyDrafts || chatRecording) && process.env.ARUVI_TEST_PACKAGED_HTML !== "1") env.ARUVI_TEST_REMOTE_HTML_SOURCE = "1";
   server = spawn(resolve("src-tauri/target/debug/aruvi-studio-server"), [], { stdio: "ignore", env });
   await ready(base + "/health", server);
-  const filter = workspacePatches ? "browser registers and attaches a container workspace" : bookPreview ? "browser previews Product Book HTML" : hierarchyDrafts ? "reference drafts survive pending saves|hierarchy mutations preserve other unsaved forms|browser builds a product hierarchy|browser reorders product hierarchy" : plannerActions ? "product and work actions prepare scoped planner requests|late catalog staging" : agentTeams ? "browser groups agents by team" : agentBindings ? "bulk agent model binding is atomic" : "browser chat (selects a model independently|applies settings|retains earlier turns|streams, reports errors)";
+  const filter = workspacePatches ? "browser registers and attaches a container workspace" : chatRecording ? "voice records, reviews, and sends a transcribed message|browser navigation discards manual voice capture|chat recording (releases a microphone|ignores a transcription)|manual voice resumes suspended audio" : bookPreview ? "browser previews Product Book HTML" : hierarchyDrafts ? "reference drafts survive pending saves|hierarchy mutations preserve other unsaved forms|browser builds a product hierarchy|browser reorders product hierarchy" : plannerActions ? "product and work actions prepare scoped planner requests|late catalog staging" : agentTeams ? "browser groups agents by team" : agentBindings ? "bulk agent model binding is atomic" : "browser chat (selects a model independently|applies settings|retains earlier turns|streams, reports errors)";
   const browser = spawn(resolve("node_modules/.bin/playwright"), ["test", "-c", "playwright.remote.config.js", workspacePatches || bookPreview || plannerActions || hierarchyDrafts ? "remote.spec.js" : "workflow.spec.js", "-g", filter, "--workers=1"], { stdio: "inherit", env });
   const result = await new Promise((done, reject) => { browser.once("error", reject); browser.once("exit", (code, signal) => done({ code, signal })); });
   if (result.code !== 0) throw new Error(`Native browser fixture failed: ${result.code ?? result.signal}`);

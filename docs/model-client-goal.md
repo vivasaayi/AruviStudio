@@ -1,3 +1,14 @@
+### Direct Chat microphone checkpoint (in validation)
+
+Browser Chat now records a message directly, using the saved Voice transcription
+provider, model and locale. The result is appended to the current unsent draft,
+without sending it. Navigation cancels recording and ignores late permission or
+transcription responses. Simulated microphone tests cover those races and draft
+preservation. Synthetic Piper audio was also transcribed by the real Model Host
+Whisper service and inserted into Chat. Physical microphone capture and audible
+playback remain unverified; the updated clean image and staging deployment are
+still pending.
+
 # Shared model client and Aruvi Model Host integration
 
 This is the active implementation checkpoint. Completed items require the

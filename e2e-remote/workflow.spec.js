@@ -1787,13 +1787,29 @@ test("voice records, reviews, and sends a transcribed message", async ({ page, r
   await expect(page.getByLabel("Transcription model", { exact: true })).toHaveValue("synthetic-stt-model");
   await page.getByRole("button", { name: "Chat", exact: true }).click();
   await page.locator("#chatComposer").fill("Existing chat draft");
+  // Reload on Chat so the saved voice provider must work before the Voice tab
+  // has populated its provider selector.
+  await page.reload();
+  await page.locator("#chatComposer").fill("Existing chat draft");
+  await page.getByRole("button", { name: "Record for Chat" }).click();
+  await expect(page.getByRole("button", { name: "Stop recording" })).toBeVisible();
+  await page.locator("#chatComposer").fill("Edited while recording");
+  await page.waitForTimeout(50);
+  const chatTranscription = page.waitForResponse((response) => response.url().endsWith("/api/mobile/speech/transcribe") && response.request().method() === "POST");
+  await page.getByRole("button", { name: "Stop recording" }).click();
+  const chatSpeech = await chatTranscription;
+  expect(chatSpeech.request().postDataJSON().provider_id).toBe(provider.id);
+  expect(chatSpeech.request().postDataJSON().model_name).toBe("synthetic-stt-model");
+  await expect(page.locator("#chatComposer")).toHaveValue("Edited while recording Synthetic microphone transcript");
+  await expect(page.locator("#chatVoiceMeta")).toHaveText("Transcript added to Chat draft.");
+  await page.locator("#chatComposer").fill("Existing chat draft");
   await page.getByRole("button", { name: "Voice", exact: true }).click();
   await page.getByRole("button", { name: "Record", exact: true }).click();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
   await page.waitForTimeout(50);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.locator("#voiceComposer")).toHaveValue("Synthetic microphone transcript");
-  expect(await page.evaluate(() => window.fixtureTracksStopped)).toBe(1);
+  expect(await page.evaluate(() => window.fixtureTracksStopped)).toBe(2);
   await expect(page.locator("#voiceConversation")).not.toContainText("Synthetic microphone transcript");
   await page.getByRole("button", { name: "Insert transcript into Chat" }).click();
   await expect(page.locator("#chatComposer")).toHaveValue("Existing chat draft Synthetic microphone transcript");
@@ -1808,7 +1824,7 @@ test("voice records, reviews, and sends a transcribed message", async ({ page, r
   await page.evaluate(() => { window.AudioContext = class { constructor() { throw new Error("Audio setup failed"); } }; });
   await page.getByRole("button", { name: "Record", exact: true }).click();
   await expect(page.locator("#voiceMeta")).toHaveText("Audio setup failed");
-  expect(await page.evaluate(() => window.fixtureTracksStopped)).toBe(2);
+  expect(await page.evaluate(() => window.fixtureTracksStopped)).toBe(3);
   await expect(page.getByRole("button", { name: "Record", exact: true })).toBeEnabled();
   await page.evaluate(() => {
     window.AudioContext = class {
@@ -1839,7 +1855,7 @@ test("voice records, reviews, and sends a transcribed message", async ({ page, r
   const overrideMcp = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${process.env.ARUVI_MCP_API_TOKEN}`, Accept: "application/json, text/event-stream" }, data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aruvi_speech", arguments: { action: "transcribe_audio", arguments: { ...cappedRequest, provider_id: provider.id } } } } });
   expect((await overrideMcp.json()).result.isError).not.toBeTruthy();
   await expect(page.getByRole("button", { name: "Record", exact: true })).toBeEnabled();
-  expect(await page.evaluate(() => window.fixtureTracksStopped)).toBe(3);
+  expect(await page.evaluate(() => window.fixtureTracksStopped)).toBe(4);
   await expect(page.locator("#voiceConversation").getByText("Container provider reply", { exact: true })).toHaveCount(2);
   await page.getByLabel("Review transcript before sending").check();
   await page.getByLabel("Transcription provider", { exact: true }).selectOption(provider.id);
@@ -1865,7 +1881,7 @@ test("voice records, reviews, and sends a transcribed message", async ({ page, r
   expect(fallbackAudio.readUInt32LE(24)).toBe(48000);
   expect(fallbackAudio.length).toBe(44 + 600000 * 2);
   expect(await page.evaluate(() => window.fixtureContextRates)).toEqual([16000, null]);
-  expect(await page.evaluate(() => window.fixtureTracksStopped)).toBe(4);
+  expect(await page.evaluate(() => window.fixtureTracksStopped)).toBe(5);
   await expect(page.locator("#voiceMeta")).toHaveText("Transcript ready.");
 });
 
@@ -3027,6 +3043,10 @@ test("continuous voice releases a microphone while audio resume is pending", asy
 
 test("browser navigation discards manual voice capture", async ({ page }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable Studio server");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  }
   await page.addInitScript(() => {
     window.fixtureManualStops = 0;
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop() { window.fixtureManualStops++; } }] }) } });
@@ -3050,10 +3070,89 @@ test("browser navigation discards manual voice capture", async ({ page }) => {
   expect(transcriptions).toBe(0);
   await page.getByRole("button", { name: "Voice", exact: true }).click();
   await expect(page.locator("#voiceMeta")).toHaveText("Recording discarded.");
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.locator("#chatRecordButton").click();
+  await expect(page.locator("#chatRecordButton")).toHaveText("Stop recording");
+  await page.getByRole("button", { name: "Planner", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.fixtureManualStops)).toBe(2);
+  expect(transcriptions).toBe(0);
+});
+
+test("chat recording releases a microphone granted after navigation", async ({ page }) => {
+  test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable Studio server");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  }
+  await page.addInitScript(() => {
+    window.fixtureChatStops = 0;
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: {
+      getUserMedia: () => new Promise((resolve) => { window.resolveChatMicrophone = () => resolve({ getTracks: () => [{ stop() { window.fixtureChatStops++; } }] }); }),
+    } });
+  });
+  let transcriptions = 0;
+  page.on("request", (request) => { if (request.url().endsWith("/api/mobile/speech/transcribe")) transcriptions++; });
+  await page.goto("/remote");
+  await page.locator("#tokenInput").fill(process.env.ARUVI_MOBILE_API_TOKEN);
+  await page.locator("#saveButton").click();
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.locator("#chatComposer").fill("Unsent chat draft");
+  await page.locator("#chatRecordButton").click();
+  await expect.poll(() => page.evaluate(() => typeof window.resolveChatMicrophone)).toBe("function");
+  await page.getByRole("button", { name: "Planner", exact: true }).click();
+  await page.evaluate(() => window.resolveChatMicrophone());
+  await expect.poll(() => page.evaluate(() => window.fixtureChatStops)).toBe(1);
+  expect(transcriptions).toBe(0);
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await expect(page.locator("#chatComposer")).toHaveValue("Unsent chat draft");
+  await expect(page.locator("#chatVoiceMeta")).toHaveText("Recording discarded.");
+});
+
+test("chat recording ignores a transcription that finishes after navigation", async ({ page }) => {
+  test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable Studio server");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  }
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } });
+    window.AudioContext = class {
+      constructor() { this.sampleRate = 16000; this.destination = {}; }
+      createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+      createScriptProcessor() { return { connect() { setTimeout(() => this.onaudioprocess({ inputBuffer: { getChannelData: () => new Float32Array([0.4]) }, outputBuffer: { getChannelData: () => new Float32Array(1) } }), 10); }, disconnect() {} }; }
+      async close() {}
+    };
+  });
+  let release, markStarted;
+  const started = new Promise((resolve) => { markStarted = resolve; });
+  const gate = new Promise((resolve) => { release = resolve; });
+  await page.route("**/api/mobile/speech/transcribe", async (route) => {
+    markStarted(); await gate;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ transcript: "late transcript" }) }).catch(() => {});
+  });
+  await page.goto("/remote");
+  await page.locator("#tokenInput").fill(process.env.ARUVI_MOBILE_API_TOKEN);
+  await page.locator("#saveButton").click();
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.locator("#chatComposer").fill("Unsent chat draft");
+  await page.locator("#chatRecordButton").click();
+  await expect(page.locator("#chatRecordButton")).toHaveText("Stop recording");
+  await page.waitForTimeout(50);
+  await page.locator("#chatRecordButton").click();
+  await started;
+  await page.getByRole("button", { name: "Planner", exact: true }).click();
+  release();
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await expect(page.locator("#chatComposer")).toHaveValue("Unsent chat draft");
+  await expect(page.locator("#chatVoiceMeta")).toHaveText("Recording discarded.");
 });
 
 test("manual voice resumes suspended audio and releases it when navigation interrupts resume", async ({ page }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable Studio server");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  }
   await page.addInitScript(() => {
     window.manualResumes = 0; window.manualStops = 0; window.manualCloses = 0;
     Object.defineProperty(navigator, "mediaDevices", { configurable: true, value: { getUserMedia: async () => ({ getTracks: () => [{ stop() { window.manualStops++; } }] }) } });
