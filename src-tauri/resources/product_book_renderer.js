@@ -1571,6 +1571,8 @@ var AruviProductBook = (() => {
 
   // src/features/products/lib/bookExportToc.ts
   function renderBookContentsHtml2(tocTree) {
+    const native = globalThis.__aruvi_product_book_contents;
+    if (native) return native(tocTree);
     return tocTree.map((node) => renderBookContentsNode(node)).join("");
   }
   function renderBookContentsNode(node) {
@@ -1585,6 +1587,8 @@ var AruviProductBook = (() => {
   `;
   }
   function collectNodeIndex(nodes) {
+    const native = globalThis.__aruvi_product_book_index;
+    if (native) return JSON.parse(native(nodes));
     const entries = [];
     const visit = (node) => {
       entries.push({
@@ -1647,6 +1651,8 @@ var AruviProductBook = (() => {
     return roots;
   }
   function renderWebSidebar(productName, tocTree) {
+    const native = globalThis.__aruvi_product_book_sidebar;
+    if (native) return native(productName, tocTree);
     return `
     <aside class="book-sidebar">
       <div class="book-sidebar-inner">

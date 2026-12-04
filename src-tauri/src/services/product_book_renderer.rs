@@ -92,7 +92,7 @@ impl Write for BoundedWriter {
     fn flush(&mut self) -> io::Result<()> { Ok(()) }
 }
 
-fn serialize_bounded<T: Serialize>(value: &T, limit: usize) -> Result<String, AppError> {
+pub(super) fn serialize_bounded<T: Serialize>(value: &T, limit: usize) -> Result<String, AppError> {
     let mut writer = BoundedWriter { bytes: Vec::new(), limit, exceeded: false };
     if let Err(error) = serde_json::to_writer(&mut writer, value) {
         return if writer.exceeded {
@@ -120,6 +120,7 @@ fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Val
         return Err(AppError::Validation("Product Book source exceeds the renderer input limit".into()));
     }
     let collator = book_collator(locale)?;
+    let index_collator = book_collator(locale)?;
     let runtime = Runtime::new().map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
     runtime.set_memory_limit(MAX_RUNTIME_BYTES);
     runtime.set_max_stack_size(1024 * 1024);
@@ -145,6 +146,18 @@ fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Val
                 .map_err(|message| rquickjs::Error::new_from_js_message("string", "Product Book rich-text HTML", message))
         })?;
         ctx.globals().set("__aruvi_product_book_rich_text", rich_text)?;
+        let contents = Function::new(ctx.clone(), move |nodes: rquickjs::Array| -> rquickjs::Result<String> {
+            super::product_book_toc::contents(nodes, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_contents", contents)?;
+        let sidebar = Function::new(ctx.clone(), move |name: String, nodes: rquickjs::Array| -> rquickjs::Result<String> {
+            super::product_book_toc::sidebar(&name, nodes, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_sidebar", sidebar)?;
+        let index = Function::new(ctx.clone(), move |nodes: rquickjs::Array| -> rquickjs::Result<String> {
+            super::product_book_toc::index(nodes, &index_collator, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_index", index)?;
         ctx.eval::<(), _>("String.prototype.localeCompare = function(other) { return __aruvi_product_book_compare(String(this), String(other)); };")?;
         ctx.eval::<(), _>(RENDERER)?;
         let api: Object = ctx.globals().get("AruviProductBook")?;

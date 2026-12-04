@@ -1,0 +1,440 @@
+//! Native Product Book contents and web navigation rendering.
+use icu_collator::CollatorBorrowed;
+use rquickjs::{Array, Object};
+use serde::Serialize;
+use std::time::Instant;
+
+#[derive(Clone, Copy)]
+enum Style {
+    Contents,
+    Sidebar,
+}
+
+struct Frame<'js> {
+    nodes: Array<'js>,
+    index: usize,
+    closes_parent: bool,
+}
+struct Writer {
+    output: String,
+    limit: usize,
+    deadline: Instant,
+    ticks: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct IndexEntry {
+    id: String,
+    title: String,
+    path_label: String,
+    kind_label: &'static str,
+}
+
+fn failure(message: &'static str) -> rquickjs::Error {
+    rquickjs::Error::new_from_js_message("Product Book nodes", "HTML", message)
+}
+
+impl Writer {
+    fn raw(&mut self, value: &str) -> rquickjs::Result<()> {
+        super::product_book_inline::push(&mut self.output, value, self.limit).map_err(failure)
+    }
+    fn escape(&mut self, value: &str) -> rquickjs::Result<()> {
+        super::product_book_inline::append_escaped(
+            &mut self.output,
+            value,
+            false,
+            self.limit,
+            self.deadline,
+            &mut self.ticks,
+        )
+        .map_err(failure)
+    }
+}
+
+pub(super) fn contents(
+    nodes: Array<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut out = Writer {
+        output: String::new(),
+        limit,
+        deadline,
+        ticks: 0,
+    };
+    render_nodes(&mut out, nodes, Style::Contents)?;
+    Ok(out.output)
+}
+
+pub(super) fn sidebar(
+    name: &str,
+    nodes: Array<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut out = Writer {
+        output: String::new(),
+        limit,
+        deadline,
+        ticks: 0,
+    };
+    out.raw("\n    <aside class=\"book-sidebar\">\n      <div class=\"book-sidebar-inner\">\n        <div class=\"book-sidebar-kicker\">Book Navigation</div>\n        <div class=\"book-sidebar-title\">")?;
+    out.escape(name)?;
+    out.raw("</div>\n        <div class=\"book-sidebar-note\">Jump through front matter, chapters, and back matter from a persistent outline rather than a centered single-column preview.</div>\n        <nav class=\"book-sidebar-nav\">\n          ")?;
+    render_nodes(&mut out, nodes, Style::Sidebar)?;
+    out.raw("\n        </nav>\n      </div>\n    </aside>\n  ")?;
+    Ok(out.output)
+}
+
+pub(super) fn index<'js>(
+    nodes: Array<'js>,
+    collator: &CollatorBorrowed<'static>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut stack = vec![Frame {
+        nodes,
+        index: 0,
+        closes_parent: false,
+    }];
+    let mut entries = Vec::<IndexEntry>::new();
+    let mut total_bytes = 0_usize;
+    while let Some(frame) = stack.last_mut() {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        if frame.index == frame.nodes.len() {
+            stack.pop();
+            continue;
+        }
+        if entries.len() >= 100_000 {
+            return Err(failure("Product Book index exceeds the source row limit"));
+        }
+        let node: Object = frame.nodes.get(frame.index)?;
+        frame.index += 1;
+        let node_type: String = node.get("node_type")?;
+        let node_id: String = node.get("id")?;
+        let id = if node_type == "product_area" {
+            format!("product-area-{node_id}")
+        } else {
+            let capability_id: Option<String> = node.get("capability_id")?;
+            format!(
+                "capability-{}",
+                capability_id.as_deref().unwrap_or(&node_id)
+            )
+        };
+        let title: String = node.get("name")?;
+        let kind: Option<String> = node.get("node_kind")?;
+        let kind_label = match kind.as_deref() {
+            Some("product_area") => "Product Area",
+            Some("capability") => "Capability",
+            Some("feature") => "Feature",
+            _ => "Node",
+        };
+        let path: Array = node.get("path")?;
+        let mut path_label = String::new();
+        for i in 0..path.len() {
+            if Instant::now() >= deadline {
+                return Err(failure("Product Book rendering timed out"));
+            }
+            if i > 0 {
+                super::product_book_inline::push(&mut path_label, " / ", limit).map_err(failure)?;
+            }
+            let part: String = path.get(i)?;
+            super::product_book_inline::push(&mut path_label, &part, limit).map_err(failure)?;
+        }
+        total_bytes = total_bytes
+            .checked_add(id.len())
+            .and_then(|n| n.checked_add(title.len()))
+            .and_then(|n| n.checked_add(path_label.len()))
+            .and_then(|n| n.checked_add(kind_label.len()))
+            .ok_or_else(|| failure("Product Book index exceeds the renderer limit"))?;
+        if total_bytes > limit {
+            return Err(failure("Product Book index exceeds the renderer limit"));
+        }
+        entries.push(IndexEntry {
+            id,
+            title,
+            path_label,
+            kind_label,
+        });
+        let children: Array = node.get("children")?;
+        if !children.is_empty() {
+            stack.push(Frame {
+                nodes: children,
+                index: 0,
+                closes_parent: false,
+            });
+        }
+    }
+    // Stable merge sorting checks the deadline between ICU comparisons. A
+    // single native comparison and JSON serialization cannot be preempted.
+    let order = stable_order(&entries, collator, deadline)?;
+    let ordered: Vec<&IndexEntry> = order.into_iter().map(|i| &entries[i]).collect();
+    let output = super::product_book_renderer::serialize_bounded(&ordered, limit)
+        .map_err(|_| failure("Product Book index exceeds the renderer limit"))?;
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
+    Ok(output)
+}
+
+fn stable_order(
+    entries: &[IndexEntry],
+    collator: &CollatorBorrowed<'static>,
+    deadline: Instant,
+) -> rquickjs::Result<Vec<usize>> {
+    let n = entries.len();
+    let mut order: Vec<usize> = (0..n).collect();
+    let mut scratch = vec![0; n];
+    let mut width = 1_usize;
+    while width < n {
+        let mut start = 0;
+        while start < n {
+            let middle = start.saturating_add(width).min(n);
+            let end = middle.saturating_add(width).min(n);
+            let (mut left, mut right, mut output) = (start, middle, start);
+            while left < middle && right < end {
+                if Instant::now() >= deadline {
+                    return Err(failure("Product Book rendering timed out"));
+                }
+                if collator.compare(&entries[order[left]].title, &entries[order[right]].title)
+                    != std::cmp::Ordering::Greater
+                {
+                    scratch[output] = order[left];
+                    left += 1;
+                } else {
+                    scratch[output] = order[right];
+                    right += 1;
+                }
+                output += 1;
+            }
+            while left < middle {
+                scratch[output] = order[left];
+                left += 1;
+                output += 1;
+            }
+            while right < end {
+                scratch[output] = order[right];
+                right += 1;
+                output += 1;
+            }
+            start = end;
+        }
+        std::mem::swap(&mut order, &mut scratch);
+        width = width.saturating_mul(2);
+    }
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
+    Ok(order)
+}
+
+fn render_nodes<'js>(out: &mut Writer, nodes: Array<'js>, style: Style) -> rquickjs::Result<()> {
+    // Iterative traversal avoids using the native stack for nested product trees.
+    let mut stack = vec![Frame {
+        nodes,
+        index: 0,
+        closes_parent: false,
+    }];
+    while let Some(frame) = stack.last_mut() {
+        if Instant::now() >= out.deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        if frame.index == frame.nodes.len() {
+            let closes_parent = frame.closes_parent;
+            stack.pop();
+            if closes_parent {
+                out.raw("</div>")?;
+                end_node(out, style)?;
+            }
+            continue;
+        }
+        let node: Object = frame.nodes.get(frame.index)?;
+        frame.index += 1;
+        let id: String = node.get("id")?;
+        let title: String = node.get("title")?;
+        let children: Array = node.get("children")?;
+        let child_count = children.len();
+        match style {
+            Style::Contents => {
+                let level: f64 = node.get("level")?;
+                out.raw("\n    <div class=\"toc-group\">\n      <div class=\"toc-")?;
+                out.raw(if level == 0.0 {
+                    "product_area"
+                } else {
+                    "capability"
+                })?;
+                out.raw("\">\n        <a class=\"inline-link\" href=\"#")?;
+                out.raw(&id)?;
+                out.raw("\">")?;
+                out.escape(&title)?;
+                out.raw("</a>\n        <span>")?;
+                if child_count > 0 {
+                    out.raw(&format!("{child_count} sections"))?;
+                }
+                out.raw("</span>\n      </div>\n      ")?;
+                if child_count > 0 {
+                    out.raw("<div class=\"toc-children\">")?;
+                }
+            }
+            Style::Sidebar => {
+                out.raw("\n    <div class=\"book-sidebar-node\">\n      <a class=\"book-sidebar-link\" href=\"#")?;
+                out.raw(&id)?;
+                out.raw("\">")?;
+                out.escape(&title)?;
+                out.raw("</a>\n      ")?;
+                if child_count > 0 {
+                    out.raw("<div class=\"book-sidebar-children\">")?;
+                }
+            }
+        }
+        if child_count > 0 {
+            stack.push(Frame {
+                nodes: children,
+                index: 0,
+                closes_parent: true,
+            });
+        } else {
+            end_node(out, style)?;
+        }
+    }
+    Ok(())
+}
+
+fn end_node(out: &mut Writer, _style: Style) -> rquickjs::Result<()> {
+    out.raw("\n    </div>\n  ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn contents_and_sidebar_match_desktop_for_generated_trees() {
+        let source = include_str!("../../../src/features/products/lib/bookExportToc.ts");
+        let contents_source = &source[source
+            .find("export function renderBookContentsHtml")
+            .unwrap()
+            ..source.find("export function collectNodeIndex").unwrap()];
+        let sidebar_source = &source[source.find("export function renderWebSidebar").unwrap()..];
+        let text_source =
+            include_str!("../../../src/features/products/lib/bookExportTextRendering.ts");
+        let escape = &text_source[text_source.find("export function escapeHtml").unwrap()..];
+        let js = format!("{escape}\n{contents_source}\n{sidebar_source}\nglobalThis.refContents=renderBookContentsHtml; globalThis.refSidebar=renderWebSidebar;")
+            .lines().filter(|line| !line.contains("__aruvi_product_book_") && !line.trim().starts_with("if (native)"))
+            .collect::<Vec<_>>().join("\n")
+            .replace("export function", "function").replace(": BookTocNode[]", "").replace(": BookTocNode", "").replace(": string", "");
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            ctx.eval::<(), _>(js).unwrap();
+            let reference_contents: rquickjs::Function = ctx.globals().get("refContents").unwrap();
+            let reference_sidebar: rquickjs::Function = ctx.globals().get("refSidebar").unwrap();
+            let mut state = 0x87123354_u64;
+            let titles = ["plain", "A & <B>", "\"quoted\"", "é 😀", "\u{0}\u{ffff}", "", "`code`"];
+            fn make_nodes(state: &mut u64, titles: &[&str], depth: usize) -> Vec<serde_json::Value> {
+                *state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                let count = ((*state >> 32) as usize) % 4;
+                (0..count).map(|index| {
+                    *state = state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    let title = titles[((*state >> 32) as usize) % titles.len()];
+                    let children = if depth < 4 { make_nodes(state, titles, depth + 1) } else { Vec::new() };
+                    serde_json::json!({"id":format!("node-{depth}-{index}"),"title":title,"level":depth,"children":children})
+                }).collect()
+            }
+            for _ in 0..1000 {
+                let input = serde_json::to_string(&make_nodes(&mut state, &titles, 0)).unwrap();
+                let nodes = ctx.json_parse(input).unwrap().into_array().unwrap();
+                let expected: String = reference_contents.call((nodes.clone(),)).unwrap();
+                assert_eq!(contents(nodes.clone(), 4 * 1024 * 1024, Instant::now() + Duration::from_secs(2)).unwrap(), expected);
+                let expected: String = reference_sidebar.call(("Name & <book>", nodes.clone())).unwrap();
+                assert_eq!(sidebar("Name & <book>", nodes, 4 * 1024 * 1024, Instant::now() + Duration::from_secs(2)).unwrap(), expected);
+            }
+            let nodes = ctx.json_parse(r#"[{"id":"x","title":"&","level":0,"children":[]}]"#).unwrap().into_array().unwrap();
+            assert!(contents(nodes.clone(), 20, Instant::now() + Duration::from_secs(1)).is_err());
+            assert!(contents(nodes, 1024, Instant::now()).is_err());
+        });
+    }
+
+    #[test]
+    fn index_matches_desktop_with_locale_sensitive_stable_order() {
+        let source = include_str!("../../../src/features/products/lib/bookExportToc.ts");
+        let index_source = &source[source.find("export function collectNodeIndex").unwrap()
+            ..source.find("export function buildBookTocItems").unwrap()];
+        let id_source = &source[source.find("function getTreeNodeSectionId").unwrap()
+            ..source.find("export function buildBookTocTree").unwrap()];
+        let labels = "function getHierarchyNodeKindLabel(kind) { return ({product_area:'Product Area',capability:'Capability',feature:'Feature'})[kind] || 'Node'; }";
+        let js =
+            format!("{labels}\n{index_source}\n{id_source}\nglobalThis.refIndex=collectNodeIndex;")
+                .lines()
+                .filter(|line| {
+                    !line.contains("__aruvi_product_book_")
+                        && !line.trim().starts_with("if (native)")
+                })
+                .collect::<Vec<_>>()
+                .join("\n")
+                .replace("export function", "function")
+                .replace(": HierarchyTreeNode[]", "")
+                .replace(": HierarchyTreeNode", "")
+                .replace(": IndexEntry[]", "");
+        for locale in ["en-US", "sv-SE", "tr-TR", "ta-IN"] {
+            let parsed: icu_locale_core::Locale = locale.parse().unwrap();
+            let collator = icu_collator::Collator::try_new(
+                parsed.into(),
+                icu_collator::options::CollatorOptions::default(),
+            )
+            .unwrap();
+            let parsed: icu_locale_core::Locale = locale.parse().unwrap();
+            let reference_collator = icu_collator::Collator::try_new(
+                parsed.into(),
+                icu_collator::options::CollatorOptions::default(),
+            )
+            .unwrap();
+            let runtime = rquickjs::Runtime::new().unwrap();
+            let context = rquickjs::Context::full(&runtime).unwrap();
+            context.with(|ctx| {
+                let cmp = rquickjs::Function::new(ctx.clone(), move |a: String, b: String| -> i32 {
+                    match reference_collator.compare(&a, &b) { std::cmp::Ordering::Less => -1, std::cmp::Ordering::Equal => 0, std::cmp::Ordering::Greater => 1 }
+                }).unwrap();
+                ctx.globals().set("__test_compare", cmp).unwrap();
+                ctx.eval::<(), _>("String.prototype.localeCompare=function(b){return __test_compare(String(this),String(b));};").unwrap();
+                ctx.eval::<(), _>(js.as_str()).unwrap();
+                let reference: rquickjs::Function = ctx.globals().get("refIndex").unwrap();
+                let stringify: rquickjs::Function = ctx.eval("v => JSON.stringify(v)").unwrap();
+                let names = ["Zebra", "apple", "Ångström", "İstanbul", "apple", "<A&B>", "தமிழ்"];
+                let kinds = ["product_area", "capability", "feature", "unknown"];
+                let mut seed = 0x72f1a337_u64;
+                fn make_nodes(seed: &mut u64, names: &[&str], kinds: &[&str], depth: usize) -> Vec<serde_json::Value> {
+                    *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    let count = ((*seed >> 32) as usize) % 4;
+                    (0..count).map(|i| {
+                        *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                        let name = names[((*seed >> 32) as usize) % names.len()];
+                        let kind = kinds[((*seed >> 40) as usize) % kinds.len()];
+                        let children = if depth < 3 { make_nodes(seed, names, kinds, depth + 1) } else { Vec::new() };
+                        serde_json::json!({"id":format!("{depth}-{i}"),"node_type":if depth == 0 { "product_area" } else { "capability" },"capability_id":if depth == 0 { None } else { Some(format!("cap-{depth}-{i}")) },"node_kind":kind,"name":name,"path":["Root",name],"children":children})
+                    }).collect()
+                }
+                for _ in 0..500 {
+                    let json = serde_json::to_string(&make_nodes(&mut seed, &names, &kinds, 0)).unwrap();
+                    let nodes = ctx.json_parse(json).unwrap().into_array().unwrap();
+                    let result: rquickjs::Value = reference.call((nodes.clone(),)).unwrap();
+                    let expected: String = stringify.call((result,)).unwrap();
+                    let actual = index(nodes, &collator, 4 * 1024 * 1024, Instant::now() + Duration::from_secs(2)).unwrap();
+                    assert_eq!(serde_json::from_str::<serde_json::Value>(&actual).unwrap(), serde_json::from_str::<serde_json::Value>(&expected).unwrap(), "locale {locale}");
+                }
+                let input = r#"[{"id":"first","node_type":"product_area","node_kind":"product_area","name":"same","path":["same"],"children":[]},{"id":"second","node_type":"product_area","node_kind":"product_area","name":"same","path":["same"],"children":[]}]"#;
+                let nodes = ctx.json_parse(input).unwrap().into_array().unwrap();
+                let output = index(nodes.clone(), &collator, 4096, Instant::now() + Duration::from_secs(2)).unwrap();
+                let output: serde_json::Value = serde_json::from_str(&output).unwrap();
+                assert_eq!(output[0]["id"], "product-area-first");
+                assert_eq!(output[1]["id"], "product-area-second");
+                assert!(index(nodes.clone(), &collator, 10, Instant::now() + Duration::from_secs(1)).is_err());
+                assert!(index(nodes, &collator, 4096, Instant::now()).is_err());
+            });
+        }
+    }
+}

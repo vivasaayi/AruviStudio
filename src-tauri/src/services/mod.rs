@@ -68,6 +68,7 @@ pub mod product_book_pdf;
 pub mod product_book_renderer;
 mod product_book_inline;
 mod product_book_rich_text;
+mod product_book_toc;
 pub mod planner_text_turn_response;
 pub mod planner_tool_loop;
 pub mod planner_turn_policy;

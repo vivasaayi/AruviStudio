@@ -30,6 +30,21 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book contents and index (branch validation)
+
+Product Book contents HTML, the web sidebar and hierarchy index collection and
+locale-aware sorting now run in Rust. Construction of the table-of-contents
+tree and the remaining Product Book layout still run in QuickJS. Differential
+tests matched 1,000 generated contents trees and 2,000 generated index trees
+across English, Swedish, Turkish and Tamil, including stable equal-title order.
+The 501-item desktop fixture matched all four export modes. The frontend build,
+terminology check and 146 frontend tests passed; 84 mocked desktop browser,
+381 Rust (eight ignored) and 47 native web/MCP tests (22 skipped) passed. Native
+callbacks have bounded output and cooperative deadline checks, but native copies,
+single collation calls and JSON serialization are not subject to a strict
+per-render process-memory or preemptive time limit. Native-window, clean-image
+and deployed validation remain open for this revision.
+
 ### Native Product Book rich-text blocks (branch validation)
 
 Product Book paragraphs, lists, quotes, code blocks, figures and tables now

@@ -26,6 +26,8 @@ export type IndexEntry = {
 };
 
 export function renderBookContentsHtml(tocTree: BookTocNode[]): string {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_contents?: (nodes: BookTocNode[]) => string }).__aruvi_product_book_contents;
+  if (native) return native(tocTree);
   return tocTree.map((node) => renderBookContentsNode(node)).join("");
 }
 
@@ -42,6 +44,8 @@ function renderBookContentsNode(node: BookTocNode): string {
 }
 
 export function collectNodeIndex(nodes: HierarchyTreeNode[]): IndexEntry[] {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_index?: (nodes: HierarchyTreeNode[]) => string }).__aruvi_product_book_index;
+  if (native) return JSON.parse(native(nodes)) as IndexEntry[];
   const entries: IndexEntry[] = [];
   const visit = (node: HierarchyTreeNode) => {
     entries.push({
@@ -129,6 +133,8 @@ export function buildBookTocTree(items: ProductOverviewTocItem[]): BookTocNode[]
 }
 
 export function renderWebSidebar(productName: string, tocTree: BookTocNode[]) {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_sidebar?: (title: string, nodes: BookTocNode[]) => string }).__aruvi_product_book_sidebar;
+  if (native) return native(productName, tocTree);
   return `
     <aside class="book-sidebar">
       <div class="book-sidebar-inner">
