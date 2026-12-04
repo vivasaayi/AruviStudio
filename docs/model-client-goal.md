@@ -13,7 +13,7 @@ provider hosting into the model-host service as part of this work.
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `cca80c6` is deployed and validated in the Mac
+  merged revision. Runtime `6551e48` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
@@ -29,6 +29,37 @@ provider hosting into the model-host service as part of this work.
   connectivity checks. Production promotion and release require separate work.
 
 ## Checkpoints
+
+### Current Mac worktree deployment
+
+Runtime `6551e483f419f50e90cffcc8f70d9cf3820c1227` passed both hosted test
+workflows and clean ARM64/AMD64 image jobs, including their browser, workflow
+and CI fixtures. Subsequent branch changes through `6a8f61d` affect tests,
+acceptance scripts and documentation, not the application image source. The
+ARM64 archive SHA-256 is
+`31d92556b3a077fbbdf4dfe5b762b8efd87b6109f51acfebd745f321aee28445`;
+all 24 OCI blobs, image configuration, platform and source revision were
+verified. The imported image
+`sha256:b40d8a1e4d9339000195d47a2a3fbc6ac9b6ac17241e9b6d3b1ccc3ce52032ba`
+has the same 11 layers and runs both app and PDF services. The dynamic URL is
+`http://127.0.0.1:55100/remote`.
+
+Worktree acceptance passed product persistence across restart, MCP credential
+and published-origin protection, mobile authorization and PDF export. The
+deployed browser/MCP Unicode voice-selection fixture passed; so did published-port
+MCP origin checks, synthetic Piper/Whisper speech, real 15B coding and its
+token-limit check, and layout across 13 phone and desktop sections. These are
+representative scenarios, not native-window, physical-audio, full parity or
+staging acceptance.
+
+There were no active workflow or CLI runs and the import jobs were complete
+before switching. The online SQLite backup
+`/private/tmp/aruvi-deploy-6551e48/predeploy.db` passed immutable `quick_check`
+and matched the in-container copy (SHA-256
+`d3817b1b9f223d5edb88a003dd8cc209e375da030a07b4ab5a29fa21a07949b5`).
+The previous worktree image remains tagged
+`aruvi-studio-worktree-backup:pre-6551e48`; the verified archive is retained at
+`/private/tmp/aruvi-deploy-6551e48/aruvi-branch-arm64.tar.gz`.
 
 ### Post-restart real model checks
 
@@ -78,8 +109,8 @@ accent-insensitive matching. Rows are streamed and matching stops at two, but
 the lookup can scan the selected product while holding the staging transaction.
 The full Rust library suite passed 410 tests with nine ignored. A disposable
 native-server browser/MCP fixture passed Unicode selection and duplicate
-rejection; physical audio, packaged-image and deployed validation are still
-outstanding.
+rejection. Clean-image and deployed browser/MCP validation subsequently passed
+as recorded above; physical audio remains outstanding.
 
 ### Packaged work-item parity checks
 
@@ -133,7 +164,7 @@ These package graphs include build and development edges and do not prove
 binary-level reachability or provide a complete security analysis. Review other
 targets, feature sets and future lockfile changes separately.
 
-### Current Mac worktree deployment
+### Previous Mac worktree deployment
 
 Runtime `cca80c63ad34bff92d66b0bc08a8e9b998b18a87` passed both hosted test
 workflows and clean ARM64/AMD64 image workflows, including packaged browser,
@@ -142,7 +173,7 @@ workflow and CI fixtures. The ARM64 archive SHA-256 was
 all 24 blobs, platform, revision and imported layers were verified. The app and
 PDF services run local image
 `sha256:e1f24f1b3ad1771ccc878db88466ac3eb37a272876b636c264055cedcd2558f0`.
-The current dynamic URL is `http://127.0.0.1:55098/remote`.
+The dynamic URL at that checkpoint was `http://127.0.0.1:55093/remote`.
 
 Worktree acceptance passed product creation, MCP and mobile authorization,
 PDF export, restart and persistence. Six deployed browser/MCP Product Book
