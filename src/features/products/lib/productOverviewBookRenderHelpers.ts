@@ -57,7 +57,7 @@ function renderBookContentsNode(node: HierarchyTreeNode, numbering: string): str
   return `
     <div class="toc-group">
       <div class="toc-product_area">
-        <a href="#${getHierarchyNodeSectionId(node)}" class="inline-link">${escapeHtml(numbering)}. ${escapeHtml(node.name)}</a>
+        <a href="#${escapeHtml(getHierarchyNodeSectionId(node))}" class="inline-link">${escapeHtml(numbering)}. ${escapeHtml(node.name)}</a>
         <span>${node.children.length > 0 ? node.children.length : ""}</span>
       </div>
       ${childrenMarkup}
@@ -75,7 +75,7 @@ export function renderBookProductAreaHtml(productAreaTree: ProductAreaTree, chap
   const childCountLabel = productAreaTree.features.length === 1 ? "child node" : "child nodes";
 
   return `
-    <section class="page page-break" id="${getProductAreaSectionId(productAreaTree.product_area)}">
+    <section class="page page-break" id="${escapeHtml(getProductAreaSectionId(productAreaTree.product_area))}">
       <div class="chapter-kicker">${escapeHtml(rootKindLabel)} ${chapterNumber}</div>
       <h2 class="chapter-title">${escapeHtml(productAreaTree.product_area.name)}</h2>
       <div class="chapter-intro">${toHtmlParagraph(productAreaTree.product_area.description || productAreaTree.product_area.purpose || "This chapter describes the product area's role inside the product.")}</div>
@@ -136,7 +136,7 @@ function renderBookCapabilityHtml(capabilityTree: CapabilityTree, numbering: str
   );
 
   return `
-    <section class="capability" id="${getCapabilitySectionId(capabilityTree.capability)}">
+    <section class="capability" id="${escapeHtml(getCapabilitySectionId(capabilityTree.capability))}">
       <div class="section-kicker">${capabilityType} ${escapeHtml(numbering)}</div>
       <h3 class="capability-title">${escapeHtml(capabilityTree.capability.name)}</h3>
       <div class="body-copy" style="margin-top: 10px;">${toHtmlParagraph(capabilityTree.capability.description || `This ${capabilityType.toLowerCase()} needs a fuller narrative in Aruvi Studio.`)}</div>

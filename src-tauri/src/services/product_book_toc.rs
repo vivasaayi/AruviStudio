@@ -511,7 +511,7 @@ fn render_nodes<'js>(out: &mut Writer, nodes: Array<'js>, style: Style) -> rquic
                     "capability"
                 })?;
                 out.raw("\">\n        <a class=\"inline-link\" href=\"#")?;
-                out.raw(&id)?;
+                out.escape(&id)?;
                 out.raw("\">")?;
                 out.escape(&title)?;
                 out.raw("</a>\n        <span>")?;
@@ -525,7 +525,7 @@ fn render_nodes<'js>(out: &mut Writer, nodes: Array<'js>, style: Style) -> rquic
             }
             Style::Sidebar => {
                 out.raw("\n    <div class=\"book-sidebar-node\">\n      <a class=\"book-sidebar-link\" href=\"#")?;
-                out.raw(&id)?;
+                out.escape(&id)?;
                 out.raw("\">")?;
                 out.escape(&title)?;
                 out.raw("</a>\n      ")?;

@@ -542,7 +542,7 @@ var AruviProductBook = (() => {
     const rootKindLabel = getHierarchyNodeKindLabel(productAreaTree.product_area.node_kind);
     const productAreaReferences = filterReferencesForScope(references, getProductAreaReferenceScope(productAreaTree.product_area.id));
     return `
-    <section class="chapter" id="${getProductAreaSectionId(productAreaTree.product_area)}">
+    <section class="chapter" id="${escapeHtml2(getProductAreaSectionId(productAreaTree.product_area))}">
       <details open>
         <summary>
           <div class="chapter-header">
@@ -588,7 +588,7 @@ var AruviProductBook = (() => {
     const metrics = buildWorkItemMetrics(scopedItems);
     const capabilityReferences = filterReferencesForScope(references, getCapabilityReferenceScope(capabilityTree.capability));
     return `
-    <section class="capability" id="${getCapabilitySectionId(capabilityTree.capability)}">
+    <section class="capability" id="${escapeHtml2(getCapabilitySectionId(capabilityTree.capability))}">
       <details>
         <summary>
           <div class="capability-header">
@@ -693,7 +693,7 @@ var AruviProductBook = (() => {
   }
   function renderTocGroupHtml(group) {
     if (group.children.length === 0) {
-      return `<a href="#${group.item.id}" data-level="${group.item.level}">${escapeHtml2(group.item.title)}</a>`;
+      return `<a href="#${escapeHtml2(group.item.id)}" data-level="${group.item.level}">${escapeHtml2(group.item.title)}</a>`;
     }
     return `
     <details class="toc-group" open>
@@ -702,8 +702,8 @@ var AruviProductBook = (() => {
         <span>${group.children.length}</span>
       </summary>
       <div class="toc-group-children">
-        <a href="#${group.item.id}" data-level="0">Section overview</a>
-        ${group.children.map((item) => `<a href="#${item.id}" data-level="${item.level}">${escapeHtml2(item.title)}</a>`).join("")}
+        <a href="#${escapeHtml2(group.item.id)}" data-level="0">Section overview</a>
+        ${group.children.map((item) => `<a href="#${escapeHtml2(item.id)}" data-level="${item.level}">${escapeHtml2(item.title)}</a>`).join("")}
       </div>
     </details>
   `;
@@ -1609,7 +1609,7 @@ var AruviProductBook = (() => {
     return `
     <div class="toc-group">
       <div class="toc-${node.level === 0 ? "product_area" : "capability"}">
-        <a class="inline-link" href="#${node.id}">${escapeHtml(node.title)}</a>
+        <a class="inline-link" href="#${escapeHtml(node.id)}">${escapeHtml(node.title)}</a>
         <span>${node.children.length > 0 ? `${node.children.length} sections` : ""}</span>
       </div>
       ${node.children.length > 0 ? `<div class="toc-children">${node.children.map((child) => renderBookContentsNode(child)).join("")}</div>` : ""}
@@ -1703,7 +1703,7 @@ var AruviProductBook = (() => {
   function renderWebSidebarNode(node) {
     return `
     <div class="book-sidebar-node">
-      <a class="book-sidebar-link" href="#${node.id}">${escapeHtml(node.title)}</a>
+      <a class="book-sidebar-link" href="#${escapeHtml(node.id)}">${escapeHtml(node.title)}</a>
       ${node.children.length > 0 ? `<div class="book-sidebar-children">${node.children.map((child) => renderWebSidebarNode(child)).join("")}</div>` : ""}
     </div>
   `;
@@ -1722,7 +1722,7 @@ var AruviProductBook = (() => {
     const childCountLabel = productAreaTree.features.length === 1 ? "child node" : "child nodes";
     const productAreaReferences = filterReferencesForScope(references, getProductAreaReferenceScope(productAreaTree.product_area.id));
     return `
-    <section class="page" id="${getProductAreaSectionId(productAreaTree.product_area)}">
+    <section class="page" id="${escapeHtml(getProductAreaSectionId(productAreaTree.product_area))}">
       <div class="chapter-kicker">${escapeHtml(rootKindLabel)} ${chapterNumber}</div>
       <h2 class="chapter-title">${escapeHtml(productAreaTree.product_area.name)}</h2>
       <div class="chapter-intro">${renderRichTextHtml(productAreaTree.product_area.description || productAreaTree.product_area.purpose || "This chapter describes the product area's role inside the product.")}</div>
@@ -1756,7 +1756,7 @@ var AruviProductBook = (() => {
     );
     const capabilityReferences = filterReferencesForScope(references, getCapabilityReferenceScope(capabilityTree.capability));
     return `
-    <section class="capability" id="${getCapabilitySectionId(capabilityTree.capability)}">
+    <section class="capability" id="${escapeHtml(getCapabilitySectionId(capabilityTree.capability))}">
       <div class="section-kicker">${escapeHtml(capabilityType)} ${escapeHtml(numbering)}</div>
       <h3 class="capability-title">${escapeHtml(capabilityTree.capability.name)}</h3>
       <div class="body-copy" style="margin-top: 10px;">${renderRichTextHtml(capabilityTree.capability.description || `This ${capabilityType.toLowerCase()} needs a fuller narrative in Aruvi Studio.`)}</div>
@@ -2001,7 +2001,7 @@ ${renderBookExportStyles({ trimPreset, renderMode })}
       ${referenceAtlas.length > 0 ? `
         <div class="reference-list">
           ${referenceAtlas.map((entry) => `
-            <div class="reference-item" id="reference-${entry.id}">
+            <div class="reference-item" id="reference-${escapeHtml(entry.id)}">
               <div class="meta-label">${escapeHtml(entry.kindLabel)}</div>
               <h3 style="margin-top: 6px;">${escapeHtml(entry.title)}</h3>
               <div class="reference-path">${escapeHtml(entry.pathLabel)}</div>
@@ -2020,7 +2020,7 @@ ${renderBookExportStyles({ trimPreset, renderMode })}
       <div class="index-list">
         ${nodeIndex.map((entry) => `
           <div class="index-item">
-            <a href="#${entry.id}" class="inline-link"><strong>${escapeHtml(entry.title)}</strong></a>
+            <a href="#${escapeHtml(entry.id)}" class="inline-link"><strong>${escapeHtml(entry.title)}</strong></a>
             <div class="index-path">${escapeHtml(entry.kindLabel)} \xB7 ${escapeHtml(entry.pathLabel)}</div>
           </div>
         `).join("")}

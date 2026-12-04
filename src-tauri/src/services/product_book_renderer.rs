@@ -352,6 +352,28 @@ mod tests {
     }
 
     #[test]
+    fn product_book_escapes_record_ids_in_html_attributes() {
+        let fixture = include_str!("../../tests/fixtures/product_book_source.json")
+            .replace("calc-core-math-engine", "area\\\" onmouseover=\\\"alert(1)")
+            .replace("calc-expression-evaluation", "cap\\\" onmouseover=\\\"alert(3)")
+            .replace("reference-calculator-architecture", "ref\\\" onmouseover=\\\"alert(2)");
+        let source: Value = serde_json::from_str(&fixture).unwrap();
+        for format in ["docs", "book"] {
+            let request = serde_json::json!({"source":source,"format":format,"renderMode":"web"}).to_string();
+            for native in [true, false] {
+                let rendered = render_request_with_locale_and_assembly(&request, Some("en-US"), native).unwrap();
+                let html = rendered["html"].as_str().unwrap();
+                assert!(html.contains("area&quot; onmouseover=&quot;"), "escaped area id missing");
+                assert!(html.contains("cap&quot; onmouseover=&quot;"), "escaped capability id missing");
+                assert!(!html.contains("area\" onmouseover=\""), "unescaped area attribute");
+                assert!(!html.contains("ref\" onmouseover=\""), "unescaped reference attribute");
+                assert!(!html.contains("cap\" onmouseover=\""), "unescaped capability attribute");
+                if format == "book" { assert!(html.contains("ref&quot; onmouseover=&quot;")); }
+            }
+        }
+    }
+
+    #[test]
     fn native_book_assembly_matches_embedded_oracle() {
         let fixture: Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
         let names = ["", "Zebra", "Ångström", "İstanbul", "<x>&", "😀", "text `x&y`"];

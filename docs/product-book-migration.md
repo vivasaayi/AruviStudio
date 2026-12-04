@@ -12,6 +12,13 @@ downloads. Native-server, clean-image and deployed-worktree browser checks passe
 The preview does not provide the desktop document's inline editing or Planner
 shortcuts; see `model-client-goal.md` for the current deployment evidence.
 
+Record IDs used in Docs and Book HTML chapter, contents, reference and index
+attributes are escaped by both the backend renderer and the desktop comparison
+renderer. This protects exports containing unusual imported or legacy IDs; normal
+generated IDs render unchanged. Native renderer tests exercise IDs containing
+quotes and compare the backend with the desktop renderer. The sandboxed preview
+remains read-only, and this change has not yet been validated in a deployed image.
+
 ## Existing behavior to preserve
 
 - Docs HTML renders product narrative, hierarchy, scoped references, delivery

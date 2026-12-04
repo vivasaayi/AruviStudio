@@ -73,7 +73,7 @@ fn toc(out: &mut Writer, items: &[TocItem]) -> rquickjs::Result<()> {
         }
         if end == start + 1 {
             out.raw("<a href=\"#")?;
-            out.raw(&parent.id)?;
+            out.escape(&parent.id)?;
             out.raw("\" data-level=\"")?;
             out.raw(&parent.level.to_string())?;
             out.raw("\">")?;
@@ -85,11 +85,11 @@ fn toc(out: &mut Writer, items: &[TocItem]) -> rquickjs::Result<()> {
             out.raw("</span>\n        <span>")?;
             out.raw(&(end - start - 1).to_string())?;
             out.raw("</span>\n      </summary>\n      <div class=\"toc-group-children\">\n        <a href=\"#")?;
-            out.raw(&parent.id)?;
+            out.escape(&parent.id)?;
             out.raw("\" data-level=\"0\">Section overview</a>\n        ")?;
             for child in &items[start + 1..end] {
                 out.raw("<a href=\"#")?;
-                out.raw(&child.id)?;
+                out.escape(&child.id)?;
                 out.raw("\" data-level=\"")?;
                 out.raw(&child.level.to_string())?;
                 out.raw("\">")?;

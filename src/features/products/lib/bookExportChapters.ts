@@ -37,7 +37,7 @@ export function renderBookProductAreaHtml(
   const productAreaReferences = filterReferencesForScope(references, getProductAreaReferenceScope(productAreaTree.product_area.id));
 
   return `
-    <section class="page" id="${getProductAreaSectionId(productAreaTree.product_area)}">
+    <section class="page" id="${escapeHtml(getProductAreaSectionId(productAreaTree.product_area))}">
       <div class="chapter-kicker">${escapeHtml(rootKindLabel)} ${chapterNumber}</div>
       <h2 class="chapter-title">${escapeHtml(productAreaTree.product_area.name)}</h2>
       <div class="chapter-intro">${renderRichTextHtml(productAreaTree.product_area.description || productAreaTree.product_area.purpose || "This chapter describes the product area's role inside the product.")}</div>
@@ -75,7 +75,7 @@ function renderBookCapabilityHtml(capabilityTree: CapabilityTree, numbering: str
   const capabilityReferences = filterReferencesForScope(references, getCapabilityReferenceScope(capabilityTree.capability));
 
   return `
-    <section class="capability" id="${getCapabilitySectionId(capabilityTree.capability)}">
+    <section class="capability" id="${escapeHtml(getCapabilitySectionId(capabilityTree.capability))}">
       <div class="section-kicker">${escapeHtml(capabilityType)} ${escapeHtml(numbering)}</div>
       <h3 class="capability-title">${escapeHtml(capabilityTree.capability.name)}</h3>
       <div class="body-copy" style="margin-top: 10px;">${renderRichTextHtml(capabilityTree.capability.description || `This ${capabilityType.toLowerCase()} needs a fuller narrative in Aruvi Studio.`)}</div>

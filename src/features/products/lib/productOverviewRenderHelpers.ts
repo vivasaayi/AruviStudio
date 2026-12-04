@@ -75,7 +75,7 @@ export function renderProductAreaHtml(productAreaTree: ProductAreaTree, chapterN
   const productAreaReferences = filterReferencesForScope(references, getProductAreaReferenceScope(productAreaTree.product_area.id));
 
   return `
-    <section class="chapter" id="${getProductAreaSectionId(productAreaTree.product_area)}">
+    <section class="chapter" id="${escapeHtml(getProductAreaSectionId(productAreaTree.product_area))}">
       <details open>
         <summary>
           <div class="chapter-header">
@@ -125,7 +125,7 @@ export function renderCapabilityHtml(capabilityTree: CapabilityTree, numbering: 
   const capabilityReferences = filterReferencesForScope(references, getCapabilityReferenceScope(capabilityTree.capability));
 
   return `
-    <section class="capability" id="${getCapabilitySectionId(capabilityTree.capability)}">
+    <section class="capability" id="${escapeHtml(getCapabilitySectionId(capabilityTree.capability))}">
       <details>
         <summary>
           <div class="capability-header">
@@ -241,7 +241,7 @@ export function renderMetricHtml(label: string, value: number) {
 
 export function renderTocGroupHtml(group: ProductOverviewTocGroup): string {
   if (group.children.length === 0) {
-    return `<a href="#${group.item.id}" data-level="${group.item.level}">${escapeHtml(group.item.title)}</a>`;
+    return `<a href="#${escapeHtml(group.item.id)}" data-level="${group.item.level}">${escapeHtml(group.item.title)}</a>`;
   }
 
   return `
@@ -251,8 +251,8 @@ export function renderTocGroupHtml(group: ProductOverviewTocGroup): string {
         <span>${group.children.length}</span>
       </summary>
       <div class="toc-group-children">
-        <a href="#${group.item.id}" data-level="0">Section overview</a>
-        ${group.children.map((item) => `<a href="#${item.id}" data-level="${item.level}">${escapeHtml(item.title)}</a>`).join("")}
+        <a href="#${escapeHtml(group.item.id)}" data-level="0">Section overview</a>
+        ${group.children.map((item) => `<a href="#${escapeHtml(item.id)}" data-level="${item.level}">${escapeHtml(item.title)}</a>`).join("")}
       </div>
     </details>
   `;

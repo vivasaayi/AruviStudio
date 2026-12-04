@@ -104,7 +104,7 @@ pub(super) fn render(
                 r####"
             <div class="reference-item" id="reference-"####,
             )?;
-            out.raw(&entry.get::<_, String>("id")?)?;
+            out.escape(&entry.get::<_, String>("id")?)?;
             out.raw(
                 r####"">
               <div class="meta-label">"####,
@@ -167,7 +167,7 @@ pub(super) fn render(
           <div class="index-item">
             <a href="#"####,
         )?;
-        out.raw(&entry.get::<_, String>("id")?)?;
+        out.escape(&entry.get::<_, String>("id")?)?;
         out.raw(r####"" class="inline-link"><strong>"####)?;
         out.escape(&entry.get::<_, String>("title")?)?;
         out.raw(

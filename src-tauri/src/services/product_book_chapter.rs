@@ -241,7 +241,7 @@ pub(super) fn render<'js>(
     <section class="page" id=""####,
     )?;
     out.raw("product-area-")?;
-    out.raw(&area_id)?;
+    out.escape(&area_id)?;
     out.raw(
         r####"">
       <div class="chapter-kicker">"####,
@@ -408,7 +408,7 @@ pub(super) fn render<'js>(
     <section class="capability" id=""####,
             )?;
             out.raw("capability-")?;
-            out.raw(&id)?;
+            out.escape(&id)?;
             out.raw(
                 r####"">
       <div class="section-kicker">"####,

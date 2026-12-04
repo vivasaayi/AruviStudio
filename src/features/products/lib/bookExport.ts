@@ -281,7 +281,7 @@ function renderBackMatter({
       ${referenceAtlas.length > 0 ? `
         <div class="reference-list">
           ${referenceAtlas.map((entry) => `
-            <div class="reference-item" id="reference-${entry.id}">
+            <div class="reference-item" id="reference-${escapeHtml(entry.id)}">
               <div class="meta-label">${escapeHtml(entry.kindLabel)}</div>
               <h3 style="margin-top: 6px;">${escapeHtml(entry.title)}</h3>
               <div class="reference-path">${escapeHtml(entry.pathLabel)}</div>
@@ -300,7 +300,7 @@ function renderBackMatter({
       <div class="index-list">
         ${nodeIndex.map((entry) => `
           <div class="index-item">
-            <a href="#${entry.id}" class="inline-link"><strong>${escapeHtml(entry.title)}</strong></a>
+            <a href="#${escapeHtml(entry.id)}" class="inline-link"><strong>${escapeHtml(entry.title)}</strong></a>
             <div class="index-path">${escapeHtml(entry.kindLabel)} · ${escapeHtml(entry.pathLabel)}</div>
           </div>
         `).join("")}

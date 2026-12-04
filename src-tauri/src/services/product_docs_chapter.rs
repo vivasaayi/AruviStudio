@@ -449,7 +449,7 @@ pub(super) fn render<'js>(
     <section class="chapter" id=""####,
     )?;
     out.raw("product-area-")?;
-    out.raw(&area_id)?;
+    out.escape(&area_id)?;
     out.raw(
         r####"">
       <details open>
@@ -607,7 +607,7 @@ pub(super) fn render<'js>(
     <section class="capability" id=""####,
             )?;
             out.raw("capability-")?;
-            out.raw(&id)?;
+            out.escape(&id)?;
             out.raw(
                 r####"">
       <details>

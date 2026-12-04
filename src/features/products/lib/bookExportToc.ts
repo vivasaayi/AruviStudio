@@ -35,7 +35,7 @@ function renderBookContentsNode(node: BookTocNode): string {
   return `
     <div class="toc-group">
       <div class="toc-${node.level === 0 ? "product_area" : "capability"}">
-        <a class="inline-link" href="#${node.id}">${escapeHtml(node.title)}</a>
+        <a class="inline-link" href="#${escapeHtml(node.id)}">${escapeHtml(node.title)}</a>
         <span>${node.children.length > 0 ? `${node.children.length} sections` : ""}</span>
       </div>
       ${node.children.length > 0 ? `<div class="toc-children">${node.children.map((child) => renderBookContentsNode(child)).join("")}</div>` : ""}
@@ -156,7 +156,7 @@ export function renderWebSidebar(productName: string, tocTree: BookTocNode[]) {
 function renderWebSidebarNode(node: BookTocNode): string {
   return `
     <div class="book-sidebar-node">
-      <a class="book-sidebar-link" href="#${node.id}">${escapeHtml(node.title)}</a>
+      <a class="book-sidebar-link" href="#${escapeHtml(node.id)}">${escapeHtml(node.title)}</a>
       ${node.children.length > 0
         ? `<div class="book-sidebar-children">${node.children.map((child) => renderWebSidebarNode(child)).join("")}</div>`
         : ""}
