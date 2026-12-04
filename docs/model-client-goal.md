@@ -40,6 +40,8 @@ generated hierarchy/work-presence combinations; 270 full Docs variants also
 matched the embedded oracle. Output bounds and deadline rejection were checked.
 The full Rust suite passed 395 tests (nine ignored), and the additional generated
 hierarchy test passed separately. The frontend build and overview tests passed.
+A newly built native server passed the broad browser/MCP suite (50 passed,
+23 fixture-dependent skips), as well as two focused Docs/Book export checks.
 A 2,102-item desktop export fixture matched all four variants after
 Playwright was configured to use installed Chrome without video; the first two
 attempts could not launch because the bundled browser and video encoder were
