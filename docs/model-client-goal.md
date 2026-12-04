@@ -30,6 +30,23 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Chat voice handoff (in validation)
+
+Chat now has an opt-in device-speech toggle for completed replies. A failed or
+cancelled stream is not spoken. The Voice section can insert a reviewed
+transcript into the existing Chat draft without sending it, preserving earlier
+draft text. This uses the browser's speech synthesis and existing transcription
+path; it is not native OS voice selection. A simulated browser audio fixture
+checks transcript handoff, draft preservation and existing automatic voice
+submission; a speech-synthesis stub checks successful and incomplete streamed
+replies. The first workflow run failed because its test counted six bubbles
+after an incomplete response where the UI also displayed a seventh error bubble;
+the assertion was corrected to check the incomplete message. The 64-test
+workflow fixture then passed with branch HTML and the existing isolated
+container backend. Phone and desktop layout checks and the terminology check
+also passed. Clean-image, deployed-worktree and physical-device validation
+remain open.
+
 ### Workspace list parity inventory
 
 The desktop Workspaces page was compared action by action with browser

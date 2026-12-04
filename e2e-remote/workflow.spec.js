@@ -1298,6 +1298,11 @@ test("browser chat applies settings and clears its conversation", async ({ page,
   const created = await request.post("/api/mobile/providers", { headers, data: { name: "Chat settings fixture", base_url: process.env.ARUVI_TEST_MODEL_URL } });
   expect(created.ok()).toBeTruthy();
   const provider = await created.json(), sent = [];
+  await page.addInitScript(() => {
+    window.fixtureSpokenChat = [];
+    window.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+    Object.defineProperty(window, "speechSynthesis", { configurable: true, value: { cancel() {}, speak(utterance) { window.fixtureSpokenChat.push(utterance.text); } } });
+  });
   page.on("request", (r) => { if (r.method() === "POST" && /\/api\/mobile\/chat\/(completions|stream)$/.test(r.url())) sent.push(r.postDataJSON()); });
   await page.goto("/remote");
   await page.locator("#tokenInput").fill(process.env.ARUVI_MOBILE_API_TOKEN);
@@ -1313,18 +1318,24 @@ test("browser chat applies settings and clears its conversation", async ({ page,
   await expect(page.locator("#status")).toHaveText("Connected");
   expect(sent[0]).toMatchObject({ provider_id: provider.id, model_name: "browser-test-model", temperature: 0.3, max_tokens: 128,
     messages: [{ role: "system", content: "Answer in a short fixture format." }, { role: "user", content: "first chat question" }] });
+  expect(await page.evaluate(() => window.fixtureSpokenChat)).toEqual([]);
+  await page.getByLabel("Speak chat replies on this device").check();
   await page.getByLabel("Stream response").check(); await page.locator("#chatComposer").fill("stream success"); await page.locator("#chatSendButton").click();
   await expect(page.locator("#chatClearButton")).toBeDisabled();
   await page.locator("#chatComposer").fill("do not send while busy"); await page.locator("#chatComposer").press("Control+Enter");
   expect(sent).toHaveLength(2); await expect(page.locator("#status")).toHaveText("Connected");
   expect(sent[1].temperature).toBe(0.3); expect(sent[1].max_tokens).toBe(128); expect(sent[1].messages).toHaveLength(4);
-  await expect(page.locator("#chatConversation .bubble")).toHaveCount(4);
+  expect(await page.evaluate(() => window.fixtureSpokenChat)).toEqual(["First second"]);
+  await page.locator("#chatComposer").fill("stream failure"); await page.locator("#chatSendButton").click();
+  await expect(page.locator("#status")).toContainText("truncated");
+  expect(await page.evaluate(() => window.fixtureSpokenChat)).toEqual(["First second"]);
+  await expect(page.locator("#chatConversation")).toContainText("Response incomplete");
   await page.locator("#chatComposer").fill("unsent draft"); await page.locator("#chatClearButton").click();
   await expect(page.locator("#chatConversation .bubble")).toHaveCount(0);
   await expect(page.locator("#chatComposer")).toHaveValue("unsent draft");
   await page.getByLabel("Stream response").uncheck(); await page.locator("#chatSendButton").click();
   await expect(page.locator("#status")).toHaveText("Connected");
-  expect(sent[2].messages).toEqual([{ role: "system", content: "Answer in a short fixture format." }, { role: "user", content: "unsent draft" }]);
+  expect(sent[3].messages).toEqual([{ role: "system", content: "Answer in a short fixture format." }, { role: "user", content: "unsent draft" }]);
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
@@ -1651,6 +1662,9 @@ test("voice records, reviews, and sends a transcribed message", async ({ page, r
   await page.reload();
   await expect(page.getByLabel("Transcription provider", { exact: true })).toHaveValue(provider.id);
   await expect(page.getByLabel("Transcription model", { exact: true })).toHaveValue("synthetic-stt-model");
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.locator("#chatComposer").fill("Existing chat draft");
+  await page.getByRole("button", { name: "Voice", exact: true }).click();
   await page.getByRole("button", { name: "Record", exact: true }).click();
   await expect(page.getByRole("button", { name: "Stop", exact: true })).toBeVisible();
   await page.waitForTimeout(50);
@@ -1658,6 +1672,12 @@ test("voice records, reviews, and sends a transcribed message", async ({ page, r
   await expect(page.locator("#voiceComposer")).toHaveValue("Synthetic microphone transcript");
   expect(await page.evaluate(() => window.fixtureTracksStopped)).toBe(1);
   await expect(page.locator("#voiceConversation")).not.toContainText("Synthetic microphone transcript");
+  await page.getByRole("button", { name: "Insert transcript into Chat" }).click();
+  await expect(page.locator("#chatComposer")).toHaveValue("Existing chat draft Synthetic microphone transcript");
+  await expect(page.locator("#chatConversation .bubble")).toHaveCount(0);
+  await page.getByRole("button", { name: "Voice", exact: true }).click();
+  await expect(page.locator("#voiceComposer")).toHaveValue("");
+  await page.locator("#voiceComposer").fill("Synthetic microphone transcript");
   await page.getByRole("button", { name: "Speak On" }).click();
   await page.getByRole("button", { name: "Submit", exact: true }).click();
   await expect(page.locator("#voiceConversation")).toContainText("Synthetic microphone transcript");

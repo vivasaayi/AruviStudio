@@ -914,6 +914,7 @@
                 <div class="button-row">
                   <button id="chatSendButton" type="button">Send</button>
                   <label><input id="chatStreaming" type="checkbox"> Stream response</label>
+                  <label><input id="chatVoiceReplies" type="checkbox"> Speak chat replies on this device</label>
                   <button id="chatStopButton" type="button" disabled>Stop</button>
                   <button id="chatClearButton" class="secondary" type="button">Clear chat</button>
                 </div>
@@ -950,6 +951,7 @@
                   <button id="voiceRecordButton" type="button">Record</button>
                   <button id="voiceSessionButton" type="button">Start voice conversation</button>
                   <button id="voiceSendButton" type="button">Submit</button>
+                  <button id="voiceToChatButton" class="secondary" type="button">Insert transcript into Chat</button>
                   <button class="secondary" id="voiceSpeakToggle" type="button">Speak On</button>
                 </div>
                 <div class="empty" id="voiceMeta">Choose a transcription provider and model, or use server defaults. For DeepSeek voice, use model ID deepseek-voice-transcription; its service detects the language. Record sends WAV audio for transcription; replies can be spoken on this device.</div>
@@ -1479,6 +1481,7 @@
       voiceComposer: document.getElementById("voiceComposer"),
       voiceRecordButton: document.getElementById("voiceRecordButton"),
       voiceSendButton: document.getElementById("voiceSendButton"),
+      voiceToChatButton: document.getElementById("voiceToChatButton"),
       voiceSpeakToggle: document.getElementById("voiceSpeakToggle"),
       routingList: document.getElementById("routingList"),
       refreshRoutingButton: document.getElementById("refreshRoutingButton"),
@@ -1597,6 +1600,7 @@
         el.chatClearButton,
         el.voiceRecordButton,
         el.voiceSendButton,
+        el.voiceToChatButton,
         el.voiceSpeakToggle,
         el.generateSpeechButton,
         el.refreshProductsButton,
@@ -1615,6 +1619,7 @@
       if (state.voiceRecording) {
         el.voiceRecordButton.disabled = nextBusy;
         el.voiceSendButton.disabled = true;
+        el.voiceToChatButton.disabled = true;
         el.chatSendButton.disabled = true;
         el.sendButton.disabled = true;
       }
@@ -1806,8 +1811,8 @@
       } finally { controller.abort(); stop.disabled = true; chatStreamController = null; }
     }
 
-    function speakOnDevice(text) {
-      if (!state.voiceRepliesEnabled || !text || !("speechSynthesis" in window)) {
+    function speakOnDevice(text, enabled = state.voiceRepliesEnabled) {
+      if (!enabled || !text || !("speechSynthesis" in window)) {
         return;
       }
       try {
@@ -2817,6 +2822,7 @@
           const assistantMessage = { role: "assistant", content: (response.content || "").trim() };
           state[historyKey] = [...state[historyKey], userMessage, assistantMessage].slice(-20);
           if (!streaming) appendMessage(config.target, "assistant", assistantMessage.content || "(empty response)");
+          if (mode === "chat") speakOnDevice(assistantMessage.content, document.getElementById("chatVoiceReplies").checked);
           if (mode === "voice") {
             speakOnDevice(assistantMessage.content);
             setVoiceMeta("Reply ready.");
@@ -7085,6 +7091,17 @@
     window.addEventListener("pagehide", stopVoiceConversation);
     window.addEventListener("pagehide", cancelManualVoiceRecording);
     el.voiceSendButton.addEventListener("click", () => submitPrompt("voice"));
+    el.voiceToChatButton.addEventListener("click", () => {
+      if (state.busy || state.voiceRecording || voiceConversationSession) return;
+      const transcript = el.voiceComposer.value.trim();
+      if (!transcript) { setVoiceMeta("Add or record a transcript first."); return; }
+      const draft = el.chatComposer.value;
+      el.chatComposer.value = draft ? draft + (/[\s]$/.test(draft) ? "" : " ") + transcript : transcript;
+      el.voiceComposer.value = "";
+      switchTab("chat");
+      el.chatComposer.focus();
+      setStatus("Transcript added to Chat draft", "ok");
+    });
     el.generateSpeechButton.addEventListener("click", () => void generateSpeech());
     el.voiceSpeakToggle.addEventListener("click", () => {
       state.voiceRepliesEnabled = !state.voiceRepliesEnabled;

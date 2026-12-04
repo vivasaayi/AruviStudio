@@ -400,7 +400,7 @@ findings, not new end-to-end test results.
 | Choose a provider and model | Shared Connection provider/model fields; `aruvi_models` chat actions accept provider and model | Browser settings also affect other browser flows; desktop chat has its own selectors. |
 | Set a system prompt, temperature and response token limit | Browser Chat settings; `aruvi_models` chat completion accepts messages and sampling parameters | Browser settings last for the page session. The browser validates temperature 0–2 and a positive integer token limit; provider limits vary. |
 | Send with a button or keyboard shortcut, stop a streamed reply and clear chat | Browser Chat send, Ctrl/Command+Enter, streaming stop and chat-only clear; MCP provides buffered completion | Chat clear preserves an unsent browser draft. Browser and desktop use different default prompts and history limits. |
-| Record a message and speak replies | Browser Voice section and `aruvi_speech` transcription/synthesis operations | Desktop Direct Chat offers its microphone and reply toggle in the chat view; browser voice uses its separate conversation. Physical audio and native-window comparison remain open. |
+| Record a message and speak replies | Browser Voice can insert a transcript into the Chat draft; Chat can opt in to device speech for completed replies. `aruvi_speech` exposes transcription and synthesis | Desktop Direct Chat offers its microphone in the chat view. Browser device speech is not the native voice picker; physical audio and native-window comparison remain open. |
 
 The isolated 64-test workflow fixture passed, including buffered and streamed
 requests to a simulated provider, settings validation, conversation reset and
