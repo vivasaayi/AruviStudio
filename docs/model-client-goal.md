@@ -41,6 +41,11 @@ disposable TLS proxy fixture passed against the current deployed worktree
 image `e1eba60`, including mobile/MCP authentication, asset and origin checks.
 The fixture did not contact or modify the VPS. The newer reviewed-patch image,
 actual staging ingress and post-merge integration deployment remain unverified.
+A subsequent read-only VPS check returned HTTP 200 from both existing native
+services, confirmed loopback port 20280 was free, and reached the rootless
+Docker daemon as `dockerapps`. The installed shared environment checkout was
+still at `c92b87a`; the Studio staging checkout was absent. No VPS deployment,
+service, ingress or data was changed by that check.
 
 ## Worktree deployment of e1eba60
 
