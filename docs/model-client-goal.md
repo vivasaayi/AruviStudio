@@ -107,6 +107,18 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Work-item save preserves newer edits
+
+The browser Work editor now keeps fields changed while a save is in flight,
+and updates its expected snapshot from the saved server response so those
+newer edits can be saved separately. A response from an earlier editor session
+does not close a newly opened session. The targeted host-Chrome test held a
+real server response, entered newer text, saved it in a second request and
+also checked concurrent MCP conflict handling. It ran with the modified HTML
+served from source against a disposable current-image server; it does not yet
+verify a newly built or deployed image. Other work-editor navigation and draft
+lifecycle paths still require audit.
+
 ### Current-image large Product Book acceptance
 
 On 2026-12-04 the worktree image for application revision `4474a91` passed the

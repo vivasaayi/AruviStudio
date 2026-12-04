@@ -4853,16 +4853,19 @@
     let deliveryRequestId = 0;
     let editingWorkItemId = "";
     let editingWorkBaseline = null;
+    let editingWorkSession = 0;
     function taskFields(item) {
       return { title: item.title, description: item.description, problem_statement: item.problem_statement,
         acceptance_criteria: item.acceptance_criteria, constraints: item.constraints, status: item.status };
     }
     function cancelWorkEdit() {
+      editingWorkSession++;
       editingWorkItemId = ""; editingWorkBaseline = null; el.editWorkForm.hidden = true;
     }
     function editWorkItem() {
       if (!state.delivery || state.delivery.work_item.id !== state.selectedWorkItemId) return;
       const item = state.delivery.work_item;
+      editingWorkSession++;
       editingWorkItemId = item.id; editingWorkBaseline = taskFields(item);
       el.editWorkTitle.value = item.title; el.editWorkProblem.value = item.problem_statement;
       el.editWorkDescription.value = item.description; el.editWorkAcceptance.value = item.acceptance_criteria;
@@ -4872,12 +4875,20 @@
       event.preventDefault();
       const id = editingWorkItemId;
       if (!id || id !== state.selectedWorkItemId || !editingWorkBaseline) return;
+      const session = editingWorkSession;
       const fields = { title: el.editWorkTitle.value, problem_statement: el.editWorkProblem.value,
         description: el.editWorkDescription.value, acceptance_criteria: el.editWorkAcceptance.value, constraints: el.editWorkConstraints.value, status: el.editWorkStatus.value };
       el.saveWorkEditButton.disabled = true;
       try {
-        await request("/api/mobile/work-items/" + encodeURIComponent(id), { method: "POST", body: { expected: editingWorkBaseline, fields } });
-        if (id === state.selectedWorkItemId) { cancelWorkEdit(); await loadWorkItems(); setStatus("Task saved", "ok"); }
+        const saved = await request("/api/mobile/work-items/" + encodeURIComponent(id), { method: "POST", body: { expected: editingWorkBaseline, fields } });
+        if (id === state.selectedWorkItemId && editingWorkSession === session) {
+          const current = { title: el.editWorkTitle.value, problem_statement: el.editWorkProblem.value,
+            description: el.editWorkDescription.value, acceptance_criteria: el.editWorkAcceptance.value, constraints: el.editWorkConstraints.value, status: el.editWorkStatus.value };
+          if (Object.keys(fields).some((key) => current[key] !== fields[key])) {
+            editingWorkBaseline = taskFields(saved);
+            setStatus("Task saved; newer edits are still unsaved", "warn");
+          } else { cancelWorkEdit(); await loadWorkItems(); setStatus("Task saved", "ok"); }
+        }
       } catch (error) { setStatus(error.message || String(error), "error"); }
       finally { el.saveWorkEditButton.disabled = false; }
     }

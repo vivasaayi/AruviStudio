@@ -3275,6 +3275,10 @@ test("browser filters top-level work by hierarchy with pagination", async ({ pag
 
 test("browser edits task details and preserves conflicting edits", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Set mobile and MCP tokens for a running remote server");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({contentType:"text/html", body:html}));
+  }
   const headers = { Authorization: `Bearer ${token}` };
   async function mcp(name, action, arguments_) {
     const response = await request.post("/api/mcp", {
@@ -3322,6 +3326,27 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     expect(saved.title).toBe("Updated task");
     expect(saved.constraints).toBe("Keep the API stable");
     expect(saved.status).toBe("blocked");
+    await page.getByRole("button", { name: "Edit task", exact: true }).click();
+    await page.getByLabel("Edit outcome and context").fill("First pending edit");
+    let releaseSave, notifySave;
+    const saveHeld = new Promise((resolve) => { notifySave = resolve; });
+    const savePath = `**/api/mobile/work-items/${item.id}`;
+    await page.route(savePath, async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      const response = await route.fetch();
+      await new Promise((resolve) => { releaseSave = resolve; notifySave(); });
+      await route.fulfill({response});
+    });
+    await page.getByRole("button", { name: "Save task", exact: true }).click();
+    await saveHeld;
+    await page.getByLabel("Edit outcome and context").fill("Newer pending edit");
+    releaseSave();
+    await expect(page.locator("#status")).toHaveText("Task saved; newer edits are still unsaved");
+    await expect(page.getByLabel("Edit outcome and context")).toHaveValue("Newer pending edit");
+    await page.unroute(savePath);
+    await page.getByRole("button", { name: "Save task", exact: true }).click();
+    await expect(page.locator("#status")).toHaveText("Task saved");
+    expect((await (await request.get(`/api/mobile/work-items/${item.id}`, { headers })).json()).description).toBe("Newer pending edit");
     await page.getByRole("button", { name: "Edit task", exact: true }).click();
     await page.getByLabel("Edit outcome and context").fill("Unsaved browser edit");
     await mcp("aruvi_work_items", "update_work_item", { id: item.id, description: "Concurrent MCP edit" });
