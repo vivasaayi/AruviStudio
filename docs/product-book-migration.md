@@ -16,8 +16,11 @@ not permit scripts; its content policy blocks external resources. A native-serve
 browser fixture verifies these actions, script and external-resource blocking,
 stale product results and unavailable hierarchy data. Editing opens the existing
 product tree form rather than an inline form. EPUB and PDF remain downloads.
-The chapter controls have not yet passed clean-image or deployed checks; see
-`model-client-goal.md` for deployment evidence.
+The preview scenario passed against clean ARM64 and AMD64 images at revision
+`4474a91`, including chapter actions and draft protection. That ARM64 image is
+running in the worktree; the preview scenario itself ran against an isolated
+fixture, not the worktree's persistent data. See `model-client-goal.md` for
+deployment evidence.
 
 The chapter edit shortcut asks before replacing changed product-tree forms and
 does not replace them if the user edits again or closes the preview while its
@@ -35,7 +38,8 @@ attributes are escaped by both the backend renderer and the desktop comparison
 renderer. This protects exports containing unusual imported or legacy IDs; normal
 generated IDs render unchanged. Native renderer tests exercise IDs containing
 quotes and compare the backend with the desktop renderer. The sandboxed preview
-remains sandboxed, and this change has not yet been validated in a deployed image.
+remains sandboxed. The containing image is deployed in the worktree; the
+unusual-ID checks were native renderer tests, not a deployed-data test.
 
 ## Existing behavior to preserve
 
