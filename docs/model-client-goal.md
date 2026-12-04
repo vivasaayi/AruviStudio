@@ -44,7 +44,10 @@ a new readiness interaction test using installed Chrome. A disposable native
 server and Chrome also passed the browser readiness, refresh, HTTP auth and MCP
 comparison. Packaged browser/image checks are pending; do not treat this as staging-ready.
 The report is advisory, uses separate reads and does not check network access,
-credentials, filesystem access, capacity or later workflow stages.
+credentials, filesystem access, capacity or later workflow stages. Desktop disables
+Start while reported blockers exist; the browser still permits Start / Retry and
+lets the backend decide. Align or explicitly accept that interaction difference
+before declaring workflow parity.
 
 ### Work-item resolved workspace (branch validation)
 
