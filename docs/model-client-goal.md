@@ -30,6 +30,19 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Model/provider parity recheck
+
+The model-screen actions were compared across desktop source, browser controls
+and MCP. A disposable fixture using the currently deployed `337358e` worktree
+image and the real local Model Host discovered and registered a 7B coding
+model from the packaged browser quick start, verified provider/model listings
+through MCP, completed coding chat, stopped a stream after partial output and
+completed a subsequent chat. The fixture used a management-capable credential;
+the inference-only host candidate is not deployed. Native-window interaction,
+physical audio and live OpenAI, Anthropic and DeepSeek calls remain unverified;
+those cloud providers are not configured in this worktree. The detailed action
+comparison is in `web-parity-audit.md`.
+
 ### Native Product Book work planning (in progress)
 
 Work-item sorting and parent planning now return a native Rust plan to Docs,
