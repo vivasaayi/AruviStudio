@@ -461,7 +461,7 @@ semantics, renderer limits and remaining visual validation.
 
 | Desktop action | Browser and MCP counterpart | Remaining distinction |
 | --- | --- | --- |
-| Select a product, inspect its document, expand hierarchy and load delivery items | Browser product summary/tree, sandboxed Docs or Book HTML preview and Work view; scoped catalog and work-item MCP reads | Preview chapters offer edit, scoped work and Planner improvement actions, and work cards open the selected item. Editing opens the tree form; other desktop work-item controls remain outside the preview. |
+| Select a product, inspect its document, expand hierarchy and load delivery items | Browser product summary/tree, sandboxed Docs or Book HTML preview and Work view; scoped catalog and work-item MCP reads | Preview controls open the product or hierarchy editor, prepare scoped Planner requests, and open or improve work items. Editing opens existing forms outside the preview; native-window comparison remains open. |
 | Edit product, product area or capability details | Browser product and hierarchy editors; catalog MCP updates | Browser edits use snapshot checks where documented. The invalid canonical kind-conversion path has no browser control. |
 | Improve a product, area, capability or work item, or plan children and stories | Browser product/tree and Work Planner shortcuts, with MCP Planner staging and confirmation | Browser actions are outside the preview. The ID-bound actions and snapshots have representative fixtures; broader model and native-window behavior remains open. |
 | Open a delivery item and inspect or edit its work | Browser Work selection and work-item MCP reads/updates | Navigation and presentation differ from clicking a card inside the desktop document. |

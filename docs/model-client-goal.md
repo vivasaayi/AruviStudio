@@ -82,11 +82,15 @@ native-book-preview` checks both HTML formats, action routing, failed tree reads
 stale product changes and attempts to run scripts and load external resources.
 Work-item cards now carry escaped record IDs in the exported HTML and offer an
 Open work item action; the browser fetches the item and checks its product before
-selecting it. The fixture covers both formats and rejects an injected foreign
-product item. Native Product Book and Docs tests passed, as did the desktop
+selecting it. Preview controls also open product editing and prepare product,
+child-section, story and work-item Planner actions; work-item improvement uses
+the current fetched item and verifies its product. The fixture covers both
+formats and rejects an injected foreign product item for both work actions.
+Existing Planner draft and late-response fixtures also passed with the refactored
+action handler. Native Product Book and Docs tests passed, as did the desktop
 2,102-item renderer comparison for Docs, Book, EPUB and PDF. The browser test
-uses current HTML with an isolated native server. Inline edit forms, additional
-work-item actions, clean-image and deployed checks remain open.
+uses current HTML with an isolated native server. Inline edit forms, broader
+native-window comparison, clean-image and deployed checks remain open.
 
 ### Agents grouped by team (in validation)
 

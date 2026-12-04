@@ -3373,6 +3373,20 @@
       if (!doc) return;
       const product = state.products.find((entry) => entry.id === productId);
       if (!product) return;
+      const overview = doc.getElementById("product-overview-top");
+      if (overview) {
+        const actions = doc.createElement("div"); actions.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin:12px 0";
+        const edit = doc.createElement("button"); edit.type = "button"; edit.textContent = "Edit product";
+        edit.addEventListener("click", () => {
+          if (generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
+          if (!productEditSection.open) productEditSection.querySelector(":scope > summary").click();
+          productEditSection.scrollIntoView({ block: "start" }); productEditSection.querySelector("input")?.focus();
+        });
+        actions.appendChild(edit);
+        appendPlannerAction(actions, "Improve product", productId, `Enhance product "${product.name}". Review the current product management tree, identify missing product areas, capabilities, features, stories, and tasks, then stage a concrete improvement plan.`, {id:productId, node_kind:"product"});
+        appendPlannerAction(actions, "Plan a product area", productId, `Add a useful product area under product "${product.name}". Stage the new product area with its initial capabilities and starter stories.`, {id:productId, node_kind:"product"});
+        overview.insertBefore(actions, overview.firstChild);
+      }
       const pending = (tree.product_areas || []).map((area) => ({ item: area.product_area, children: area.features }));
       while (pending.length) {
         const { item, children } = pending.pop();
@@ -3387,6 +3401,10 @@
           actions.append(edit, work);
           const scope = item.node_kind === "product_area" ? `product area "${item.name}"` : `${(item.node_kind || "capability").replaceAll("_", " ")} "${item.name}"`;
           appendPlannerAction(actions, "Improve " + item.name, productId, `Enhance ${scope} in product "${product.name}". Improve its description, acceptance criteria, technical notes, and missing child structure.`, item);
+          appendPlannerAction(actions, "Plan children for " + item.name, productId, item.node_kind === "product_area"
+            ? `Add child capabilities under ${scope} in product "${product.name}". Include concise descriptions, acceptance criteria, and starter stories where helpful.`
+            : `Add child nodes under "${item.name}" in product "${product.name}". Stage concrete features with clear descriptions and acceptance criteria.`, item);
+          if (item.node_kind !== "product_area") appendPlannerAction(actions, "Plan stories for " + item.name, productId, `Add delivery stories and tasks under "${item.name}" in product "${product.name}". Make each story specific, testable, and scoped to this branch.`, item);
           section.insertBefore(actions, section.firstChild);
         }
         for (const child of children || []) pending.push({ item: child.capability, children: child.children });
@@ -3398,15 +3416,32 @@
         const open = doc.createElement("button"); open.type = "button"; open.textContent = "Open work item";
         open.setAttribute("aria-label", "Open work item " + title);
         open.addEventListener("click", () => void openPreviewWorkItem(productId, id, generation));
+        const improve = doc.createElement("button"); improve.type = "button"; improve.textContent = "Improve work item";
+        improve.setAttribute("aria-label", "Improve work item " + title);
+        improve.addEventListener("click", () => void improvePreviewWorkItem(productId, id, generation));
+        card.insertBefore(improve, card.firstChild);
         card.insertBefore(open, card.firstChild);
       }
     }
-    async function openPreviewWorkItem(productId, itemId, generation) {
-      if (state.busy || generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
+    async function checkedPreviewWorkItem(productId, itemId, generation) {
+      if (state.busy || generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return null;
+      const item = await request("/api/mobile/work-items/" + encodeURIComponent(itemId));
+      if (state.busy || generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return null;
+      if (item.product_id !== productId) { setStatus("Work item is no longer in this product; refresh the preview", "warn"); return null; }
+      return item;
+    }
+    async function improvePreviewWorkItem(productId, itemId, generation) {
       try {
-        const item = await request("/api/mobile/work-items/" + encodeURIComponent(itemId));
-        if (state.busy || generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
-        if (item.product_id !== productId) { setStatus("Work item is no longer in this product; refresh the preview", "warn"); return; }
+        const item = await checkedPreviewWorkItem(productId, itemId, generation);
+        const product = state.products.find((entry) => entry.id === productId);
+        if (!item || !product) return;
+        await preparePlannerAction(productId, `Enhance story "${item.title}" in product "${product.name}". Improve the problem statement, acceptance criteria, constraints, and split it into tasks if needed.`, {id:item.id, node_kind:"work_item"});
+      } catch (error) { if (generation === productBookPreviewGeneration) setStatus(error.message || String(error), "error"); }
+    }
+    async function openPreviewWorkItem(productId, itemId, generation) {
+      try {
+        const item = await checkedPreviewWorkItem(productId, itemId, generation);
+        if (!item) return;
         await ensureWorkProducts();
         if (state.busy || generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
         cancelWorkWorkspace(); cancelWorkEdit(); state.delivery = null;
@@ -3600,7 +3635,10 @@
     function appendPlannerAction(parent, label, productId, prompt, catalogNode = null) {
       const button = document.createElement("button");
       button.type = "button"; button.className = "secondary"; button.textContent = label;
-      button.addEventListener("click", async () => {
+      button.addEventListener("click", () => void preparePlannerAction(productId, prompt, catalogNode));
+      parent.appendChild(button);
+    }
+    async function preparePlannerAction(productId, prompt, catalogNode = null) {
         if (state.busy || state.selectedProductId !== productId) return;
         if (el.composer.value.trim() && !confirm("Replace the unsent Planner draft with this prepared request?")) return;
         const originalDraft = el.composer.value, originalTab = state.activeTab;
@@ -3622,8 +3660,6 @@
         }
         el.composer.value = prompt;
         switchTab("planner");
-      });
-      parent.appendChild(button);
     }
 
     function renderProductSummary() {

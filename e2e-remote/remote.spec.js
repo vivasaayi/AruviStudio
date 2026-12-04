@@ -164,7 +164,7 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
   const first = await call('create_product',{name:`Preview first ${Date.now()}`});
   const second = await call('create_product',{name:`Preview second ${Date.now()}`});
   const area = await call('create_product_area',{product_id:first.id,name:'Preview action area'});
-  await call('create_capability',{product_area_id:area.id,node_kind:'capability',name:'Preview action capability'});
+  const capability = await call('create_capability',{product_area_id:area.id,node_kind:'capability',name:'Preview action capability'});
   const workResponse = await request.post('/api/mobile/work-items', {headers:{Authorization:`Bearer ${token}`}, data:{product_id:first.id,product_area_id:area.id,title:'Preview work item'}});
   expect(workResponse.ok()).toBeTruthy(); const work = await workResponse.json();
   const foreignResponse = await request.post('/api/mobile/work-items', {headers:{Authorization:`Bearer ${token}`}, data:{product_id:second.id,title:'Foreign work item'}});
@@ -182,9 +182,13 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
       await expect(frame.locator('body')).toContainText(first.name);
       await expect(frame.locator('body')).not.toContainText(second.name);
       await expect(page.locator('#productBookPreviewFrame')).toHaveAttribute('sandbox','allow-same-origin');
+      await frame.getByRole('button',{name:'Edit product',exact:true}).click();
+      await expect(page.getByLabel('Edit product name')).toHaveValue(first.name);
       await frame.getByRole('button',{name:'Edit Preview action area'}).click();
       await expect(page.getByLabel('Edit name for Preview action area')).toBeVisible();
       await expect(frame.getByRole('button',{name:'View work for Preview action capability'})).toBeAttached();
+      await expect(frame.getByRole('button',{name:'Plan children for Preview action area'})).toBeAttached();
+      await expect(frame.getByRole('button',{name:'Plan stories for Preview action capability'})).toBeAttached();
       await frame.locator(`[data-work-item-id="${work.id}"]`).getByRole('button',{name:'Open work item Preview work item'}).click();
       await expect.poll(() => page.evaluate(() => localStorage.getItem('aruvi.remote.selected_work_item'))).toBe(work.id);
       await expect(page.locator('#deliveryDetails')).toContainText('Preview work item');
@@ -192,6 +196,18 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
     }
     await page.locator('#productBookFormat').selectOption('epub'); await expect(preview).toBeDisabled();
     await page.locator('#productBookFormat').selectOption('docs_html');
+    await preview.click();
+    const stage = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/catalog-node'));
+    await frame.getByRole('button',{name:'Improve work item Preview work item'}).click();
+    expect((await stage).postDataJSON()).toMatchObject({product_id:first.id,node_type:'work_item',node_id:work.id});
+    await expect(page.locator('#composer')).toHaveValue(/Preview work item/);
+    await page.locator('#composer').fill(''); await page.getByRole('button',{name:'Products',exact:true}).click();
+    await preview.click();
+    const storyStage = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/catalog-node'));
+    await frame.getByRole('button',{name:'Plan stories for Preview action capability'}).click();
+    expect((await storyStage).postDataJSON()).toMatchObject({product_id:first.id,node_type:'capability',node_id:capability.id});
+    await expect(page.locator('#composer')).toHaveValue(/Preview action capability/);
+    await page.locator('#composer').fill(''); await page.getByRole('button',{name:'Products',exact:true}).click();
     await preview.click();
     await frame.getByRole('button',{name:'View work for Preview action area'}).click();
     await expect(page.locator('#workHierarchyFilterStatus')).toContainText('Preview action area');
@@ -208,6 +224,8 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
     const artifact = `**/api/mobile/products/${first.id}/book-export`;
     await page.route(artifact, (route) => route.fulfill({contentType:'text/html', body:`<article class="work-item" data-work-item-id="${foreign.id}"><div class="work-item-header"><h5>Foreign work item</h5></div></article>`}));
     await preview.click(); await frame.getByRole('button',{name:'Open work item Foreign work item'}).click();
+    await expect(page.locator('#status')).toContainText('no longer in this product'); await expect(panel).toBeVisible();
+    await frame.getByRole('button',{name:'Improve work item Foreign work item'}).click();
     await expect(page.locator('#status')).toContainText('no longer in this product'); await expect(panel).toBeVisible();
     await page.getByRole('button',{name:'Close preview'}).click(); await page.unroute(artifact);
     let externalRequests = 0;
