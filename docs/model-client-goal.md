@@ -132,7 +132,10 @@ ignored. A disposable newly built native server accepted a plan approval and
 exposed it through workflow history, delivery and the browser; its subsequent
 coding stage returned a repository-readiness error because the fixture had no
 repository. That verifies recording after a downstream failure, not a completed
-workflow. No running deployment contains this change yet.
+workflow. The same disposable native fixture rejected a test-review gate through
+MCP and verified the rejected record in browser history; its downstream coding
+also failed readiness because no repository was attached. No running deployment
+contains this change yet.
 
 ### Clean-image validation and storage preflight for 81c00c3
 
