@@ -217,7 +217,12 @@ async fn workflow_transition_process_child() {
         assert!(started.elapsed() < std::time::Duration::from_secs(10));
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }
-    let result = commit_workflow_transition(&pool, "shared-run", "draft", "planning", "running", None, false, "automatic", &name).await;
+    let result = if std::env::var_os("ARUVI_TEST_TRANSITION_GATE").is_some() {
+        let (to, trigger) = if name == "first" { ("coding", "user_approval") } else { ("requirement_analysis", "user_rejection") };
+        commit_workflow_transition(&pool, "shared-run", "pending_plan_approval", to, "running", None, false, trigger, &name).await
+    } else {
+        commit_workflow_transition(&pool, "shared-run", "draft", "planning", "running", None, false, "automatic", &name).await
+    };
     let outcome = match result { Ok(()) => "won", Err(AppError::Validation(_)) => "conflict", Err(error) => panic!("unexpected transition error: {error}") };
     std::fs::write(path.join(format!("{name}.result")), outcome).unwrap();
 }
@@ -254,6 +259,41 @@ async fn workflow_transition_coordinates_across_processes() {
     assert_eq!(run.current_stage, "planning");
     assert_eq!(history.len(), 1);
     assert_eq!(history[0].to_stage, "planning");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn manual_gate_decisions_coordinate_across_processes() {
+    use std::process::{Command, Stdio};
+    let directory = tempfile::tempdir().unwrap();
+    let db_url = format!("sqlite://{}", directory.path().join("shared.db").display());
+    let pool = db_service::create_pool(&db_url).await.unwrap();
+    create_test_work_item(&pool, "shared-product", "shared-item").await;
+    create_workflow_run(&pool, "shared-run", "shared-item").await.unwrap();
+    sqlx::query("UPDATE workflow_runs SET current_stage='pending_plan_approval' WHERE id='shared-run'").execute(&pool).await.unwrap();
+    let spawn = |name: &str| Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "persistence::workflow_repo::tests::workflow_transition_process_child"])
+        .env("ARUVI_TEST_TRANSITION_DIR", directory.path()).env("ARUVI_TEST_TRANSITION_DB", &db_url)
+        .env("ARUVI_TEST_TRANSITION_WRITER", name).env("ARUVI_TEST_TRANSITION_GATE", "1")
+        .stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    let mut first = spawn("first"); let mut second = spawn("second");
+    let started = std::time::Instant::now();
+    while !(directory.path().join("first.ready").exists() && directory.path().join("second.ready").exists()) {
+        assert!(started.elapsed() < std::time::Duration::from_secs(10));
+        tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+    }
+    std::fs::write(directory.path().join("start"), "").unwrap();
+    assert!(first.wait().unwrap().success()); assert!(second.wait().unwrap().success());
+    let first_result = std::fs::read_to_string(directory.path().join("first.result")).unwrap();
+    let second_result = std::fs::read_to_string(directory.path().join("second.result")).unwrap();
+    assert!(matches!((first_result.as_str(), second_result.as_str()), ("won", "conflict") | ("conflict", "won")));
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "shared-item").await.unwrap();
+    let history = get_workflow_history(&pool, "shared-run").await.unwrap();
+    let run = get_workflow_run(&pool, "shared-run").await.unwrap();
+    assert_eq!(approvals.len(), 1); assert_eq!(history.len(), 1);
+    assert_eq!(approvals[0].approval_type.to_string(), "plan_approval");
+    assert_eq!(approvals[0].status.to_string(), if first_result == "won" { "approved" } else { "rejected" });
+    assert_eq!(history[0].to_stage, run.current_stage);
 }
 
 #[tokio::test]

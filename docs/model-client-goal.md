@@ -124,7 +124,9 @@ transition and history, so a stale competing request cannot add a duplicate and
 an approval insert failure rolls back the transition. Automatic decisions retain
 their existing recording path. Focused database and service tests cover forced
 rollback, concurrent plan decisions, manual plan approval/rejection and both
-test-review outcomes. Existing historical manual decisions are not backfilled.
+test-review outcomes. Two independent native processes also raced approval and
+rejection against one SQLite database: exactly one transition and one matching
+approval were recorded. Existing historical manual decisions are not backfilled.
 The expanded browser workflow assertion initially failed against the older
 deployed backend; it still needs to pass against a newly built backend and
 clean image. The native Rust library and `--tests` runs each passed 414 tests
