@@ -27,7 +27,7 @@ try {
   await page.getByRole("button", { name: "Ask about unsaved file" }).click();
   await page.locator("#status").getByText("Copilot reply ready", { exact: true }).waitFor({ timeout: 120000 });
   assert.match(await page.locator("#repositoryCopilotResult").textContent(), /unsavedAnswerFortyTwo/i);
-  assert.equal(await page.getByRole("button", { name: "Propose changes" }).isDisabled(), true);
+  assert.equal(await page.getByRole("button", { name: "Propose changes" }).isEnabled(), true);
   const saved = await page.request.post(`http://${address}/api/mobile/repository-inspect`, {
     headers: { Authorization: "Bearer workflow-mobile-test" },
     data: { action: "read_repository_file", repository_id: repository, relative_path: "math.js" },

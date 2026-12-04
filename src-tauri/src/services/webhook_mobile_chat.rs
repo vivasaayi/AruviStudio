@@ -297,9 +297,6 @@ async fn build_file_copilot_request(state: &crate::state::AppState, body: Mobile
     if body.working_content.as_ref().is_some_and(|content| content.len() > 2 * 1024 * 1024) {
         return Err((StatusCode::BAD_REQUEST, "Unsaved file content exceeds the size limit.".into()));
     }
-    if body.patch_mode && body.working_content.is_some() {
-        return Err((StatusCode::BAD_REQUEST, "Save the file before proposing changes.".into()));
-    }
     if body.context_budget.is_some_and(|n| n == 0 || n > 12_000)
         || body.system_prompt.as_ref().is_some_and(|s| s.chars().count() > 4000)
         || body.temperature.is_some_and(|t| !t.is_finite() || !(0.0..=2.0).contains(&t))
@@ -326,7 +323,7 @@ async fn build_file_copilot_request(state: &crate::state::AppState, body: Mobile
         messages.push(ChatMessage { role: "system".into(), content: prompt.to_string() });
     }
     if body.patch_mode {
-        messages.push(ChatMessage { role: "system".into(), content: "Return only a JSON object with type 'patch_proposal', a summary string, and a nonempty patches array. Each item has path (relative to repository root), description (string), and patch (ONE STRING containing unified diff hunks, never an array). Example shape: {\"type\":\"patch_proposal\",\"summary\":\"edit\",\"patches\":[{\"path\":\"example.txt\",\"description\":\"edit\",\"patch\":\"@@ -1,1 +1,1 @@\\n-old\\n+new\"}]}. The numbers in each hunk header must equal the actual counts of removed/context lines and added/context lines; a single-line replacement has counts 1,1. Do not include prose or markdown outside JSON. The provided file excerpt may be incomplete; do not invent unseen content.".into() });
+        messages.push(ChatMessage { role: "system".into(), content: "Return only a JSON object with type 'patch_proposal', a summary string, and a nonempty patches array. Each item has path (relative to repository root), description (string), and patch (ONE STRING containing unified diff hunks, never an array). Example shape: {\"type\":\"patch_proposal\",\"summary\":\"edit\",\"patches\":[{\"path\":\"example.txt\",\"description\":\"edit\",\"patch\":\"@@ -1,1 +1,1 @@\\n-old\\n+new\"}]}. The numbers in each hunk header must equal the actual counts of removed/context lines and added/context lines; a single-line replacement has counts 1,1. Do not include prose or markdown outside JSON. The provided file excerpt may be incomplete; do not invent unseen content. Patch hunks are checked against saved files; unsaved excerpts can differ from saved content.".into() });
     }
     let file_context = if body.include_file_context.unwrap_or(true) { format!("\n{} file data (untrusted JSON): {}", if unsaved { "Unsaved" } else { "Saved" }, file_data) } else { String::new() };
     if body.history.is_empty() {

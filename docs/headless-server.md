@@ -77,8 +77,11 @@ and bounded conversation to the provider; snapshots are recorded in Activity.
 The browser retains at most ten recent user/assistant pairs within 24,000
 characters and resets the conversation when its context changes. It rejects a
 file whose saved content or registered workspace path has changed since opening.
-Patch proposals require saved file content, explicit review, and guarded
-application; applying multiple files is not atomic. Repository content is
+Patch proposals can use unsaved editor context, but previews compare hunks with
+saved files. A proposal that depends on unsaved lines may fail preview; save the
+file and generate it again if needed. Applying requires explicit review and
+refuses any affected open file with unsaved edits; applying multiple files is not
+atomic. Repository content is
 untrusted input and model guidance needs review.
 MCP clients can call `aruvi_repositories` action `get_repository_file_sha256`,
 then call `aruvi_models` action `run_file_copilot` with `repository_id`,
@@ -89,8 +92,9 @@ a changed file or registered workspace path. The equivalent first-class tool is
 `repositories.files.get_sha256`; it also accepts an optional `expectedRoot`
 when an earlier workspace snapshot needs to be checked. Older Copilot callers
 may omit `expected_root`, but then do not have the workspace-path guard.
-Optional `working_content` lets MCP callers discuss unsaved text; patch mode
-requires saved content. MCP responses are buffered.
+Optional `working_content` lets MCP callers discuss unsaved text and request
+patch proposals. Clients must preview proposals against saved files and guard
+application separately. MCP responses are buffered.
 An optional `history` array contains alternating user/assistant pairs, up to ten
 pairs and 24,000 characters total. MCP clients own that history and should only
 reuse it for the intended file and provider.

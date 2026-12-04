@@ -30,6 +30,24 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Copilot patch proposals with unsaved context (in progress)
+
+Browser and MCP can request a patch proposal using unsaved editor content, as
+in the desktop editor. Previews still apply hunks to the saved file, and the
+browser checks all patch targets for dirty open buffers before applying. A
+native browser fixture with a simulated model verified the unsaved context is
+sent without saving it, rejection of a hunk that matches only unsaved text,
+refusal to overwrite a dirty target, and successful application to an unrelated
+file while the open buffer remains intact. MCP unsaved-context generation and a
+stale saved-file hash were also checked. The first fixture attempted to edit a
+mixed-line-ending file and hit the existing read-only safeguard; it passed after
+using an editable file. A disposable MCP fixture then used the real local
+`qwen25-coder-7b-q4` Model Host to produce a valid patch proposal containing
+the unsaved function name while confirming the saved file was unchanged. Its
+first run used a noncanonical macOS temporary path and correctly failed the
+workspace guard; the canonical-path retry passed. This is one model scenario;
+packaged-image validation is pending.
+
 ### Workflow readiness parity (in progress)
 
 The previous desktop-only calculation has been replaced with a backend advisory

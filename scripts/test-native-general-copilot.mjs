@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import net from 'node:net';
 import { chromium } from '@playwright/test';
 const root = await mkdtemp(join(tmpdir(), 'aruvi-general-copilot-'));
@@ -16,7 +17,8 @@ const mock = http.createServer((req, res) => {
   req.on('end', () => {
     const body = JSON.parse(data); captured.push(body);
     if (body.messages.some(m => m.role === 'system' && m.content.includes("type 'patch_proposal'"))) {
-      const content = JSON.stringify({type:'patch_proposal',summary:'Update fixture',patches:[{path:'fixture.txt',description:'Change content',patch:'@@ -1,1 +1,1 @@\n-fixture content\n+updated content'}]});
+      const patch = body.messages.some(m => m.content.includes('unmatched unsaved diff')) ? '@@ -1,1 +1,1 @@\n-unsaved proposal context\n+updated content' : '@@ -1,1 +1,1 @@\n-fixture content\n+updated content';
+      const content = JSON.stringify({type:'patch_proposal',summary:'Update fixture',patches:[{path:'fixture.txt',description:'Change content',patch}]});
       if (body.stream) { res.writeHead(200, {'content-type':'text/event-stream'}); res.end('data: '+JSON.stringify({choices:[{delta:{content},finish_reason:'stop'}]})+'\n\ndata: [DONE]\n\n'); }
       else { res.writeHead(200, {'content-type':'application/json'}); res.end(JSON.stringify({choices:[{message:{role:'assistant',content},finish_reason:'stop'}]})); }
     } else if (body.stream) { res.writeHead(200, {'content-type':'text/event-stream'}); res.end('data: {"choices":[{"delta":{"content":"streamed answer"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'); }
@@ -50,7 +52,7 @@ try {
   }
   assert.equal(captured.length,0,'Invalid general Copilot requests reached the provider');
   const repo = join(root,'repo'); await mkdir(repo); execFileSync('git',['init','-q',repo]); await writeFile(join(repo,'fixture.txt'),'fixture content\n'); await writeFile(join(repo,'mixed.txt'),'one\r\ntwo\n'); await writeFile(join(repo,'windows.txt'),'alpha\r\n');
-  await call('aruvi_repositories','register_repository',{name:'General workspace',local_path:repo});
+  const repository = await call('aruvi_repositories','register_repository',{name:'General workspace',local_path:repo});
   browser = await chromium.launch({executablePath:process.env.ARUVI_CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
   const page = await browser.newPage(); await page.goto(base+'/remote');
   await page.locator('#tokenInput').fill(token); await page.locator('#providerInput').fill(provider); await page.locator('#modelInput').fill('test-model'); await page.locator('#saveButton').click();
@@ -64,6 +66,36 @@ try {
   await page.locator('#repositoryList .tool-card').filter({hasText:'General workspace'}).getByRole('button',{name:'Browse workspace'}).click();
   await page.locator('#repositoryTree').getByRole('button',{name:'fixture.txt',exact:true}).click();
   await page.getByRole('button',{name:'Close fixture.txt'}).waitFor(); assert.equal(await page.locator('#repositoryCopilotResult').textContent(),'');
+  await page.locator('#repositoryFileContent').fill('unsaved proposal context\n');
+  await page.locator('#repositoryCopilotQuestion').fill('unmatched unsaved diff');
+  await page.locator('#repositoryCopilotPatchButton').click();
+  await page.locator('#repositoryCopilotResult').getByText(/Copilot error/).waitFor();
+  assert.equal(await page.locator('#repositoryPatchApply').isVisible(),false);
+  assert.equal(await readFile(join(repo,'fixture.txt'),'utf8'),'fixture content\n');
+  await page.locator('#repositoryCopilotQuestion').fill('Propose changes using my unsaved context');
+  await page.locator('#repositoryCopilotPatchButton').click();
+  await page.locator('#repositoryPatchApply:not([disabled])').waitFor();
+  assert(JSON.stringify(captured.at(-1).messages).includes('unsaved proposal context'));
+  assert.equal(await readFile(join(repo,'fixture.txt'),'utf8'),'fixture content\n');
+  await page.locator('#repositoryPatchApply').click();
+  await page.getByText('Save or discard edits to all files in the patch first',{exact:true}).waitFor();
+  assert.equal(await readFile(join(repo,'fixture.txt'),'utf8'),'fixture content\n');
+  assert.equal(await page.locator('#repositoryFileContent').inputValue(),'unsaved proposal context\n');
+  await page.getByRole('button',{name:'Discard file edits'}).click();
+  await page.locator('#repositoryTree').getByRole('button',{name:'windows.txt',exact:true}).click();
+  await page.locator('#repositoryFileContent').fill('unrelated unsaved edits\n');
+  await page.locator('#repositoryCopilotQuestion').fill('Change a different file');
+  await page.locator('#repositoryCopilotPatchButton').click();
+  await page.locator('#repositoryPatchApply:not([disabled])').waitFor();
+  await page.locator('#repositoryPatchApply').click();
+  await page.getByText('Applied 1 reviewed patch(es)',{exact:true}).waitFor();
+  assert.equal(await readFile(join(repo,'fixture.txt'),'utf8'),'updated content\n');
+  assert.equal(await readFile(join(repo,'windows.txt'),'utf8'),'alpha\r\n');
+  assert.equal(await page.locator('#repositoryFileContent').inputValue(),'unrelated unsaved edits\n');
+  await page.getByRole('button',{name:'Discard file edits'}).click();
+  await page.getByRole('button',{name:'Close windows.txt'}).click();
+  await writeFile(join(repo,'fixture.txt'),'fixture content\n');
+  await page.locator('#repositoryTree').getByRole('button',{name:'fixture.txt',exact:true}).click();
   const downloadCopy = async () => { const pending = page.waitForEvent('download'); await page.getByRole('button',{name:'Download open copy'}).click(); const download = await pending; return [download.suggestedFilename(), await readFile(await download.path(),'utf8')]; };
   await page.locator('#repositoryFileContent').fill('unsaved content\n');
   assert.deepEqual(await downloadCopy(), ['fixture.txt','unsaved content\n']);
@@ -105,6 +137,14 @@ try {
   await page.locator('#repositoryPatchApply:not([disabled])').waitFor();
   await page.locator('#repositoryPatchApply').click();
   await page.getByText('Applied 1 reviewed patch(es)',{exact:true}).waitFor();
+  assert.equal(await readFile(join(repo,'fixture.txt'),'utf8'),'updated content\n');
+  const expectedHash = createHash('sha256').update('updated content\n').digest('hex');
+  const fileRequest = { repository_id:repository.id, relative_path:'fixture.txt', expected_sha256:expectedHash, provider_id:provider, model_name:'test-model', question:'Propose changes', working_content:'unsaved MCP context', patch_mode:true };
+  const rpcPatch = await call('aruvi_models','run_file_copilot',fileRequest);
+  assert.equal(JSON.parse(rpcPatch.content).type,'patch_proposal');
+  assert(JSON.stringify(captured.at(-1).messages).includes('unsaved MCP context'));
+  const stale = await fetch(base+'/api/mobile/repository-file/copilot',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${token}`},body:JSON.stringify({...fileRequest,expected_sha256:'0'.repeat(64)})});
+  assert.equal(stale.status,409);
   assert.equal(await readFile(join(repo,'fixture.txt'),'utf8'),'updated content\n');
   const noAuth = await fetch(base+'/api/mobile/ide/copilot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:'x'}]})}); assert.equal(noAuth.status,401);
   console.log('Native browser and authenticated general Copilot endpoints passed with simulated model, including streaming and history.');

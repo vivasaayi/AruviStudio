@@ -1823,7 +1823,7 @@ test("browser registers and attaches a container workspace", async ({ page, requ
         await copilotEditorInput.focus();
         await page.keyboard.press("ControlOrMeta+A");
         await page.keyboard.insertText("unsaved working copy\n");
-        await expect(page.getByRole("button", { name: "Propose changes" })).toBeDisabled();
+        await expect(page.getByRole("button", { name: "Propose changes" })).toBeEnabled();
         await page.getByLabel("Copilot question").fill("Explain my unsaved edits");
         const unsavedResponse = page.waitForResponse((response) => response.url().endsWith("/api/mobile/repository-file/copilot") && response.request().method() === "POST");
         await page.getByRole("button", { name: "Ask about unsaved file" }).click();
@@ -1951,8 +1951,11 @@ test("browser registers and attaches a container workspace", async ({ page, requ
         expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: "proposal-created.txt" })).content).toBe("created");
         const inspect = await (await request.post("/api/mobile/repository-inspect", { headers: { Authorization: `Bearer ${token}` }, data: { action: "read_repository_file", repository_id: repositoryId, relative_path: "inspection.txt" } })).json();
         const payload = { repository_id: repositoryId, relative_path: "inspection.txt", expected_sha256: inspect.sha256, provider_id: copilotProvider.id, model_name: "browser-test-model", question: "Explain" };
-        const forbiddenUnsavedPatch = await request.post("/api/mobile/repository-file/copilot", { headers: { Authorization: `Bearer ${token}` }, data: { ...payload, working_content: "unsaved", patch_mode: true } });
-        expect(forbiddenUnsavedPatch.status()).toBe(400);
+        const unsavedPatch = await request.post("/api/mobile/repository-file/copilot", { headers: { Authorization: `Bearer ${token}` }, data: { ...payload, working_content: "unsaved", patch_mode: true } });
+        expect(unsavedPatch.ok()).toBeTruthy();
+        expect(JSON.parse((await unsavedPatch.json()).content).type).toBe("patch_proposal");
+        const capturedUnsavedPatch = await (await request.get(process.env.ARUVI_TEST_MODEL_URL.replace(/\/v1\/?$/, "/copilot/last"))).json();
+        expect(JSON.stringify(capturedUnsavedPatch.messages)).toContain("unsaved");
         const invalidSettings = await request.post("/api/mobile/repository-file/copilot", { headers: { Authorization: `Bearer ${token}` }, data: { ...payload, context_budget: 12001 } });
         expect(invalidSettings.status()).toBe(400);
         expect((await call("aruvi_repositories", "get_repository_file_sha256", { repository_id: repositoryId, relative_path: "inspection.txt" })).sha256).toBe(inspect.sha256);

@@ -4860,8 +4860,8 @@
       document.getElementById("downloadRepositoryFileButton").disabled = !openedFile || fileSaving || fileLoading || copilotBusy;
       document.getElementById("repositoryCopilotButton").disabled = fileSaving || fileLoading || copilotBusy || (!!openedFile && !openedFile.sha256);
       document.getElementById("repositoryCopilotButton").textContent = !openedFile || !document.getElementById("repositoryCopilotIncludeFile").checked ? "Ask Copilot" : dirty ? "Ask about unsaved file" : "Ask about saved file";
-      document.getElementById("repositoryCopilotPatchButton").disabled = !inspectedRepositoryId || dirty || fileSaving || fileLoading || copilotBusy || (!!openedFile && !openedFile.sha256);
-      document.getElementById("repositoryPatchApply").disabled = !reviewedPatch || reviewedPatch.repositoryId !== inspectedRepositoryId || dirty || fileSaving || fileLoading || copilotBusy;
+      document.getElementById("repositoryCopilotPatchButton").disabled = !inspectedRepositoryId || fileSaving || fileLoading || copilotBusy || (!!openedFile && !openedFile.sha256);
+      document.getElementById("repositoryPatchApply").disabled = !reviewedPatch || reviewedPatch.repositoryId !== inspectedRepositoryId || fileSaving || fileLoading || copilotBusy;
       document.getElementById("repositoryCopilotReset").disabled = copilotBusy;
       document.getElementById("repositoryCopilotReset").textContent = openedFile ? "New file conversation" : "New conversation";
       syncCodeEditor();
@@ -5131,7 +5131,7 @@
     }
 
     async function askRepositoryCopilot(patchMode = false) {
-      if ((patchMode && (!inspectedRepositoryId || fileIsDirty())) || fileSaving || fileLoading || copilotBusy || (openedFile && !openedFile.sha256)) return;
+      if ((patchMode && !inspectedRepositoryId) || fileSaving || fileLoading || copilotBusy || (openedFile && !openedFile.sha256)) return;
       const question = document.getElementById("repositoryCopilotQuestion").value.trim();
       const selectedModel = document.getElementById("repositoryCopilotModel");
       if (selectedModel.selectedOptions[0]?.disabled) { setStatus("Selected Copilot model is unavailable; choose another model", "warn"); return; }
@@ -5201,7 +5201,7 @@
       if (openedFile !== file || inspectedRepositoryId !== repositoryId) throw new Error("The selected workspace or file changed during review");
       reviewedPatch = { repositoryId, root: inspectedRepositoryRoot, patches };
       const review = document.getElementById("repositoryPatchReview"); review.replaceChildren(); review.hidden = false;
-      const summary = document.createElement("p"); summary.textContent = proposal.summary + " — review each patch. Files are applied one at a time; a later failure can leave earlier changes applied."; review.appendChild(summary);
+      const summary = document.createElement("p"); summary.textContent = proposal.summary + " — patches are checked against saved files. Save or discard edits to affected open files before applying. Files are applied one at a time; a later failure can leave earlier changes applied."; review.appendChild(summary);
       for (const item of patches) {
         const title = document.createElement("strong"); title.textContent = item.path + (item.expected_exists ? "" : " (new file)") + (item.description ? ": " + item.description : ""); review.appendChild(title);
         const diff = document.createElement("pre"); diff.style.whiteSpace = "pre-wrap"; diff.style.overflowWrap = "anywhere"; diff.textContent = item.patch; review.appendChild(diff);
@@ -5210,7 +5210,7 @@
     }
 
     async function applyReviewedPatch() {
-      if (!reviewedPatch || reviewedPatch.repositoryId !== inspectedRepositoryId || fileIsDirty() || copilotBusy || fileSaving) return;
+      if (!reviewedPatch || reviewedPatch.repositoryId !== inspectedRepositoryId || copilotBusy || fileSaving) return;
       const proposal = reviewedPatch, file = openedFile; let applied = 0;
       copilotBusy = true; el.repositoryFileContent.readOnly = true; updateFileControls();
       let matchedPaths = [];
