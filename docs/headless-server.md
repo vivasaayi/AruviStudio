@@ -517,6 +517,19 @@ through a disposable local HTTPS proxy and headless Chrome, including missing-to
 and untrusted-host rejection. It uses a temporary self-signed certificate, so it
 does not validate certificate trust, the VPS proxy, or staging configuration.
 
+After deploying a candidate and configuring its exact external origin, run
+`bash scripts/test https-ingress staging --origin https://studio.example` on
+the deployment host. The read-only probe requires the origin to appear exactly
+in that profile's private `ARUVI_MCP_ALLOWED_ORIGINS`, uses normal TLS
+certificate verification, disables proxies and redirects, and reads the mobile
+and MCP tokens from that profile's private environment file. It checks page
+delivery, missing and invalid credentials, a foreign Origin, authenticated
+mobile access and an MCP ping. It does not establish image identity, persistence,
+model inference or browser/device behavior; run those checks separately. The
+local TLS fixture verifies the probe with its temporary certificate and verifies
+that the probe rejects an untrusted certificate, unconfigured origin and a
+redirect; the actual VPS ingress remains unvalidated.
+
 ### Existing VPS staging and Compose transition
 
 Read-only inspection on 2026-11-20 found an existing native systemd staging

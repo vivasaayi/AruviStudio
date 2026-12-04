@@ -30,6 +30,22 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### HTTPS staging ingress acceptance preparation
+
+An opt-in, read-only `scripts/test https-ingress` probe now checks an exact
+configured integration or staging HTTPS origin with normal certificate
+verification, missing and invalid mobile/MCP tokens, a foreign Origin, and
+authenticated mobile and MCP access. It refuses an origin outside the profile's
+allowlist and disables proxy and redirect following so it does not forward the
+tokens through a redirect. A disposable local TLS proxy connected to the actual
+worktree image passed these checks; its test-only trust context accepted the
+fixture certificate, while the default context rejected it. The fixture also
+checked the origin allowlist and that a redirect was not followed. The first run
+failed because the fixture's self-signed certificate was not trusted; the
+corrected test explicitly trusts only that temporary certificate. This prepares
+the acceptance gate; it does not validate the real VPS ingress, an actual staging
+deployment, browser behavior, image identity or model inference.
+
 ### Browser portfolio hierarchy
 
 The browser strategy list now renders parent-before-child hierarchy with

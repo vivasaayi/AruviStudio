@@ -1,0 +1,98 @@
+#!/usr/bin/env python3
+"""Check a configured HTTPS Studio origin without modifying product data."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def validate_origin(origin, allowed):
+    try:
+        parts = urllib.parse.urlsplit(origin)
+        port = parts.port  # Validate malformed or out-of-range ports.
+        origin.encode('ascii')
+    except (ValueError, UnicodeError):
+        raise ValueError('Invalid HTTPS origin') from None
+    if (parts.scheme != 'https' or not parts.hostname or parts.username is not None
+            or parts.password is not None or parts.path or parts.query or parts.fragment
+            or parts.geturl() != origin or not parts.netloc or port == 0):
+        raise ValueError('Invalid HTTPS origin')
+    if origin not in {entry.strip() for entry in allowed.split(',') if entry.strip()}:
+        raise ValueError('Origin is not in ARUVI_MCP_ALLOWED_ORIGINS')
+
+
+def probe(origin, allowed, mobile_token, mcp_token, ssl_context=None):
+    validate_origin(origin, allowed)
+    if not mobile_token.strip() or not mcp_token.strip():
+        raise ValueError('Both environment tokens are required')
+    # Do not use environment proxies or follow redirects: a redirect must not
+    # forward either token to another origin. HTTPSHandler verifies TLS normally.
+    handlers = [urllib.request.ProxyHandler({}), NoRedirect()]
+    if ssl_context is not None: handlers.append(urllib.request.HTTPSHandler(context=ssl_context))
+    opener = urllib.request.build_opener(*handlers)
+    ping = json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'ping'}).encode()
+
+    def request(path, token=None, body=None, browser_origin=None):
+        headers = {'Accept': 'application/json'}
+        if token: headers['Authorization'] = 'Bearer ' + token
+        if body is not None: headers['Content-Type'] = 'application/json'
+        if browser_origin is not None: headers['Origin'] = browser_origin
+        return opener.open(urllib.request.Request(origin + path, data=body, headers=headers), timeout=30)
+
+    def rejects(expected, path, token=None, body=None, browser_origin=None):
+        try:
+            with request(path, token, body, browser_origin):
+                raise ValueError('Ingress accepted a request that should be rejected')
+        except urllib.error.HTTPError as error:
+            status = error.code
+            error.close()
+            if status != expected: raise ValueError('Ingress returned an unexpected status') from None
+
+    with request('/remote') as response:
+        if response.status != 200 or response.headers.get_content_type() != 'text/html':
+            raise ValueError('Ingress did not serve the Studio page')
+    rejects(401, '/api/mobile/products')
+    rejects(401, '/api/mobile/products', token='invalid-' + uuid.uuid4().hex)
+    rejects(401, '/api/mcp', body=ping, browser_origin=origin)
+    rejects(401, '/api/mcp', token='invalid-' + uuid.uuid4().hex, body=ping, browser_origin=origin)
+    rejects(403, '/api/mcp', token=mcp_token, body=ping, browser_origin='https://origin.invalid')
+    with request('/api/mobile/products', mobile_token) as response:
+        if response.status != 200: raise ValueError('Authenticated mobile request failed')
+    with request('/api/mcp', mcp_token, ping, origin) as response:
+        payload = response.read(65537)
+        data = json.loads(payload) if len(payload) <= 65536 else None
+        if not isinstance(data, dict) or data.get('result') != {}:
+            raise ValueError('Authenticated MCP ping failed')
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('profile', choices=('integration', 'staging'))
+    parser.add_argument('--origin', required=True, help='Exact configured HTTPS origin; no path')
+    args = parser.parse_args()
+    try:
+        plan = json.loads(subprocess.check_output(['bash', 'scripts/env', args.profile, 'plan'], cwd=ROOT, text=True))
+        env_file = Path(plan['state']) / 'environment.env'
+        values = dict(line.split('=', 1) for line in env_file.read_text().splitlines() if line and not line.startswith('#') and '=' in line)
+        probe(args.origin, values.get('ARUVI_MCP_ALLOWED_ORIGINS', ''), values['ARUVI_MOBILE_API_TOKEN'], values['ARUVI_MCP_API_TOKEN'])
+        print('HTTPS ingress served Studio and enforced mobile/MCP authentication and origin checks.')
+    except (OSError, KeyError, ValueError, TypeError, subprocess.SubprocessError, urllib.error.URLError):
+        # Do not print request URLs, provider responses or credentials.
+        print('HTTPS ingress acceptance failed; check origin, TLS, routing and credentials.', file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == '__main__':
+    main()

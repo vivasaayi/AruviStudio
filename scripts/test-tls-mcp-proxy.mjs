@@ -1,6 +1,6 @@
 // Exercise browser MCP through a disposable TLS proxy with its real Host header.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import https from "node:https";
 import http from "node:http";
@@ -27,9 +27,14 @@ try {
     catch (error) { if (!Number.isInteger(error.status)) throw error; }
   }
   volumesOwned = true;
-  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", `${temporary}/key.pem`, "-out", `${temporary}/cert.pem`, "-days", "1", "-subj", "/CN=studio.test", "-addext", "subjectAltName=DNS:studio.test"], { stdio: "ignore" });
+  execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", `${temporary}/key.pem`, "-out", `${temporary}/cert.pem`, "-days", "1", "-subj", "/CN=studio.test", "-addext", "subjectAltName=DNS:studio.test,DNS:localhost"], { stdio: "ignore" });
   let target;
+  let redirectMcp = false, redirectedRequests = 0;
   proxy = https.createServer({ key: readFileSync(`${temporary}/key.pem`), cert: readFileSync(`${temporary}/cert.pem`) }, (incoming, outgoing) => {
+    if (incoming.url === "/redirect-receiver") { redirectedRequests++; outgoing.writeHead(200); outgoing.end(); return; }
+    if (redirectMcp && incoming.url === "/api/mcp" && incoming.headers.authorization) {
+      outgoing.writeHead(302, { Location: "/redirect-receiver" }); outgoing.end(); return;
+    }
     const upstream = http.request({ hostname: "127.0.0.1", port: target, path: incoming.url, method: incoming.method, headers: incoming.headers }, (response) => {
       outgoing.writeHead(response.statusCode, response.headers); response.pipe(outgoing);
     });
@@ -38,7 +43,8 @@ try {
   });
   await new Promise((resolve) => proxy.listen(0, "127.0.0.1", resolve));
   const origin = `https://studio.test:${proxy.address().port}`;
-  execFileSync("docker", [...compose, "run", "--rm", "-d", "--name", container, "-p", "127.0.0.1::8787", "-e", `ARUVI_MCP_ALLOWED_ORIGINS=${origin}`, "fixture"], { env, stdio: "ignore" });
+  const localOrigin = `https://localhost:${proxy.address().port}`;
+  execFileSync("docker", [...compose, "run", "--rm", "-d", "--name", container, "-p", "127.0.0.1::8787", "-e", `ARUVI_MCP_ALLOWED_ORIGINS=${origin},${localOrigin}`, "fixture"], { env, stdio: "ignore" });
   created = true;
   const address = execFileSync("docker", ["port", container, "8787/tcp"], { encoding: "utf8" }).trim();
   assert.match(address, /^127\.0\.0\.1:\d+$/);
@@ -62,7 +68,27 @@ try {
   await untrusted.goto(`https://evil.test:${proxy.address().port}/remote`);
   const denied = await untrusted.evaluate(async () => (await fetch("/api/mcp", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer workflow-mcp-test" }, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "ping" }) })).status);
   assert.equal(denied, 403);
+  const runIngressProbe = async (expectSuccess, trust = true, allowed = localOrigin) => {
+    const source = `import os,runpy,ssl
+module=runpy.run_path('scripts/test-https-ingress')
+for bad in ('http://studio.test', 'https://studio.test/path', 'https://user:pass@studio.test'):
+    try: module['validate_origin'](bad, bad)
+    except ValueError: pass
+    else: raise AssertionError('Invalid origin accepted')
+c=ssl.create_default_context(cafile=os.environ['TEST_CERT']) if os.environ['TEST_TRUST']=='yes' else None
+module['probe'](os.environ['TEST_ORIGIN'], os.environ['TEST_ALLOWED'], 'workflow-mobile-test', 'workflow-mcp-test', c)`;
+    const child = spawn("python3", ["-c", source], { cwd:root, stdio:"ignore", env:{...process.env, TEST_CERT:`${temporary}/cert.pem`, TEST_ORIGIN:localOrigin, TEST_ALLOWED:allowed, TEST_TRUST:trust ? "yes" : "no"} });
+    const status = await new Promise((resolve, reject) => { child.once("error", reject); child.once("exit", resolve); });
+    assert.equal(status === 0, expectSuccess, "HTTPS ingress probe result differed");
+  };
+  await runIngressProbe(true);
+  await runIngressProbe(false, false);
+  await runIngressProbe(false, true, "https://different.invalid");
+  redirectMcp = true;
+  await runIngressProbe(false);
+  assert.equal(redirectedRequests, 0, "Ingress probe followed a credential-bearing redirect");
   console.log("Browser MCP succeeded through a real TLS proxy; missing token and untrusted origin were rejected.");
+  console.log("HTTPS ingress probe verified TLS and authentication, and did not follow a redirect.");
 } finally {
   if (browser) await browser.close();
   if (proxy) await new Promise((resolve) => proxy.close(resolve));
