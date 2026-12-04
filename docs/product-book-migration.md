@@ -71,6 +71,12 @@ limitations and validation items below are not complete.
   identical sorting for every language and browser version is not guaranteed.
   Native callback allocations are outside the JavaScript heap limit, and the
   execution deadline cannot interrupt an individual native comparison.
+  Inline rich-text escaping and backtick formatting now run in Rust; the
+  existing desktop implementation remains the comparison oracle. The native
+  inline callback bounds its output at 256 MiB and checks the shared deadline
+  during rendering. Its allocations and QuickJS argument/result copies are
+  outside a single strict process-memory cap. The rest of the Docs and Book
+  renderer still runs in QuickJS.
   Desktop HTML, EPUB and PDF exports call this same backend renderer and retain
   their native file writers. Browser and MCP HTML/EPUB/PDF exports use it as well;
   image-resource packaging and broad visual comparison remain open.

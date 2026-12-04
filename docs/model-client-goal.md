@@ -30,6 +30,20 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book inline rendering (branch validation)
+
+The backend now renders Product Book inline escaping and backtick spans in
+Rust, while the desktop TypeScript implementation remains the comparison
+oracle. A direct differential test compared 2,000 generated inputs including
+markup, control characters, Unicode and backticks. The 501-item desktop
+fixture, extended with inline escaping cases, matched backend Docs HTML, Book
+HTML, EPUB and PDF modes. The frontend build and 146 frontend tests passed,
+as did 84 mocked desktop browser tests, 377 Rust tests (eight ignored) and 47
+native web/MCP tests (22 skipped). Input and output copies in the native
+callback remain outside a strict process-memory cap. The rest of the Product
+Book renderer is still embedded JavaScript; native-window, clean-image and
+deployed validation for this change remain open.
+
 ### Embedded WebP Product Book exports (branch validation)
 
 EPUB and PDF now convert embedded static WebP images into PNG, preserving EXIF

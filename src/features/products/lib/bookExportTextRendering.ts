@@ -104,6 +104,8 @@ export function renderRichTextHtml(text: string) {
 }
 
 export function renderInlineRichText(text: string) {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_inline?: (value: string) => string }).__aruvi_product_book_inline;
+  if (native) return native(text);
   return escapeHtml(text).replace(/`([^`]+)`/g, (_match, code) => `<code class="book-inline-code">${escapeHtml(code)}</code>`);
 }
 

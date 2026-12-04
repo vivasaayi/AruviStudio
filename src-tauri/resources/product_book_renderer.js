@@ -353,6 +353,8 @@ var AruviProductBook = (() => {
     return blocks.join("");
   }
   function renderInlineRichText(text) {
+    const native = globalThis.__aruvi_product_book_inline;
+    if (native) return native(text);
     return escapeHtml(text).replace(/`([^`]+)`/g, (_match, code) => `<code class="book-inline-code">${escapeHtml(code)}</code>`);
   }
   function renderFigureBlock(line) {

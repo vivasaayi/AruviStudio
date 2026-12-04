@@ -1635,6 +1635,8 @@
         items[index].title = title;
         items[index].sort_order = 0;
       }
+      const product = getState().products.find((item) => item.id === "example-product-calculator");
+      product.goals.push("Use `<b>&` safely, then ``a` and `quoted 'value'`.");
     },
     invoke(command, args) {
       invokeCalls.push({ command, args: deepClone(args ?? null) });
