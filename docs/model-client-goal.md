@@ -104,9 +104,14 @@ There were no active workflow or CLI runs before switching. The pre-switch
 SQLite backup at `/private/tmp/aruvi-deploy-e43161b/pre-deploy.db` passed
 immutable `quick_check` and checksum comparison (SHA-256
 `e3d846fa583c3baa3d8435e7d7e6ac644cd1b7d31c404229487ba06eba2495f7`).
-The previous image is retained as `aruvi-studio-worktree-backup:pre-e43161b`.
-The switched Docker disk had approximately 4.3 GiB free. Archiving the older,
-unused `2e59d32` image as recorded below restored approximately 6.6 GiB free.
+The previous `1229644` image is archived at
+`/private/tmp/aruvi-archive-1229644/image.tar.gz` (SHA-256
+`d7d3a6559942d337288065d67183fa8641eae26de2cc5ad14c5248f59df70e73`).
+Its manifest, both tags, 13 blob digests, platform, revision and layers were
+verified before its unused Docker tags were removed. Restore with `docker load
+--input /private/tmp/aruvi-archive-1229644/image.tar.gz` while the archive
+exists. The switched Docker disk had approximately 4.3 GiB free; archiving
+older unused images restored approximately 6.6 GiB free.
 
 ### Work-item workspace creation (in progress)
 
