@@ -39,14 +39,19 @@ independent-consumer lockfiles now select 0.2.19 instead of yanked 0.2.17;
 upstream describes a macro soundness fix in its
 [changelog](https://github.com/taiki-e/pin-project-lite/blob/main/CHANGELOG.md).
 The independent pinned consumer passed 32 tests and its source/pin checks.
-Cargo-audit 0.23.0 using the cached 2026-12-03 RustSec database reported zero
+Cargo-audit 0.23.0 using refreshed RustSec commit
+`5cbfe494a310f0527586e8caed26224659dc12c5` (2026-12-04) reported zero
 vulnerabilities or warnings for the consumer lockfile and one RSA advisory,
 14 unmaintained and two unsound warnings for Studio. `cargo tree --target all
 -i rsa` selected no RSA dependency; the lockfile advisory is not proof of a
-reachable vulnerability. The scan does not review the local SQLx patch, and
-the cached database may be stale. The full Rust suite passed 397 tests with
-nine ignored. Clean-image and deployment checks for the lockfile update remain
-pending.
+reachable vulnerability. The scan does not review the local SQLx patch.
+The full Rust suite passed 397 tests with nine ignored; a freshly built native
+server passed 50 browser/MCP tests with 23 fixture-dependent skips. It also discovered the real local
+`qwen25-coder-7b-q4` model, completed coding and general Copilot requests via
+MCP and browser, and generated and transcribed synthetic speech using the
+real Piper and Whisper services. This is limited scenario coverage; it does not
+verify physical audio or model quality. Clean-image and deployment checks for
+the lockfile update remain pending.
 
 ### Docs export visual layout (branch validation in progress)
 
