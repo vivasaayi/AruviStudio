@@ -107,6 +107,16 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Native debug-strip warning
+
+On this Mac, Cargo's `rust-objcopy` failed to find its bundled `libLLVM.dylib`
+when stripping debug information, although tests and builds completed. A fresh
+native server rebuild succeeded without that strip warning when
+`DYLD_LIBRARY_PATH` was set for the command to
+`/Users/rajanthegoat/.rustup/toolchains/stable-aarch64-apple-darwin/lib`.
+Other existing compiler warnings remained. No global toolchain configuration
+was changed.
+
 ### Consistent latest-workflow selection
 
 The browser delivery endpoint and MCP latest-run query now use the same SQLite
