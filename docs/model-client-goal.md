@@ -30,6 +30,18 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### VPS staging prerequisites
+
+On 2026-12-04 the VPS rootless Docker and Compose daemon was reachable as
+`dockerapps`, its reserved Compose staging port 20280 was unused, and the
+existing native staging and production services returned healthy responses.
+The shared environment checkout and discovery were installed for `dockerapps`
+from checksum-verified revision `c92b87a06879a5cc08138a0aefc005351a68ac72`.
+That local revision was three commits ahead of its configured upstream; the
+VPS checkout deliberately has no tracking branch. Both existing services
+remained healthy afterward. This is preparation only: no Studio candidate,
+data migration or ingress change was deployed. See `headless-server.md`.
+
 ### Model-client packaging and yanked dependency
 
 The offline shared-client package check initially failed because the local

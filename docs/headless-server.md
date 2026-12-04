@@ -543,6 +543,20 @@ and a dynamically published loopback port; its containers and network were
 removed afterward and the native services remained active. This used a cached
 Python-capable image, not the Studio image, Compose adapter, browser, or ingress.
 
+On 2026-12-04, the `dockerapps` environment was rechecked: rootless Docker and
+Compose were reachable, port 20280 was free, and the existing native staging and
+production health endpoints returned HTTP 200. The shared environment checkout
+was installed at `/home/dockerapps/work/.org` from a checksum-verified bundle of
+local revision `c92b87a06879a5cc08138a0aefc005351a68ac72`, and its discovery
+installer was run for `dockerapps`. That local shared revision was three
+commits ahead of its configured upstream when copied; the VPS checkout has no
+tracking branch, so verify or update its provenance before future changes.
+Both native services were still active and healthy after setup. This prepares
+the deployment tooling only; it does not deploy Studio to Compose staging or
+change staging ingress or data. No Studio operations checkout existed under
+`/home/dockerapps/work/AruviStudio` at this check; create one at the accepted
+merged revision before running the staging adapter.
+
 ### Calling the worktree MCP server
 
 After `bash scripts/env worktree up`, use `scripts/mcp` from this checkout. It finds
