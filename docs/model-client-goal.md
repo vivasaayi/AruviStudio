@@ -62,6 +62,11 @@ rendering and locale-aware Product Book exports passed. Real local 7B coding,
 streaming, synthetic Piper/Whisper voice and a browser Planner existing-node
 proposal passed; the Planner needed one model-format retry. Physical devices,
 native-window behavior, real external services and staging remain unverified.
+On 2026-12-03, the unsigned desktop bundle was also started with a disposable
+profile, isolated data directory and database, and a loopback-only bridge. Its
+health endpoint responded, but Mac UI automation reported `cgWindowNotFound`
+even though the application process was running. The isolated process was
+stopped; this confirms startup only, not native-window interaction or audio.
 
 To make room, unused image `2c4c79f` was archived with its two tags at
 `/private/tmp/aruvi-archive-2c4c79f/image.tar.gz`, gzip-tested and checked
