@@ -41,8 +41,28 @@ HTML, EPUB and PDF modes. The frontend build and 146 frontend tests passed,
 as did 84 mocked desktop browser tests, 377 Rust tests (eight ignored) and 47
 native web/MCP tests (22 skipped). Input and output copies in the native
 callback remain outside a strict process-memory cap. The rest of the Product
-Book renderer is still embedded JavaScript; native-window, clean-image and
-deployed validation for this change remain open.
+Book renderer is still embedded JavaScript; native-window validation remains open.
+
+The exact runtime revision `3ea0e8fdf2a4a419001091b37bf742ec95727ddf` passed
+both hosted test runs and clean ARM64 and AMD64 image jobs. Its verified ARM64
+image was imported as
+`sha256:ff18cefacc64c84b1875eab3ef604afd9f7f417e3b0fe479f42007f3f12ef806`
+(hosted ID `sha256:6e5e5288f3f2eb02ab508902b5fda210e2488838025ec081e48a33132e10ed8e`).
+The Mac candidate passed 68 packaged-browser tests (one skipped), 62 workflow
+tests, one CI test, and PDF isolation/outage checks. The worktree deployment
+passed app/PDF identity, persistence, authenticated mobile/MCP and PDF checks
+across restart. A live MCP fixture verified inline escaping in web, print and
+EPUB modes; live WebP and locale exports, MCP origin and layout checks passed.
+Real 7B coding and streaming, plus synthetic Piper/Whisper and continuous
+browser voice, passed after deployment. The pre-switch database backup at
+`/private/tmp/aruvi-deploy-3ea0e8f/pre-deploy.db` passed `quick_check`; the
+previous image is tagged `aruvi-studio-worktree-backup:pre-3ea0e8f`.
+
+To make room, unused image `f6fa27b` was archived with both tags at
+`/private/tmp/aruvi-archive-f6fa27b/image.tar.gz`, gzip-tested and checked
+against its configuration and layers before removing those tags. Its SHA-256 is
+`48f04798589c7e6a95031492c00df88da62709699097607e51ec6fea3ddb33de`;
+`docker load -i` restores it while that temporary archive remains available.
 
 ### Embedded WebP Product Book exports (branch validation)
 
