@@ -22,6 +22,18 @@ Clean ARM64/AMD64 image and deployed-worktree checks remain pending. Desktop's
 older bulk shortcuts still perform separate writes, as described in the parity
 inventory.
 
+At `e1eba60`, the frontend production build, terminology check and 143 frontend
+tests passed. The separate Rust integration-test command reported no tests in
+its configured directory. The mocked-desktop Playwright suite completed with
+85 passing tests in two full runs; one run took 6.5 minutes to finish despite
+all scenarios reporting success earlier. The cause of that intermittent delay
+was not established. Separate groups of 28, 28 and 29 tests also completed.
+These browser fixtures do not replace native-window or physical-audio testing.
+The preceding runtime revision `78a3650` passed clean-image run `47438817220`
+on ARM64 and AMD64, including 67 workflow and 77 remote tests, one CI browser
+test and the PDF outage check on each architecture. The latest `e1eba60`
+image validation remains in progress and includes additional agent changes.
+
 ## Worktree deployment of 8a4722b
 
 Clean-image run `47433147605` succeeded for `8a4722b` on ARM64 and AMD64.
