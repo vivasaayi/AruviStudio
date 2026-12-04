@@ -30,6 +30,23 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Product Book export coverage beyond 2,000 work items
+
+The desktop/backend differential fixture now has 2,102 work items. It compares
+all four Docs, web Book, print and EPUB render variants, ignoring only their
+generation timestamps. The mocked desktop export cases and native differential
+comparison passed. A separate real SQLite fixture checked every one of 2,101
+numbered work items and a nested task in Docs HTML, Book HTML and the generated
+EPUB, and verified another product's work was excluded. A separate native
+Chromium export produced a 310-page PDF; macOS PDFKit extracted all 2,101
+numbered titles and the child task. Reproduce with
+`scripts/test-large-product-book-pdf` on a Mac with Rust, Swift and Chromium.
+This synthetic fixture does not establish large-book Docker PDF performance,
+visual layout, browser downloads at this scale or native-window behavior.
+The first desktop fixture attempt passed its browser tests but could not find
+`cargo` on PATH; rerunning with the installed Rust toolchain on PATH passed the
+complete fixture.
+
 ### Native Product Book references (branch validation)
 
 Product Book reference scoping, atlas generation, URI safety and reference

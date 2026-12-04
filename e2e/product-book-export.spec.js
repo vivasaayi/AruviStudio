@@ -7,7 +7,7 @@ test("desktop product exports include all product work items beyond a list page"
   expect(await page.evaluate(() => window.__ARUVI_E2E__.getInvokeCallCount("list_product_export_work_items"))).toBe(0);
   await page.getByRole("button", { name: "Load delivery items" }).click();
   await expect(page.getByText("Publish keyboard shortcuts guide", { exact: true })).toBeVisible();
-  await page.evaluate(() => { window.__ARUVI_E2E__.seedLargeBacklog(501); window.__ARUVI_E2E__.seedBookCollation(); window.__ARUVI_E2E__.clearInvokeCalls(); });
+  await page.evaluate(() => { window.__ARUVI_E2E__.seedLargeBacklog(2102); window.__ARUVI_E2E__.seedBookCollation(); window.__ARUVI_E2E__.clearInvokeCalls(); });
   let expectedSources = 0;
   const renderedVariants = {};
   for (const [label, command] of [["Docs HTML", "export_product_overview_html"], ["Book HTML", "export_product_overview_html"], ["EPUB", "export_product_overview_epub"], ["PDF", "export_product_overview_pdf"]]) {
@@ -23,7 +23,7 @@ test("desktop product exports include all product work items beyond a list page"
       locale: await page.evaluate(() => navigator.language),
     });
     const args = calls.exports.at(-1).args;
-    expect(args.html ?? args.request?.html).toContain("Virtual backlog story 501");
+    expect(args.html ?? args.request?.html).toContain("Virtual backlog story 2102");
     if (label !== "Docs HTML") expect(args.html ?? args.request?.html).toContain(`${"a".repeat(278)}�…`);
     if (label !== "Docs HTML") {
       expect(args.html ?? args.request?.html).toContain('<span class="reference-uri">javascript:alert(1)</span>');

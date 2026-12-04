@@ -57,7 +57,7 @@ limitations and validation items below are not complete.
   `render_product_book` returns Docs or Book HTML; Book output also includes
   table of contents and trim metadata. Book supports web, print and EPUB modes
   and all three trim presets; Docs supports web mode.
-  A 501-item fixture compares all four desktop render modes byte-for-byte apart
+  A 2,102-item fixture compares all four desktop render modes byte-for-byte apart
   from their generation timestamps (`scripts/test-product-book-renderer`).
   Bundled output is checked against source in the frontend test suite. The
   runtime limits input to 64 MiB, JavaScript heap to 256 MiB, execution to 30
@@ -176,4 +176,11 @@ limitations and validation items below are not complete.
 - [ ] Validate multi-product isolation, nested stories/tasks, more than 2,000
   work items, empty products, malformed content, concurrent edits, unauthorized
   requests and export failures. Test all artifact formats, trim presets and the
-  actual browser download, plus native desktop behavior where available.
+  actual browser download, plus native desktop behavior where available. A real
+  SQLite fixture with 2,102 scoped work items checked every numbered story, a
+  child task and another product's exclusion in Docs HTML, Book HTML and the
+  generated EPUB archive. A separate native Chromium PDF fixture extracted all
+  titles and the child task from 310 pages with macOS PDFKit; reproduce with
+  `scripts/test-large-product-book-pdf`. This does not establish large-book
+  Docker PDF performance, visual layout, browser download behavior or native-window
+  acceptance.

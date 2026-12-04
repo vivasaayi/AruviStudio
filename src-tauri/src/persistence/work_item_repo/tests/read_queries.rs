@@ -15,6 +15,25 @@ async fn product_book_pdf_renders_with_real_browser() {
 }
 
 #[tokio::test]
+#[ignore = "requires a configured Chromium and Playwright installation"]
+async fn large_product_book_pdf_generates() {
+    use crate::services::product_book_artifact::{build_product_book_artifact, ProductBookArtifactFormat};
+    use crate::services::product_book_renderer::ProductBookTrim;
+    let pool = create_test_pool("large_book_pdf").await;
+    create_test_product(&pool, "large-pdf-product").await;
+    create_test_product(&pool, "large-pdf-other").await;
+    create_work_item(&pool, test_work_item_input("pdf-other", "large-pdf-other", "Other product private PDF story")).await.unwrap();
+    sqlx::query("WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<2101) INSERT INTO work_items (id,product_id,title) SELECT 'pdf-' || x,'large-pdf-product','PDF Story ' || x FROM n")
+        .execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO work_items (id,product_id,title,parent_work_item_id,work_item_type) VALUES ('pdf-child','large-pdf-product','PDF Child task','pdf-1','task')")
+        .execute(&pool).await.unwrap();
+    let pdf = build_product_book_artifact(&pool, "large-pdf-product", ProductBookArtifactFormat::Pdf, ProductBookTrim::A5).await.unwrap();
+    assert_eq!(pdf.content_type, "application/pdf");
+    assert!(pdf.bytes.starts_with(b"%PDF-"));
+    if let Ok(path) = std::env::var("ARUVI_TEST_PDF_OUTPUT") { std::fs::write(path, pdf.bytes).unwrap(); }
+}
+
+#[tokio::test]
 async fn product_book_artifacts_are_scoped_and_epub_rejects_unpackaged_images() {
     use crate::services::product_book_artifact::{build_product_book_artifact, ProductBookArtifactFormat};
     use crate::services::product_book_renderer::ProductBookTrim;
@@ -101,11 +120,25 @@ async fn product_export_includes_all_pages_and_children_without_other_products()
     let snapshot = crate::persistence::product_book_repo::get_product_book_source(&pool, "book-product").await.unwrap();
     assert_eq!(snapshot.work_items.len(), 2102);
     assert!(snapshot.work_items.iter().all(|item| item.product_id.as_deref() == Some("book-product")));
-    let artifact = crate::services::product_book_artifact::build_product_book_artifact(&pool, "book-product", crate::services::product_book_artifact::ProductBookArtifactFormat::BookHtml, crate::services::product_book_renderer::ProductBookTrim::Trade).await.unwrap();
-    let html = String::from_utf8(artifact.bytes).unwrap();
-    assert!(html.contains("Story 2101"));
-    assert!(html.contains("Child task"));
-    assert!(!html.contains("Other product"));
+    use crate::services::product_book_artifact::{build_product_book_artifact, ProductBookArtifactFormat};
+    use crate::services::product_book_renderer::ProductBookTrim;
+    for format in [ProductBookArtifactFormat::DocsHtml, ProductBookArtifactFormat::BookHtml, ProductBookArtifactFormat::Epub] {
+        let artifact = build_product_book_artifact(&pool, "book-product", format, ProductBookTrim::Trade).await.unwrap();
+        let html = if artifact.content_type == "application/epub+zip" {
+            use std::io::{Cursor, Read};
+            let mut zip = zip::ZipArchive::new(Cursor::new(artifact.bytes)).unwrap();
+            let mut html = String::new();
+            zip.by_name("OEBPS/book.xhtml").unwrap().read_to_string(&mut html).unwrap();
+            html
+        } else {
+            String::from_utf8(artifact.bytes).unwrap()
+        };
+        for number in 1..=2101 {
+            assert!(html.contains(&format!("Story {number}<")), "missing work item {number}");
+        }
+        assert!(html.contains("Child task"));
+        assert!(!html.contains("Other product"));
+    }
 }
 
 #[tokio::test]
