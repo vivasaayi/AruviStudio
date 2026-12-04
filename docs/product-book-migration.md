@@ -86,10 +86,14 @@ limitations and validation items below are not complete.
   browser and `aruvi_catalog.export_product_book`; MCP returns a filename, media
   type and base64 bytes. Artifacts over 24 MiB fail explicitly; PDF source is
   limited to 12 MiB and PDF rendering to 60 seconds. EPUB and PDF can include
-  embedded PNG, JPEG and static GIF data images, subject to count, dimension and byte
+  embedded PNG, JPEG, static GIF and static WebP data images, subject to count, dimension and byte
   limits (32 references, 4 MiB per image, 12 MiB total unique image data, and
-  2048 pixels per dimension). GIF is a core [EPUB 3 media type](https://www.w3.org/TR/epub-33/#sec-core-media-types).
-  Repository-relative paths, remote URLs, animated PNG/GIF and other image types
+  2048 pixels per dimension). Static WebP is converted to PNG for EPUB and PDF;
+  orientation and the embedded ICC color profile are retained. The converted
+  image is also subject to the 4 MiB per-image and 12 MiB total limits; decoding
+  and conversion have additional transient allocations outside those byte limits.
+  GIF is a core [EPUB 3 media type](https://www.w3.org/TR/epub-33/#sec-core-media-types).
+  Repository-relative paths, remote URLs, animated PNG/GIF/WebP and other image types
   fail explicitly; safe scope-aware resolution and
   broader format support remain open. HTML may reference external resources.
   The existing browser/MCP fixture includes PNG, JPEG and a duplicate PNG; the

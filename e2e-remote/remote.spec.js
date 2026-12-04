@@ -166,6 +166,30 @@ test("Product Book index honors the requested locale through MCP and browser API
   } finally { await call("archive_product",{id:product.id}); }
 });
 
+test("WebP Product Book images export through MCP and the browser API", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires mobile and MCP tokens");
+  test.setTimeout(60000);
+  const call = async (action, args) => {
+    const response = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${mcpToken}` }, data: { jsonrpc:"2.0", id:1, method:"tools/call", params:{ name:"aruvi_catalog", arguments:{ action, arguments:args } } } });
+    expect(response.ok()).toBeTruthy();
+    const result = (await response.json()).result;
+    expect(result.isError, JSON.stringify(result)).not.toBeTruthy();
+    return result.structuredContent.result;
+  };
+  const source = await page.evaluate(() => { const c=document.createElement("canvas"); c.width=23; c.height=17; const ctx=c.getContext("2d"); ctx.fillStyle="#b34828"; ctx.fillRect(0,0,23,17); return c.toDataURL("image/webp"); });
+  expect(source).toMatch(/^data:image\/webp;base64,/);
+  const product = await call("create_product", { name:`WebP export fixture ${Date.now()}`, description:`![WebP diagram](${source})` });
+  try {
+    const epub = await call("export_product_book", { product_id:product.id, format:"epub" });
+    const bytes = Buffer.from(epub.data_base64, "base64");
+    const checked = execFileSync("python3", ["-c", "import io,sys,zipfile; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); names=[n for n in z.namelist() if n.startswith('OEBPS/images/')]; assert len(names)==1 and names[0].endswith('.png'); assert z.read(names[0]).startswith(b'\\x89PNG\\r\\n\\x1a\\n'); assert b'WebP diagram' in z.read('OEBPS/book.xhtml'); print('converted PNG packaged')"], { input:bytes, encoding:"utf8" });
+    expect(checked).toContain("converted PNG packaged");
+    const pdf = await request.post(`/api/mobile/products/${product.id}/book-export`, { headers:{ Authorization:`Bearer ${token}` }, data:{ format:"pdf" } });
+    expect(pdf.status()).toBe(200);
+    expect((await pdf.body()).subarray(0,5).toString()).toBe("%PDF-");
+  } finally { await call("archive_product", { id:product.id }); }
+});
+
 test("browser rotates bridge tokens without exposing saved values", async ({ page, request }) => {
   test.skip(process.env.ARUVI_TEST_BRIDGE_TOKEN_ROTATION !== "1", "Requires disposable server with saved mobile token");
   const next = process.env.ARUVI_TEST_NEW_MOBILE_TOKEN;
@@ -1363,11 +1387,14 @@ test("browser registers and attaches a container workspace", async ({ page, requ
     const embeddedPng = "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAANUlEQVR4nO3QQQ0AMAwDsa5Awp/lpqHIxyFwkU+SO8VtM+4AAQIECBAgQIAAAQIECBAg8Akey+kBmSTYPGgAAAAASUVORK5CYII=";
     const embeddedJpeg = (await readFile(new URL("./fixtures/book-photo.jpg", import.meta.url))).toString("base64");
     const embeddedGif = "R0lGODdhEQANAJEAAAAAAB4eHv///wAAACH5BAkAAAMALAAAAAARAA0AAAINjI+py+0Po5y02otfAQA7";
-    await call("aruvi_catalog", "update_product", { id: product.id, description: `![Inline diagram](data:image/png;base64,${embeddedPng})\n![Repeated diagram](data:image/png;base64,${embeddedPng})\n![Inline photo](data:image/jpeg;base64,${embeddedJpeg})\n![Inline GIF](data:image/gif;base64,${embeddedGif})` });
+    const embeddedWebp = await page.evaluate(() => { const canvas=document.createElement("canvas"); canvas.width=23; canvas.height=17; const ctx=canvas.getContext("2d"); ctx.fillStyle="#b34828"; ctx.fillRect(0,0,23,17); return canvas.toDataURL("image/webp"); });
+    expect(embeddedWebp).toMatch(/^data:image\/webp;base64,/);
+    await call("aruvi_catalog", "update_product", { id: product.id, description: `![Inline diagram](data:image/png;base64,${embeddedPng})\n![Repeated diagram](data:image/png;base64,${embeddedPng})\n![Inline photo](data:image/jpeg;base64,${embeddedJpeg})\n![Inline GIF](data:image/gif;base64,${embeddedGif})\n![Inline WebP](${embeddedWebp})` });
     const imageEpub = await call("aruvi_catalog", "export_product_book", artifactArgs);
     const imageEpubBytes = Buffer.from(imageEpub.data_base64, "base64");
     const imageManifest = JSON.parse(execFileSync("python3", ["-c", "import io,json,sys,zipfile; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); print(json.dumps({'images':[n for n in z.namelist() if n.startswith('OEBPS/images/')], 'manifest':z.read('OEBPS/content.opf').decode(), 'book':z.read('OEBPS/book.xhtml').decode()}))"], { input: imageEpubBytes, encoding: "utf8" }));
-    expect(imageManifest.images).toHaveLength(3);
+    expect(imageManifest.images).toHaveLength(4);
+    expect(imageManifest.images.filter(name => name.endsWith(".png"))).toHaveLength(2);
     expect(imageManifest.manifest).toContain("image/png");
     expect(imageManifest.manifest).toContain("image/jpeg");
     expect(imageManifest.manifest).toContain("image/gif");
@@ -1376,6 +1403,7 @@ test("browser registers and attaches a container workspace", async ({ page, requ
     expect(imageManifest.book).toContain("Inline diagram");
     expect(imageManifest.book).toContain("Inline photo");
     expect(imageManifest.book).toContain("Inline GIF");
+    expect(imageManifest.book).toContain("Inline WebP");
     expect(imageManifest.book).not.toContain("data:image/png");
     const imagePdf = await call("aruvi_catalog", "export_product_book", { product_id: product.id, format: "pdf", trim_preset: "a5" });
     expect(Buffer.from(imagePdf.data_base64, "base64").subarray(0, 5).toString()).toBe("%PDF-");

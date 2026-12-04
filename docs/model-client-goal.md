@@ -30,6 +30,19 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Embedded WebP Product Book exports (branch validation)
+
+EPUB and PDF now convert embedded static WebP images into PNG, preserving EXIF
+orientation and ICC profiles. Both input and converted output have byte limits;
+animated WebP remains explicitly rejected. Unit tests cover conversion, image
+deduplication, metadata, animation and dimension rejection. A disposable native
+browser fixture exported a WebP through MCP to EPUB and through the mobile API
+to PDF. Before the last deduplication adjustment, the Rust suite passed 375 tests
+with eight ignored; afterward, the focused image tests and native export fixture
+passed again. The full native remote suite passed 47 tests with 22 skipped, and the
+frontend build, terminology check and 146 frontend tests passed. Native desktop
+window, clean image and deployed checks for this change remain open.
+
 ### Product Book locale parity (branch validation)
 
 Desktop browser locale sorting and the server renderer previously disagreed on
