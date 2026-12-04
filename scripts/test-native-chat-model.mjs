@@ -7,6 +7,7 @@ import net from "node:net";
 
 const root = await mkdtemp(join(tmpdir(), "aruvi-native-chat-model-"));
 const agentTeams = process.argv[2] === "agent-teams";
+const bookPreview = process.argv[2] === "book-preview";
 let mock, server;
 async function freePort() {
   return new Promise((done, reject) => {
@@ -48,10 +49,11 @@ try {
     ARUVI_MCP_API_TOKEN: token, ARUVI_REMOTE_URL: base, ARUVI_TEST_MODEL_URL: `http://127.0.0.1:${mockPort}/v1`,
     ARUVI_ISOLATED_WORKFLOW: "1", ARUVI_TEST_CHAT_HISTORY_HTML_SOURCE: "1", ARUVI_TEST_AGENTS_HTML_SOURCE: "1", ARUVI_CHROME_PATH: process.env.ARUVI_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" };
   delete env.ARUVI_TEST_REMOTE_HTML_SOURCE;
+  if (bookPreview) env.ARUVI_TEST_REMOTE_HTML_SOURCE = "1";
   server = spawn(resolve("src-tauri/target/debug/aruvi-studio-server"), [], { stdio: "ignore", env });
   await ready(base + "/health", server);
-  const filter = agentTeams ? "browser groups agents by team" : "browser chat (selects a model independently|applies settings|retains earlier turns|streams, reports errors)";
-  const browser = spawn(resolve("node_modules/.bin/playwright"), ["test", "-c", "playwright.remote.config.js", "workflow.spec.js", "-g", filter, "--workers=1"], { stdio: "inherit", env });
+  const filter = bookPreview ? "browser previews Product Book HTML" : agentTeams ? "browser groups agents by team" : "browser chat (selects a model independently|applies settings|retains earlier turns|streams, reports errors)";
+  const browser = spawn(resolve("node_modules/.bin/playwright"), ["test", "-c", "playwright.remote.config.js", bookPreview ? "remote.spec.js" : "workflow.spec.js", "-g", filter, "--workers=1"], { stdio: "inherit", env });
   const result = await new Promise((done, reject) => { browser.once("error", reject); browser.once("exit", (code, signal) => done({ code, signal })); });
   if (result.code !== 0) throw new Error(`Native browser fixture failed: ${result.code ?? result.signal}`);
 } finally {

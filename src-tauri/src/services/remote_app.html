@@ -625,9 +625,9 @@
                   <button class="secondary" id="productBookDownload" type="button" disabled>Download Product Book</button>
                   <button class="secondary" id="productBookPreview" type="button" disabled>Preview HTML Product Book</button>
                   <div id="productBookPreviewPanel" class="stack" hidden>
-                    <div class="empty">This read-only preview is isolated and blocks scripts and external resources. Download the book to keep a copy.</div>
+                    <div class="empty">The isolated preview blocks scripts and external resources. Chapter actions open the corresponding product controls. Download the book to keep a copy.</div>
                     <button class="secondary" id="productBookPreviewClose" type="button">Close preview</button>
-                    <iframe id="productBookPreviewFrame" title="Product Book preview" sandbox="" referrerpolicy="no-referrer" style="width:100%;height:600px;border:1px solid #394653;background:white"></iframe>
+                    <iframe id="productBookPreviewFrame" title="Product Book preview" sandbox="allow-same-origin" referrerpolicy="no-referrer" style="width:100%;height:600px;border:1px solid #394653;background:white"></iframe>
                   </div>
                 </div>
                 <form id="createAreaForm" class="stack">
@@ -3360,12 +3360,49 @@
       productBookPreviewGeneration++;
       if (productBookPreviewController) productBookPreviewController.abort();
       productBookPreviewController = null;
+      previewFrame.onload = null;
       previewFrame.removeAttribute("srcdoc"); previewPanel.hidden = true;
       updateProductBookPreviewButton();
     }
     el.productBookFormat.addEventListener("change", clearProductBookPreview);
     el.productBookTrim.addEventListener("change", clearProductBookPreview);
     document.getElementById("productBookPreviewClose").addEventListener("click", clearProductBookPreview);
+    function attachProductBookActions(tree, productId, generation) {
+      if (generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
+      const doc = previewFrame.contentDocument;
+      if (!doc) return;
+      const product = state.products.find((entry) => entry.id === productId);
+      if (!product) return;
+      const pending = (tree.product_areas || []).map((area) => ({ item: area.product_area, children: area.features }));
+      while (pending.length) {
+        const { item, children } = pending.pop();
+        const section = doc.getElementById((item.node_kind === "product_area" ? "product-area-" : "capability-") + item.id);
+        if (section?.tagName === "SECTION") {
+          const actions = doc.createElement("div"); actions.setAttribute("aria-label", "Chapter actions for " + item.name);
+          actions.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin:12px 0";
+          const edit = doc.createElement("button"); edit.type = "button"; edit.textContent = "Edit " + item.name;
+          edit.addEventListener("click", () => void openPreviewHierarchyEditor(productId, item.id, generation));
+          const work = doc.createElement("button"); work.type = "button"; work.textContent = "View work for " + item.name;
+          work.addEventListener("click", () => { if (generation === productBookPreviewGeneration && state.selectedProductId === productId) void openHierarchyWork(productId, item); });
+          actions.append(edit, work);
+          const scope = item.node_kind === "product_area" ? `product area "${item.name}"` : `${(item.node_kind || "capability").replaceAll("_", " ")} "${item.name}"`;
+          appendPlannerAction(actions, "Improve " + item.name, productId, `Enhance ${scope} in product "${product.name}". Improve its description, acceptance criteria, technical notes, and missing child structure.`, item);
+          section.insertBefore(actions, section.firstChild);
+        }
+        for (const child of children || []) pending.push({ item: child.capability, children: child.children });
+      }
+    }
+    async function openPreviewHierarchyEditor(productId, itemId, generation) {
+      if (generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
+      const loaded = await loadProductTree(productId, document.createElement("button"));
+      if (!loaded) return;
+      if (generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
+      const target = Array.from(el.productTree.querySelectorAll("details[data-hierarchy-id]")).find((entry) => entry.dataset.hierarchyId === itemId);
+      if (!target) { setStatus("Chapter is no longer available; refresh the preview", "warn"); return; }
+      for (let parent = target; parent && parent !== el.productTree; parent = parent.parentElement) if (parent.tagName === "DETAILS") parent.open = true;
+      const editor = target.querySelector(":scope > details[data-hierarchy-edit]"); editor.open = true;
+      target.scrollIntoView({ block: "start" }); editor.querySelector("input")?.focus();
+    }
     previewButton.addEventListener("click", async () => {
       const productId = state.selectedProductId, format = el.productBookFormat.value;
       if (!productId || !state.productSummary || state.productSummaryProductId !== productId || productBookPreviewController || !["docs_html", "book_html"].includes(format)) return;
@@ -3383,9 +3420,13 @@
         if (!(response.headers.get("Content-Type") || "").toLowerCase().startsWith("text/html")) throw new Error("Product Book preview returned an invalid format");
         const html = await response.text();
         if (generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
+        let tree = null;
+        try { tree = await request("/api/mobile/products/" + encodeURIComponent(productId) + "/tree"); } catch {}
+        if (generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
         const policy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
+        previewFrame.onload = () => { if (tree) attachProductBookActions(tree, productId, generation); };
         previewFrame.srcdoc = `<meta http-equiv="Content-Security-Policy" content="${policy}">${html}`;
-        previewPanel.hidden = false; setStatus("Product Book preview ready", "ok");
+        previewPanel.hidden = false; setStatus(tree ? "Product Book preview ready" : "Product Book preview ready; chapter actions unavailable", tree ? "ok" : "warn");
       } catch (error) { if (generation === productBookPreviewGeneration && error.name !== "AbortError") setStatus(error.message || "Product Book preview failed", "error"); }
       finally { if (generation === productBookPreviewGeneration) { productBookPreviewController = null; updateProductBookPreviewButton(); } }
     });
@@ -3606,10 +3647,11 @@
         const areas = tree.product_areas || [];
         if (!areas.length) {
           el.productTree.textContent = "No product areas yet.";
-          return;
+          return true;
         }
         const addNode = (parent, item, children, areaId, siblingIds, parentId) => {
           const details = document.createElement("details");
+          details.dataset.hierarchyId = item.id;
           const title = document.createElement("summary");
           title.textContent = (item.node_kind || "node").replaceAll("_", " ") + ": " + item.name;
           details.appendChild(title);
@@ -3660,6 +3702,7 @@
           children.forEach((child) => addNode(details, child.capability, child.children || [], areaId, childIds, item.node_kind === "product_area" ? null : item.id));
           details.appendChild(referenceSection(productId, item.node_kind, item.id));
           const editSection = document.createElement("details");
+          editSection.dataset.hierarchyEdit = "";
           const editTitle = document.createElement("summary"); editTitle.textContent = "Edit details";
           const editForm = document.createElement("form"); editForm.className = "stack";
           const nameInput = document.createElement("input"); nameInput.required = true; nameInput.maxLength = 200;
@@ -3755,6 +3798,7 @@
         };
         const areaIds = areas.map((area) => area.product_area.id);
         areas.forEach((area) => addNode(el.productTree, area.product_area, area.features || [], area.product_area.id, areaIds, null));
+        return true;
       } catch (error) {
         if (state.selectedProductId !== productId) return;
         button.disabled = false;

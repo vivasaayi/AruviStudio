@@ -5,19 +5,23 @@ Browser and MCP exports now cover Docs HTML, Book HTML, EPUB and PDF using the
 shared renderer. Full parity and release readiness remain open because the
 limitations and validation items below are not complete.
 
-The current web source also provides a read-only Docs/Book HTML preview in a
-sandboxed frame using the authenticated export endpoint. It blocks scripts and
-external resources and clears stale product results; EPUB and PDF remain
-downloads. Native-server, clean-image and deployed-worktree browser checks passed.
-The preview does not provide the desktop document's inline editing or Planner
-shortcuts; see `model-client-goal.md` for the current deployment evidence.
+The current web source provides a Docs/Book HTML preview in a sandboxed frame
+using the authenticated export endpoint. Chapter controls open the corresponding
+guarded hierarchy editor, scoped Work view or Planner improvement request. The
+frame permits same-origin access for the parent to add these controls, but does
+not permit scripts; its content policy blocks external resources. A native-server
+browser fixture verifies these actions, script and external-resource blocking,
+stale product results and unavailable hierarchy data. Editing opens the existing
+product tree form rather than an inline form. EPUB and PDF remain downloads.
+The chapter controls have not yet passed clean-image or deployed checks; see
+`model-client-goal.md` for deployment evidence.
 
 Record IDs used in Docs and Book HTML chapter, contents, reference and index
 attributes are escaped by both the backend renderer and the desktop comparison
 renderer. This protects exports containing unusual imported or legacy IDs; normal
 generated IDs render unchanged. Native renderer tests exercise IDs containing
 quotes and compare the backend with the desktop renderer. The sandboxed preview
-remains read-only, and this change has not yet been validated in a deployed image.
+remains sandboxed, and this change has not yet been validated in a deployed image.
 
 ## Existing behavior to preserve
 

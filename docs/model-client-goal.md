@@ -72,6 +72,17 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Product Book chapter actions (in validation)
+
+Docs and Book browser previews now add product-scoped chapter buttons to open
+the guarded hierarchy editor, scoped Work view or a Planner improvement request.
+The parent adds them to a same-origin sandbox without script permission; a
+restrictive content policy blocks external resources. `bash scripts/test
+native-book-preview` checks both HTML formats, action routing, failed tree reads,
+stale product changes and attempts to run scripts and load external resources.
+It uses current HTML with an isolated native server. Work-item actions inside the
+document, inline edit forms, clean-image and deployed checks remain open.
+
 ### Agents grouped by team (in validation)
 
 The browser Agents section now groups agents under expandable teams, lists
