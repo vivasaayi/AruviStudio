@@ -3,6 +3,41 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Worktree deployment of 4474a91
+
+Both hosted test workflows and the clean ARM64 and AMD64 image jobs passed for
+`4474a91534cb6b66af518c8d0aebf6fb698748cf`. The ARM64 archive at
+`/private/tmp/aruvi-verified-4474a91/aruvi-branch-arm64.tar.gz` has SHA-256
+`2957fe909ee10af16742f8d15ab9204d77a673d9a6e01f854253e895fd83b271`.
+Its 24 OCI blob hashes, architecture, source label, config and 11 layers were
+verified. Docker Desktop identifies the imported OCI manifest as
+`sha256:770cfab29b207f0501ef7b2f61a1df94627cc4a47a4698267be3221a2d5a4cfc`;
+its manifest, hosted config, runtime settings and layer IDs matched the archive.
+
+The exact imported image passed a disposable local fixture: 77 remote browser
+tests passed with two skipped, 67 workflow tests and one CI browser test passed,
+PDF isolation and outage behavior passed, and Docker reached a Mac-host model
+fixture through MCP. It is now running in the worktree app and PDF containers.
+Acceptance passed through a restart for product persistence, MCP and mobile
+authorization, origin checks and PDF export. The real local 7B model completed
+MCP coding and Copilot requests; the real 15B model completed buffered and
+streamed browser Chat using the registered-model selector and custom settings.
+Read-only browser checks covered 13 sections at phone and desktop widths. The
+current dynamic URL is `http://127.0.0.1:55151/remote`; check worktree status
+after recreation.
+
+The checked online SQLite backup is `/private/tmp/aruvi-deploy-4474a91/predeploy.db`
+(SHA-256 `67f4b2cd7f1a8920cafde0ba5a00bbd6cd04a86d582b95aa61de318db60d8775`);
+the matching in-container copy passed `quick_check`. The previous deployed image
+is retained as `aruvi-studio-worktree-backup:pre-4474a91`. Four unused historical
+derived images were preserved in the checksum- and blob-verified archive
+`/private/tmp/aruvi-derived-archive-20261204/derived-images.tar.gz` before their
+local tags were removed. A specifically identified inactive AruviStudio build
+cache chain and rebuildable Rust package artifacts were cleaned; all named
+rollback images remain. Docker had 6.5 GiB free and the Mac 59 GiB free after
+acceptance. This is worktree validation, not merged integration, native-window,
+physical-audio, live third-party provider or VPS staging acceptance.
+
 ## Registered Chat model validation checkpoint
 
 The browser now sends the registered model identity with Chat requests. Both
@@ -49,13 +84,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures, actual local-model samples and remaining differences. | Finish the complete action-level comparison, resolve outstanding differences and validate the native window and physical audio. The Mac console was locked at the latest check. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; renderer comparison, EPUB and PDF fixtures are recorded below. | Inline desktop document interactions, broad visual and reader checks, and remaining runtime value-container migration are not complete. |
-| Builds, tests and security | Latest deployed runtime `4a60e3c` passed both clean Linux architectures and its recorded worktree checks; current branch changes have additional CI runs underway. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
+| Builds, tests and security | Deployed runtime `4474a91` passed both clean Linux architectures and the recorded worktree checks above. The current Rust suite passed 413 tests (nine ignored), and the independent client package and consumer passed 67 and 32 tests. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `4a60e3c` is deployed and validated in the Mac
+  merged revision. Runtime `4474a91` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
