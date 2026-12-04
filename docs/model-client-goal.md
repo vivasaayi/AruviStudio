@@ -20,8 +20,17 @@ Native tests cover stale later targets, hard-link aliases and a forced later
 write failure. A disposable native browser/MCP workspace scenario covered
 unauthenticated and stale-root rejection, preflight rejection without an early
 write, and successful multi-file application through both MCP interfaces and
-the browser. The full Rust library suite passed 423 tests with nine ignored.
+the browser. It also dropped the HTTP response after a successful server write:
+the browser warned that the outcome was uncertain and invalidated an affected
+clean tab, while direct reads confirmed the changes. The full Rust library suite
+passed 423 tests with nine ignored.
 Clean-image and deployed-worktree validation remain pending.
+
+Before loading the next worktree image, Docker had about 6.1 GiB free. An old
+unshared, reclaimable build-cache chain rooted in an AruviStudio server COPY
+was verified by its parent relationships and removed by exact cache IDs. Docker
+then had about 7.8 GiB free; the worktree services remained healthy and the
+named rollback images were retained. This removed rebuildable cache, not data.
 
 ## Worktree deployment of e1eba60
 

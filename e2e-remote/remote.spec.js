@@ -2181,6 +2181,28 @@ test("browser registers and attaches a container workspace", async ({ page, requ
         await page.getByLabel("Stream Copilot response").uncheck();
         expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: patchFile })).content).toBe("alpha\nreviewed\nbeta\n");
         expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: "proposal-created.txt" })).content).toBe("created");
+        // Simulate a successful server write whose HTTP response is lost. The
+        // client must not assume failure or leave affected clean tabs cached.
+        await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: patchFile, content: "alpha\nmiddle\nbeta\n" });
+        await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: "proposal-created.txt", content: "" });
+        await page.getByRole("button", { name: "Refresh file tree" }).click();
+        await page.locator("#repositoryTree").getByRole("button", { name: "patch-alias.txt", exact: true }).click();
+        await page.locator("#repositoryTree").getByRole("button", { name: "inspection.txt", exact: true }).click();
+        await page.getByLabel("Copilot question").fill("Propose fixture changes with lost response");
+        await page.getByRole("button", { name: "Propose changes" }).click();
+        await expect(page.locator("#repositoryPatchReview")).toContainText("Two fixture changes");
+        await page.route("**/api/mobile/repository-inspect", async (route) => {
+          if (route.request().postDataJSON()?.action !== "apply_reviewed_repository_patches") return route.continue();
+          const response = await route.fetch();
+          expect(response.ok()).toBeTruthy();
+          await route.abort("failed");
+        });
+        await page.getByRole("button", { name: "Apply reviewed changes" }).click();
+        await expect(page.locator("#status")).toContainText("Refresh files to verify whether any changes were applied");
+        await page.unroute("**/api/mobile/repository-inspect");
+        await expect(page.locator("#repositoryFileTabs")).not.toContainText("patch-alias.txt");
+        expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: patchFile })).content).toBe("alpha\nreviewed\nbeta\n");
+        expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: "proposal-created.txt" })).content).toBe("created");
         const inspect = await (await request.post("/api/mobile/repository-inspect", { headers: { Authorization: `Bearer ${token}` }, data: { action: "read_repository_file", repository_id: repositoryId, relative_path: "inspection.txt" } })).json();
         const payload = { repository_id: repositoryId, relative_path: "inspection.txt", expected_sha256: inspect.sha256, provider_id: copilotProvider.id, model_name: "browser-test-model", question: "Explain" };
         const unsavedPatch = await request.post("/api/mobile/repository-file/copilot", { headers: { Authorization: `Bearer ${token}` }, data: { ...payload, working_content: "unsaved", patch_mode: true } });
