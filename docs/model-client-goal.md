@@ -10,6 +10,21 @@ use it in AruviStudio while preserving existing desktop, web, MCP and workflow
 behavior. Route local model inference to Aruvi Model Host. Do not move third-party
 provider hosting into the model-host service as part of this work.
 
+## Acceptance evidence map
+
+This is a navigation aid to the checkpoints below, not a completion claim.
+An individual passing scenario does not prove the whole row.
+
+| Requirement | Current evidence | Still needed |
+| --- | --- | --- |
+| Reusable Rust model client | `crates/aruvi-model-client` supports the documented protocols and can be consumed by a Git-pinned independent project. The packaged client and independent consumer passed their recorded test suites. | Final ownership/versioning and dependency review; do not publish a release under this goal. |
+| Local Model Host text and speech | Real local coding, discovery, streaming and synthetic Piper/Whisper scenarios passed through the client and Studio, including MCP and browser checks. | Revalidate the accepted merged integration and VPS staging deployments; the current host credential has management capability. |
+| OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
+| Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures, actual local-model samples and remaining differences. | Finish the complete action-level comparison, resolve outstanding differences and validate the native window and physical audio. The Mac console was locked at the latest check. |
+| Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; renderer comparison, EPUB and PDF fixtures are recorded below. | Inline desktop document interactions, broad visual and reader checks, and remaining runtime value-container migration are not complete. |
+| Builds, tests and security | Latest deployed runtime `52827ad` passed both clean Linux architectures and its recorded worktree checks; current branch changes have additional CI runs underway. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
+| Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
+
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
