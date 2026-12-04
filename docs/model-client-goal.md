@@ -72,6 +72,17 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Clean-image test correction
+
+The `f389b73` clean ARM64 and AMD64 images both built, but their remote browser
+fixtures each failed two tests: a held request was unregistered before its route
+handler completed, and the hierarchy test did not accept the new discard-draft
+confirmation. The test fixture now waits for the handler and explicitly accepts
+the confirmation. Both affected scenarios passed against an isolated current
+native server; a new clean-image run is required before deployment. The two
+hosted test workflows for `f389b73` passed, as did 85 mocked-desktop browser
+tests locally. These results do not establish staging or native-window parity.
+
 ### Product Book chapter actions (in validation)
 
 Docs and Book browser previews now add product-scoped chapter buttons to open

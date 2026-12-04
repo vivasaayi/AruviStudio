@@ -201,12 +201,13 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
         await name.fill('Newer hierarchy draft'); releaseTree();
         await expect(page.locator('#status')).toContainText('Product tree changed while loading');
         await expect(name).toHaveValue('Newer hierarchy draft'); await page.unroute(treePath);
-        let releaseClosed, notifyClosed;
+        let releaseClosed, notifyClosed, finishClosed;
         const heldClosed = new Promise((resolve) => { notifyClosed = resolve; });
-        await page.route(treePath, async (route) => { await new Promise((resolve) => { releaseClosed = resolve; notifyClosed(); }); await route.continue(); });
+        const settledClosed = new Promise((resolve) => { finishClosed = resolve; });
+        await page.route(treePath, async (route) => { try { await new Promise((resolve) => { releaseClosed = resolve; notifyClosed(); }); await route.continue(); } finally { finishClosed(); } });
         page.once('dialog', (dialog) => dialog.accept());
         await frame.getByRole('button',{name:'Edit Preview action area'}).click(); await heldClosed;
-        await page.getByRole('button',{name:'Close preview'}).click(); releaseClosed(); await page.unroute(treePath);
+        await page.getByRole('button',{name:'Close preview'}).click(); releaseClosed(); await settledClosed; await page.unroute(treePath);
         await expect(name).toHaveValue('Newer hierarchy draft');
         await preview.click();
         page.once('dialog', (dialog) => dialog.dismiss());
@@ -3560,6 +3561,7 @@ test("browser builds a product hierarchy", async ({ page, request }) => {
     const latest = await (await request.get(`/api/mobile/products/${product.id}/tree`, { headers: { Authorization: `Bearer ${token}` } })).json();
     expect(latest.product_areas[0].product_area.purpose).toBe("Concurrent purpose");
     expect(latest.product_areas[0].product_area.name).toBe("Browser area");
+    page.once('dialog', (dialog) => dialog.accept());
     await page.locator('#refreshProductsButton').click();
     await page.getByRole('button',{name:'Load product tree'}).click();
     await page.locator('#productTree > details > summary').first().click();
