@@ -1288,6 +1288,47 @@ test("reasoning provider persists through browser and MCP and sends the right re
   expect(incompatible.isError).toBeTruthy();
 });
 
+test("browser chat applies settings and clears its conversation", async ({ page, request }) => {
+  test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server and simulated provider");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  }
+  const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };
+  const created = await request.post("/api/mobile/providers", { headers, data: { name: "Chat settings fixture", base_url: process.env.ARUVI_TEST_MODEL_URL } });
+  expect(created.ok()).toBeTruthy();
+  const provider = await created.json(), sent = [];
+  page.on("request", (r) => { if (r.method() === "POST" && /\/api\/mobile\/chat\/(completions|stream)$/.test(r.url())) sent.push(r.postDataJSON()); });
+  await page.goto("/remote");
+  await page.locator("#tokenInput").fill(process.env.ARUVI_MOBILE_API_TOKEN);
+  await page.locator("#providerInput").fill(provider.id); await page.locator("#modelInput").fill("browser-test-model");
+  await page.locator("#saveButton").click(); await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.getByText("Chat settings", { exact: true }).click();
+  await page.locator("#chatSystemPrompt").fill("Answer in a short fixture format.");
+  await page.locator("#chatTemperature").fill("0.3"); await page.locator("#chatMaxTokens").fill("0");
+  await page.locator("#chatComposer").fill("first chat question"); await page.locator("#chatSendButton").click();
+  await expect(page.locator("#status")).toContainText("positive whole-number token limit");
+  expect(sent).toHaveLength(0); await expect(page.locator("#chatComposer")).toHaveValue("first chat question");
+  await page.locator("#chatMaxTokens").fill("128"); await page.locator("#chatSendButton").click();
+  await expect(page.locator("#status")).toHaveText("Connected");
+  expect(sent[0]).toMatchObject({ provider_id: provider.id, model_name: "browser-test-model", temperature: 0.3, max_tokens: 128,
+    messages: [{ role: "system", content: "Answer in a short fixture format." }, { role: "user", content: "first chat question" }] });
+  await page.getByLabel("Stream response").check(); await page.locator("#chatComposer").fill("stream success"); await page.locator("#chatSendButton").click();
+  await expect(page.locator("#chatClearButton")).toBeDisabled();
+  await page.locator("#chatComposer").fill("do not send while busy"); await page.locator("#chatComposer").press("Control+Enter");
+  expect(sent).toHaveLength(2); await expect(page.locator("#status")).toHaveText("Connected");
+  expect(sent[1].temperature).toBe(0.3); expect(sent[1].max_tokens).toBe(128); expect(sent[1].messages).toHaveLength(4);
+  await expect(page.locator("#chatConversation .bubble")).toHaveCount(4);
+  await page.locator("#chatComposer").fill("unsent draft"); await page.locator("#chatClearButton").click();
+  await expect(page.locator("#chatConversation .bubble")).toHaveCount(0);
+  await expect(page.locator("#chatComposer")).toHaveValue("unsent draft");
+  await page.getByLabel("Stream response").uncheck(); await page.locator("#chatSendButton").click();
+  await expect(page.locator("#status")).toHaveText("Connected");
+  expect(sent[2].messages).toEqual([{ role: "system", content: "Answer in a short fixture format." }, { role: "user", content: "unsent draft" }]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
+});
+
 test("browser chat streams, reports errors, and can stop", async ({ page, request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server and simulated provider");
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };
@@ -1543,6 +1584,10 @@ test("browser voice can send a scoped transcript to the planner", async ({ page,
 });
 
 test("voice records, reviews, and sends a transcribed message", async ({ page, request }) => {
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  }
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server and simulated provider");
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };
   const created = await request.post("/api/mobile/providers", { headers, data: { name: "Voice fixture", base_url: process.env.ARUVI_TEST_MODEL_URL } });

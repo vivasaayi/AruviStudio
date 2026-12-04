@@ -899,6 +899,15 @@
               <div class="status" id="chatSessionStatus">No session</div>
             </div>
             <div class="panel-body">
+              <details>
+                <summary>Chat settings</summary>
+                <div class="stack">
+                  <label><span class="label">System prompt</span><textarea id="chatSystemPrompt">You are Aruvi Studio's mobile assistant. Keep replies concise and useful for a phone screen.</textarea></label>
+                  <label><span class="label">Temperature</span><input id="chatTemperature" type="number" min="0" max="2" step="any" value="0.7" /></label>
+                  <label><span class="label">Maximum response tokens</span><input id="chatMaxTokens" type="number" min="1" max="9007199254740991" step="1" value="4096" /></label>
+                  <p class="empty">These settings apply to this browser page. Provider support and model limits vary.</p>
+                </div>
+              </details>
               <div class="conversation" id="chatConversation"></div>
               <div class="composer">
                 <textarea id="chatComposer" placeholder="Ask Aruvi"></textarea>
@@ -906,6 +915,7 @@
                   <button id="chatSendButton" type="button">Send</button>
                   <label><input id="chatStreaming" type="checkbox"> Stream response</label>
                   <button id="chatStopButton" type="button" disabled>Stop</button>
+                  <button id="chatClearButton" class="secondary" type="button">Clear chat</button>
                 </div>
               </div>
             </div>
@@ -1464,6 +1474,7 @@
       chatConversation: document.getElementById("chatConversation"),
       chatComposer: document.getElementById("chatComposer"),
       chatSendButton: document.getElementById("chatSendButton"),
+      chatClearButton: document.getElementById("chatClearButton"),
       voiceConversation: document.getElementById("voiceConversation"),
       voiceComposer: document.getElementById("voiceComposer"),
       voiceRecordButton: document.getElementById("voiceRecordButton"),
@@ -1583,6 +1594,7 @@
       [
         el.sendButton,
         el.chatSendButton,
+        el.chatClearButton,
         el.voiceRecordButton,
         el.voiceSendButton,
         el.voiceSpeakToggle,
@@ -2730,7 +2742,7 @@
     }
 
     async function submitPrompt(mode) {
-      if (voiceConversationSession) return;
+      if (voiceConversationSession || (mode === "chat" && state.busy)) return;
       const config = {
         planner: {
           box: el.composer,
@@ -2755,6 +2767,17 @@
       if (!prompt) {
         return;
       }
+      let chatTemperature, chatMaxTokens, chatSystemPrompt;
+      if (mode === "chat") {
+        const temperatureText = document.getElementById("chatTemperature").value.trim();
+        const tokensText = document.getElementById("chatMaxTokens").value.trim();
+        chatTemperature = Number(temperatureText); chatMaxTokens = Number(tokensText);
+        if (!temperatureText || !Number.isFinite(chatTemperature) || chatTemperature < 0 || chatTemperature > 2 ||
+            !tokensText || !Number.isSafeInteger(chatMaxTokens) || chatMaxTokens < 1) {
+          setStatus("Enter a temperature from 0 to 2 and a positive whole-number token limit", "error"); return;
+        }
+        chatSystemPrompt = document.getElementById("chatSystemPrompt").value.trim() || "You are Aruvi Studio's mobile assistant. Keep replies concise and useful for a phone screen.";
+      }
       const plannerVoice = mode === "voice" && el.voiceTarget.value === "planner";
       if ((mode === "planner" || plannerVoice) && (el.plannerProductSelect.disabled || el.plannerProductSelect.value === "__choose__")) {
         setStatus("Choose a planner product scope before sending", "warn");
@@ -2777,7 +2800,7 @@
               role: "system",
               content: mode === "voice"
                 ? "You are Aruvi Studio's mobile voice assistant. Reply conversationally in one or two short sentences for spoken playback."
-                : "You are Aruvi Studio's mobile assistant. Keep replies concise and useful for a phone screen."
+                : chatSystemPrompt
             },
             ...state[historyKey],
             userMessage
@@ -2786,8 +2809,8 @@
               provider_id: el.providerInput.value.trim() || undefined,
               model_name: el.modelInput.value.trim() || undefined,
               messages,
-              temperature: 0.7,
-              max_tokens: 4096
+              temperature: mode === "chat" ? chatTemperature : 0.7,
+              max_tokens: mode === "chat" ? chatMaxTokens : 4096
             };
           const streaming = mode === "chat" && document.getElementById("chatStreaming").checked;
           const response = streaming ? await streamChat(chatBody, config.target) : await request("/api/mobile/chat/completions", { method: "POST", body: chatBody });
@@ -7046,6 +7069,12 @@
     document.getElementById("externalCliRun").addEventListener("click", runExternalCli);
     document.getElementById("externalCliRefresh").addEventListener("click", refreshExternalCliRuns);
     el.chatSendButton.addEventListener("click", () => submitPrompt("chat"));
+    el.chatClearButton.addEventListener("click", () => {
+      if (state.busy) return;
+      state.chatMessages = [];
+      el.chatConversation.replaceChildren();
+      setStatus("Chat cleared", "ok");
+    });
     el.voiceProvider.addEventListener("change", () => localStorage.setItem(storageKeys.voiceProvider, el.voiceProvider.value));
     el.voiceModel.addEventListener("input", () => localStorage.setItem(storageKeys.voiceModel, el.voiceModel.value));
     el.voiceLocale.addEventListener("input", () => localStorage.setItem(storageKeys.locale, el.voiceLocale.value.trim()));

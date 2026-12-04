@@ -30,6 +30,21 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Direct chat controls (in validation)
+
+The browser Chat section now exposes a page-session system prompt, temperature
+and response token limit through the existing mobile completion and streaming
+APIs. Defaults preserve the previous browser behavior. Invalid sampling values
+leave the draft untouched; clear removes only the chat conversation and keeps
+an unsent draft. Clear is disabled during a request, and a keyboard shortcut
+cannot submit a second chat request while busy. A disposable browser/server
+fixture checks buffered and streamed payloads, invalid input, clearing and
+subsequent history, and a separate voice fixture checks automatic transcription
+still submits. The 64-test workflow fixture passed with the changed HTML supplied
+to an isolated existing container backend. The frontend build, terminology check,
+13-section phone/desktop layout check, and expanded Chat settings at phone width
+passed. Clean-image and deployed-worktree validation remain pending.
+
 ### Bulk agent binding branch deployment
 
 Both hosted test workflows and the clean ARM64 and AMD64 image jobs passed for
