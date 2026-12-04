@@ -82,6 +82,19 @@ independent model-client consumer lockfile had no findings or warnings. The
 SQLx SQLite vendor-provenance check passed; audit results do not review that
 local patch. Release review of the remaining warnings is still open.
 
+For the default-feature package graphs inspected offline on 2026-12-04,
+`rsa@0.9.10` had no selected path on either `aarch64-apple-darwin` or
+`x86_64-unknown-linux-gnu`. The Linux graph selects `glib@0.18.5` through
+GTK/Tauri; the Mac graph does not. The GLib advisory concerns specific
+`VariantStrIter` methods, and this inspection does not prove whether they run.
+Both graphs select `rand@0.7.3` through `phf_generator` and a build-dependency
+path; the inspected Linux feature tree does not enable its `log` feature, one
+of the advisory's required conditions. The graphs also select unmaintained
+`chrono` directly and `pin-utils` through Hyper, among other transitive warnings.
+These package graphs include build and development edges and do not prove
+binary-level reachability or provide a complete security analysis. Review other
+targets, feature sets and future lockfile changes separately.
+
 ### Current Mac worktree deployment
 
 Runtime `cca80c63ad34bff92d66b0bc08a8e9b998b18a87` passed both hosted test
