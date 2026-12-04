@@ -1,6 +1,29 @@
 use crate::persistence::model_repo;
 use crate::state::AppState;
 
+/// Resolve a registered-model identity while preserving ad-hoc model requests.
+pub(crate) async fn resolve_mobile_chat_target(
+    state: &AppState,
+    model_definition_id: Option<&str>,
+    requested_provider_id: Option<String>,
+    requested_model_name: Option<String>,
+) -> Result<(String, String), String> {
+    if let Some(id) = model_definition_id {
+        let unavailable = || "Selected Chat model changed or is unavailable; refresh or choose another model.".to_string();
+        if id.trim().is_empty() { return Err(unavailable()); }
+        let model = model_repo::get_model_definition(&state.db, id).await.map_err(|_| unavailable())?;
+        if !model.enabled || crate::services::speech_service::is_voice_only_selector(&model.name)
+            || requested_provider_id.as_deref().is_some_and(|value| value != model.provider_id)
+            || requested_model_name.as_deref().is_some_and(|value| value != model.name) {
+            return Err(unavailable());
+        }
+        return Ok((model.provider_id, model.name));
+    }
+    let provider = resolve_mobile_chat_provider_id(state, requested_provider_id, requested_model_name.as_deref()).await?;
+    let model = resolve_mobile_chat_model_name(state, &provider, requested_model_name).await?;
+    Ok((provider, model))
+}
+
 pub(crate) async fn resolve_mobile_chat_provider_id(
     state: &AppState,
     requested_provider_id: Option<String>,
@@ -64,6 +87,25 @@ pub(crate) async fn resolve_mobile_chat_model_name(
 mod tests {
     use super::*;
     use tauri::Manager;
+
+    #[tokio::test]
+    async fn selected_model_identity_rejects_stale_or_mismatched_registration() {
+        let app = crate::commands::test_helpers::make_test_app("mobile_selected_model").await;
+        let state = app.state::<AppState>();
+        model_repo::create_provider(&state.db, "selected-provider", "Selected", "openai_compatible", "http://example.invalid", None).await.unwrap();
+        model_repo::create_model_definition(&state.db, "selected-model", "selected-provider", "selected-name", None, None, None).await.unwrap();
+        let select = || resolve_mobile_chat_target(&state, Some("selected-model"), Some("selected-provider".into()), Some("selected-name".into()));
+        assert_eq!(select().await.unwrap(), ("selected-provider".into(), "selected-name".into()));
+        assert!(resolve_mobile_chat_target(&state, Some("selected-model"), Some("other".into()), Some("selected-name".into())).await.is_err());
+        assert!(resolve_mobile_chat_target(&state, Some("selected-model"), Some("selected-provider".into()), Some("other".into())).await.is_err());
+        sqlx::query("UPDATE model_definitions SET enabled=0 WHERE id='selected-model'").execute(&state.db).await.unwrap();
+        assert!(select().await.is_err());
+        sqlx::query("UPDATE model_definitions SET enabled=1,name='renamed' WHERE id='selected-model'").execute(&state.db).await.unwrap();
+        assert!(select().await.is_err());
+        sqlx::query("DELETE FROM model_definitions WHERE id='selected-model'").execute(&state.db).await.unwrap();
+        assert!(select().await.is_err());
+        assert_eq!(resolve_mobile_chat_target(&state, None, Some("selected-provider".into()), Some("ad-hoc".into())).await.unwrap(), ("selected-provider".into(), "ad-hoc".into()));
+    }
 
     #[tokio::test]
     async fn automatic_provider_skips_voice_only_models_without_changing_explicit_selection() {

@@ -35,8 +35,11 @@ try {
     await page.getByText("Chat settings", { exact: true }).click();
   }
   if (checkSelectedModel) {
-    const selected = JSON.stringify([provider.id, model]);
-    await page.locator("#chatModel option").filter({ hasText: provider.name + " · " + model }).waitFor({ state: "attached" });
+    const option = page.locator("#chatModel option").filter({ hasText: provider.name + " · " + model });
+    await option.waitFor({ state: "attached" });
+    const selected = await option.getAttribute("value");
+    const [selectedProvider, selectedModel, selectedId] = JSON.parse(selected);
+    assert.equal(selectedProvider, provider.id); assert.equal(selectedModel, model); assert.ok(selectedId);
     await page.locator("#chatModel").selectOption(selected);
     // A separate browser context keeps this deliberately invalid connection
     // local to the fixture. The selected Chat model must remain authoritative.
@@ -58,6 +61,7 @@ try {
     const body = response.request().postDataJSON();
     assert.equal(body.provider_id, provider.id);
     assert.equal(body.model_name, model);
+    assert.ok(body.model_definition_id);
   }
   if (checkSettings) {
     const body = response.request().postDataJSON();

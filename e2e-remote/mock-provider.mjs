@@ -7,6 +7,7 @@ let workflowPrompts = [];
 let workflowRequests = [];
 let coordinatorCodingCalls = 0;
 let streamDisconnects = 0;
+let chatRequests = 0;
 let lastCopilotRequest = null;
 let copilotCalls = 0;
 let repositoryRepairCalls = {};
@@ -40,6 +41,8 @@ const server = http.createServer((request, response) => {
     response.end(JSON.stringify({ calls: copilotCalls }));
   } else if (request.method === "GET" && request.url === "/stream/stats") {
     response.end(JSON.stringify({ disconnects: streamDisconnects }));
+  } else if (request.method === "GET" && request.url === "/chat/stats") {
+    response.end(JSON.stringify({ requests: chatRequests }));
   } else if (request.method === "POST" && request.url === "/workflow/reset") {
     workflowCalls = 0;
     workflowPrompts = [];
@@ -240,6 +243,7 @@ const server = http.createServer((request, response) => {
       response.setHeader("Content-Type", "audio/wav"); response.end(wav);
     });
   } else if (request.method === "POST" && request.url === "/v1/chat/completions") {
+    chatRequests++;
     const chunks = []; request.on("data", (chunk) => chunks.push(chunk));
     request.on("end", () => {
       let body; try { body = JSON.parse(Buffer.concat(chunks).toString("utf8")); } catch { response.statusCode = 400; return response.end(); }

@@ -1299,7 +1299,7 @@ test("browser chat selects a model independently and handles unavailable selecti
   const first = await post("/api/mobile/providers", { name: "Chat connection provider", base_url: process.env.ARUVI_TEST_MODEL_URL });
   const second = await post("/api/mobile/providers", { name: "Chat selected provider", base_url: process.env.ARUVI_TEST_MODEL_URL });
   await post("/api/mobile/models", { provider_id: first.id, name: "connection-chat-fixture" });
-  await post("/api/mobile/models", { provider_id: second.id, name: "selected-chat-fixture" });
+  const selectedModel = await post("/api/mobile/models", { provider_id: second.id, name: "selected-chat-fixture" });
   await post("/api/mobile/models", { provider_id: second.id, name: "deepseek-voice-synthesis" });
   const sent = [];
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/mobile/chat/completions")) sent.push(r.postDataJSON()); });
@@ -1307,36 +1307,52 @@ test("browser chat selects a model independently and handles unavailable selecti
     const response = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${process.env.ARUVI_MCP_API_TOKEN}` }, data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aruvi_models", arguments: { action: "update_provider", arguments: { id: second.id, enabled } } } } });
     expect((await response.json()).result.isError).not.toBeTruthy();
   }
+  async function setModelEnabled(enabled) {
+    const response = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${process.env.ARUVI_MCP_API_TOKEN}` }, data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aruvi_models", arguments: { action: "update_model_definition", arguments: { id: selectedModel.id, enabled } } } } });
+    expect((await response.json()).result.isError).not.toBeTruthy();
+  }
   await page.goto("/remote"); await page.locator("#tokenInput").fill(process.env.ARUVI_MOBILE_API_TOKEN);
   await page.locator("#providerInput").fill(first.id); await page.locator("#modelInput").fill("connection-chat-fixture");
   await page.locator("#saveButton").click(); await page.getByRole("button", { name: "Chat", exact: true }).click();
   await page.getByText("Chat settings", { exact: true }).click();
-  const select = page.locator("#chatModel"), value = JSON.stringify([second.id, "selected-chat-fixture"]);
+  const select = page.locator("#chatModel"), value = JSON.stringify([second.id, "selected-chat-fixture", selectedModel.id]);
   await expect(select.locator("option", { hasText: "Chat selected provider · selected-chat-fixture" })).toHaveCount(1);
   await expect(select.locator("option", { hasText: "deepseek-voice-synthesis" })).toHaveCount(0);
   await select.selectOption(value); await page.locator("#chatComposer").fill("selected provider question"); await page.locator("#chatSendButton").click();
   await expect(page.locator("#status")).toHaveText("Connected");
-  expect(sent[0]).toMatchObject({ provider_id: second.id, model_name: "selected-chat-fixture" });
+  expect(sent[0]).toMatchObject({ provider_id: second.id, model_name: "selected-chat-fixture", model_definition_id: selectedModel.id });
   await expect(page.locator("#providerInput")).toHaveValue(first.id); await expect(page.locator("#modelInput")).toHaveValue("connection-chat-fixture");
+  await setModelEnabled(false);
+  const statsUrl = process.env.ARUVI_TEST_MODEL_URL.replace(/\/v1\/?$/, "/chat/stats");
+  const beforeStale = (await (await request.get(statsUrl)).json()).requests;
+  for (const streaming of [false, true]) {
+    await page.getByLabel("Stream response").setChecked(streaming);
+    await page.locator("#chatComposer").fill("stale registered model draft"); await page.locator("#chatSendButton").click();
+    await expect(page.locator("#status")).toContainText("unavailable");
+    await expect(page.locator("#chatComposer")).toHaveValue("stale registered model draft");
+  }
+  expect((await (await request.get(statsUrl)).json()).requests).toBe(beforeStale);
+  expect(sent).toHaveLength(2);
+  await page.getByLabel("Stream response").uncheck(); await setModelEnabled(true);
   await setEnabled(false); await page.locator("#refreshChatModels").click();
   await expect(page.locator("#chatModelStatus")).toContainText("unavailable"); await expect(select).toHaveValue(value);
   await page.locator("#chatComposer").fill("preserved draft"); await page.locator("#chatSendButton").click();
-  await expect(page.locator("#status")).toContainText("unavailable"); expect(sent).toHaveLength(1);
+  await expect(page.locator("#status")).toContainText("unavailable"); expect(sent).toHaveLength(2);
   await expect(page.locator("#chatComposer")).toHaveValue("preserved draft");
   await setEnabled(true); await page.locator("#refreshChatModels").click();
   await expect(page.locator("#chatModelStatus")).toContainText("does not change Connection"); await expect(select).toHaveValue(value);
   await page.locator("#chatSendButton").click(); await expect(page.locator("#status")).toHaveText("Connected");
-  expect(sent[1]).toMatchObject({ provider_id: second.id, model_name: "selected-chat-fixture" });
+  expect(sent[2]).toMatchObject({ provider_id: second.id, model_name: "selected-chat-fixture", model_definition_id: selectedModel.id });
   await page.route("**/api/mobile/providers", (route) => route.abort());
   await page.locator("#refreshChatModels").click();
   await expect(page.locator("#chatModelStatus")).toContainText("Could not refresh");
   await page.locator("#chatComposer").fill("draft after refresh failure"); await page.locator("#chatSendButton").click();
-  await expect(page.locator("#status")).toContainText("unavailable"); expect(sent).toHaveLength(2);
+  await expect(page.locator("#status")).toContainText("unavailable"); expect(sent).toHaveLength(3);
   await expect(page.locator("#chatComposer")).toHaveValue("draft after refresh failure");
   await page.unroute("**/api/mobile/providers"); await page.locator("#refreshChatModels").click();
   await expect(page.locator("#chatModelStatus")).toContainText("does not change Connection");
   await select.selectOption(""); await page.locator("#chatComposer").fill("connection provider question"); await page.locator("#chatSendButton").click();
-  await expect(page.locator("#status")).toHaveText("Connected"); expect(sent[2]).toMatchObject({ provider_id: first.id, model_name: "connection-chat-fixture" });
+  await expect(page.locator("#status")).toHaveText("Connected"); expect(sent[3]).toMatchObject({ provider_id: first.id, model_name: "connection-chat-fixture" });
 });
 
 test("browser chat applies settings and clears its conversation", async ({ page, request }) => {

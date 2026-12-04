@@ -11,6 +11,32 @@ use tauri::Manager;
 use tower::ServiceExt;
 
 #[tokio::test]
+async fn chat_endpoints_reject_stale_registered_model_identity() {
+    let app = make_test_app("mobile_chat_registered_identity").await;
+    let state = app.state::<AppState>().inner().clone();
+    settings_repo::set_setting(&state.db, "mobile.api_token", "identity-test-token").await.unwrap();
+    crate::persistence::model_repo::create_provider(&state.db, "identity-provider", "Identity", "openai_compatible", "http://example.invalid", None).await.unwrap();
+    crate::persistence::model_repo::create_model_definition(&state.db, "identity-model", "identity-provider", "identity-name", None, None, None).await.unwrap();
+    let router = build_webhook_router(state.clone());
+    let body = json!({"provider_id":"identity-provider","model_name":"identity-name","model_definition_id":"identity-model","messages":[{"role":"user","content":"hello"}]});
+    for path in ["/api/mobile/chat/completions", "/api/mobile/chat/stream"] {
+        assert_eq!(send_json(&router, Method::POST, path, None, Some(body.clone())).await.0, StatusCode::UNAUTHORIZED);
+    }
+    sqlx::query("UPDATE model_definitions SET enabled=0 WHERE id='identity-model'").execute(&state.db).await.unwrap();
+    for path in ["/api/mobile/chat/completions", "/api/mobile/chat/stream"] {
+        let (status, message) = send_json(&router, Method::POST, path, Some("identity-test-token"), Some(body.clone())).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(message.contains("unavailable"));
+    }
+    sqlx::query("UPDATE model_definitions SET enabled=1,name='renamed' WHERE id='identity-model'").execute(&state.db).await.unwrap();
+    for path in ["/api/mobile/chat/completions", "/api/mobile/chat/stream"] {
+        let (status, message) = send_json(&router, Method::POST, path, Some("identity-test-token"), Some(body.clone())).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert!(message.contains("changed"));
+    }
+}
+
+#[tokio::test]
 async fn webhook_shutdown_waits_for_in_flight_http_requests() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();

@@ -3,6 +3,25 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Registered Chat model validation checkpoint
+
+The browser now sends the registered model identity with Chat requests. Both
+buffered and streaming endpoints reject a missing, disabled, renamed or
+mismatched registration before contacting the provider, and the browser restores
+the unsent draft after an error. Ad-hoc requests and MCP callers that do not
+provide this optional identity retain their existing behavior. Registry validation
+and external inference are separate operations, so a concurrent change between
+them is still possible.
+
+The native Rust library suite passed 412 tests (nine ignored). An isolated native
+server and mock provider passed three browser Chat scenarios, including stale
+selection rejection without an upstream request. A separate disposable native
+Studio instance registered the real Model Host `qwen25-coder-7b-q4` model and
+successfully used it for buffered and streaming browser Chat, MCP model discovery
+and coding completion, and MCP general Copilot. These checks do not establish
+complete desktop parity or staging acceptance. Hosted checks and deployment for
+this change remain pending.
+
 ## Objective
 
 Create a reusable, independently consumable Rust library for model access, and

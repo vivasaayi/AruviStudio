@@ -2,9 +2,7 @@ use crate::persistence::model_repo;
 use crate::services::model_service::create_gateway;
 use crate::providers::types::{ChatMessage, CompletionRequest, CompletionResponse};
 use crate::services::webhook_bridge::ensure_mobile_api_authorized;
-use crate::services::webhook_mobile_model::{
-    resolve_mobile_chat_model_name, resolve_mobile_chat_provider_id,
-};
+use crate::services::webhook_mobile_model::resolve_mobile_chat_target;
 use crate::services::webhook_model_telemetry::{
     char_count_i64, elapsed_ms, record_webhook_model_call, WebhookModelCallContext,
     WebhookModelCallRecord,
@@ -38,11 +36,8 @@ pub(crate) async fn mobile_ide_chat_stream(
 async fn stream_mobile_completion(state: WebhookState, body: MobileChatCompletionRequest, source_kind: &'static str, source_label: &'static str) -> axum::response::Response {
     let messages: Vec<_> = body.messages.into_iter().filter(|message| !message.content.trim().is_empty()).collect();
     if messages.is_empty() { return (StatusCode::BAD_REQUEST, "At least one chat message is required.").into_response(); }
-    let provider_id = match resolve_mobile_chat_provider_id(&state.app_state, body.provider_id, body.model_name.as_deref()).await {
-        Ok(id) => id, Err(error) => return (StatusCode::BAD_REQUEST, error).into_response(),
-    };
-    let model_name = match resolve_mobile_chat_model_name(&state.app_state, &provider_id, body.model_name).await {
-        Ok(name) => name, Err(error) => return (StatusCode::BAD_REQUEST, error).into_response(),
+    let (provider_id, model_name) = match resolve_mobile_chat_target(&state.app_state, body.model_definition_id.as_deref(), body.provider_id, body.model_name).await {
+        Ok(target) => target, Err(error) => return (StatusCode::BAD_REQUEST, error).into_response(),
     };
     let provider = match model_repo::get_provider(&state.app_state.db, &provider_id).await {
         Ok(provider) if provider.enabled => provider,
@@ -110,6 +105,7 @@ async fn stream_mobile_completion(state: WebhookState, body: MobileChatCompletio
 pub(crate) struct MobileChatCompletionRequest {
     pub(crate) provider_id: Option<String>,
     pub(crate) model_name: Option<String>,
+    pub(crate) model_definition_id: Option<String>,
     pub(crate) messages: Vec<ChatMessage>,
     pub(crate) temperature: Option<f64>,
     pub(crate) max_tokens: Option<i64>,
@@ -142,7 +138,7 @@ mod general_copilot_validation_tests {
     use super::*;
 
     fn request() -> MobileChatCompletionRequest {
-        MobileChatCompletionRequest { provider_id: None, model_name: None,
+        MobileChatCompletionRequest { provider_id: None, model_name: None, model_definition_id: None,
             messages: vec![ChatMessage { role: "user".into(), content: "hello".into() }],
             temperature: Some(0.2), max_tokens: Some(4096), patch_mode: false }
     }
@@ -336,7 +332,7 @@ async fn build_file_copilot_request(state: &crate::state::AppState, body: Mobile
         messages.push(ChatMessage { role: "user".into(), content: body.question.trim().to_string() });
     }
     let request = MobileChatCompletionRequest {
-        provider_id: Some(body.provider_id), model_name: Some(body.model_name),
+        provider_id: Some(body.provider_id), model_name: Some(body.model_name), model_definition_id: None,
         messages, temperature: Some(body.temperature.unwrap_or(0.2)), max_tokens: Some(body.max_tokens.unwrap_or(4096)),
         patch_mode: false,
     };
@@ -353,17 +349,10 @@ async fn run_mobile_completion(state: &crate::state::AppState, body: MobileChatC
         return Err((StatusCode::BAD_REQUEST, "At least one chat message is required.".into()).into());
     }
 
-    let provider_id =
-        match resolve_mobile_chat_provider_id(state, body.provider_id, body.model_name.as_deref()).await {
-            Ok(provider_id) => provider_id,
-            Err(error) => return Err((StatusCode::BAD_REQUEST, error).into()),
-        };
-    let model_name =
-        match resolve_mobile_chat_model_name(state, &provider_id, body.model_name).await
-        {
-            Ok(model_name) => model_name,
-            Err(error) => return Err((StatusCode::BAD_REQUEST, error).into()),
-        };
+    let (provider_id, model_name) = match resolve_mobile_chat_target(state, body.model_definition_id.as_deref(), body.provider_id, body.model_name).await {
+        Ok(target) => target,
+        Err(error) => return Err((StatusCode::BAD_REQUEST, error).into()),
+    };
     let provider = match model_repo::get_provider(&state.db, &provider_id).await {
         Ok(provider) if provider.enabled => provider,
         Ok(_) => {

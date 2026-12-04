@@ -69,6 +69,16 @@ failed and cancelled calls in the existing model-call ledger. If the browser
 cannot consume the bounded event queue fast enough, the stream fails rather than
 silently dropping text. Ordinary non-streaming chat remains available.
 
+Chat can select a registered model separately from the shared Connection
+settings. For that selection the browser sends its model-definition ID, provider
+and name; the server checks that the definition is still enabled and matches
+those values before starting either a buffered or streaming request. A stale or
+missing definition returns an error, and the browser restores the unsent draft
+if the composer is still empty. This check cannot lock configuration for the
+duration of an external model call. Requests that omit `model_definition_id`
+retain the existing ad-hoc provider/model behavior. After building the native
+server, run the disposable fixture with `bash scripts/test native-chat-model`.
+
 In **Workspaces**, open a text file and ask Copilot about its saved or unsaved
 contents. Choose a Copilot model or use the Connection model. Streaming and
 buffered responses are available, and streaming can be stopped. Studio sends

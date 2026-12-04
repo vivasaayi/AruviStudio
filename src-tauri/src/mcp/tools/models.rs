@@ -22,6 +22,7 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
     match tool_action.action.as_str() {
         "run_general_copilot" => {
             let body = crate::services::webhook_mobile_chat::MobileChatCompletionRequest {
+                model_definition_id: None,
                 provider_id: Some(args.required_string(&["provider_id", "providerId"], "provider_id")?),
                 model_name: Some(args.required_string(&["model_name", "modelName"], "model_name")?),
                 messages: args.required_deserialize(&["messages"], "messages")?,
