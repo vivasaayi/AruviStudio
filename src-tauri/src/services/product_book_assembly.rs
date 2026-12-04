@@ -2,6 +2,8 @@
 use super::product_book_chapter::work_roots;
 use icu_collator::CollatorBorrowed;
 use rquickjs::{Array, Object};
+use std::collections::HashMap;
+use std::sync::OnceLock;
 use serde::Serialize;
 use std::time::Instant;
 
@@ -47,6 +49,35 @@ struct ResultData {
     toc_items: serde_json::Value,
 }
 
+#[derive(serde::Deserialize)]
+struct StyleTemplate {
+    pieces: Vec<String>,
+    slots: Vec<usize>,
+}
+
+fn render_styles(out: &mut Writer, trim: &Object<'_>, mode: &str) -> rquickjs::Result<()> {
+    static TEMPLATES: OnceLock<HashMap<String, StyleTemplate>> = OnceLock::new();
+    let templates = TEMPLATES.get_or_init(|| {
+        serde_json::from_str(include_str!("../../resources/product_book_styles.json"))
+            .expect("valid Product Book style templates")
+    });
+    let template = templates.get(mode).ok_or_else(|| failure("Invalid Product Book style mode"))?;
+    let keys = ["pageWidth", "pageHeight", "contentWidth", "marginTop", "marginRight", "marginBottom", "marginLeft"];
+    if template.pieces.len() != template.slots.len() + 1 {
+        return Err(failure("Invalid Product Book style template"));
+    }
+    for (index, piece) in template.pieces.iter().enumerate() {
+        out.check()?;
+        out.raw(piece)?;
+        if let Some(&slot) = template.slots.get(index) {
+            let key = keys.get(slot).ok_or_else(|| failure("Invalid Product Book style slot"))?;
+            let value: String = trim.get(*key)?;
+            out.raw(&value)?;
+        }
+    }
+    Ok(())
+}
+
 pub(super) fn render<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'static>,
@@ -67,7 +98,6 @@ pub(super) fn render<'js>(
     let references: Array = input.get("references")?;
     let trim: Object = input.get("trimPreset")?;
     let mode: String = input.get("renderMode")?;
-    let styles: String = input.get("styles")?;
     let generated_at: String = input.get("generatedAt")?;
     let include_front: bool = input.get("includeFrontMatter")?;
     let include_back: bool = input.get("includeBackMatter")?;
@@ -213,7 +243,7 @@ pub(super) fn render<'js>(
     <style>
 "####,
     )?;
-    out.raw(&styles)?;
+    render_styles(&mut out, &trim, &mode)?;
     out.raw(
         r####"
     </style>
@@ -363,7 +393,7 @@ mod tests {
         .unwrap();
         let input = serde_json::json!({
             "product":source["tree"]["product"],"tree":source["tree"],"workItems":source["work_items"],"references":source["references"],
-            "trimPreset":{"label":"Test","description":"Test"},"renderMode":"web","styles":"","generatedAt":"Fixed",
+            "trimPreset":{"label":"Test","description":"Test","pageWidth":"6in","pageHeight":"9in","contentWidth":"5.8in","marginTop":"0.75in","marginRight":"0.72in","marginBottom":"0.85in","marginLeft":"0.82in"},"renderMode":"web","styles":"UNTRUSTED_STYLE_SENTINEL","generatedAt":"Fixed",
             "includeFrontMatter":false,"includeBackMatter":false
         });
         let locale: Locale = "en-US".parse().unwrap();
@@ -385,6 +415,8 @@ mod tests {
             .unwrap();
             let result: serde_json::Value = serde_json::from_str(&result).unwrap();
             let html = result["html"].as_str().unwrap();
+            assert!(html.contains("--page-width: 6in;"));
+            assert!(!html.contains("UNTRUSTED_STYLE_SENTINEL"));
             assert!(!html.contains("class=\"page title-page\""));
             assert!(!html.contains("id=\"book-reference-atlas\""));
             assert!(!result["tocItems"]

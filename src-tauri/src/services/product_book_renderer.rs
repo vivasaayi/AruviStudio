@@ -255,6 +255,19 @@ mod tests {
         assert!(matches!(book_collator(Some(&"a".repeat(65))), Err(AppError::Validation(_))));
     }
     #[test]
+    fn native_book_styles_match_desktop_for_all_modes_and_trims() {
+        let source: Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
+        for mode in ["web", "print", "epub"] {
+            for trim in ["trade-6x9", "a5", "us-letter"] {
+                let request = serde_json::json!({"source":source,"format":"book","renderMode":mode,"trimPreset":trim}).to_string();
+                let actual = render_request_with_locale_and_assembly(&request, Some("en-US"), true).unwrap();
+                let expected = render_request_with_locale_and_assembly(&request, Some("en-US"), false).unwrap();
+                assert_eq!(remove_generation_time(actual["html"].as_str().unwrap(), "book"), remove_generation_time(expected["html"].as_str().unwrap(), "book"), "{mode} {trim}");
+            }
+        }
+    }
+
+    #[test]
     fn native_book_assembly_matches_embedded_oracle() {
         let fixture: Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
         let names = ["", "Zebra", "Ångström", "İstanbul", "<x>&", "😀", "text `x&y`"];

@@ -30,6 +30,19 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Product Book stylesheet migration (in progress)
+
+Book web, print and EPUB styles are assembled in Rust from checked-in templates
+generated from the desktop style oracle. The generator preserves trim-value
+slots and the frontend test checks that its templates stay synchronized. The
+native Book assembly no longer receives a completed stylesheet from the embedded
+JavaScript. All nine mode/trim combinations match desktop output in a focused
+test; the frontend build and 143 frontend tests passed. Timestamp formatting,
+request adaptation and the desktop comparison oracle still use the embedded
+layer. The 2,102-item desktop export fixture matched and the full Rust suite
+passed 406 tests with nine ignored. Clean images remain to be validated; this
+change is not yet deployed.
+
 ### Product Docs stylesheet migration (in progress)
 
 Product Docs now reads its shared stylesheet directly in the Rust assembly
@@ -37,8 +50,9 @@ service from a resource also used by the desktop comparison renderer. The
 embedded JavaScript no longer supplies Docs styles to that service. The clean
 frontend build and 143 frontend tests passed; a 2,102-work-item desktop export
 fixture matched backend output, and randomized Docs/Book comparisons and the
-Docs output-limit/style test passed. Book styles, timestamp formatting and the
-request adapter still use the embedded layer, and the desktop source remains a
+Docs output-limit/style test passed. Book styles have since moved to Rust as
+recorded above; timestamp formatting and the request adapter still use the
+embedded layer, and the desktop source remains a
 comparison oracle. A fresh isolated native app process started, but computer
 control returned `cgWindowNotFound`; its temporary data was removed and native
 window and physical-audio acceptance remain open. The full Rust suite passed

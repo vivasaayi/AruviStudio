@@ -81,7 +81,7 @@ export function buildProductOverviewBookBundle(
   const includeBackMatter = options.includeBackMatter ?? true;
   const native = (globalThis as typeof globalThis & { __aruvi_product_book_assembly?: (input: unknown) => string }).__aruvi_product_book_assembly;
   if (native) {
-    const assembled = JSON.parse(native({ product, tree, workItems, references, trimPreset, renderMode, includeFrontMatter, includeBackMatter, styles: renderBookExportStyles({ trimPreset, renderMode }), generatedAt: new Date().toLocaleString() }));
+    const assembled = JSON.parse(native({ product, tree, workItems, references, trimPreset, renderMode, includeFrontMatter, includeBackMatter, generatedAt: new Date().toLocaleString() }));
     return { ...assembled, trimPreset };
   }
   const allWorkItems = sortWorkItems(workItems);
