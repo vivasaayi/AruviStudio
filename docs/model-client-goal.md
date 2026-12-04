@@ -107,6 +107,24 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Clean-image validation and storage preflight for 81c00c3
+
+Both hosted branch test jobs and the clean ARM64 and AMD64 image jobs passed
+at application revision `81c00c3`. Each image passed 67 workflow and 77 remote
+browser/MCP tests (two remote cases skipped), including the Work draft scenario,
+and the PDF renderer outage failed closed. The ARM64 archive checksum is
+`f9bd7d3f931b0104c66167ac06c1fcf5ad4ac723a491a9a788669cf8eda6f31e`;
+the archive, 24 blobs, 11 layers, revision and platform were verified locally.
+Docker loaded it as manifest ID
+`sha256:a595cce46823442f253a46330f48153b96591eff1d8f4fd1d702bcd5740abfd5`.
+Loading left only 4,367,472 KiB free on the daemon filesystem, below the 5 GiB
+operating margin, so the unused import was removed. Free space returned to
+6,767,076 KiB and the validated archive was retained; the running `4474a91`
+image and named rollback images were not replaced. More space is needed before
+loading and validating this candidate for worktree deployment. The hosted
+checks do not establish native-window, physical audio, full parity, integration
+or staging acceptance.
+
 ### Work-item save preserves newer edits
 
 The browser Work editor now keeps fields changed while a save is in flight,
