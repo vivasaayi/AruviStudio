@@ -22,7 +22,8 @@ unauthenticated and stale-root rejection, preflight rejection without an early
 write, and successful multi-file application through both MCP interfaces and
 the browser. It also dropped the HTTP response after a successful server write:
 the browser warned that the outcome was uncertain and invalidated an affected
-clean tab, while direct reads confirmed the changes. The full Rust library suite
+clean tab while retaining an unrelated unsaved edit; direct reads confirmed the
+changes. The full Rust library suite
 passed 423 tests with nine ignored.
 Clean-image and deployed-worktree validation remain pending.
 

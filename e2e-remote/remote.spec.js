@@ -2188,6 +2188,7 @@ test("browser registers and attaches a container workspace", async ({ page, requ
         await page.getByRole("button", { name: "Refresh file tree" }).click();
         await page.locator("#repositoryTree").getByRole("button", { name: "patch-alias.txt", exact: true }).click();
         await page.locator("#repositoryTree").getByRole("button", { name: "inspection.txt", exact: true }).click();
+        await page.getByLabel("Selected file contents").fill("unrelated unsaved changes\n");
         await page.getByLabel("Copilot question").fill("Propose fixture changes with lost response");
         await page.getByRole("button", { name: "Propose changes" }).click();
         await expect(page.locator("#repositoryPatchReview")).toContainText("Two fixture changes");
@@ -2201,6 +2202,8 @@ test("browser registers and attaches a container workspace", async ({ page, requ
         await expect(page.locator("#status")).toContainText("Refresh files to verify whether any changes were applied");
         await page.unroute("**/api/mobile/repository-inspect");
         await expect(page.locator("#repositoryFileTabs")).not.toContainText("patch-alias.txt");
+        await expect(page.getByLabel("Selected file contents")).toHaveValue("unrelated unsaved changes\n");
+        await page.getByRole("button", { name: "Discard file edits" }).click();
         expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: patchFile })).content).toBe("alpha\nreviewed\nbeta\n");
         expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: "proposal-created.txt" })).content).toBe("created");
         const inspect = await (await request.post("/api/mobile/repository-inspect", { headers: { Authorization: `Bearer ${token}` }, data: { action: "read_repository_file", repository_id: repositoryId, relative_path: "inspection.txt" } })).json();
