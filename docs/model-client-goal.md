@@ -30,6 +30,17 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Workspace list parity inventory
+
+The desktop Workspaces page was compared action by action with browser
+Workspaces and `aruvi_repositories`. Registration or reuse, attachment,
+listing, default selection, detachment and refresh have browser and MCP paths.
+The browser's register-then-attach flow uses a Git working repository on the
+server; the desktop offers a native folder picker and performs registration and
+attachment together. Existing browser/MCP fixtures cover representative scope,
+default and detach flows; this source comparison adds no new native-window
+evidence. See `web-parity-audit.md` for the distinctions.
+
 ### Direct chat controls (in validation)
 
 The browser Chat section now exposes a page-session system prompt, temperature

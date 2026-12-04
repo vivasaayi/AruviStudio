@@ -408,6 +408,24 @@ automatic voice submission. The new HTML was supplied to an existing container
 backend; clean-image validation remains. The browser change does not add
 server-side session persistence or establish live-provider behavior.
 
+#### Workspace list action comparison — 2026-12-04
+
+This source comparison covers the desktop Workspaces page, not all IDE and Git
+operations. Existing isolated browser/MCP fixtures cover the operations cited
+below; they do not establish native file-picker or all filesystem behavior.
+
+| Desktop action | Browser and MCP counterpart | Remaining distinction |
+| --- | --- | --- |
+| Choose a product and folder and register or reuse a workspace | Browser Workspaces registers a server path, then attaches the selected registered workspace; `aruvi_repositories` exposes registration and attachment | Desktop offers a native folder picker and performs the two steps in one flow. Browser registration requires an accessible Git working repository on the server, not a folder on the browser device. An existing normalized registered path is reused. |
+| List product workspaces and their default, path and branch | Browser Workspaces lists attachments and registered repository details; MCP exposes repository and attachment lists | Browser additionally shows area attachments. The list reflects server-visible paths and permissions. |
+| Make a workspace the product default or detach it | Browser attachment controls and MCP default/detach actions | Detaching does not delete the workspace files. Browser scope selection includes product areas. |
+| Refresh after changes | Browser Refresh and MCP list actions | Both are subject to concurrent changes; a displayed list is not a transactionally frozen snapshot. |
+
+The browser also creates new Git workspaces for product or area scopes, subject
+to server path and existing-folder checks. A desktop native picker and local
+machine paths are deliberately different from browser/server paths; those
+native interactions still need physical-window acceptance.
+
 #### Product references
 
 The browser can load references on demand for a product, area, capability or

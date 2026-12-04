@@ -8,9 +8,9 @@ limitations and validation items below are not complete.
 The current web source also provides a read-only Docs/Book HTML preview in a
 sandboxed frame using the authenticated export endpoint. It blocks scripts and
 external resources and clears stale product results; EPUB and PDF remain
-downloads. Native-server and mixed-source packaged-backend browser checks passed,
-but this preview is not yet in the deployed worktree image and does not provide
-the desktop document's inline editing or Planner shortcuts.
+downloads. Native-server, clean-image and deployed-worktree browser checks passed.
+The preview does not provide the desktop document's inline editing or Planner
+shortcuts; see `model-client-goal.md` for the current deployment evidence.
 
 ## Existing behavior to preserve
 
