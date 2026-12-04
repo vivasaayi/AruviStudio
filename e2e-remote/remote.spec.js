@@ -3406,6 +3406,18 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     expect((await conflict).status()).toBe(409);
     await expect(page.getByLabel("Edit outcome and context")).toHaveValue("Unsaved browser edit");
     expect((await (await request.get(`/api/mobile/work-items/${item.id}`, { headers })).json()).description).toBe("Concurrent MCP edit");
+    await page.getByRole("button", { name:"Products", exact:true }).click();
+    await page.route("**/api/mobile/products", async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const response = await route.fetch();
+      const products = await response.json();
+      await route.fulfill({response, json:products.filter((entry) => entry.id !== product.id)});
+    });
+    await page.locator("#refreshProductsButton").click();
+    await expect(page.locator("#status")).toHaveText("Selected product is unavailable; unsaved work edit retained");
+    await page.getByRole("button", { name:"Work", exact:true }).click();
+    await expect(page.locator("#workProductSelect")).toHaveValue(product.id);
+    await expect(page.getByLabel("Edit outcome and context")).toHaveValue("Unsaved browser edit");
   } finally {
     if (createdWhileEditing) await mcp("aruvi_work_items", "delete_work_item", { id: createdWhileEditing.id });
     if (otherItem) await mcp("aruvi_work_items", "delete_work_item", { id: otherItem.id });

@@ -3282,14 +3282,15 @@
         state.products = products;
         const retainedWorkEdit = selectedProductId && selectedProductId !== state.selectedProductId && workEditDirty();
         if (retainedWorkEdit) selectedProductId = null;
+        const missingWorkProduct = state.selectedProductId && workEditDirty() && !products.some((product) => product.id === state.selectedProductId);
         if (selectedProductId) { state.selectedProductId = selectedProductId; localStorage.setItem(storageKeys.selectedProduct, selectedProductId); }
         renderProducts();
         if (state.selectedProductId && state.products.some((product) => product.id === state.selectedProductId)) {
           await loadProductSummary(state.selectedProductId);
-        } else if (state.products[0]) {
+        } else if (state.products[0] && !missingWorkProduct) {
           await loadProductSummary(state.products[0].id);
         }
-        setStatus(retainedWorkEdit ? "Product created; unsaved work edit retained" : "Connected", retainedWorkEdit ? "warn" : "ok");
+        setStatus(missingWorkProduct ? "Selected product is unavailable; unsaved work edit retained" : retainedWorkEdit ? "Product created; unsaved work edit retained" : "Connected", missingWorkProduct || retainedWorkEdit ? "warn" : "ok");
         return true;
       } catch (error) {
         setStatus(error.message || String(error), "error");
@@ -4009,14 +4010,16 @@
     function renderWorkProductOptions() {
       const previousProduct = el.workProductSelect.value;
       el.workProductSelect.innerHTML = "";
-      if (!state.products.length) {
+      const missingWorkProduct = state.selectedProductId && workEditDirty() && !state.products.some((product) => product.id === state.selectedProductId);
+      if (missingWorkProduct) el.workProductSelect.add(new Option("Unavailable product (unsaved work edit)", state.selectedProductId, true, true));
+      if (!state.products.length && !missingWorkProduct) {
         const option = document.createElement("option");
         option.value = "";
         option.textContent = "No products available";
         el.workProductSelect.appendChild(option);
         return;
       }
-      if (!state.selectedProductId || !state.products.some((product) => product.id === state.selectedProductId)) {
+      if (!missingWorkProduct && (!state.selectedProductId || !state.products.some((product) => product.id === state.selectedProductId))) {
         state.selectedProductId = state.products[0].id;
         localStorage.setItem(storageKeys.selectedProduct, state.selectedProductId);
       }
