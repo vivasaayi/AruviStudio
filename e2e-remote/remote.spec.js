@@ -240,6 +240,41 @@ test("large Product Book downloads through browser and MCP", async ({ page, requ
   }
 });
 
+test("nested Book chapters preserve scoped work and references through MCP and browser API", async ({ request }) => {
+  test.skip(!token || !mcpToken, "Requires mobile and MCP tokens");
+  async function call(name, action, args) {
+    const response = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${mcpToken}`, Accept: "application/json" }, data: {
+      jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: { action, arguments: args } },
+    } });
+    expect(response.ok()).toBeTruthy();
+    const result = (await response.json()).result;
+    expect(result.isError, JSON.stringify(result)).not.toBeTruthy();
+    return result.structuredContent.result;
+  }
+  const product = await call("aruvi_catalog", "create_product", { name: `Nested Book fixture ${Date.now()}` });
+  try {
+    const area = await call("aruvi_catalog", "create_product_area", { product_id: product.id, name: "Nested Chapter Area", purpose: "Area purpose for validation" });
+    const capability = await call("aruvi_catalog", "create_capability", { product_area_id: area.id, node_kind: "capability", name: "Nested Chapter Capability", description: "Capability description" });
+    const feature = await call("aruvi_catalog", "create_capability", { product_area_id: area.id, parent_capability_id: capability.id, node_kind: "feature", name: "Nested Chapter Feature" });
+    const story = await call("aruvi_work_items", "create_story", { product_id: product.id, product_area_id: area.id, capability_id: feature.id, title: "Nested Chapter Story", description: "Scoped delivery note" });
+    await call("aruvi_work_items", "create_task", { product_id: product.id, story_id: story.id, product_area_id: area.id, capability_id: feature.id, title: "Nested Chapter Task" });
+    await call("aruvi_catalog", "create_reference", { scope_type: "feature", scope_id: feature.id, title: "Nested Chapter Reference", uri: "javascript:alert(1)" });
+    const check = html => {
+      for (const text of ["Nested Chapter Area", "Nested Chapter Capability", "Nested Chapter Feature", "Nested Chapter Story", "Nested Chapter Task", "Nested Chapter Reference", '<span class="reference-uri">javascript:alert(1)</span>']) expect(html).toContain(text);
+      expect(html.indexOf("Nested Chapter Story")).toBeLessThan(html.indexOf("Nested Chapter Task"));
+    };
+    for (const mode of ["web", "print", "epub"]) {
+      const rendered = await call("aruvi_catalog", "render_product_book", { product_id: product.id, format: "book", render_mode: mode });
+      check(rendered.html);
+    }
+    const response = await request.post(`/api/mobile/products/${product.id}/book-export`, { headers: { Authorization: `Bearer ${token}` }, data: { format: "book_html" } });
+    expect(response.ok()).toBeTruthy();
+    check(await response.text());
+  } finally {
+    await call("aruvi_catalog", "archive_product", { id: product.id });
+  }
+});
+
 test("Product Book index honors the requested locale through MCP and browser API", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Requires mobile and MCP tokens");
   async function call(action, args) {

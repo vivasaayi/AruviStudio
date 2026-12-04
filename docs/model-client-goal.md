@@ -30,7 +30,7 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
-### Native Product Book chapters (branch validation in progress)
+### Native Product Book chapters (branch validation)
 
 Product-area and nested capability/feature chapter HTML now renders in Rust,
 including scoped references, delivery trees, chapter metrics and note blocks.
@@ -46,12 +46,34 @@ render variants. The frontend build, terminology check and 146 frontend
 tests passed, along with 84 mocked desktop browser tests, 49 native web/MCP
 tests (23 skipped), and a native PDF fixture containing 2,101 stories and a
 child task across 310 pages. The full Rust suite passed 389 tests (nine ignored); it was started before the
-separate depth test was added, which passed in the focused chapter suite. Clean images, packaged
-tests and branch deployment remain pending. Native callbacks use cooperative
-deadlines; serialization, sorting and individual native operations are not
-preemptible, and native allocations and QuickJS copies are outside a strict
-shared memory cap. Outer Book assembly and parts of Docs remain in QuickJS;
-native-window and physical audio validation remain open.
+separate depth test was added, which passed in the focused chapter suite. Native
+callbacks use cooperative deadlines; serialization, sorting and individual
+native operations are not preemptible, and native allocations and QuickJS
+copies are outside a strict shared memory cap.
+
+Runtime revision `1f26f2fb379409b2fe589363511dbdb5c97cfc60` passed both
+hosted test runs and clean ARM64 and AMD64 image jobs. The ARM64 archive
+checksum, revision, identity, imported configuration and layers were verified.
+Imported image
+`sha256:8180eacd00645ca95efe70ebf9cf4a656da642a744e97e70104f9f433996b276`
+(hosted ID `sha256:1049c57e314701581d5836b517d5392b4cd57bc45fec9ce10629fefd71915f38`)
+passed 70 packaged web/MCP tests (two skipped), 62 workflow tests, one CI test,
+the 2,102-item browser/MCP export fixture and PDF worker isolation/outage
+checks. The branch deployment passed restart and persistence, authenticated
+MCP/mobile, PDF, published-port origin, 13-section mobile/desktop layout,
+four focused Book tests, real local coding via MCP and streaming browser chat,
+and synthetic Piper/Whisper MCP and continuous browser voice checks. A new
+nested-chapter test passed separately on the running branch and isolated
+packaged image, creating an area, capability, feature, story, task and unsafe
+reference and checking web, print, EPUB and browser HTML outputs. The checked
+backup is `/private/tmp/aruvi-deploy-1f26f2f/pre-deploy.db`; rollback image is
+`aruvi-studio-worktree-backup:pre-1f26f2f`. To recover Docker space, the unused
+older image was verified and archived at
+`/private/tmp/aruvi-archive-ed58023/image.tar.gz` (SHA-256
+`f4481a654c4464a3c1347b5870fa9f3496a9f10a250d289247fa88acd69df7f7`);
+`docker load -i` restores it while that temporary archive exists. Outer Book
+assembly and parts of Docs remain in QuickJS; native-window and physical audio
+validation remain open.
 
 ### Native Product Book delivery tree planning (branch validation)
 
