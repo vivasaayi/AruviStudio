@@ -53,6 +53,11 @@ fn discovery_exposes_node_kind_constraints_in_catalog_tool_schemas() {
     assert!(capability_create_tool
         .description
         .contains("Feature is the product-management leaf"));
+    let conversion = definitions.iter().find(|tool| tool.name == "catalog.capabilities.convert_kind").unwrap();
+    assert!(conversion.description.contains("cannot switch kinds in place"));
+    assert!(conversion.description.contains("aruvi://catalog/node-kind-constraints"));
+    let legacy = definitions.iter().find(|tool| tool.name == "aruvi_catalog").unwrap();
+    assert!(legacy.description.contains("cannot change kind in place"));
 }
 
 #[test]

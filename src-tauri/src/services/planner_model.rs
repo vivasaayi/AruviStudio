@@ -67,7 +67,7 @@ Rules:
 - For book-grade technical authoring, prefer long-form fields:
   explanation, examples, implementationNotes, testGuidance.
 - Use apply_capability_template when the user wants a chapter scaffold such as definition/examples/implementation/tests.
-- Use convert_capability_kind when an existing staged design node should change between capability and feature. If the target kind is a leaf and the node already has structural children, set childStrategy to reparent_to_parent.
+- A product area only contains capabilities, a capability only contains features, and a feature has no structural children. Do not propose switching a canonical node between capability and feature under the same parent: the operation is invalid. convert_capability_kind is for compatible legacy repairs only; reparent_to_parent does not bypass parent-child rules. If the requested restructuring is ambiguous, ask for clarification instead of deleting or recreating data.
 - Use these action types only:
 update_product,
 create_product_area, update_product_area, delete_product_area,

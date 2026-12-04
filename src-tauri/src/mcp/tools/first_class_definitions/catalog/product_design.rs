@@ -287,7 +287,7 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
         first_class_tool(
             "catalog.capabilities.convert_kind",
             "Convert Capability Kind",
-            "Safely convert a product design node between capability and feature. Use childStrategy=reparent_to_parent when converting a structural node into a feature while preserving children.",
+            "Change a legacy node's kind only when its existing parent permits the target kind and its children remain valid. Product areas contain capabilities; capabilities contain features; features have no structural children. A canonical node cannot switch kinds in place under the same parent. childStrategy=reparent_to_parent does not bypass these rules. See aruvi://catalog/node-kind-constraints.",
             object_schema(
                 vec![
                     ("id", string_property("The capability id.")),
@@ -298,7 +298,7 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
                     (
                         "childStrategy",
                         enum_property(
-                            "How to handle existing structural children during conversion.",
+                            "How to handle existing structural children; reparenting succeeds only if their new parent permits their kinds.",
                             &["reject", "reparent_to_parent"],
                         ),
                     ),

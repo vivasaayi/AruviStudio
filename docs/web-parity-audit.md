@@ -479,6 +479,15 @@ semantics, renderer limits and remaining visual validation.
 These are source-level mappings with the specific fixture evidence recorded in
 the goal checkpoint. They do not establish full visual or native-window parity.
 
+The MCP conversion tool and Planner prompt previously suggested that a node
+could freely switch between capability and feature. Canonical parents allow
+only one of those child kinds, so an in-place switch under the same parent is
+rejected; reparenting children does not change that rule. Tool discovery and the
+Planner prompt now state this constraint and retain conversion for compatible
+legacy repairs. Existing Rust tests cover the canonical rejection and preserve
+children on failed conversion. This guidance change does not add a browser
+conversion control or implement a general hierarchy move.
+
 #### Product references
 
 The browser can load references on demand for a product, area, capability or
