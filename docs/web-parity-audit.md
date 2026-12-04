@@ -442,6 +442,11 @@ Selecting a displayed product loads its summary. A disposable native-server
 browser test covered parent and child scopes, selection and removing a selected
 scope. Clean-image and deployed-worktree validation are recorded in the goal
 checkpoint.
+The current source also renders strategy nodes in hierarchy order with individual
+and global expand/collapse controls. A native-server browser/MCP fixture checked
+three levels, preservation of unsaved edit fields while toggling, refresh and a
+phone viewport. This latest hierarchy change is not yet in the deployed image;
+clean-image and native-window validation remain open.
 
 #### Settings and outbound contact comparison — 2026-11-14
 

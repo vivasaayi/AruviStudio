@@ -30,6 +30,17 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Browser portfolio hierarchy
+
+The browser strategy list now renders parent-before-child hierarchy with
+individual and global expand/collapse controls, closing a desktop navigation
+gap. Toggling preserves unsaved edit forms; expansion state survives a portfolio
+refresh for existing nodes. An isolated native-server browser/MCP fixture
+covered three levels, individual and global toggles, unsaved edits, refresh,
+scope filtering, guarded changes and a phone viewport. The native server built
+and the terminology check passed. Clean-image and deployed-branch validation
+remain pending; the running `6551e48` image does not contain this change.
+
 ### Current Mac worktree deployment
 
 Runtime `6551e483f419f50e90cffcc8f70d9cf3820c1227` passed both hosted test

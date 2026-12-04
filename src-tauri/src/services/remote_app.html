@@ -652,6 +652,7 @@
                 <label><span class="label">Strategy owner</span><input name="owner" /></label>
                 <button type="submit">Add strategy node</button>
               </form>
+              <div class="button-row"><button type="button" id="strategyExpandAll" class="secondary">Expand all strategy</button><button type="button" id="strategyCollapseAll" class="secondary">Collapse all strategy</button></div>
               <div id="strategyList" class="tool-list"></div>
               <form id="strategyLink" class="stack">
                 <label><span class="label">Product to link</span><select name="product" id="strategyProduct" required></select></label>
@@ -2937,6 +2938,8 @@
 
     const portfolioElement = (id) => document.getElementById(id);
     let portfolioLinks = [], portfolioNodes = [];
+    const expandedStrategyIds = new Set(), knownStrategyIds = new Set();
+    let strategyCards = new Map(), strategyToggles = new Map();
     const dependencyScopeState = { source: {generation: 0, loading: false, error: false}, target: {generation: 0, loading: false, error: false} };
     function updateDependencyReadiness() {
       const scopes = Object.values(dependencyScopeState);
@@ -2974,6 +2977,50 @@
       const button = document.createElement("button"); button.type = "button"; button.className = "secondary"; button.textContent = label;
       button.addEventListener("click", action); return button;
     }
+    function renderStrategyVisibility() {
+      const byId = new Map(portfolioNodes.map((node) => [node.id, node]));
+      for (const node of portfolioNodes) {
+        let parent = byId.get(node.parent_node_id), depth = 0, visible = true;
+        const seen = new Set([node.id]);
+        while (parent && !seen.has(parent.id)) {
+          seen.add(parent.id); depth++;
+          if (!expandedStrategyIds.has(parent.id)) visible = false;
+          parent = byId.get(parent.parent_node_id);
+        }
+        if (parent) visible = true; // Keep cyclic legacy records reachable for repair.
+        const card = strategyCards.get(node.id);
+        if (card) { card.hidden = !visible; card.style.marginInlineStart = `${Math.min(depth, 3) * 12}px`; }
+        const toggle = strategyToggles.get(node.id);
+        if (toggle) {
+          const expanded = expandedStrategyIds.has(node.id);
+          toggle.textContent = expanded ? "−" : "+";
+          toggle.setAttribute("aria-expanded", String(expanded));
+          toggle.setAttribute("aria-label", `${expanded ? "Collapse" : "Expand"} ${node.name}`);
+        }
+      }
+    }
+    function orderedStrategyNodes(nodes) {
+      const byId = new Map(nodes.map((node) => [node.id, node])), children = new Map();
+      for (const node of nodes) {
+        const parent = byId.has(node.parent_node_id) ? node.parent_node_id : "";
+        if (!children.has(parent)) children.set(parent, []);
+        children.get(parent).push(node);
+      }
+      const result = [], seen = new Set();
+      function visit(start) {
+        const stack = [start];
+        while (stack.length) {
+          const node = stack.pop(); if (seen.has(node.id)) continue;
+          seen.add(node.id); result.push(node);
+          for (const child of (children.get(node.id) || []).slice().reverse()) stack.push(child);
+        }
+      }
+      for (const node of children.get("") || []) visit(node);
+      for (const node of nodes) visit(node); // Keep malformed/orphaned records visible.
+      return { nodes: result, children };
+    }
+    portfolioElement("strategyExpandAll").addEventListener("click", () => { for (const node of portfolioNodes) expandedStrategyIds.add(node.id); renderStrategyVisibility(); });
+    portfolioElement("strategyCollapseAll").addEventListener("click", () => { expandedStrategyIds.clear(); renderStrategyVisibility(); });
     function renderPortfolioScope() {
       const scope = portfolioElement("portfolioScope").value, ids = new Set(scope ? [scope] : []);
       let changed = true;
@@ -3011,8 +3058,18 @@
         for (const id of ["strategyProduct", "dependencyProduct", "dependencyTarget"]) portfolioSelect(portfolioElement(id), state.products, "Select product");
         await Promise.all([loadDependencyCapabilities("source"), loadDependencyCapabilities("target")]);
         const list = portfolioElement("strategyList"); list.replaceChildren();
-        for (const node of nodes) {
+        strategyCards = new Map(); strategyToggles = new Map();
+        const currentIds = new Set(nodes.map((node) => node.id));
+        for (const id of knownStrategyIds) if (!currentIds.has(id)) { knownStrategyIds.delete(id); expandedStrategyIds.delete(id); }
+        for (const node of nodes) if (!knownStrategyIds.has(node.id)) { knownStrategyIds.add(node.id); expandedStrategyIds.add(node.id); }
+        const ordered = orderedStrategyNodes(nodes);
+        for (const node of ordered.nodes) {
           const card = document.createElement("div"); card.className = "tool-card";
+          strategyCards.set(node.id, card);
+          if ((ordered.children.get(node.id) || []).length) {
+            const toggle = portfolioButton("", () => { if (expandedStrategyIds.has(node.id)) expandedStrategyIds.delete(node.id); else expandedStrategyIds.add(node.id); renderStrategyVisibility(); });
+            strategyToggles.set(node.id, toggle); card.appendChild(toggle);
+          }
           const title = document.createElement("div"); title.className = "tool-title"; title.textContent = node.name + " · " + node.node_kind + (node.parent_node_id ? " · parent: " + (nodeNames.get(node.parent_node_id) || node.parent_node_id) : " · root"); card.appendChild(title);
           const edit = document.createElement("details"); const summary = document.createElement("summary"); summary.textContent = "Edit strategy"; edit.appendChild(summary);
           const editForm = document.createElement("form"); editForm.className = "stack";
@@ -3034,6 +3091,7 @@
             if (confirm(`Delete ${expectedNodes.length} strategy node(s) and ${expectedLinks.length} product link(s)?`)) await portfolioChange("delete_strategy_node", {id:node.id, expected_nodes:expectedNodes, expected_links:expectedLinks});
           })); list.appendChild(card);
         }
+        renderStrategyVisibility();
         const linkList = portfolioElement("strategyLinks"); linkList.replaceChildren();
         for (const link of links) {
           const card = document.createElement("div"); card.className = "tool-card";
