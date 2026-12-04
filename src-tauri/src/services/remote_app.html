@@ -7014,7 +7014,7 @@
       bindCodingAgentsButton.disabled = true;
       bindActiveAgentsButton.disabled = true;
       el.saveAgentBindingButton.disabled = true;
-      let saved = 0, attempted = false;
+      let attempted = false;
       try {
         const [agents, models] = await Promise.all([request("/api/mobile/agents"), request("/api/mobile/models")]);
         const model = models.find((item) => item.id === modelId && item.enabled);
@@ -7023,19 +7023,18 @@
           ? /coding|developer/i.test(agent.role || "") : agent.employment_status === "active"));
         if (!targets.length) throw new Error(group === "coding" ? "No enabled coding or developer agents found" : "No active enabled agents found");
         const names = targets.map((agent) => agent.name).join(", ");
-        if (!window.confirm("Replace the existing model bindings for " + targets.length + " agents (" + names + ") with " + model.name + "? Earlier changes remain if a later update fails.")) return;
-        for (const agent of targets) {
-          attempted = true;
-          await request("/api/mobile/agent-model-bindings", { method: "POST", body: { agent_id: agent.id, model_id: modelId } });
-          saved++;
-        }
+        if (!window.confirm("Replace the existing model bindings for " + targets.length + " agents (" + names + ") with " + model.name + "?")) return;
+        attempted = true;
+        const saved = await request("/api/mobile/agent-model-bindings/group", { method: "POST", body: {
+          group, model_id: modelId, expected_agent_ids: targets.map((agent) => agent.id),
+        } });
         agentReadinessRequestId++;
         document.getElementById("agentModelReadiness").textContent = "Bindings changed. Check the selected agent model again.";
         await loadModelConfiguration();
-        setStatus("Bound " + saved + " agents to " + model.name, "ok");
+        setStatus("Bound " + saved.length + " agents to " + model.name, "ok");
       } catch (error) {
-        if (saved) { agentReadinessRequestId++; document.getElementById("agentModelReadiness").textContent = "Bindings changed. Check the selected agent model again."; await loadModelConfiguration(); }
-        setStatus((saved ? saved + " agent bindings saved before failure. " : "") + (error.message || String(error)) + (attempted ? ". Refresh to verify whether the last request was applied." : ""), "error");
+        if (attempted) { agentReadinessRequestId++; document.getElementById("agentModelReadiness").textContent = "Check the selected agent model again."; await loadModelConfiguration(); }
+        setStatus((error.message || String(error)) + (attempted ? ". Refresh to verify whether the request was applied." : ""), "error");
       } finally {
         agentBindingBusy = false;
         bindCodingAgentsButton.disabled = false;

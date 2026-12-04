@@ -174,7 +174,7 @@ pub(super) fn legacy_tool_definitions() -> Vec<ToolDefinition> {
         ),
         action_tool(
             "aruvi_agents",
-            "Manage agents, teams, skills, model bindings, and workflow stage routing policies.",
+            "Manage agents, teams, skills, model bindings, and workflow stage routing policies. set_agent_group_model_binding accepts model_id and group (active or coding), with optional expected_agent_ids for target-change protection; it atomically replaces all matching agents' bindings.",
             &[
                 "list_agent_definitions",
                 "list_prompt_templates",
@@ -184,6 +184,7 @@ pub(super) fn legacy_tool_definitions() -> Vec<ToolDefinition> {
                 "list_agent_model_bindings",
                 "inspect_agent_model",
                 "set_primary_agent_model_binding",
+                "set_agent_group_model_binding",
                 "create_agent_definition",
                 "update_agent_definition",
                 "delete_agent_definition",

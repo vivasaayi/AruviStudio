@@ -3,6 +3,25 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Atomic agent group model binding
+
+The browser and MCP can now bind the active or coding/developer agent group
+to an enabled text model in one SQLite transaction. Browser confirmation sends
+the displayed target IDs; a changed group rejects the update. MCP action
+`aruvi_agents.set_agent_group_model_binding` takes `group`, `model_id`, and an
+optional `expected_agent_ids` snapshot. A client that loses the response must
+read the bindings to determine whether the transaction committed.
+
+A forced failure on the second insert preserved both original bindings; stale
+targets, disabled models/providers and local speech models were rejected. A
+disposable native browser/MCP fixture covered cancellation, authenticated and
+unauthenticated calls, a stale target list, simulated request failure and
+successful coding and active group updates. The Rust library suite passed 420
+tests with nine ignored; the additional provider cases passed independently.
+Clean ARM64/AMD64 image and deployed-worktree checks remain pending. Desktop's
+older bulk shortcuts still perform separate writes, as described in the parity
+inventory.
+
 ## Worktree deployment of 8a4722b
 
 Clean-image run `47433147605` succeeded for `8a4722b` on ARM64 and AMD64.

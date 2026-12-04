@@ -9,7 +9,7 @@ pub use crate::persistence::agent_definition_repo::{
     update_agent_definition, CreateAgentDefinitionInput, UpdateAgentDefinitionPatch,
 };
 pub use crate::persistence::agent_model_binding_repo::{
-    get_agent_model_bindings, list_agent_model_bindings, replace_primary_agent_model_binding,
+    get_agent_model_bindings, list_agent_model_bindings, replace_primary_agent_model_binding, replace_group_agent_model_bindings,
 };
 #[cfg(test)]
 pub use crate::persistence::agent_model_binding_repo::{

@@ -846,6 +846,13 @@ pub(crate) struct MobileAgentBindingRequest {
 }
 
 #[derive(Debug, Deserialize)]
+pub(crate) struct MobileAgentGroupBindingRequest {
+    model_id: String,
+    group: String,
+    expected_agent_ids: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub(crate) struct MobileWorkflowTestConfig {
     #[serde(default)]
     argv: Vec<String>,
@@ -931,6 +938,14 @@ pub(crate) async fn mobile_set_agent_binding(State(state): State<WebhookState>, 
         return (StatusCode::BAD_REQUEST, "Agent and model are required").into_response();
     }
     agent_action(&state, "set_primary_agent_model_binding", serde_json::json!({"agent_id": body.agent_id.trim(), "model_id": body.model_id.trim()})).await
+}
+
+pub(crate) async fn mobile_set_agent_group_binding(State(state): State<WebhookState>, headers: HeaderMap, Json(body): Json<MobileAgentGroupBindingRequest>) -> impl IntoResponse {
+    if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await { return response; }
+    if body.model_id.trim().is_empty() { return (StatusCode::BAD_REQUEST, "Model is required").into_response(); }
+    agent_action(&state, "set_agent_group_model_binding", serde_json::json!({
+        "model_id": body.model_id.trim(), "group": body.group, "expected_agent_ids": body.expected_agent_ids
+    })).await
 }
 
 #[derive(Debug, Deserialize, serde::Serialize, PartialEq)]

@@ -44,6 +44,12 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             let agent_id = args.required_string(&["agent_id", "agentId"], "agent_id")?;
             action_result("inspect_agent_model", crate::services::agent_model_selection::inspect_agent_model(&state.db, &agent_id).await?)
         }
+        "set_agent_group_model_binding" => {
+            let model_id = args.required_string(&["model_id", "modelId"], "model_id")?;
+            let group = args.required_string(&["group"], "group")?;
+            let expected_ids = args.optional_string_list(&["expected_agent_ids", "expectedAgentIds"])?;
+            action_result("set_agent_group_model_binding", agent_repo::replace_group_agent_model_bindings(&state.db, &model_id, &group, expected_ids).await?)
+        }
         "set_primary_agent_model_binding" => {
             let agent_id = args.required_string(&["agent_id", "agentId"], "agent_id")?;
             let model_id = args.required_string(&["model_id", "modelId"], "model_id")?;

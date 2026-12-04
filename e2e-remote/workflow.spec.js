@@ -2628,7 +2628,7 @@ test("browser reviews and updates server database settings", async ({ page, requ
   await expect.poll(async () => (await (await request.get("/api/mobile/database-settings", { headers })).json()).override_path).toBeNull();
 });
 
-test("bulk agent model binding confirms targets and reports partial failure", async ({ page, request }) => {
+test("bulk agent model binding is atomic and checks confirmed targets", async ({ page, request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server");
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
     const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
@@ -2650,6 +2650,7 @@ test("bulk agent model binding confirms targets and reports partial failure", as
   const coding = agents.filter((agent) => agent.enabled && /coding|developer/i.test(agent.role));
   const active = agents.filter((agent) => agent.enabled && agent.employment_status === "active");
   const bindings = async (modelId = model.id) => (await (await request.get("/api/mobile/agent-model-bindings", { headers })).json()).filter((binding) => binding.model_id === modelId);
+  expect((await request.post("/api/mobile/agent-model-bindings/group", { data: { model_id: model.id, group: "active", expected_agent_ids: active.map((item) => item.id) } })).status()).toBe(401);
   await page.goto("/remote");
   await page.locator("#tokenInput").fill(process.env.ARUVI_MOBILE_API_TOKEN);
   await page.locator("#saveButton").click();
@@ -2666,24 +2667,35 @@ test("bulk agent model binding confirms targets and reports partial failure", as
   await expect(page.locator("#status")).toContainText(`Bound ${coding.length} agents`);
   expect((await bindings()).map((item) => item.agent_id).sort()).toEqual(coding.map((item) => item.id).sort());
   await page.locator("#bindingModel").selectOption(secondModel.id);
+  const mcpGroup = async (expected) => (await (await request.post("/api/mcp", {
+    headers: { Authorization: `Bearer ${process.env.ARUVI_MCP_API_TOKEN}` },
+    data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aruvi_agents", arguments: {
+      action: "set_agent_group_model_binding", arguments: { group: "active", model_id: secondModel.id, expected_agent_ids: expected },
+    } } },
+  })).json()).result;
+  expect((await mcpGroup(active.slice(1).map((item) => item.id))).isError).toBeTruthy();
+  expect(await bindings(secondModel.id)).toHaveLength(0);
   let writes = 0;
-  await page.route("**/api/mobile/agent-model-bindings", async (route) => {
-    if (route.request().method() === "POST" && ++writes === 2) return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "fixture failure" }) });
+  await page.route("**/api/mobile/agent-model-bindings/group", async (route) => {
+    if (route.request().method() === "POST") { writes++; return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "fixture failure" }) }); }
     await route.continue();
   });
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#bindActiveAgentsButton").click();
-  await expect(page.locator("#status")).toContainText("1 agent bindings saved before failure");
-  expect(writes).toBe(2);
+  await expect(page.locator("#status")).toContainText("fixture failure");
+  expect(writes).toBe(1);
   expect(active.length).toBeGreaterThan(1);
-  expect((await bindings(secondModel.id)).map((item) => item.agent_id)).toEqual([active[0].id]);
-  await page.unroute("**/api/mobile/agent-model-bindings");
+  expect(await bindings(secondModel.id)).toHaveLength(0);
+  await page.unroute("**/api/mobile/agent-model-bindings/group");
   await expect(page.locator("#bindActiveAgentsButton")).toBeEnabled();
   page.once("dialog", (dialog) => dialog.accept());
   await page.locator("#bindActiveAgentsButton").click();
   await expect(page.locator("#status")).toContainText(`Bound ${active.length} agents`);
   expect((await bindings(secondModel.id)).map((item) => item.agent_id).sort()).toEqual(active.map((item) => item.id).sort());
   expect((await bindings()).map((item) => item.agent_id)).toContain(agents.find((agent) => agent.name === "Bulk inactive developer").id);
+  const result = await mcpGroup(active.map((item) => item.id));
+  expect(result.isError, JSON.stringify(result)).not.toBeTruthy();
+  expect(result.structuredContent.result.map((item) => item.agent_id).sort()).toEqual(active.map((item) => item.id).sort());
 });
 
 test("agent model inspection reports bindings and discovery in browser and MCP", async ({ page, request }) => {
