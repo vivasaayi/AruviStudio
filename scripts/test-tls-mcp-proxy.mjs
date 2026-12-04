@@ -9,16 +9,28 @@ import path from "node:path";
 import { chromium } from "@playwright/test";
 
 const root = process.cwd();
-const plan = JSON.parse(execFileSync("bash", ["scripts/env", "worktree", "plan"], { encoding: "utf8" }));
-const envFile = path.join(plan.state, "environment.env");
+let project, envFile;
+if (process.env.ARUVI_TEST_PROJECT || process.env.ARUVI_TEST_ENV_FILE) {
+  project = process.env.ARUVI_TEST_PROJECT;
+  envFile = process.env.ARUVI_TEST_ENV_FILE;
+  if (!/^aruvi-studio-fixture-[a-z0-9-]+$/.test(project || "") || !envFile || !process.env.ARUVI_TEST_APP_IMAGE) {
+    throw new Error("Explicit TLS fixture requires a disposable project, environment file and image.");
+  }
+} else {
+  const plan = JSON.parse(execFileSync("bash", ["scripts/env", "worktree", "plan"], { encoding: "utf8" }));
+  project = plan.project;
+  envFile = path.join(plan.state, "environment.env");
+}
 const values = Object.fromEntries(readFileSync(envFile, "utf8").split("\n").filter((line) => line.includes("=")).map((line) => {
   const index = line.indexOf("="); return [line.slice(0, index), line.slice(index + 1)];
 }));
+const image = process.env.ARUVI_TEST_APP_IMAGE || values.APP_IMAGE;
+if (!image || (process.env.ARUVI_TEST_PROJECT && image !== values.APP_IMAGE)) throw new Error("TLS fixture image does not match its environment.");
 const temporary = mkdtempSync(path.join(os.tmpdir(), "aruvi-tls-proxy-"));
-const suffix = String(process.pid), container = `${plan.project}-tls-mcp-${suffix}`;
-const socket = `${plan.project}_tls_mcp_socket_${suffix}`, pdf = `${socket}_pdf`;
-const env = { ...process.env, APP_IMAGE: values.APP_IMAGE, PRODUCT_SOURCE: root, TEST_SOCKET_NAME: socket, TEST_PDF_SOCKET_NAME: pdf, COMPOSE_IGNORE_ORPHANS: "true" };
-const compose = ["compose", "--project-name", plan.project, "--project-directory", root, "--env-file", envFile, "-f", "deploy/compose.test.yaml"];
+const suffix = String(process.pid), container = `${project}-tls-mcp-${suffix}`;
+const socket = `${project}_tls_mcp_socket_${suffix}`, pdf = `${socket}_pdf`;
+const env = { ...process.env, APP_IMAGE: image, PRODUCT_SOURCE: root, TEST_SOCKET_NAME: socket, TEST_PDF_SOCKET_NAME: pdf, COMPOSE_IGNORE_ORPHANS: "true" };
+const compose = ["compose", "--project-name", project, "--project-directory", root, "--env-file", envFile, "-f", "deploy/compose.test.yaml"];
 let browser, proxy, created = false;
 let volumesOwned = false;
 try {
@@ -55,7 +67,8 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
   assert.ok(ready, "disposable Studio fixture did not become healthy");
-  browser = await chromium.launch({ executablePath: process.env.ARUVI_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true, args: ["--host-resolver-rules=MAP studio.test 127.0.0.1, MAP evil.test 127.0.0.1", "--no-proxy-server"] });
+  const browserPath = process.env.ARUVI_CHROME_PATH || (process.platform === "darwin" ? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" : "");
+  browser = await chromium.launch({ ...(browserPath ? { executablePath: browserPath } : {}), headless: true, args: ["--host-resolver-rules=MAP studio.test 127.0.0.1, MAP evil.test 127.0.0.1", "--no-proxy-server"] });
   const context = await browser.newContext({ ignoreHTTPSErrors: true });
   const page = await context.newPage();
   await page.goto(`${origin}/remote`);

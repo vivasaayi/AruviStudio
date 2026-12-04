@@ -45,6 +45,10 @@ failed because the fixture's self-signed certificate was not trusted; the
 corrected test explicitly trusts only that temporary certificate. This prepares
 the acceptance gate; it does not validate the real VPS ingress, an actual staging
 deployment, browser behavior, image identity or model inference.
+The exact-image CI workflow now invokes this TLS fixture for both architectures.
+The fixture passed locally using both the normal worktree and the explicit
+disposable identity/image configuration used by CI; the new hosted jobs have not
+yet completed.
 
 ### Browser portfolio hierarchy
 
