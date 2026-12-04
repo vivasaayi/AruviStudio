@@ -45,6 +45,15 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Product Book action parity inventory
+
+The desktop Product Overview controls are now mapped to browser Products,
+Work and Planner and to scoped MCP actions. HTML/EPUB/PDF exports, selection,
+editing and Planner shortcuts have corresponding paths; browser preview remains
+read-only and its editing/navigation controls are outside the rendered document.
+The comparison does not establish broad visual parity, native-window behavior
+or all large-product cases. See `web-parity-audit.md` for the action table.
+
 ### Work backlog and review parity inventory
 
 A source comparison now maps the desktop backlog and workflow-review actions to

@@ -451,6 +451,23 @@ The desktop and web layouts and navigation differ. This inventory does not
 replace the detailed workflow, CLI and artifact evidence below or establish a
 live Aruvici deployment.
 
+#### Product Book action comparison — 2026-12-04
+
+This maps the desktop Product Overview document and export controls to browser
+Products, Work and Planner actions. See `product-book-migration.md` for output
+semantics, renderer limits and remaining visual validation.
+
+| Desktop action | Browser and MCP counterpart | Remaining distinction |
+| --- | --- | --- |
+| Select a product, inspect its document, expand hierarchy and load delivery items | Browser product summary/tree, read-only Docs or Book HTML preview and Work view; scoped catalog and work-item MCP reads | The desktop document has interactive chapter and work-item controls. The sandboxed browser preview is read-only and loads a rendered export; tree and work controls are separate. |
+| Edit product, product area or capability details | Browser product and hierarchy editors; catalog MCP updates | Browser edits use snapshot checks where documented. The invalid canonical kind-conversion path has no browser control. |
+| Improve a product, area, capability or work item, or plan children and stories | Browser product/tree and Work Planner shortcuts, with MCP Planner staging and confirmation | Browser actions are outside the preview. The ID-bound actions and snapshots have representative fixtures; broader model and native-window behavior remains open. |
+| Open a delivery item and inspect or edit its work | Browser Work selection and work-item MCP reads/updates | Navigation and presentation differ from clicking a card inside the desktop document. |
+| Export Docs HTML, Book HTML, EPUB or PDF with trim selection | Browser authenticated download and scoped catalog MCP export | Desktop can write and reveal a native file; browser downloads use browser-controlled storage. EPUB/PDF and rendering limits remain as documented. |
+
+These are source-level mappings with the specific fixture evidence recorded in
+the goal checkpoint. They do not establish full visual or native-window parity.
+
 #### Product references
 
 The browser can load references on demand for a product, area, capability or
