@@ -30,6 +30,48 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Dependency audit refresh on 2026-12-03
+
+A fresh isolated RustSec database at revision `7a3b44c` found
+[RUSTSEC-2026-0594](https://rustsec.org/advisories/RUSTSEC-2026-0594.html)
+for `cookie` 0.18.1 and the previously recorded RUSTSEC-2023-0071 for RSA
+0.9.10 in the Studio lockfile, plus 16 unmaintained/unsound warnings. The
+selected `cookie` graph did not enable its `private` or `secure` features,
+which contain the affected private-cookie functionality. The lockfile was
+updated to compatible `cookie` 0.18.3; the refreshed scan then reported only
+the RSA finding and the same 16 warnings. `cargo tree --all-features --target
+all -i rsa` found no selected dependency path, which is not a blanket assurance
+about every downstream build. The separate pinned model-client consumer lockfile
+had no RustSec findings or warnings. Full npm audit reported zero vulnerabilities. The full Studio Rust library
+suite passed 372 tests with eight ignored after the cookie update. The existing
+local advisory checkout had uncommitted state and was not changed;
+the audit used a separate fresh clone. Dependency warnings and final release
+review remain open.
+
+### Worktree recovery after Docker restart
+
+On 2026-12-03 Docker Desktop and the isolated Studio app/PDF containers were
+stopped. The previously verified `f1f9a0b` worktree image was restarted; product,
+authenticated MCP/mobile and PDF checks passed. The central native Model Host
+integration remained healthy, but Studio's coding validation provider pointed
+to a stopped dedicated host worktree at its old dynamic port. The host worktree
+was started from its previously deployed verified artifact, and the existing
+validation provider was refreshed using `scripts/configure-native-model-host`.
+Real 7B coding and token-limit checks, synthetic Piper/Whisper speech, published
+MCP origin restrictions and 13-section phone/desktop layout passed. That host
+worktree uses a dynamic port and is not persistent across a Mac restart; a later
+restart can require starting it and refreshing the provider again. The fixed-port
+integration host is a separate environment and did not contain this 7B model at
+the time of the check. The standalone packaged Rust client passed all 67 tests.
+An independent pinned consumer passed discovery, completion, streaming, JSON
+mode and token-limit handling against the restarted 7B host. It also passed
+synthetic speech generation/transcription plus discovery, completion, streaming
+and token-limit handling against the fixed-port native integration host using its
+installed `qwen-05b-comparison`, Piper and Whisper fixtures. These are narrow
+live samples and do not validate third-party providers or physical audio.
+The `f6fa27b` image artifact had expired, so the same
+branch revision was queued for a fresh clean ARM64/AMD64 build.
+
 ### Native Planner snapshot rendering
 
 The no-session and proposal snapshot path now renders in Rust rather than
@@ -41,7 +83,10 @@ QuickJS renderer. Native Rust tests compare representative action summaries
 against the oracle, exercise escaping, malformed and bounded trees, and cover
 desktop IPC. A native authenticated MCP/browser comparison checks the text,
 structured data, and header/diagram screenshots for empty, proposal, unusual
-and over-100-node snapshots. The frontend suite passed 146 tests; the frontend
+and over-100-node snapshots. An additional one-off deterministic run (seed
+20261123) compared 40 varied snapshots through authenticated MCP with the
+legacy renderer; visible content, hierarchy and parsed structured data matched.
+The frontend suite passed 146 tests; the frontend
 build passed; the mocked desktop suite passed 84; and the native browser suite
 passed 45 with 22 fixture-dependent skips. The full native Rust suite passed 372 tests with eight ignored after the
 limit and coercion refinements; the terminology guard also passed. The running worktree still uses `f1f9a0b`;
@@ -136,7 +181,10 @@ variable and failed to start the browser; the corrected run passed.
 
 With no active workflow, CLI or import jobs, an online SQLite backup passed
 `quick_check` and was retained under `/private/tmp/aruvi-deploy-4576218` before
-deploying. The previous image is tagged `aruvi-studio-worktree-backup:pre-4576218`.
+deploying. The previous image was tagged `aruvi-studio-worktree-backup:pre-4576218`.
+That older image's local tags were later removed to recover space after its
+archive at `/private/tmp/aruvi-verified-38d0acb` was verified against its
+configuration and layers; no container used it.
 App and PDF health, exact running image, persistent product and authenticated
 MCP/mobile/PDF checks passed across restart. Published-port MCP origin checks,
 phone and desktop layout for 13 sections, real local coding through MCP and
