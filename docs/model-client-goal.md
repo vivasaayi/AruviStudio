@@ -30,6 +30,17 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Workflow readiness parity audit
+
+Source comparison found that desktop's client-side workflow readiness can
+disagree with execution's enabled-team precedence, team-first role selection,
+shared-model fallback and stage-specific workspace checks; the browser has no
+equivalent readiness report. Existing focused desktop and Rust resolver tests
+passed independently, but did not compare the same end-to-end scenario. This
+is an unresolved functional parity gap: implement and validate shared backend
+readiness against execution before using it to gate or describe web workflows.
+Details and limitations are recorded in `web-parity-audit.md`.
+
 ### Work-item resolved workspace (branch validation in progress)
 
 The browser Work detail now displays the server-resolved workspace, path,
