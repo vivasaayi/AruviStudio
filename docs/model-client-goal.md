@@ -30,7 +30,7 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
-### Native Product Book references (branch validation in progress)
+### Native Product Book references (branch validation)
 
 Product Book reference scoping, atlas generation, URI safety and reference
 HTML now run in Rust; the original desktop implementation remains the parity
@@ -43,8 +43,26 @@ the browser HTML export. The frontend build and 146 frontend tests passed;
 web/MCP tests (22 skipped) passed. The focused new web/MCP test also passed.
 Native output limits and deadline checks are cooperative, and input/result
 copies are outside a strict process-memory cap. Other Product Book layout and
-chapter code remains in QuickJS. Clean image builds, packaged browser tests and
-deployment of this revision remain pending.
+chapter code remains in QuickJS. Runtime revision `ed580236e11db0b8384229883fcb0ab559ffe405` passed both
+hosted test runs and the ARM64 and AMD64 clean image jobs. The ARM64 archive checksum, source
+revision, image identity, imported configuration and layers were verified.
+The imported image `sha256:bc9509eb6693ebaedd70acf3f2b5989e6c66592d4701ac51618dfc3573b9ff39`
+(hosted ID `sha256:af7567cfe7896320d3b23a9cd3ea0a6c571990b34a173892fba8a2fa54cb14f6`)
+passed the Mac packaged fixtures: 70 web/MCP browser tests (one skipped), 62
+workflow tests, one CI browser test and PDF outage isolation. It was deployed
+to the branch; restart acceptance verified persistence, authenticated MCP and
+mobile access, and PDF generation. The live deployment passed four focused Book
+tests, published-port origin, 13-section phone/desktop layout, real local coding
+model via MCP and streaming browser chat, and synthetic Piper/Whisper MCP and
+continuous browser voice tests. The checked backup is
+`/private/tmp/aruvi-deploy-ed58023/pre-deploy.db` and the previous image is
+tagged `aruvi-studio-worktree-backup:pre-ed58023`. To recover Docker space, an
+unused older image was verified and archived at
+`/private/tmp/aruvi-archive-708ac89/image.tar.gz` (SHA-256
+`c082bcaca4210ff707a93d357fe36ca6d6a394a1f64b1291abe1ed51e9c4d8cf`);
+`docker load -i` restores it while that temporary archive exists. These checks
+do not establish native-window or physical-microphone parity, staging readiness,
+or real external-provider behavior.
 
 ### Native Product Book delivery lists and Unicode excerpts (branch validation)
 
