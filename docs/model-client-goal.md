@@ -30,6 +30,24 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Large Product Book Docker and browser validation
+
+The previously verified ARM64 branch image was run with a disposable tmpfs
+database and isolated PDF worker. Its 2,102-item, two-product fixture was
+exported through both authenticated MCP and actual browser downloads in Docs
+HTML, Book HTML, EPUB and PDF formats. Each HTML/EPUB contained every numbered
+story and the child task and excluded the other product's work. On macOS,
+PDFKit extracted every story and the child task from both the MCP PDF and the
+browser download and confirmed the other product's work was absent. The PDF
+worker isolation and outage checks passed. The normal packaged web/MCP suite
+also passed 70 tests with two skipped, including this opt-in scale test. The
+test uses synthetic data, does not assess visual layout or native windows, and checks only the PDF signature
+on non-macOS hosts. Reproduce on Mac with `ARUVI_TEST_LARGE_BOOK=1
+ARUVI_TEST_APP_IMAGE=<verified-image> bash scripts/test-host-browser-fixture.sh
+remote -g 'large Product Book downloads through browser and MCP'`. An initial
+fixture attempt used an invalid work-item type and stopped before testing; the
+corrected isolated fixture passed.
+
 ### Product Book export coverage beyond 2,000 work items
 
 The desktop/backend differential fixture now has 2,102 work items. It compares

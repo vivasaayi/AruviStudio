@@ -184,6 +184,62 @@ test("Product Book reference links are safe and scoped through MCP and browser A
   }
 });
 
+test("large Product Book downloads through browser and MCP", async ({ page, request }) => {
+  test.setTimeout(180000);
+  test.skip(process.env.ARUVI_TEST_LARGE_BOOK !== "1" || !token || !mcpToken, "Requires the disposable large-book Docker fixture");
+  const productId = "large-book-fixture";
+  const extractBook = (bytes) => execFileSync("python3", ["-c", "import io,sys,zipfile; print(zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())).read('OEBPS/book.xhtml').decode())"], { input: bytes, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+  const checkHtml = (html) => {
+    const stories = new Set([...html.matchAll(/Container Story (\d+)</g)].map(match => Number(match[1])));
+    expect(stories.size).toBe(2101);
+    for (let number = 1; number <= 2101; number++) expect(stories.has(number)).toBe(true);
+    expect(html).toContain("Container Child task");
+    expect(html).not.toContain("Other product private container story");
+  };
+  const checkPdf = (bytes) => {
+    expect(bytes.subarray(0, 5).toString()).toBe("%PDF-");
+    if (process.platform === "darwin") {
+      const swift = `import Foundation; import PDFKit
+        guard let doc = PDFDocument(data: FileHandle.standardInput.readDataToEndOfFile()), let text = doc.string else { fatalError("PDF text unavailable") }
+        let lines = Set(text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+        let missing = (1...2101).filter { !lines.contains("Container Story \\($0) TBD") }
+        guard missing.isEmpty, lines.contains("Container Child task TBD"), !text.contains("Other product private container story") else { fatalError("PDF content mismatch") }
+        print("Verified \\(doc.pageCount) PDF pages")`;
+      execFileSync("swift", ["-e", swift], { input: bytes, timeout: 60000, stdio: ["pipe", "pipe", "pipe"] });
+    }
+  };
+  async function call(format) {
+    const response = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${mcpToken}`, Accept: "application/json" }, data: {
+      jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aruvi_catalog", arguments: { action: "export_product_book", arguments: { product_id: productId, format } } },
+    } });
+    expect(response.ok()).toBeTruthy();
+    const result = (await response.json()).result;
+    expect(result.isError, JSON.stringify(result)).not.toBeTruthy();
+    return Buffer.from(result.structuredContent.result.data_base64, "base64");
+  }
+  checkHtml((await call("docs_html")).toString("utf8"));
+  checkHtml((await call("book_html")).toString("utf8"));
+  checkHtml(extractBook(await call("epub")));
+  checkPdf(await call("pdf"));
+  await page.goto("/remote");
+  await page.locator("#tokenInput").fill(token);
+  await page.locator("#saveButton").click();
+  await page.getByRole("button", { name: "Products", exact: true }).click();
+  await page.locator("#productList .product-card").filter({ has: page.getByText("Large Book fixture", { exact: true }) }).click();
+  await expect(page.locator("#productBookDownload")).toBeEnabled();
+  for (const format of ["docs_html", "book_html", "epub", "pdf"]) {
+    await page.locator("#productBookFormat").selectOption(format);
+    const downloadPromise = page.waitForEvent("download", { timeout: 90000 });
+    await page.locator("#productBookDownload").click();
+    const download = await downloadPromise;
+    const path = await download.path();
+    const bytes = await readFile(path);
+    if (format === "pdf") {
+      checkPdf(bytes);
+    } else checkHtml(format === "epub" ? extractBook(bytes) : bytes.toString("utf8"));
+  }
+});
+
 test("Product Book index honors the requested locale through MCP and browser API", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Requires mobile and MCP tokens");
   async function call(action, args) {

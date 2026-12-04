@@ -181,6 +181,10 @@ limitations and validation items below are not complete.
   child task and another product's exclusion in Docs HTML, Book HTML and the
   generated EPUB archive. A separate native Chromium PDF fixture extracted all
   titles and the child task from 310 pages with macOS PDFKit; reproduce with
-  `scripts/test-large-product-book-pdf`. This does not establish large-book
-  Docker PDF performance, visual layout, browser download behavior or native-window
-  acceptance.
+  `scripts/test-large-product-book-pdf`. A separate isolated Docker fixture
+  verified every numbered item, the child and product isolation through actual
+  browser downloads and MCP exports in all four formats; on macOS PDFKit also
+  inspected both PDF results. Run `ARUVI_TEST_LARGE_BOOK=1 bash
+  scripts/test-host-browser-fixture.sh remote -g 'large Product Book downloads
+  through browser and MCP'`. This synthetic fixture does not establish visual
+  layout or native-window acceptance; non-macOS checks only the PDF signature.

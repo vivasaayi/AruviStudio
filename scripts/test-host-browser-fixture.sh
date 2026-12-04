@@ -61,6 +61,23 @@ else: raise SystemExit('Fixture did not become healthy')
 PY
 if [[ $mode == remote ]]; then
   source "$root/scripts/test-remote-fixture-setup.sh"
+  if [[ "${ARUVI_TEST_LARGE_BOOK:-0}" == 1 ]]; then
+    # The app container above uses disposable tmpfs data. Seed directly so this
+    # scale test does not require thousands of unrelated API setup requests.
+    docker exec -i "$name" node --no-warnings <<'NODE'
+      const {DatabaseSync} = require("node:sqlite");
+      const db = new DatabaseSync("/data/aruvi-studio.db");
+      db.exec(`BEGIN IMMEDIATE;
+        INSERT INTO products (id,name) VALUES ('large-book-fixture','Large Book fixture'), ('large-book-other','Other Book fixture');
+        WITH RECURSIVE n(x) AS (SELECT 1 UNION ALL SELECT x+1 FROM n WHERE x<2101)
+          INSERT INTO work_items (id,product_id,title) SELECT 'large-book-' || x,'large-book-fixture','Container Story ' || x FROM n;
+        INSERT INTO work_items (id,product_id,title,parent_work_item_id,work_item_type) VALUES
+          ('large-book-child','large-book-fixture','Container Child task','large-book-1','task'),
+          ('large-book-private','large-book-other','Other product private container story',NULL,'story');
+        COMMIT;`);
+      db.close();
+NODE
+  fi
   export ARUVI_TEST_INSPECT=1 ARUVI_TEST_REPOSITORY_PATH=/repositories/remote-fixture ARUVI_TEST_SECOND_REPOSITORY_PATH=/repositories/remote-fixture/second
   "$root/node_modules/.bin/playwright" test -c playwright.remote.config.js remote.spec.js "$@"
   docker stop "$pdf" >/dev/null
