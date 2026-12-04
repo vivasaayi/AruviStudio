@@ -30,6 +30,19 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Dependency audit refresh
+
+On 2026-12-04, npm audit reported zero vulnerabilities for both the full and
+production dependency sets. An isolated RustSec database at revision
+`8dd68b7c17215d78c6e099d5b13e1443128276df` reported
+`RUSTSEC-2023-0071` for RSA 0.9.10 in the Studio lockfile, plus 14
+unmaintained and two unsoundness warnings. `cargo tree --all-features --target
+all -i rsa` reported no selected path for the inspected graph; this is not a
+blanket assurance for other consumers or future configurations. The pinned
+independent model-client consumer lockfile had no findings or warnings. The
+SQLx SQLite vendor-provenance check passed; audit results do not review that
+local patch. Release review of the remaining warnings is still open.
+
 ### Current Mac worktree deployment
 
 Runtime `cca80c63ad34bff92d66b0bc08a8e9b998b18a87` passed both hosted test
