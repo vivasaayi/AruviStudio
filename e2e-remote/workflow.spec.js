@@ -339,7 +339,8 @@ test("workspace provisioning preserves existing paths and validates scope", asyn
   expect(workspace.created_path).toBe("/repositories/browser-workspace-focus");
   await expect(page.locator("#repositoryAttachmentList")).toContainText("Browser Workspace / Focus · Browser Workspace · default");
   await page.getByRole("button", { name: "Create workspace for selected scope" }).click();
-  await expect(page.locator("#status")).toContainText("Workspace path already exists");
+  await expect(page.locator("#status")).toContainText("Workspace path is already registered");
+  await expect(page.locator("#repositoryAttachmentList")).toContainText("Browser Workspace / Focus · Browser Workspace · default");
 });
 
 for (const scenario of ["passed", "failed", "skipped"]) test(`isolated workflow records ${scenario} test execution`, async ({ page, request }) => {

@@ -62,6 +62,12 @@ check and both focused native browser tests passed. The full Rust suite passed
 402 tests with nine ignored. Clean-image validation is pending, and the running
 worktree is still on the previous image.
 
+The first clean ARM64 image built, but its workflow fixture expected the older
+"path already exists" message when retrying an already registered workspace.
+The server correctly rejected the retry with its more specific registered-path
+message. The fixture now checks that message and confirms the existing default
+attachment remains visible; the corrected image workflow must be rerun.
+
 ### Suggested work-item steps (in progress)
 
 Desktop's work-item execution suggestions were previously computed only in
