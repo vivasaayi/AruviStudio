@@ -33,6 +33,15 @@ was verified by its parent relationships and removed by exact cache IDs. Docker
 then had about 7.8 GiB free; the worktree services remained healthy and the
 named rollback images were retained. This removed rebuildable cache, not data.
 
+## Staging ingress fixture revalidation
+
+The infrastructure draft `codex/aruvi-compose-staging` at `aacd938` remained
+open and mergeable. Its three ingress-template tests passed again, and its
+disposable TLS proxy fixture passed against the current deployed worktree
+image `e1eba60`, including mobile/MCP authentication, asset and origin checks.
+The fixture did not contact or modify the VPS. The newer reviewed-patch image,
+actual staging ingress and post-merge integration deployment remain unverified.
+
 ## Worktree deployment of e1eba60
 
 Clean-image run `47440446512` passed on ARM64 and AMD64. Each architecture
