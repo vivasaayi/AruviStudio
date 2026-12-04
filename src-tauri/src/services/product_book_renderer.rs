@@ -255,8 +255,7 @@ fn render_request_oracle(request: &str, locale: Option<&str>) -> Result<Value, A
 }
 
 // Assemble directly in Rust. QuickJS remains as the bounded value container
-// used by the existing assembly code and for the legacy date formatting;
-// the bundled desktop renderer is executed only by the comparison path above.
+// used by the existing assembly code; the desktop renderer is test-only.
 fn render_request_direct(request: &str, locale: Option<&str>) -> Result<Value, AppError> {
     let collator = book_collator(locale)?;
     let runtime = Runtime::new().map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
@@ -280,7 +279,7 @@ fn render_request_direct(request: &str, locale: Option<&str>) -> Result<Value, A
         input.set("tree", tree)?;
         input.set("workItems", work)?;
         input.set("references", references)?;
-        input.set("generatedAt", ctx.eval::<String, _>("new Date().toLocaleString()")?)?;
+        input.set("generatedAt", format_generation_time(chrono::Local::now()))?;
         match format.as_str() {
             "docs" => {
                 let html = super::product_docs_assembly::render(input, &collator, MAX_RUNTIME_BYTES, deadline)?;
@@ -305,9 +304,27 @@ fn render_request_direct(request: &str, locale: Option<&str>) -> Result<Value, A
     }).map_err(|e| AppError::Internal(format!("Product Book rendering failed: {e}")))
 }
 
+fn format_generation_time<T: chrono::TimeZone>(time: chrono::DateTime<T>) -> String
+where
+    T::Offset: std::fmt::Display,
+{
+    time.format("%m/%d/%Y, %I:%M:%S %p").to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn generation_time_matches_quickjs_local_format() {
+        let runtime = Runtime::new().unwrap();
+        let context = Context::full(&runtime).unwrap();
+        for millis in [0_i64, 1_704_067_200_000, 1_710_054_000_000, 1_730_613_600_000] {
+            let time = chrono::DateTime::from_timestamp_millis(millis).unwrap().with_timezone(&chrono::Local);
+            let expected: String = context.with(|ctx| ctx.eval(format!("new Date({millis}).toLocaleString()"))).unwrap();
+            assert_eq!(format_generation_time(time), expected, "timestamp {millis}");
+        }
+    }
     #[test]
     fn collation_respects_locale_and_rejects_invalid_tags() {
         use std::cmp::Ordering;

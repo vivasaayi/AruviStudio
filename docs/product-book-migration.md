@@ -54,7 +54,7 @@ limitations and validation items below are not complete.
   output against desktop fixtures and inspect representative rendered pages.
   Production now calls the Rust assembly directly; the bundled TypeScript
   renderer remains a test-only comparison oracle. QuickJS still provides the
-  assembly value container and legacy timestamp formatting. An authenticated MCP `aruvi_catalog` action
+  assembly value container. An authenticated MCP `aruvi_catalog` action
   `render_product_book` returns Docs or Book HTML; Book output also includes
   table of contents and trim metadata. Book supports web, print and EPUB modes
   and all three trim presets; Docs supports web mode.
@@ -77,8 +77,8 @@ limitations and validation items below are not complete.
   callbacks bound their output at 256 MiB and check the shared deadline while
   rendering. Their allocations and QuickJS argument/result copies are outside
   a single strict process-memory cap, and individual native operations cannot
-  be forcibly interrupted. QuickJS remains responsible for formatted timestamps
-  and the values consumed by the assembly modules.
+  be forcibly interrupted. QuickJS remains responsible for the values consumed
+  by the assembly code.
   Contents item numbering and tree construction, contents and web-sidebar HTML,
   and hierarchy-index collection and sorting now run in Rust. Index sorting
   is stable and checks the deadline between ICU
@@ -102,13 +102,14 @@ limitations and validation items below are not complete.
   assemble delivery and reference scopes and traverse hierarchy iteratively.
   Docs descendant metrics preserve its legacy scope rules. Book assembly and
   its data preparation and request adaptation now run in Rust; QuickJS still
-  formats timestamps and supplies the assembly value types. Docs data
+  supplies the assembly value types. Docs data
   preparation and outer page assembly also run in Rust, including contents
   traversal and numbering with the desktop's distinct node-ID rules. The
   Docs styles now come from a shared backend resource read directly by Rust.
   Book styles are assembled by Rust from precomputed templates generated from
   the desktop style oracle; the frontend test verifies those templates remain
-  synchronized. QuickJS supplies the formatted generation timestamp.
+  synchronized. Rust formats the generation timestamp, with fixed-time parity
+  checked against QuickJS in UTC and New York around daylight-saving changes.
   The desktop implementation remains an output comparison oracle.
   Native callbacks bound output and
   check a cooperative deadline; serialization, sorting, a single comparison
