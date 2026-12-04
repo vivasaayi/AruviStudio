@@ -30,6 +30,21 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Docs contents navigation (branch validation in progress)
+
+Docs hierarchy traversal and contents numbering now use the bounded, iterative
+Rust contents builder. Docs retains the desktop's node-type and node-ID rules,
+which differ from Book's capability identifiers. The remaining Docs assembly
+still runs in the embedded renderer. Native and desktop contents matched 2,000
+generated hierarchy/work-presence combinations; 270 full Docs variants also
+matched the embedded oracle. Output bounds and deadline rejection were checked.
+The full Rust suite passed 395 tests (nine ignored), and the additional generated
+hierarchy test passed separately. The frontend build and overview tests passed.
+A 2,102-item desktop export fixture matched all four variants after
+Playwright was configured to use installed Chrome without video; the first two
+attempts could not launch because the bundled browser and video encoder were
+absent. Hosted image checks and branch deployment are pending for this change.
+
 ### Voice smoke-test recognition tolerance
 
 The real Model Host browser voice smoke test now compares the complete known

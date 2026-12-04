@@ -80,6 +80,26 @@ pub(super) fn items<'js>(
     limit: usize,
     deadline: Instant,
 ) -> rquickjs::Result<String> {
+    items_inner(nodes, has_work, back_matter, false, limit, deadline)
+}
+
+pub(super) fn docs_items<'js>(
+    nodes: Array<'js>,
+    has_work: bool,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    items_inner(nodes, has_work, false, true, limit, deadline)
+}
+
+fn items_inner<'js>(
+    nodes: Array<'js>,
+    has_work: bool,
+    back_matter: bool,
+    docs: bool,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
     let mut result = Vec::<TocItem>::new();
     let mut total_bytes = 0_usize;
     fn add(
@@ -103,11 +123,12 @@ pub(super) fn items<'js>(
         result.push(item);
         Ok(())
     }
-    for (id, title) in [
+    let initial: &[(&str, &str)] = if docs { &[("product-overview-top", "Overview")] } else { &[
         ("product-overview-top", "Title Page"),
         ("book-publishing-details", "Publishing Details"),
         ("book-contents", "Contents"),
-    ] {
+    ] };
+    for &(id, title) in initial {
         add(
             &mut result,
             &mut total_bytes,
@@ -125,7 +146,7 @@ pub(super) fn items<'js>(
             &mut total_bytes,
             TocItem {
                 id: "product-delivery".into(),
-                title: "Product Delivery Themes".into(),
+                title: if docs { "Product Delivery" } else { "Product Delivery Themes" }.into(),
                 level: 0,
             },
             limit,
@@ -163,7 +184,10 @@ pub(super) fn items<'js>(
         };
         let node_type: String = node.get("node_type")?;
         let node_id: String = node.get("id")?;
-        let id = if node_type == "product_area" {
+        let id = if docs {
+            if node_type == "product_area" { format!("product-area-{node_id}") }
+            else { format!("{node_type}-{node_id}") }
+        } else if node_type == "product_area" {
             format!("product-area-{node_id}")
         } else {
             let capability_id: Option<String> = node.get("capability_id")?;
@@ -531,6 +555,64 @@ fn end_node(out: &mut Writer, _style: Style) -> rquickjs::Result<()> {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn docs_toc_uses_desktop_node_ids_and_enforces_limits() {
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let nodes = ctx.json_parse(r#"[{"id":"area","node_type":"product_area","name":"A & B","children":[{"id":"node","node_type":"feature","capability_id":"different","name":"😀","children":[]}]}]"#).unwrap().into_array().unwrap();
+            let result = docs_items(nodes.clone(), true, 4096, Instant::now() + Duration::from_secs(1)).unwrap();
+            assert_eq!(serde_json::from_str::<serde_json::Value>(&result).unwrap(), serde_json::json!([
+                {"id":"product-overview-top","title":"Overview","level":0},
+                {"id":"product-delivery","title":"Product Delivery","level":0},
+                {"id":"product-area-area","title":"1. A & B","level":0},
+                {"id":"feature-node","title":"1.1. 😀","level":1}
+            ]));
+            assert!(docs_items(nodes.clone(), true, 10, Instant::now() + Duration::from_secs(1)).is_err());
+            assert!(docs_items(nodes, false, 4096, Instant::now()).is_err());
+        });
+    }
+
+    #[test]
+    fn docs_toc_matches_desktop_for_generated_hierarchies() {
+        let source = include_str!("../../../src/features/products/lib/productOverviewModel.ts");
+        let reference = &source[source.find("export function buildProductOverviewToc").unwrap()..];
+        let js = format!("const PRODUCT_OVERVIEW_TOP_ID='product-overview-top', PRODUCT_DELIVERY_ID='product-delivery'; function getHierarchyNodeSectionId(node) {{ return node.node_type === 'product_area' ? `product-area-${{node.id}}` : `${{node.node_type}}-${{node.id}}`; }}\n{reference}\nglobalThis.refDocs=(nodes,work)=>JSON.stringify(buildProductOverviewToc({{roots:nodes}},work));")
+            .lines().filter(|line| !line.contains("__aruvi_product_docs_toc_items") && !line.trim().starts_with("if (native)"))
+            .collect::<Vec<_>>().join("\n")
+            .replace("export function", "function")
+            .replace(": ProductTree | undefined", "").replace(": ProductOverviewTocItem[]", "")
+            .replace(": HierarchyTreeNode[]", "").replace(": boolean", "")
+            .replace(": string", "").replace(": number", "");
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            ctx.eval::<(), _>(js).unwrap();
+            let reference: rquickjs::Function = ctx.globals().get("refDocs").unwrap();
+            let names = ["plain", "A & <B>", "é 😀", "", "`quoted`"];
+            let mut seed = 0x942123_u64;
+            fn nodes(seed: &mut u64, names: &[&str], depth: usize) -> Vec<serde_json::Value> {
+                *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                let count = ((*seed >> 32) as usize) % 4;
+                (0..count).map(|i| {
+                    *seed = seed.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    let name = names[((*seed >> 32) as usize) % names.len()];
+                    let children = if depth < 4 { nodes(seed, names, depth + 1) } else { Vec::new() };
+                    serde_json::json!({"id":format!("{depth}-{i}"),"node_type":if depth == 0 { "product_area" } else if i % 2 == 0 { "feature" } else { "capability" },"capability_id":"different","name":name,"children":children})
+                }).collect()
+            }
+            for _ in 0..1000 {
+                let source = serde_json::to_string(&nodes(&mut seed, &names, 0)).unwrap();
+                for has_work in [false, true] {
+                    let tree = ctx.json_parse(source.as_str()).unwrap().into_array().unwrap();
+                    let expected: String = reference.call((tree.clone(), has_work)).unwrap();
+                    let actual = docs_items(tree, has_work, 4 * 1024 * 1024, Instant::now() + Duration::from_secs(2)).unwrap();
+                    assert_eq!(serde_json::from_str::<serde_json::Value>(&actual).unwrap(), serde_json::from_str::<serde_json::Value>(&expected).unwrap());
+                }
+            }
+        });
+    }
 
     #[test]
     fn toc_items_and_tree_match_desktop_for_generated_hierarchies() {

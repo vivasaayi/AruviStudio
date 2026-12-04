@@ -177,6 +177,8 @@ export function getCapabilitySectionId(capability: Capability) {
 }
 
 export function buildProductOverviewToc(tree: ProductTree | undefined, hasProductLevelWorkItems: boolean): ProductOverviewTocItem[] {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_docs_toc_items?: (nodes: HierarchyTreeNode[], hasWork: boolean) => string }).__aruvi_product_docs_toc_items;
+  if (native) return JSON.parse(native(tree?.roots ?? [], hasProductLevelWorkItems));
   const items: ProductOverviewTocItem[] = [{ id: PRODUCT_OVERVIEW_TOP_ID, title: "Overview", level: 0 }];
 
   if (hasProductLevelWorkItems) {

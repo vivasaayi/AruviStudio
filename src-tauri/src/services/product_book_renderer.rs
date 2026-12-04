@@ -170,6 +170,12 @@ fn render_request_with_locale_and_assembly(request: &str, locale: Option<&str>, 
             super::product_book_toc::items(nodes, has_work, back_matter, MAX_RUNTIME_BYTES, deadline)
         })?;
         ctx.globals().set("__aruvi_product_book_toc_items", toc_items)?;
+        if native_assembly {
+            let docs_toc_items = Function::new(ctx.clone(), move |nodes: rquickjs::Array, has_work: bool| -> rquickjs::Result<String> {
+                super::product_book_toc::docs_items(nodes, has_work, MAX_RUNTIME_BYTES, deadline)
+            })?;
+            ctx.globals().set("__aruvi_product_docs_toc_items", docs_toc_items)?;
+        }
         let toc_tree = Function::new(ctx.clone(), move |items: rquickjs::Array| -> rquickjs::Result<String> {
             super::product_book_toc::tree(items, MAX_RUNTIME_BYTES, deadline)
         })?;
@@ -278,6 +284,10 @@ mod tests {
                 assert_eq!(actual["tocItems"], expected["tocItems"], "toc: case {case} {locale}");
                 assert_eq!(actual["trimPreset"], expected["trimPreset"], "trim: case {case} {locale}");
                 assert_eq!(remove_generation_time(actual["html"].as_str().unwrap(), "book"), remove_generation_time(expected["html"].as_str().unwrap(), "book"), "html: case {case} {locale}");
+                let docs_request = serde_json::json!({"source":source,"format":"docs"}).to_string();
+                let actual_docs = render_request_with_locale_and_assembly(&docs_request, Some(locale), true).unwrap();
+                let expected_docs = render_request_with_locale_and_assembly(&docs_request, Some(locale), false).unwrap();
+                assert_eq!(remove_generation_time(actual_docs["html"].as_str().unwrap(), "docs"), remove_generation_time(expected_docs["html"].as_str().unwrap(), "docs"), "docs: case {case} {locale}");
             }
         }
     }

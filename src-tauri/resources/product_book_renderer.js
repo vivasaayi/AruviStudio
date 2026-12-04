@@ -224,6 +224,8 @@ var AruviProductBook = (() => {
     return `capability-${capability.id}`;
   }
   function buildProductOverviewToc(tree, hasProductLevelWorkItems) {
+    const native = globalThis.__aruvi_product_docs_toc_items;
+    if (native) return JSON.parse(native(tree?.roots ?? [], hasProductLevelWorkItems));
     const items = [{ id: PRODUCT_OVERVIEW_TOP_ID, title: "Overview", level: 0 }];
     if (hasProductLevelWorkItems) {
       items.push({ id: PRODUCT_DELIVERY_ID, title: "Product Delivery", level: 0 });
