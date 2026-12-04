@@ -3,6 +3,26 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Reviewed multi-file patch preflight
+
+Reviewed multi-file patches now have backend orchestration shared by the
+browser, `aruvi_repositories.apply_reviewed_repository_patches` and
+`repositories.files.apply_reviewed_patches`. Under the workspace-root lock,
+the server validates every reviewed baseline and rejects duplicate or aliased
+files before writing. That lock coordinates workspace-root changes, not other
+filesystem writers. It rechecks each target at write time and reports applied
+paths plus any failed path. Filesystem writes are sequential, not atomic; a
+later write error can leave both earlier files and the failed file changed. If
+the response is lost, clients must inspect all targets. The browser preserves
+dirty buffers and invalidates potentially affected clean tabs after an attempt.
+
+Native tests cover stale later targets, hard-link aliases and a forced later
+write failure. A disposable native browser/MCP workspace scenario covered
+unauthenticated and stale-root rejection, preflight rejection without an early
+write, and successful multi-file application through both MCP interfaces and
+the browser. The full Rust library suite passed 423 tests with nine ignored.
+Clean-image and deployed-worktree validation remain pending.
+
 ## Worktree deployment of e1eba60
 
 Clean-image run `47440446512` passed on ARM64 and AMD64. Each architecture

@@ -5691,7 +5691,7 @@
       if (openedFile !== file || inspectedRepositoryId !== repositoryId) throw new Error("The selected workspace or file changed during review");
       reviewedPatch = { repositoryId, root: inspectedRepositoryRoot, patches };
       const review = document.getElementById("repositoryPatchReview"); review.replaceChildren(); review.hidden = false;
-      const summary = document.createElement("p"); summary.textContent = proposal.summary + " — patches are checked against saved files. Save or discard edits to affected open files before applying. Files are applied one at a time; a later failure can leave earlier changes applied."; review.appendChild(summary);
+      const summary = document.createElement("p"); summary.textContent = proposal.summary + " — all patches are checked against saved files before writing. Save or discard edits to affected open files before applying. A later write failure can still leave earlier changes applied."; review.appendChild(summary);
       for (const item of patches) {
         const title = document.createElement("strong"); title.textContent = item.path + (item.expected_exists ? "" : " (new file)") + (item.description ? ": " + item.description : ""); review.appendChild(title);
         const diff = document.createElement("pre"); diff.style.whiteSpace = "pre-wrap"; diff.style.overflowWrap = "anywhere"; diff.textContent = item.patch; review.appendChild(diff);
@@ -5701,7 +5701,7 @@
 
     async function applyReviewedPatch() {
       if (!reviewedPatch || reviewedPatch.repositoryId !== inspectedRepositoryId || copilotBusy || fileSaving) return;
-      const proposal = reviewedPatch, file = openedFile; let applied = 0;
+      const proposal = reviewedPatch, file = openedFile; let attempted = false;
       copilotBusy = true; el.repositoryFileContent.readOnly = true; updateFileControls();
       let matchedPaths = [];
       try {
@@ -5713,18 +5713,17 @@
             setStatus("Save or discard edits to all files in the patch first", "warn"); return;
           }
         }
-        for (const item of proposal.patches) {
-          await request("/api/mobile/repository-inspect", { method: "POST", body: { action: "apply_reviewed_repository_patch", repository_id: proposal.repositoryId, expected_root: proposal.root, relative_path: item.path, patch: item.patch, base_sha256: item.base_sha256, expected_exists: item.expected_exists } });
-          applied++;
-        }
-        setStatus("Applied " + applied + " reviewed patch(es)", "ok");
-      } catch (error) { setStatus("Applied " + applied + " of " + proposal.patches.length + " patches; stopped: " + (error.message || String(error)), "error"); }
+        attempted = true;
+        const result = await request("/api/mobile/repository-inspect", { method: "POST", body: { action: "apply_reviewed_repository_patches", repository_id: proposal.repositoryId, expected_root: proposal.root, patches: proposal.patches.map(({path, patch, base_sha256, expected_exists}) => ({path, patch, base_sha256, expected_exists})) } });
+        if (result.error) setStatus("Applied " + result.applied.length + " of " + proposal.patches.length + " patches; stopped: " + result.error + (result.failed_path ? ". Check " + result.failed_path + " for partial changes." : ". Check all targets."), "error");
+        else setStatus("Applied " + result.applied.length + " reviewed patch(es)", "ok");
+      } catch (error) { setStatus((error.message || String(error)) + (attempted ? ". Refresh files to verify whether any changes were applied." : ""), "error"); }
       finally {
         clearPatchReview(); const conversation = file || generalCopilot; conversation.history = []; conversation.copilotScope = ""; copilotBusy = false;
-        if (applied && openedFile === file) {
-          const affected = new Set(proposal.patches.slice(0, applied).flatMap((item, index) => [item.path, ...matchedPaths[index]]));
-          openRepositoryFiles = openRepositoryFiles.filter((entry) => entry.repositoryId !== proposal.repositoryId || !affected.has(entry.path));
-          if (file && affected.has(file.path)) { openedFile = null; await inspectFile(file.repositoryId, file.path); }
+        if (attempted && openedFile === file) {
+          const affected = new Set(proposal.patches.flatMap((item, index) => [item.path, ...(matchedPaths[index] || [])]));
+          openRepositoryFiles = openRepositoryFiles.filter((entry) => entry.repositoryId !== proposal.repositoryId || !affected.has(entry.path) || fileIsDirty(entry));
+          if (file && affected.has(file.path) && !fileIsDirty(file)) { openedFile = null; await inspectFile(file.repositoryId, file.path); }
           else el.repositoryFileContent.readOnly = !file?.editable;
           renderFileTabs();
         }

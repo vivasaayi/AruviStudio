@@ -239,6 +239,23 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
             ),
         ),
         first_class_tool(
+            "repositories.files.apply_reviewed_patches",
+            "Apply Reviewed Repository Patches",
+            "Checks every reviewed target before writing. Files are written sequentially; a later failure can leave earlier files and the failed file changed. Inspect applied, error and failed_path in the result, and inspect all targets after a lost response.",
+            object_schema(
+                vec![
+                    ("repositoryId", string_property("The repository id.")),
+                    ("expectedRoot", string_property("Workspace root returned by preview.")),
+                    ("patches", json!({"type":"array", "minItems":1, "maxItems":20, "items": {
+                        "type":"object", "additionalProperties":false,
+                        "properties": {"path":{"type":"string"}, "patch":{"type":"string"}, "baseSha256":{"type":"string"}, "expectedExists":{"type":"boolean"}},
+                        "required":["path","patch","baseSha256","expectedExists"]
+                    }})),
+                ],
+                &["repositoryId", "expectedRoot", "patches"],
+            ),
+        ),
+        first_class_tool(
             "repositories.git.status",
             "Get Repository Git Status",
             "Get branch, head SHA, dirty flag, and changed file status for a registered repository.",

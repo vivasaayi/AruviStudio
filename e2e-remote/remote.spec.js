@@ -1974,6 +1974,28 @@ test("browser registers and attaches a container workspace", async ({ page, requ
       expect(browserPreview.status()).toBe(200);
       expect(await browserPreview.json()).toEqual(preview);
       expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: patchFile })).content).toBe("alpha\nbeta\n");
+      const batchPaths = ["batch-a.txt", "batch-b.txt"], batchPatch = "@@ -1 +1 @@\n-old\n+new";
+      const batchItems = [];
+      for (const path of batchPaths) {
+        await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: path, content: "old\n" });
+        const item = await call("aruvi_repositories", "preview_repository_patch", { repository_id: repositoryId, relative_path: path, patch: batchPatch });
+        batchItems.push({ path, patch: batchPatch, base_sha256: item.base_sha256, expected_exists: item.exists });
+      }
+      const batchBody = { action: "apply_reviewed_repository_patches", repository_id: repositoryId, expected_root: preview.workspace_root, patches: batchItems };
+      expect((await request.post("/api/mobile/repository-inspect", { data: batchBody })).status()).toBe(401);
+      expect((await request.post("/api/mobile/repository-inspect", { headers: { Authorization: `Bearer ${token}` }, data: { ...batchBody, expected_root: "/stale" } })).status()).toBe(409);
+      expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: batchPaths[0] })).content).toBe("old\n");
+      await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: batchPaths[1], content: "changed\n" });
+      const staleBatch = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${mcpToken}` }, data: {
+        jsonrpc: "2.0", id: 31, method: "tools/call", params: { name: "aruvi_repositories", arguments: { action: "apply_reviewed_repository_patches", arguments: { repository_id: repositoryId, expected_root: preview.workspace_root, patches: batchItems } } },
+      } });
+      expect((await staleBatch.json()).result.isError).toBeTruthy();
+      expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: batchPaths[0] })).content).toBe("old\n");
+      await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: batchPaths[1], content: "old\n" });
+      const batchApplied = await firstClass("repositories.files.apply_reviewed_patches", { repositoryId, expectedRoot: preview.workspace_root, patches: batchItems.map(({path, patch, base_sha256, expected_exists}) => ({path, patch, baseSha256:base_sha256, expectedExists:expected_exists})) });
+      expect(batchApplied.result.isError, JSON.stringify(batchApplied.result)).not.toBeTruthy();
+      expect(batchApplied.result.structuredContent.result).toEqual({ applied: batchPaths, error: null, failed_path: null });
+      for (const path of batchPaths) expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: path })).content).toBe("new\n");
       const newPreview = await call("aruvi_repositories", "preview_repository_patch", { repository_id: repositoryId, relative_path: "preview-only/new.txt", patch: "@@ -0,0 +1 @@\n+new" });
       expect(newPreview.exists).toBe(false);
       expect(newPreview.result_content).toBe("new");
@@ -2139,7 +2161,7 @@ test("browser registers and attaches a container workspace", async ({ page, requ
         expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: patchFile })).content).toBe("alpha\nmiddle\nbeta\n");
         await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: patchFile, content: "concurrent change\n" });
         await page.getByRole("button", { name: "Apply reviewed changes" }).click();
-        await expect(page.locator("#status")).toContainText("Applied 0 of 2 patches; stopped");
+        await expect(page.locator("#status")).toContainText("Patch precondition failed");
         expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: patchFile })).content).toBe("concurrent change\n");
         await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: patchFile, content: "alpha\nmiddle\nbeta\n" });
         await page.getByLabel("Copilot question").fill("Propose fixture changes again");
@@ -2147,9 +2169,9 @@ test("browser registers and attaches a container workspace", async ({ page, requ
         await expect(page.locator("#repositoryPatchReview")).toContainText("Two fixture changes");
         await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: "proposal-created.txt", content: "" });
         await page.getByRole("button", { name: "Apply reviewed changes" }).click();
-        await expect(page.locator("#status")).toContainText("Applied 1 of 2 patches; stopped");
+        await expect(page.locator("#status")).toContainText("Patch target existence changed after review");
         await expect(page.locator("#repositoryFileTabs")).not.toContainText("patch-alias.txt");
-        expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: patchFile })).content).toBe("alpha\nreviewed\nbeta\n");
+        expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: patchFile })).content).toBe("alpha\nmiddle\nbeta\n");
         await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: patchFile, content: "alpha\nmiddle\nbeta\n" });
         await page.getByLabel("Copilot question").fill("Propose fixture changes after partial application");
         await page.getByRole("button", { name: "Propose changes" }).click();
@@ -2228,7 +2250,7 @@ test("browser registers and attaches a container workspace", async ({ page, requ
         await expect(page.locator("#repositoryPatchReview")).toContainText("Two fixture changes");
         await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: patchFile, content: "concurrent no-file edit\n" });
         await page.getByRole("button", { name: "Apply reviewed changes" }).click();
-        await expect(page.locator("#status")).toContainText("Applied 0 of 2 patches; stopped");
+        await expect(page.locator("#status")).toContainText("Patch precondition failed");
         expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: patchFile })).content).toBe("concurrent no-file edit\n");
         await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: patchFile, content: "alpha\nmiddle\nbeta\n" });
         await page.getByLabel("Stream Copilot response").check();

@@ -155,6 +155,58 @@ pub struct RepositoryPatchPreview {
     pub result_content: String,
 }
 
+#[derive(Debug, serde::Deserialize, serde::Serialize)]
+pub struct ReviewedRepositoryPatch {
+    pub path: String,
+    pub patch: String,
+    #[serde(alias = "baseSha256")]
+    pub base_sha256: String,
+    #[serde(alias = "expectedExists")]
+    pub expected_exists: bool,
+}
+
+#[derive(serde::Serialize)]
+pub struct ReviewedPatchBatchResult {
+    pub applied: Vec<String>,
+    pub error: Option<String>,
+    pub failed_path: Option<String>,
+}
+
+/// Check every reviewed input before writing. Later filesystem failures can
+/// still leave earlier files changed; return their paths to the caller.
+pub fn apply_reviewed_repository_patches(repo_root: &str, patches: &[ReviewedRepositoryPatch]) -> Result<ReviewedPatchBatchResult, AppError> {
+    if patches.is_empty() || patches.len() > 20 {
+        return Err(AppError::Validation("A patch batch must contain 1 to 20 files".into()));
+    }
+    let mut seen = Vec::<String>::new();
+    let mut total_bytes = 0_usize;
+    for item in patches {
+        total_bytes = total_bytes.checked_add(item.patch.len()).ok_or_else(|| AppError::Validation("Patch batch is too large".into()))?;
+        if item.path.len() > 4096 || item.patch.len() > 800_000 || total_bytes > 4_000_000 {
+            return Err(AppError::Validation("Patch batch is too large".into()));
+        }
+        if item.base_sha256.len() != 64 || !item.base_sha256.bytes().all(|b| b.is_ascii_hexdigit()) {
+            return Err(AppError::Validation("A valid reviewed file hash is required".into()));
+        }
+        if !matching_repository_files(repo_root, &item.path, repo_root, &seen)?.is_empty() {
+            return Err(AppError::Validation("Patch batch contains duplicate or aliased files".into()));
+        }
+        let (_, preview) = prepare_repository_patch(repo_root, &item.path, &item.patch, Some(&item.base_sha256))?;
+        if preview.exists != item.expected_exists {
+            return Err(AppError::Validation("Patch target existence changed after review".into()));
+        }
+        seen.push(item.path.clone());
+    }
+    let mut applied = Vec::with_capacity(patches.len());
+    for item in patches {
+        match apply_reviewed_repository_patch(repo_root, &item.path, &item.patch, &item.base_sha256, item.expected_exists) {
+            Ok(_) => applied.push(item.path.clone()),
+            Err(error) => return Ok(ReviewedPatchBatchResult { applied, error: Some(error.to_string()), failed_path: Some(item.path.clone()) }),
+        }
+    }
+    Ok(ReviewedPatchBatchResult { applied, error: None, failed_path: None })
+}
+
 /// Identify open editor paths referring to the same file as a patch target.
 pub fn matching_repository_files(repo_root: &str, relative_path: &str, open_repo_root: &str, open_paths: &[String]) -> Result<Vec<String>, AppError> {
     if open_paths.len() > 1024 { return Err(AppError::Validation("Too many open files to compare".into())); }
@@ -312,6 +364,54 @@ mod tests {
     use crate::error::AppError;
     use std::fs;
     use std::path::PathBuf;
+
+    #[test]
+    fn reviewed_batch_checks_all_targets_before_writing_and_rejects_aliases() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        fs::write(root.join("a.txt"), "old\n").unwrap();
+        fs::write(root.join("b.txt"), "old\n").unwrap();
+        let root_text = root.to_str().unwrap();
+        let patch = "@@ -1 +1 @@\n-old\n+new";
+        let make = |path: &str| super::ReviewedRepositoryPatch {
+            path: path.into(), patch: patch.into(), base_sha256: get_repository_file_sha256(root_text, path).unwrap(), expected_exists: true,
+        };
+        let batch = vec![make("a.txt"), make("b.txt")];
+        fs::write(root.join("b.txt"), "concurrent\n").unwrap();
+        assert!(super::apply_reviewed_repository_patches(root_text, &batch).is_err());
+        assert_eq!(fs::read_to_string(root.join("a.txt")).unwrap(), "old\n");
+        fs::write(root.join("b.txt"), "old\n").unwrap();
+        fs::hard_link(root.join("a.txt"), root.join("alias.txt")).unwrap();
+        assert!(super::apply_reviewed_repository_patches(root_text, &[make("a.txt"), make("alias.txt")]).is_err());
+        assert_eq!(fs::read_to_string(root.join("a.txt")).unwrap(), "old\n");
+        let result = super::apply_reviewed_repository_patches(root_text, &batch).unwrap();
+        assert!(result.error.is_none());
+        assert_eq!(result.applied, vec!["a.txt", "b.txt"]);
+        assert_eq!(fs::read_to_string(root.join("a.txt")).unwrap(), "new\n");
+        assert_eq!(fs::read_to_string(root.join("b.txt")).unwrap(), "new\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn reviewed_batch_reports_a_later_write_failure() {
+        use std::os::unix::fs::PermissionsExt;
+        if unsafe { libc::geteuid() } == 0 { return; }
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        for name in ["a.txt", "b.txt"] { fs::write(root.join(name), "old\n").unwrap(); }
+        let root_text = root.to_str().unwrap();
+        let batch: Vec<_> = ["a.txt", "b.txt"].into_iter().map(|path| super::ReviewedRepositoryPatch {
+            path: path.into(), patch: "@@ -1 +1 @@\n-old\n+new".into(),
+            base_sha256: get_repository_file_sha256(root_text, path).unwrap(), expected_exists: true,
+        }).collect();
+        fs::set_permissions(root.join("b.txt"), fs::Permissions::from_mode(0o444)).unwrap();
+        let result = super::apply_reviewed_repository_patches(root_text, &batch).unwrap();
+        assert_eq!(result.applied, vec!["a.txt"]);
+        assert!(result.error.is_some());
+        assert_eq!(result.failed_path.as_deref(), Some("b.txt"));
+        assert_eq!(fs::read_to_string(root.join("a.txt")).unwrap(), "new\n");
+        assert_eq!(fs::read_to_string(root.join("b.txt")).unwrap(), "old\n");
+    }
 
     #[test]
     fn binary_workspace_download_is_bounded_and_confined() {

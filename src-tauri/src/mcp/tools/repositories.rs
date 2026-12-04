@@ -193,6 +193,18 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             transaction.commit().await?;
             action_result("apply_reviewed_repository_patch", json!({ "sha256": sha }))
         }
+        "apply_reviewed_repository_patches" => {
+            let repository_id = args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
+            let expected = args.required_string(&["expected_root", "expectedRoot"], "expected_root")?;
+            let patches: Vec<crate::services::repo_file_service::ReviewedRepositoryPatch> = args.required_deserialize(&["patches"], "patches")?;
+            let (transaction, root) = lock_repository_root(state, &repository_id, Some(&expected)).await?;
+            let mut result = repo_service::apply_reviewed_repository_patches(&root, &patches)?;
+            if transaction.commit().await.is_err() {
+                let message = "Workspace lock could not be released cleanly; inspect all targets";
+                result.error = Some(match result.error { Some(error) => format!("{error}; {message}"), None => message.into() });
+            }
+            action_result("apply_reviewed_repository_patches", result)
+        }
         "preview_repository_patch" => {
             let repository_id = args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
             let expected = args.optional_string(&["expected_root", "expectedRoot"])?;

@@ -1,5 +1,5 @@
 // Exercise the selected-model browser flow against a disposable native server.
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { link, mkdir, mkdtemp, open, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync, spawn } from "node:child_process";
@@ -8,6 +8,7 @@ import net from "node:net";
 const root = await mkdtemp(join(tmpdir(), "aruvi-native-chat-model-"));
 const agentTeams = process.argv[2] === "agent-teams";
 const agentBindings = process.argv[2] === "agent-bindings";
+const workspacePatches = process.argv[2] === "workspace-patches";
 const bookPreview = process.argv[2] === "book-preview";
 const plannerActions = process.argv[2] === "planner-actions";
 const hierarchyDrafts = process.argv[2] === "hierarchy-drafts";
@@ -51,12 +52,32 @@ try {
     ARUVI_WEBHOOK_HOST: "127.0.0.1", ARUVI_WEBHOOK_PORT: String(appPort), ARUVI_MOBILE_API_TOKEN: token,
     ARUVI_MCP_API_TOKEN: token, ARUVI_REMOTE_URL: base, ARUVI_TEST_MODEL_URL: `http://127.0.0.1:${mockPort}/v1`,
     ARUVI_ISOLATED_WORKFLOW: "1", ARUVI_TEST_CHAT_HISTORY_HTML_SOURCE: "1", ARUVI_TEST_AGENTS_HTML_SOURCE: "1", ARUVI_CHROME_PATH: process.env.ARUVI_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" };
+  if (workspacePatches) {
+    const path = join(root, "workspace");
+    await mkdir(path); const repo = await realpath(path); execFileSync("git", ["init", "-q", repo]);
+    await writeFile(join(repo, "git-diff.txt"), "base line\n");
+    execFileSync("git", ["-C", repo, "add", "git-diff.txt"]);
+    execFileSync("git", ["-C", repo, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "-q", "-m", "fixture"]);
+    await writeFile(join(repo, "git-diff.txt"), "staged line\n");
+    execFileSync("git", ["-C", repo, "add", "git-diff.txt"]);
+    await writeFile(join(repo, "git-diff.txt"), "working line\n");
+    for (const name of ["second", "node_modules", "nested"]) await mkdir(join(repo, name));
+    execFileSync("git", ["init", "-q", join(repo, "second")]);
+    for (const [name, content] of Object.entries({"nested/target-file.txt":"nested fixture\n", "patch-safety-fixture.txt":"", "inspection.txt":"workspace inspection fixture\n", "windows.txt":"windows line\r\n", "mixed.txt":"one\r\ntwo\n", "node_modules/excluded.txt":"hidden fixture\n", "aaa_unicode.txt":"é".repeat(1500)})) await writeFile(join(repo, name), content);
+    await writeFile(join(repo, "nested/binary.bin"), Buffer.from([0,255,17,128,1]));
+    for (const [name, size] of [["nested/boundary.bin",8388608],["nested/too-large.bin",8388609],["oversized.txt",2097153]]) { const f = await open(join(repo, name), "w"); await f.truncate(size); await f.close(); }
+    await link(join(repo, "patch-safety-fixture.txt"), join(repo, "patch-alias.txt"));
+    await symlink("/etc/passwd", join(repo, "outside-link"));
+    env.ARUVI_TEST_INSPECT = "1"; env.ARUVI_TEST_REPOSITORY_PATH = repo; env.ARUVI_TEST_SECOND_REPOSITORY_PATH = join(repo, "second");
+    env.ARUVI_PDF_NODE = process.execPath; env.ARUVI_PDF_BROWSER = env.ARUVI_CHROME_PATH;
+    env.ARUVI_MONACO_ASSETS_DIR = resolve("node_modules/monaco-editor/min/vs");
+  }
   delete env.ARUVI_TEST_REMOTE_HTML_SOURCE;
   if (bookPreview || plannerActions || hierarchyDrafts) env.ARUVI_TEST_REMOTE_HTML_SOURCE = "1";
   server = spawn(resolve("src-tauri/target/debug/aruvi-studio-server"), [], { stdio: "ignore", env });
   await ready(base + "/health", server);
-  const filter = bookPreview ? "browser previews Product Book HTML" : hierarchyDrafts ? "reference drafts survive pending saves|hierarchy mutations preserve other unsaved forms|browser builds a product hierarchy|browser reorders product hierarchy" : plannerActions ? "product and work actions prepare scoped planner requests|late catalog staging" : agentTeams ? "browser groups agents by team" : agentBindings ? "bulk agent model binding is atomic" : "browser chat (selects a model independently|applies settings|retains earlier turns|streams, reports errors)";
-  const browser = spawn(resolve("node_modules/.bin/playwright"), ["test", "-c", "playwright.remote.config.js", bookPreview || plannerActions || hierarchyDrafts ? "remote.spec.js" : "workflow.spec.js", "-g", filter, "--workers=1"], { stdio: "inherit", env });
+  const filter = workspacePatches ? "browser registers and attaches a container workspace" : bookPreview ? "browser previews Product Book HTML" : hierarchyDrafts ? "reference drafts survive pending saves|hierarchy mutations preserve other unsaved forms|browser builds a product hierarchy|browser reorders product hierarchy" : plannerActions ? "product and work actions prepare scoped planner requests|late catalog staging" : agentTeams ? "browser groups agents by team" : agentBindings ? "bulk agent model binding is atomic" : "browser chat (selects a model independently|applies settings|retains earlier turns|streams, reports errors)";
+  const browser = spawn(resolve("node_modules/.bin/playwright"), ["test", "-c", "playwright.remote.config.js", workspacePatches || bookPreview || plannerActions || hierarchyDrafts ? "remote.spec.js" : "workflow.spec.js", "-g", filter, "--workers=1"], { stdio: "inherit", env });
   const result = await new Promise((done, reject) => { browser.once("error", reject); browser.once("exit", (code, signal) => done({ code, signal })); });
   if (result.code !== 0) throw new Error(`Native browser fixture failed: ${result.code ?? result.signal}`);
 } finally {

@@ -123,6 +123,7 @@ pub(super) fn translate_first_class_tool(
         "repositories.files.apply_patch" => ("aruvi_repositories", "apply_repository_patch"),
         "repositories.files.preview_patch" => ("aruvi_repositories", "preview_repository_patch"),
         "repositories.files.apply_reviewed_patch" => ("aruvi_repositories", "apply_reviewed_repository_patch"),
+        "repositories.files.apply_reviewed_patches" => ("aruvi_repositories", "apply_reviewed_repository_patches"),
         "repositories.git.status" => ("aruvi_repositories", "get_git_status"),
         "repositories.git.diff" => ("aruvi_repositories", "get_git_diff"),
         "repositories.git.changed_files" => ("aruvi_repositories", "list_git_changed_files"),
