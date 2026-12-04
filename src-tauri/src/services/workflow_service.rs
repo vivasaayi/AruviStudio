@@ -41,9 +41,25 @@ impl WorkflowService {
         action: UserAction,
         notes: Option<String>,
     ) -> Result<(), AppError> {
+        self.handle_user_action_checked(workflow_run_id, action, notes, None).await
+    }
+
+    /// Optionally reject a decision made against an outdated workflow state.
+    pub async fn handle_user_action_checked(
+        &self,
+        workflow_run_id: &str,
+        action: UserAction,
+        notes: Option<String>,
+        expected: Option<(&str, &str)>,
+    ) -> Result<(), AppError> {
         info!(workflow_run_id = %workflow_run_id, action = %action.as_str(), notes = ?notes, "Handling user action");
 
         let workflow_run = workflow_repo::get_workflow_run(&self.db, workflow_run_id).await?;
+        if let Some((expected_stage, expected_status)) = expected {
+            if workflow_run.current_stage != expected_stage || workflow_run.status != expected_status {
+                return Err(AppError::Validation("Workflow changed; refresh before deciding the gate".into()));
+            }
+        }
         let current_stage = WorkflowStage::from_str(&workflow_run.current_stage)
             .map_err(|e| AppError::Validation(format!("Invalid workflow stage: {}", e)))?;
         debug!(workflow_run_id = %workflow_run_id, current_stage = %current_stage.as_str(), "Retrieved current workflow stage");

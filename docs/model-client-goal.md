@@ -107,6 +107,22 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Guard stale workflow gate decisions
+
+Browser gate decisions now submit the displayed stage and status; MCP callers
+can supply the same pair. The shared Rust service rejects an outdated pair
+before executing the decision, and the transition still atomically checks the
+current stage and running status. Both values must be provided together; older
+desktop and API/MCP clients that omit them keep their previous behavior. A
+native-server fixture rejected stale and incomplete HTTP snapshots and stale MCP
+snapshots without changing the gate, then accepted a matching decision. Its
+browser also submitted the displayed stage and status for a gate action. The
+fixture has no repository, so its later coding stage failed readiness; it is not
+a completed workflow. The native Rust library suite passed 416 tests with nine
+ignored. The check does not distinguish a workflow that leaves and
+returns to exactly the same stage and status. Clean-image and deployment checks
+remain pending.
+
 ### Generic workflow advance respects approval gates
 
 The generic `advance_workflow` action previously advanced pending task, plan

@@ -190,6 +190,8 @@ pub(crate) async fn mobile_task_decision(
 pub(crate) struct MobileWorkflowActionRequest {
     action: String,
     notes: Option<String>,
+    expected_stage: Option<String>,
+    expected_status: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -653,9 +655,13 @@ pub(crate) async fn mobile_handle_workflow_action(
         "cancel" => crate::domain::workflow::UserAction::Cancel,
         _ => return bad_request(format!("Unsupported workflow action: {}", body.action)),
     };
+    if body.expected_stage.is_some() != body.expected_status.is_some() {
+        return bad_request("Both expected_stage and expected_status are required together");
+    }
+    let expected = body.expected_stage.as_deref().zip(body.expected_status.as_deref());
     let service = state.app_state.workflow_service.lock().await;
     match service
-        .handle_user_action(&workflow_run_id, action, body.notes)
+        .handle_user_action_checked(&workflow_run_id, action, body.notes, expected)
         .await
     {
         Ok(()) => {

@@ -449,6 +449,12 @@ for (const scenario of ["passed", "failed", "skipped"]) test(`isolated workflow 
     expect(result.isError).toBeTruthy();
     expect(JSON.stringify(result.content)).toContain("explicit approval or rejection");
     expect((await (await request.get(`/api/mobile/work-items/${workItem.id}/delivery`, {headers})).json()).workflow_run.current_stage).toBe("pending_plan_approval");
+    const actionPath = `/api/mobile/workflows/${pending.workflow_run.id}/action`;
+    expect((await request.post(actionPath, {headers, data:{action:"approve", expected_stage:"pending_task_approval", expected_status:"running"}})).status()).toBe(400);
+    expect((await request.post(actionPath, {headers, data:{action:"approve", expected_stage:"pending_plan_approval"}})).status()).toBe(400);
+    const stale = await request.post("/api/mcp", {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:"2.0",id:99,method:"tools/call",params:{name:"aruvi_workflows",arguments:{action:"handle_workflow_user_action",arguments:{workflow_run_id:pending.workflow_run.id,action:"approve",expected_stage:"pending_task_approval",expected_status:"running"}}}}});
+    expect((await stale.json()).result.isError).toBeTruthy();
+    expect((await (await request.get(`/api/mobile/work-items/${workItem.id}/delivery`, {headers})).json()).workflow_run.current_stage).toBe("pending_plan_approval");
   }
   if (overrideRepo) {
     const blocked = await request.post("/api/mcp", { headers: { Authorization:`Bearer ${mcpToken}` }, data: { jsonrpc:"2.0", id:91, method:"tools/call", params:{name:"aruvi_work_items", arguments:{action:"assign_work_item_workspace", arguments:{id:workItem.id, repository_id:repository.id, branch_name:"main"}}} } });
@@ -459,6 +465,7 @@ for (const scenario of ["passed", "failed", "skipped"]) test(`isolated workflow 
   const advanced = page.waitForResponse((response) => response.url().includes("/api/mobile/workflows/") && response.url().endsWith("/action"), { timeout: 90000 });
   await page.getByRole("button", { name: "Approve Gate" }).click();
   const advanceResponse = await advanced;
+  expect(advanceResponse.request().postDataJSON()).toMatchObject({action:"approve",expected_stage:"pending_plan_approval",expected_status:"running"});
   if (scenario === "failed") {
     expect(advanceResponse.ok()).toBeFalsy();
     await expect(page.locator("#deliveryStatus")).toHaveText("failed", { timeout: 90000 });

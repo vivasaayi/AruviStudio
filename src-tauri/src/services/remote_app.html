@@ -5133,7 +5133,7 @@
         setStatus(action === "approve" ? "Approving gate..." : "Rejecting gate...", "warn");
         await request("/api/mobile/workflows/" + encodeURIComponent(workflow.id) + "/action", {
           method: "POST",
-          body: { action, notes: "Action from remote Studio" }
+          body: { action, notes: "Action from remote Studio", expected_stage: workflow.current_stage, expected_status: workflow.status }
         });
         await loadDelivery(false);
         setStatus("Workflow updated", "ok");

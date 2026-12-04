@@ -123,6 +123,12 @@ async fn plan_approval_continues_to_coding_and_records_history_and_artifacts() {
         .expect("failed to refresh workflow after start");
     assert_eq!(at_plan_gate.current_stage, "pending_plan_approval");
 
+    let approvals_before = crate::persistence::approval_repo::list_approvals(&pool, &work_item.id).await.unwrap().len();
+    assert!(workflow_service.handle_user_action_checked(&workflow_run.id, UserAction::Approve, None, Some(("pending_task_approval", "running"))).await.is_err());
+    assert!(workflow_service.handle_user_action_checked(&workflow_run.id, UserAction::Approve, None, Some(("pending_plan_approval", "paused"))).await.is_err());
+    assert_eq!(workflow_service.get_workflow_run(&workflow_run.id).await.unwrap().current_stage, "pending_plan_approval");
+    assert_eq!(crate::persistence::approval_repo::list_approvals(&pool, &work_item.id).await.unwrap().len(), approvals_before);
+
     let artifacts_before_approval = artifact_repo::list_work_item_artifacts(&pool, &work_item.id)
         .await
         .expect("failed to list artifacts before plan approval");

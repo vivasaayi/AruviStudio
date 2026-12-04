@@ -68,9 +68,15 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
                     )))
                 }
             };
+            let expected_stage = args.optional_string(&["expected_stage", "expectedStage"])?;
+            let expected_status = args.optional_string(&["expected_status", "expectedStatus"])?;
+            if expected_stage.is_some() != expected_status.is_some() {
+                return Err(AppError::Validation("Both expected_stage and expected_status are required together".into()));
+            }
+            let expected = expected_stage.as_deref().zip(expected_status.as_deref());
             let workflow_service = state.workflow_service.lock().await;
             workflow_service
-                .handle_user_action(&workflow_run_id, action, args.optional_string(&["notes"])?)
+                .handle_user_action_checked(&workflow_run_id, action, args.optional_string(&["notes"])?, expected)
                 .await?;
             Ok(action_ok("handle_workflow_user_action"))
         }
