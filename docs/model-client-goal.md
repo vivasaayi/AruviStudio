@@ -60,6 +60,16 @@ and matched the in-container copy (SHA-256
 The previous worktree image remains tagged
 `aruvi-studio-worktree-backup:pre-6551e48`; the verified archive is retained at
 `/private/tmp/aruvi-deploy-6551e48/aruvi-branch-arm64.tar.gz`.
+To restore Docker headroom, the older unused `337358e` image's two local tags,
+including `pre-cca80c6`, were removed after confirming no container used it and
+verifying all 24 blobs, checksum, revision, platform and matching layers in
+`/private/tmp/aruvi-deploy-337358e/aruvi-branch-arm64.tar.gz`. That archive
+can restore the tags with `docker load -i` while it remains available. Two
+redundant GitHub downloads for `57e0809` and `708ac89` were also removed after
+both copies' blobs and checksums were verified and their revisions, platforms
+and layers matched the retained `/private/tmp/aruvi-archive-*` copies. Database
+backups and the immediate rollback image were retained. After cleanup, Docker
+had about 6.6 GiB and the Mac about 8.1 GiB available.
 
 ### Post-restart real model checks
 
@@ -188,7 +198,8 @@ No workflow or CLI run was active before switching. The final backup at
 `/private/tmp/aruvi-deploy-cca80c6/pre-deploy-final.db` passed immutable
 quick_check and checksum comparison (SHA-256
 `cd144c935db907e23b6b7f88fcb5e59ba9e828c151094844d46b6c88dd838006`).
-The previous image is `aruvi-studio-worktree-backup:pre-cca80c6`. Three redundant
+The previous image was tagged `aruvi-studio-worktree-backup:pre-cca80c6` at that
+checkpoint; its later archival and tag removal are recorded above. Three redundant
 downloads for `1229644`, `e43161b` and `2e59d32` were removed after verifying
 their retained archives had matching checksums, platform, revision and layers;
 database backups and the separately documented archives remain available.
