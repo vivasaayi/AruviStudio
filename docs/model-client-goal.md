@@ -44,8 +44,13 @@ healthy at `http://127.0.0.1:55080/remote` (the dynamic port can change).
 The worktree acceptance check passed product creation, MCP and mobile auth,
 PDF export, image identity, restart and persistence. A live headless browser
 fixture confirmed readiness HTTP/MCP equality, auth, refresh and the disabled
-Start gate, and its fixture product was archived. The first live helper used
-Node fetch's `ok` property as a function and failed after creating a product;
+Start gate, and its fixture product was archived. Live MCP checks also used the
+real local `qwen25-coder-7b-q4` model for general Copilot, coding assertions and
+token-limit handling; Piper/Whisper speech generation and transcription passed.
+A headless browser sent synthetic Piper audio through real Whisper and the local
+coding model, with zero word errors for the nine-word fixture. Physical audio
+remains untested. The first live helper used Node fetch's `ok` property as a
+function and failed after creating a product;
 that exact product was found and archived, and the corrected run passed.
 
 The previous `4214a71` runtime is retained as
