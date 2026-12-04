@@ -50,8 +50,12 @@ the acceptance gate; it does not validate the real VPS ingress, an actual stagin
 deployment, browser behavior, image identity or model inference.
 The exact-image CI workflow now invokes this TLS fixture for both architectures.
 The fixture passed locally using both the normal worktree and the explicit
-disposable identity/image configuration used by CI; the new hosted jobs have not
-yet completed.
+disposable identity/image configuration used by CI. Hosted run `47379859499`
+for `db3f43d` passed the complete clean-image suites and TLS fixture on both
+ARM64 and AMD64. One hosted test workflow for that revision passed; the other
+failed before running tests because its runner's package sources lacked the
+required Linux development packages. Its retry is in progress. This hosted
+evidence still does not establish the actual VPS ingress.
 
 ### Browser portfolio hierarchy
 
