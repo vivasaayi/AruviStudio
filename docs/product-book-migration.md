@@ -5,6 +5,13 @@ Browser and MCP exports now cover Docs HTML, Book HTML, EPUB and PDF using the
 shared renderer. Full parity and release readiness remain open because the
 limitations and validation items below are not complete.
 
+The current web source also provides a read-only Docs/Book HTML preview in a
+sandboxed frame using the authenticated export endpoint. It blocks scripts and
+external resources and clears stale product results; EPUB and PDF remain
+downloads. Native-server and mixed-source packaged-backend browser checks passed,
+but this preview is not yet in the deployed worktree image and does not provide
+the desktop document's inline editing or Planner shortcuts.
+
 ## Existing behavior to preserve
 
 - Docs HTML renders product narrative, hierarchy, scoped references, delivery

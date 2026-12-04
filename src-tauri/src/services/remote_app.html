@@ -305,6 +305,9 @@
     #repositoryTree .button-row[hidden] {
       display: none;
     }
+    #productBookPreviewPanel[hidden] {
+      display: none;
+    }
 
     .field-grid {
       display: grid;
@@ -615,6 +618,12 @@
                   <label><span class="label">Product Book format</span><select id="productBookFormat"><option value="docs_html">Docs HTML</option><option value="book_html">Book HTML</option><option value="epub">EPUB</option><option value="pdf">PDF</option></select></label>
                   <label><span class="label">Book trim preset</span><select id="productBookTrim"><option value="trade-6x9">Trade Paperback (6×9)</option><option value="a5">A5 Book</option><option value="us-letter">US Letter Review</option></select></label>
                   <button class="secondary" id="productBookDownload" type="button" disabled>Download Product Book</button>
+                  <button class="secondary" id="productBookPreview" type="button" disabled>Preview HTML Product Book</button>
+                  <div id="productBookPreviewPanel" class="stack" hidden>
+                    <div class="empty">This read-only preview is isolated and blocks scripts and external resources. Download the book to keep a copy.</div>
+                    <button class="secondary" id="productBookPreviewClose" type="button">Close preview</button>
+                    <iframe id="productBookPreviewFrame" title="Product Book preview" sandbox="" referrerpolicy="no-referrer" style="width:100%;height:600px;border:1px solid #394653;background:white"></iframe>
+                  </div>
                 </div>
                 <form id="createAreaForm" class="stack">
                   <label><span class="label">New product area</span><input id="newAreaName" maxlength="200" required /></label>
@@ -1642,6 +1651,7 @@
     }
 
     function switchTab(tabId) {
+      if (state.activeTab === "products" && tabId !== "products") clearProductBookPreview();
       if (tabId !== "voice" && voiceConversationSession) stopVoiceConversation();
       if (tabId !== "voice") cancelManualVoiceRecording();
       state.activeTab = tabId;
@@ -3252,6 +3262,44 @@
     }
 
     let productBookExporting = false;
+    let productBookPreviewGeneration = 0, productBookPreviewController = null;
+    const previewButton = document.getElementById("productBookPreview"), previewPanel = document.getElementById("productBookPreviewPanel"), previewFrame = document.getElementById("productBookPreviewFrame");
+    function updateProductBookPreviewButton() {
+      previewButton.disabled = !state.productSummary || state.productSummaryProductId !== state.selectedProductId || !!productBookPreviewController || !["docs_html", "book_html"].includes(el.productBookFormat.value);
+    }
+    function clearProductBookPreview() {
+      productBookPreviewGeneration++;
+      if (productBookPreviewController) productBookPreviewController.abort();
+      productBookPreviewController = null;
+      previewFrame.removeAttribute("srcdoc"); previewPanel.hidden = true;
+      updateProductBookPreviewButton();
+    }
+    el.productBookFormat.addEventListener("change", clearProductBookPreview);
+    el.productBookTrim.addEventListener("change", clearProductBookPreview);
+    document.getElementById("productBookPreviewClose").addEventListener("click", clearProductBookPreview);
+    previewButton.addEventListener("click", async () => {
+      const productId = state.selectedProductId, format = el.productBookFormat.value;
+      if (!productId || !state.productSummary || state.productSummaryProductId !== productId || productBookPreviewController || !["docs_html", "book_html"].includes(format)) return;
+      const token = el.tokenInput.value.trim() || localStorage.getItem(storageKeys.token) || "";
+      if (!token) { setStatus("mobile.api_token is required", "error"); return; }
+      clearProductBookPreview();
+      const generation = productBookPreviewGeneration, controller = new AbortController();
+      productBookPreviewController = controller; updateProductBookPreviewButton();
+      try {
+        const response = await fetch(`/api/mobile/products/${encodeURIComponent(productId)}/book-export`, {
+          method:"POST", headers:{"Content-Type":"application/json", "Authorization":`Bearer ${token}`},
+          body:JSON.stringify({format, trim_preset:el.productBookTrim.value, locale:navigator.language}), signal:controller.signal,
+        });
+        if (!response.ok) throw new Error("Product Book preview failed");
+        if (!(response.headers.get("Content-Type") || "").toLowerCase().startsWith("text/html")) throw new Error("Product Book preview returned an invalid format");
+        const html = await response.text();
+        if (generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
+        const policy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'";
+        previewFrame.srcdoc = `<meta http-equiv="Content-Security-Policy" content="${policy}">${html}`;
+        previewPanel.hidden = false; setStatus("Product Book preview ready", "ok");
+      } catch (error) { if (generation === productBookPreviewGeneration && error.name !== "AbortError") setStatus(error.message || "Product Book preview failed", "error"); }
+      finally { if (generation === productBookPreviewGeneration) { productBookPreviewController = null; updateProductBookPreviewButton(); } }
+    });
     el.productBookDownload.addEventListener("click", async () => {
       const productId = state.selectedProductId;
       if (!productId || !state.productSummary || productBookExporting) return;
@@ -3307,6 +3355,7 @@
     });
 
     async function loadProductSummary(productId) {
+      clearProductBookPreview();
       if (state.selectedProductId !== productId) { document.getElementById("productEditSection").open = false; productEditSnapshot = null; }
       state.selectedProductId = productId;
       localStorage.setItem(storageKeys.selectedProduct, productId);
@@ -3314,6 +3363,7 @@
       el.productStatus.textContent = "Loading";
       state.productSummary = null;
       state.productSummaryProductId = "";
+      updateProductBookPreviewButton();
       el.productBookDownload.disabled = true;
       el.createAreaButton.disabled = true;
       el.resetPlanButton.disabled = true;
@@ -3428,6 +3478,7 @@
       const plannerActions = document.getElementById("productPlannerActions"); plannerActions.replaceChildren();
       const summary = state.productSummary;
       el.productBookDownload.disabled = !summary || productBookExporting;
+      updateProductBookPreviewButton();
       if (!summary) {
         el.productStatus.textContent = "No product";
         return;

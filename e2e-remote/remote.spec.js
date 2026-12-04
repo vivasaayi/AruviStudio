@@ -151,6 +151,66 @@ test("Docs exports keep unsafe reference URLs as text", async ({ page, request }
   }
 });
 
+test("browser previews Product Book HTML in an isolated frame", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({contentType:"text/html", body:html}));
+  }
+  async function call(action, args) {
+    const response = await request.post('/api/mcp', {headers:{Authorization:`Bearer ${mcpToken}`}, data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'aruvi_catalog',arguments:{action,arguments:args}}}});
+    const data = await response.json(); expect(data.result?.isError).not.toBeTruthy(); return data.result.structuredContent.result;
+  }
+  const first = await call('create_product',{name:`Preview first ${Date.now()}`});
+  const second = await call('create_product',{name:`Preview second ${Date.now()}`});
+  try {
+    await page.goto('/remote'); await page.locator('#tokenInput').fill(token); await page.locator('#saveButton').click();
+    await page.getByRole('button',{name:'Products',exact:true}).click();
+    await page.locator('#productList .product-card').filter({hasText:first.name}).click();
+    const preview = page.getByRole('button',{name:'Preview HTML Product Book'}), panel = page.locator('#productBookPreviewPanel');
+    const frame = page.frameLocator('#productBookPreviewFrame');
+    await expect(panel).toBeHidden();
+    for (const format of ['docs_html','book_html']) {
+      await page.locator('#productBookFormat').selectOption(format); await expect(preview).toBeEnabled();
+      await preview.click(); await expect(panel).toBeVisible();
+      await expect(frame.locator('body')).toContainText(first.name);
+      await expect(frame.locator('body')).not.toContainText(second.name);
+      await expect(page.locator('#productBookPreviewFrame')).toHaveAttribute('sandbox','');
+      await page.getByRole('button',{name:'Close preview'}).click(); await expect(panel).toBeHidden();
+    }
+    await page.locator('#productBookFormat').selectOption('epub'); await expect(preview).toBeDisabled();
+    await page.locator('#productBookFormat').selectOption('docs_html');
+    let externalRequests = 0;
+    await page.route('https://preview-sentinel.invalid/**', (route) => { externalRequests++; return route.abort(); });
+    await page.evaluate(() => { window.__previewMessage = false; window.addEventListener('message', () => { window.__previewMessage = true; }); });
+    const artifact = `**/api/mobile/products/${first.id}/book-export`;
+    await page.route(artifact, (route) => route.fulfill({contentType:'text/html', body:'<!doctype html><html><head><style>body{background-image:url(https://preview-sentinel.invalid/style)}</style></head><body><h1 id="preview-sentinel">Safe preview</h1><script>parent.postMessage("escaped", "*")</script><img src="https://preview-sentinel.invalid/image"></body></html>'}));
+    await preview.click(); await expect(frame.locator('#preview-sentinel')).toHaveText('Safe preview');
+    await page.waitForTimeout(200);
+    expect(externalRequests).toBe(0); expect(await page.evaluate(() => window.__previewMessage)).toBe(false);
+    await page.getByRole('button',{name:'Close preview'}).click(); await page.unroute(artifact);
+    let release, started, finished;
+    const held = new Promise((resolve) => { started = resolve; });
+    const gate = new Promise((resolve) => { release = resolve; });
+    const settled = new Promise((resolve) => { finished = resolve; });
+    await page.route(artifact, async (route) => { try { started(); await gate; await route.continue().catch(() => {}); } finally { finished(); } });
+    await preview.click(); await held;
+    await page.locator('#productList .product-card').filter({hasText:second.name}).click();
+    await expect(page.locator('#productStatus')).toHaveText(second.name);
+    release(); await settled; await page.unroute(artifact);
+    await expect(panel).toBeHidden();
+    await page.setViewportSize({width:390,height:844});
+    await expect(preview).toBeEnabled(); await preview.click();
+    await expect(frame.locator('body')).toContainText(second.name);
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole('button',{name:'Work',exact:true}).click();
+    await page.getByRole('button',{name:'Products',exact:true}).click();
+    await expect(panel).toBeHidden();
+  } finally {
+    await call('archive_product',{id:first.id}); await call('archive_product',{id:second.id});
+  }
+});
+
 test("Product Book reference links are safe and scoped through MCP and browser API", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Requires mobile and MCP tokens");
   async function call(action, args) {

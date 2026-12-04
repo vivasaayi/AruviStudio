@@ -30,6 +30,20 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Web Product Book preview
+
+The browser now previews Docs and Book HTML returned by the existing
+authenticated export service in a read-only sandboxed frame. Its CSP blocks
+scripts and external resources; the preview is cleared on product, format,
+trim or tab changes, and in-flight requests are aborted and generation-checked
+to prevent a stale product result appearing. EPUB and PDF remain downloads.
+A rebuilt native-server browser/MCP fixture and a mixed-source packaged-backend
+fixture passed both HTML formats, product scoping, script and external-resource
+blocking using a synthetic response, delayed product switching, mobile layout
+and navigation cleanup. Exact clean-image and deployed-worktree validation
+remain pending. The preview is not the desktop's interactive document editor;
+edit and Planner actions remain in the browser's product tree.
+
 ### Native desktop acceptance preparation
 
 On 2026-12-04, source `bfff783` built a current ARM64 debug desktop binary
@@ -68,7 +82,7 @@ disposable identity/image configuration used by CI. Hosted run `47379859499`
 for `db3f43d` passed the complete clean-image suites and TLS fixture on both
 ARM64 and AMD64. One hosted test workflow for that revision passed; the other
 failed before running tests because its runner's package sources lacked the
-required Linux development packages. Its retry is in progress. This hosted
+required Linux development packages. Attempt 2 passed. This hosted
 evidence still does not establish the actual VPS ingress.
 
 ### Browser portfolio hierarchy
