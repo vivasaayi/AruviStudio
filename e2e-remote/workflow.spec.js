@@ -2430,7 +2430,7 @@ test("bulk agent model binding confirms targets and reports partial failure", as
   const provider = await post("/api/mobile/providers", { name: "Bulk fixture", base_url: process.env.ARUVI_TEST_MODEL_URL });
   const model = await post("/api/mobile/models", { provider_id: provider.id, name: "bulk-fixture-model" });
   const secondModel = await post("/api/mobile/models", { provider_id: provider.id, name: "bulk-second-model" });
-  for (const [name, role, enabled, employment_status] of [["Bulk developer", "developer", true, "active"], ["Bulk coder disabled", "coding", false, "active"], ["Bulk reviewer", "reviewer", true, "active"]]) {
+  for (const [name, role, enabled, employment_status] of [["Bulk developer", "developer", true, "active"], ["Bulk coder disabled", "coding", false, "active"], ["Bulk inactive developer", "developer", true, "inactive"], ["Bulk reviewer", "reviewer", true, "active"]]) {
     await post("/api/mobile/agents", { name, role, enabled, employment_status, description: "", prompt_template_ref: "", allowed_tools: [], skill_tags: [], boundaries: {} });
   }
   const agents = await (await request.get("/api/mobile/agents", { headers })).json();
@@ -2465,6 +2465,12 @@ test("bulk agent model binding confirms targets and reports partial failure", as
   expect(active.length).toBeGreaterThan(1);
   expect((await bindings(secondModel.id)).map((item) => item.agent_id)).toEqual([active[0].id]);
   await page.unroute("**/api/mobile/agent-model-bindings");
+  await expect(page.locator("#bindActiveAgentsButton")).toBeEnabled();
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.locator("#bindActiveAgentsButton").click();
+  await expect(page.locator("#status")).toContainText(`Bound ${active.length} agents`);
+  expect((await bindings(secondModel.id)).map((item) => item.agent_id).sort()).toEqual(active.map((item) => item.id).sort());
+  expect((await bindings()).map((item) => item.agent_id)).toContain(agents.find((agent) => agent.name === "Bulk inactive developer").id);
 });
 
 test("agent model inspection reports bindings and discovery in browser and MCP", async ({ page, request }) => {

@@ -71,9 +71,10 @@ enabled model. It confirms the target names and warns that existing bindings
 will be replaced. Writes are sequential and not atomic: on failure the UI reports
 how many earlier writes succeeded. MCP callers can issue the existing individual
 binding action for each agent; there is no atomic MCP bulk operation. A
-disposable browser/server test passed cancellation, coding-agent selection and a
-simulated partial failure, and checked that the first binding was actually
-persisted. The 63-test workflow fixture passed against the deployed container;
+disposable browser/server test passed cancellation, coding-agent selection, a
+simulated partial failure and a subsequent complete active-agent update. It
+checked persistence and preservation of an inactive agent's earlier binding.
+The 63-test workflow fixture passed against the deployed container;
 the new test supplied the branch HTML to the existing container backend. The
 terminology check also passed. Clean-image and deployed-worktree checks remain
 pending; this does not establish complete agent-management or desktop parity.
