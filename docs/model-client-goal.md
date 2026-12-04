@@ -150,8 +150,10 @@ The automatic path's focused tests cover rollback and competing transitions,
 and the full native Rust library suite passed 416 tests with nine ignored after
 the change. Clean-image validation and deployment remain pending.
 The expanded browser workflow assertion initially failed against the older
-deployed backend; it still needs to pass against a newly built backend and
-clean image. The native Rust library and `--tests` runs each passed 414 tests
+deployed backend. It subsequently passed in both clean ARM64 and AMD64 images
+at revision `0e2ebd2`, each with 67 workflow and 77 remote tests passed. The
+later gate-bypass and automatic-approval changes require their own image checks.
+The native Rust library and `--tests` runs each passed 414 tests
 with nine ignored; the latter also ran three binary test targets. A disposable
 newly built native server accepted a plan approval and
 exposed it through workflow history, delivery and the browser; its subsequent
