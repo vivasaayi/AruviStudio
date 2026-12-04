@@ -406,11 +406,11 @@ The isolated 64-test workflow fixture passed, including buffered and streamed
 requests to a simulated provider, settings validation, conversation reset and
 automatic voice submission. A separate synthetic Piper-to-Whisper browser check
 inserted a real transcription into an existing chat draft without sending it.
-The new HTML was supplied to an existing container
-backend; clean-image validation remains. In a separate pair of browser checks,
-the same mixed-source setup sent custom settings to the actual local 15B coding
-model and received buffered and streamed code responses. The browser change
-does not add server-side session persistence or establish cloud-provider behavior.
+The initial checks supplied the new HTML to an existing container backend;
+the full workflow fixture subsequently passed against a clean image. The
+deployed image also sent custom settings to the actual local 15B coding model
+and received buffered and streamed code responses. The browser change does not
+add server-side session persistence or establish cloud-provider behavior.
 
 #### Workspace list action comparison — 2026-12-04
 
