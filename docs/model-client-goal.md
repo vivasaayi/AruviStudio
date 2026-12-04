@@ -123,6 +123,10 @@ this fixture does not prove a completed workflow. A clean-image workflow test
 also covers the MCP rejection, but that image has not yet been built or deployed.
 The native Rust library suite passed 416 tests with nine ignored; after the MCP
 tool description was updated, all ten discovery tests also passed.
+After the automatic-approval transaction change, a fresh native server repeated
+the MCP gate-bypass, manual plan and test-review checks and browser approval
+display. The fixture had no repository, so coding readiness still failed after
+the decisions; this is not evidence of a completed delivery.
 
 ### Work approval-history parity
 
