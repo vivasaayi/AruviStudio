@@ -22,6 +22,14 @@ and coding completion, and MCP general Copilot. These checks do not establish
 complete desktop parity or staging acceptance. Hosted checks and deployment for
 this change remain pending.
 
+Browser Chat now matches desktop's default system prompt and 2,048 response
+token limit and retains completed turns rather than silently dropping those
+older than ten exchanges. A browser test using current HTML with a disposable
+native-server backend sends twelve turns and checks that the first reaches the final request. This retains history
+only for the page session; provider context windows and the server's request
+body limit still apply. Voice history retains its separate limit. Clean-image
+and deployed checks for this source change are pending.
+
 ## Objective
 
 Create a reusable, independently consumable Rust library for model access, and
@@ -72,8 +80,9 @@ The selection lasts for the page session. Refresh excludes disabled providers,
 disabled models and known voice-only selectors; a previously selected model
 that becomes unavailable remains selected but cannot be sent. A failed refresh
 also prevents sending the selected model until a successful refresh or an
-explicit switch to Connection. Changes made elsewhere are detected on refresh;
-the selection is not an atomic lock on provider or model configuration.
+explicit switch to Connection. The server rechecks the registered model and
+provider on each request; refresh also updates the displayed choices. The
+selection is not an atomic lock on provider or model configuration.
 
 The 65-test isolated workflow fixture passed with branch HTML and the deployed
 container backend, covering independent routing, disabled and re-enabled

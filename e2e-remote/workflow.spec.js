@@ -1407,6 +1407,32 @@ test("browser chat applies settings and clears its conversation", async ({ page,
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
 });
 
+test("browser chat retains earlier turns and uses the desktop default prompt", async ({ page, request }) => {
+  test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server and simulated provider");
+  const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };
+  const created = await request.post("/api/mobile/providers", { headers, data: { name: "Chat history fixture", base_url: process.env.ARUVI_TEST_MODEL_URL } });
+  expect(created.ok()).toBeTruthy();
+  const provider = await created.json(), sent = [];
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1" || process.env.ARUVI_TEST_CHAT_HISTORY_HTML_SOURCE === "1") {
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: readFileSync("src-tauri/src/services/remote_app.html", "utf8") }));
+  }
+  page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/mobile/chat/completions")) sent.push(r.postDataJSON()); });
+  await page.goto("/remote");
+  await page.locator("#tokenInput").fill(process.env.ARUVI_MOBILE_API_TOKEN);
+  await page.locator("#providerInput").fill(provider.id); await page.locator("#modelInput").fill("browser-test-model");
+  await page.locator("#saveButton").click(); await page.getByRole("button", { name: "Chat", exact: true }).click();
+  for (let i = 0; i < 12; i++) {
+    await page.locator("#chatComposer").fill(`history turn ${i}`); await page.locator("#chatSendButton").click();
+    await expect(page.locator("#status")).toHaveText("Connected");
+  }
+  expect(sent).toHaveLength(12);
+  expect(sent[11].messages).toHaveLength(24);
+  expect(sent[11].max_tokens).toBe(2048);
+  expect(sent[11].messages[0]).toEqual({ role: "system", content: "Always reply in English unless the user explicitly asks for another language." });
+  expect(sent[11].messages[1]).toEqual({ role: "user", content: "history turn 0" });
+  expect(sent[11].messages[23]).toEqual({ role: "user", content: "history turn 11" });
+});
+
 test("browser chat streams, reports errors, and can stop", async ({ page, request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server and simulated provider");
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };

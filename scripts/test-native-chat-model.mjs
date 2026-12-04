@@ -45,11 +45,11 @@ try {
   const env = { ...process.env, ARUVI_APP_DATA_DIR: root, ARUVI_DB_PATH: join(root, "db.sqlite"),
     ARUVI_WEBHOOK_HOST: "127.0.0.1", ARUVI_WEBHOOK_PORT: String(appPort), ARUVI_MOBILE_API_TOKEN: token,
     ARUVI_MCP_API_TOKEN: token, ARUVI_REMOTE_URL: base, ARUVI_TEST_MODEL_URL: `http://127.0.0.1:${mockPort}/v1`,
-    ARUVI_ISOLATED_WORKFLOW: "1", ARUVI_CHROME_PATH: process.env.ARUVI_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" };
+    ARUVI_ISOLATED_WORKFLOW: "1", ARUVI_TEST_CHAT_HISTORY_HTML_SOURCE: "1", ARUVI_CHROME_PATH: process.env.ARUVI_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" };
   delete env.ARUVI_TEST_REMOTE_HTML_SOURCE;
   server = spawn(resolve("src-tauri/target/debug/aruvi-studio-server"), [], { stdio: "ignore", env });
   await ready(base + "/health", server);
-  const browser = spawn(resolve("node_modules/.bin/playwright"), ["test", "-c", "playwright.remote.config.js", "workflow.spec.js", "-g", "browser chat (selects a model independently|applies settings|streams, reports errors)", "--workers=1"], { stdio: "inherit", env });
+  const browser = spawn(resolve("node_modules/.bin/playwright"), ["test", "-c", "playwright.remote.config.js", "workflow.spec.js", "-g", "browser chat (selects a model independently|applies settings|retains earlier turns|streams, reports errors)", "--workers=1"], { stdio: "inherit", env });
   const result = await new Promise((done, reject) => { browser.once("error", reject); browser.once("exit", (code, signal) => done({ code, signal })); });
   if (result.code !== 0) throw new Error(`Native Chat fixture failed: ${result.code ?? result.signal}`);
 } finally {

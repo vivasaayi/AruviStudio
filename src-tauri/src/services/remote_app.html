@@ -910,9 +910,9 @@
                   <label><span class="label">Chat model</span><select id="chatModel"><option value="">Use Connection model</option></select></label>
                   <button id="refreshChatModels" class="secondary" type="button">Refresh chat models</button>
                   <div id="chatModelStatus" class="empty" aria-live="polite">Choose an enabled registered model or use the Connection settings.</div>
-                  <label><span class="label">System prompt</span><textarea id="chatSystemPrompt">You are Aruvi Studio's mobile assistant. Keep replies concise and useful for a phone screen.</textarea></label>
+                  <label><span class="label">System prompt</span><textarea id="chatSystemPrompt">Always reply in English unless the user explicitly asks for another language.</textarea></label>
                   <label><span class="label">Temperature</span><input id="chatTemperature" type="number" min="0" max="2" step="any" value="0.7" /></label>
-                  <label><span class="label">Maximum response tokens</span><input id="chatMaxTokens" type="number" min="1" max="9007199254740991" step="1" value="4096" /></label>
+                  <label><span class="label">Maximum response tokens</span><input id="chatMaxTokens" type="number" min="1" max="9007199254740991" step="1" value="2048" /></label>
                   <p class="empty">These settings apply to this browser page. Provider support and model limits vary.</p>
                 </div>
               </details>
@@ -2830,7 +2830,7 @@
             !tokensText || !Number.isSafeInteger(chatMaxTokens) || chatMaxTokens < 1) {
           setStatus("Enter a temperature from 0 to 2 and a positive whole-number token limit", "error"); return;
         }
-        chatSystemPrompt = document.getElementById("chatSystemPrompt").value.trim() || "You are Aruvi Studio's mobile assistant. Keep replies concise and useful for a phone screen.";
+        chatSystemPrompt = document.getElementById("chatSystemPrompt").value.trim() || "Always reply in English unless the user explicitly asks for another language.";
       }
       const plannerVoice = mode === "voice" && el.voiceTarget.value === "planner";
       if ((mode === "planner" || plannerVoice) && (el.plannerProductSelect.disabled || el.plannerProductSelect.value === "__choose__")) {
@@ -2870,7 +2870,8 @@
           const streaming = mode === "chat" && document.getElementById("chatStreaming").checked;
           const response = streaming ? await streamChat(chatBody, config.target) : await request("/api/mobile/chat/completions", { method: "POST", body: chatBody });
           const assistantMessage = { role: "assistant", content: (response.content || "").trim() };
-          state[historyKey] = [...state[historyKey], userMessage, assistantMessage].slice(-20);
+          const history = [...state[historyKey], userMessage, assistantMessage];
+          state[historyKey] = mode === "voice" ? history.slice(-20) : history;
           if (!streaming) appendMessage(config.target, "assistant", assistantMessage.content || "(empty response)");
           if (mode === "chat") speakOnDevice(assistantMessage.content, document.getElementById("chatVoiceReplies").checked);
           if (mode === "voice") {
