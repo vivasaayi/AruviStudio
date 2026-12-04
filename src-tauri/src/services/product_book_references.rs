@@ -61,7 +61,7 @@ impl Writer {
     }
 }
 
-fn kind_label(kind: &str, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
+pub(super) fn kind_label(kind: &str, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
     let mut output = String::new();
     for (index, part) in kind.split('_').enumerate() {
         if index % 4096 == 0 && Instant::now() >= deadline {

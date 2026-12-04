@@ -30,6 +30,30 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Docs chapters (branch validation in progress)
+
+Product-area and nested capability/feature sections of Docs HTML now render in
+Rust, including legacy note and reference presentation, scoped delivery trees
+and descendant metrics. The implementation builds scope indices and metric
+totals iteratively and retains the desktop source as its oracle. Differential
+tests compared 900 generated cases in English, Swedish and Turkish, including
+missing and empty capability IDs, cross-area scope, nested delivery, markup,
+control characters and split-surrogate excerpts. A synthetic 1,000-level
+hierarchy exercised the callback, not end-to-end JSON parsing or real database
+depth. The 2,102-item desktop fixture matched all four export variants. The
+frontend build, terminology check and 146 frontend tests passed; 392 Rust tests
+(nine ignored), 84 mocked desktop tests and 50 native web/MCP tests (23 skipped)
+passed. The native web suite was repeated after its first worker stayed idle
+after emitting all results; closing that disposable server led to a 50-pass,
+23-skip result after 6.2 minutes, and the independent repeat exited normally
+in 45.5 seconds. A focused nested Docs/Book MCP/browser test and a native
+310-page PDF fixture passed. Clean images, packaged tests and branch deployment
+remain pending. Native deadlines are cooperative; sorting, serialization and
+individual native operations cannot be preempted, and native allocations and
+QuickJS copies are outside a strict shared memory cap. Outer Book and Docs
+assembly remains in QuickJS; native-window and physical audio validation remain
+open.
+
 ### Native Product Book chapters (branch validation)
 
 Product-area and nested capability/feature chapter HTML now renders in Rust,

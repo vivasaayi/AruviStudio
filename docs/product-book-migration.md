@@ -96,15 +96,14 @@ limitations and validation items below are not complete.
   Product Book reference scoping, atlas entries, URI safety decisions and
   reference HTML also run in Rust. The Book back matter (reference atlas, node
   index and export notes), Book front matter and Book product-area and nested
-  capability chapters are rendered in Rust as well; desktop source remains the
-  differential oracle. Chapter delivery and reference scopes are assembled in
-  the native callback, which uses iterative chapter traversal. The outer Book
-  assembly and Docs layout still use the embedded renderer. Native callback
-  allocations and QuickJS copies remain outside a strict shared memory cap;
-  serialization, a single comparison and some native operations cannot be
-  interrupted during the cooperative deadline. The native callbacks retain bounded output
-  and cooperative deadline checks; intermediate native allocations are outside
-  the QuickJS heap limit, and individual native operations are not preemptible.
+  capability chapters, and Docs product-area and capability chapters, render
+  in Rust; desktop source remains the differential oracle. The chapter callbacks
+  assemble delivery and reference scopes and traverse hierarchy iteratively.
+  Docs descendant metrics preserve its legacy scope rules. Outer Book and Docs
+  assembly still use the embedded renderer. Native callbacks bound output and
+  check a cooperative deadline; serialization, sorting, a single comparison
+  and some other operations cannot be interrupted. Native allocations and
+  QuickJS copies remain outside a strict shared memory cap.
   Desktop HTML, EPUB and PDF exports call this same backend renderer and retain
   their native file writers. Browser and MCP HTML/EPUB/PDF exports use it as well;
   image-resource packaging and broad visual comparison remain open.

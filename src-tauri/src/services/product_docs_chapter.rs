@@ -1,0 +1,911 @@
+//! Native Docs product-area and capability chapters.
+use super::product_book_chapter::{
+    first_nonempty, kind_label, scope_refs, work_roots, Groups, RefGroups,
+};
+use icu_collator::CollatorBorrowed;
+use rquickjs::{Array, Object};
+use std::collections::HashMap;
+use std::time::Instant;
+
+fn failure(message: &'static str) -> rquickjs::Error {
+    rquickjs::Error::new_from_js_message("Product Docs chapter", "HTML", message)
+}
+#[derive(Clone, Copy, Default)]
+struct Metrics {
+    done: u64,
+    wip: u64,
+    tbd: u64,
+    blocked: u64,
+}
+impl Metrics {
+    fn add_status(&mut self, status: &str) {
+        match status {
+            "done" => self.done += 1,
+            "in_progress"
+            | "in_planning"
+            | "in_validation"
+            | "waiting_human_review"
+            | "ready_for_review" => self.wip += 1,
+            "blocked" | "failed" => self.blocked += 1,
+            _ => self.tbd += 1,
+        }
+    }
+    fn add(&mut self, other: Self) {
+        self.done += other.done;
+        self.wip += other.wip;
+        self.tbd += other.tbd;
+        self.blocked += other.blocked;
+    }
+}
+struct Writer {
+    output: String,
+    limit: usize,
+    deadline: Instant,
+    ticks: usize,
+}
+impl Writer {
+    fn check(&self) -> rquickjs::Result<()> {
+        if Instant::now() >= self.deadline {
+            Err(failure("Product Book rendering timed out"))
+        } else {
+            Ok(())
+        }
+    }
+    fn raw(&mut self, value: &str) -> rquickjs::Result<()> {
+        super::product_book_inline::push(&mut self.output, value, self.limit).map_err(failure)
+    }
+    fn number(&mut self, value: u64) -> rquickjs::Result<()> {
+        self.raw(&value.to_string())
+    }
+    fn escape(&mut self, value: &str) -> rquickjs::Result<()> {
+        for c in value.chars() {
+            self.ticks += 1;
+            if self.ticks >= 4096 {
+                self.ticks = 0;
+                self.check()?;
+            }
+            let replacement = match c {
+                '&' => Some("&amp;"),
+                '<' => Some("&lt;"),
+                '>' => Some("&gt;"),
+                '"' => Some("&quot;"),
+                '\'' => Some("&#39;"),
+                _ => None,
+            };
+            if let Some(value) = replacement {
+                self.raw(value)?;
+            } else {
+                let mut b = [0; 4];
+                self.raw(c.encode_utf8(&mut b))?;
+            }
+        }
+        Ok(())
+    }
+    fn paragraph(&mut self, value: &str) -> rquickjs::Result<()> {
+        for (i, part) in value.split('\n').enumerate() {
+            if i % 4096 == 0 {
+                self.check()?;
+            }
+            if i > 0 {
+                self.raw("<br />")?;
+            }
+            self.escape(part)?;
+        }
+        Ok(())
+    }
+    fn note(&mut self, label: &str, value: &str) -> rquickjs::Result<()> {
+        self.check()?;
+        if value
+            .trim_matches(super::product_book_rich_text::js_space)
+            .is_empty()
+        {
+            return Ok(());
+        }
+        self.raw("\n    <div class=\"note-card\">\n      <h4>")?;
+        self.escape(label)?;
+        self.raw("</h4>\n      <p>")?;
+        self.paragraph(value)?;
+        self.raw("</p>\n    </div>\n  ")
+    }
+    fn metrics(&mut self, m: Metrics) -> rquickjs::Result<()> {
+        if m.done + m.wip + m.tbd + m.blocked == 0 {
+            return self.raw("<span class=\"count-pill\">No stories</span>");
+        }
+        for (count, class, label) in [
+            (m.done, "is-done", "done"),
+            (m.wip, "is-wip", "WIP"),
+            (m.tbd, "is-tbd", "TBD"),
+            (m.blocked, "is-blocked", "blocked"),
+        ] {
+            if count > 0 {
+                self.raw("<span class=\"status-pill ")?;
+                self.raw(class)?;
+                self.raw("\">")?;
+                self.number(count)?;
+                self.raw(" ")?;
+                self.raw(label)?;
+                self.raw("</span>")?;
+            }
+        }
+        Ok(())
+    }
+    fn refs(&mut self, refs: Array<'_>) -> rquickjs::Result<()> {
+        self.check()?;
+        if refs.is_empty() {
+            return Ok(());
+        }
+        self.raw("\n    <div class=\"reference-grid\">\n      ")?;
+        for i in 0..refs.len() {
+            self.check()?;
+            let r: Object = refs.get(i)?;
+            let kind: String = r.get("reference_kind")?;
+            let title: String = r.get("title")?;
+            let content: String = r.get("content")?;
+            let uri: String = r.get("uri")?;
+            self.raw("\n        <div class=\"note-card reference-card\">\n          <h4>")?;
+            let kind = super::product_book_references::kind_label(
+                &kind,
+                self.limit.saturating_sub(self.output.len()),
+                self.deadline,
+            )?;
+            self.escape(&kind)?;
+            self.raw("</h4>\n          <p><strong>")?;
+            self.escape(&title)?;
+            self.raw("</strong></p>\n          ")?;
+            if !content.is_empty() {
+                self.raw("<p>")?;
+                self.paragraph(&content)?;
+                self.raw("</p>")?;
+            }
+            self.raw("\n          ")?;
+            let link = super::product_book_references::uri(
+                &uri,
+                "web",
+                self.limit.saturating_sub(self.output.len()),
+                self.deadline,
+            )?;
+            self.raw(&link)?;
+            self.raw("\n        </div>\n      ")?;
+        }
+        self.raw("\n    </div>\n  ")
+    }
+    fn work<'js>(&mut self, roots: Array<'js>) -> rquickjs::Result<()> {
+        struct Frame<'js> {
+            nodes: Array<'js>,
+            index: usize,
+            closes_parent: bool,
+        }
+        self.raw("<div class=\"work-item-list\">")?;
+        let mut stack = vec![Frame {
+            nodes: roots,
+            index: 0,
+            closes_parent: false,
+        }];
+        let mut count = 0_usize;
+        while let Some(frame) = stack.last_mut() {
+            self.check()?;
+            if frame.index == frame.nodes.len() {
+                let close = frame.closes_parent;
+                stack.pop();
+                self.raw("</div>")?;
+                if close {
+                    self.raw("</div>\n    </article>\n  ")?;
+                }
+                continue;
+            }
+            if count >= 100_000 {
+                return Err(failure(
+                    "Product Docs work items exceed the source row limit",
+                ));
+            }
+            count += 1;
+            let node: Object = frame.nodes.get(frame.index)?;
+            frame.index += 1;
+            let item: Object = node.get("workItem")?;
+            let children: Array = node.get("children")?;
+            let title: String = item.get("title")?;
+            let status: String = item.get("status")?;
+            let description: String = item.get("description")?;
+            let problem: String = item.get("problem_statement")?;
+            let acceptance: String = item.get("acceptance_criteria")?;
+            let excerpt = super::product_book_work_items::summarize(
+                &first_nonempty(
+                    &[description, problem, acceptance],
+                    "No delivery notes captured yet.",
+                ),
+                220,
+                self.deadline,
+            )?;
+            let (class, label) = match status.as_str() {
+                "done" => ("is-done", "Done"),
+                "in_progress"
+                | "in_planning"
+                | "in_validation"
+                | "waiting_human_review"
+                | "ready_for_review" => ("is-wip", "WIP"),
+                "blocked" | "failed" => ("is-blocked", "Blocked"),
+                _ => ("is-tbd", "TBD"),
+            };
+            self.raw("\n    <article class=\"work-item ")?;
+            self.raw(class)?;
+            self.raw("\">\n      <div class=\"work-item-header\">\n        <div>\n          <h5>")?;
+            self.escape(&title)?;
+            self.raw("</h5>\n          <div class=\"meta-row\" style=\"margin-top: 8px;\">\n            <span class=\"status-pill ")?;
+            self.raw(class)?;
+            self.raw("\">")?;
+            self.raw(label)?;
+            self.raw("</span>\n            <span class=\"meta-pill\">")?;
+            self.escape(&item.get::<_, String>("work_item_type")?.replace('_', " "))?;
+            self.raw("</span>\n            <span class=\"meta-pill\">")?;
+            self.escape(&item.get::<_, String>("priority")?)?;
+            self.raw(" priority</span>\n            <span class=\"meta-pill\">")?;
+            self.escape(&item.get::<_, String>("complexity")?.replace('_', " "))?;
+            self.raw("</span>\n            ")?;
+            if !children.is_empty() {
+                self.raw("<span class=\"count-pill\">")?;
+                self.number(children.len() as u64)?;
+                self.raw(" sub-item")?;
+                if children.len() != 1 {
+                    self.raw("s")?;
+                }
+                self.raw("</span>")?;
+            }
+            self.raw("\n          </div>\n        </div>\n      </div>\n      <p>")?;
+            self.escape(&excerpt)?;
+            self.raw("</p>\n      ")?;
+            if children.is_empty() {
+                self.raw("\n    </article>\n  ")?;
+            } else {
+                self.raw("<div class=\"work-item-children\"><div class=\"work-item-list\">")?;
+                stack.push(Frame {
+                    nodes: children,
+                    index: 0,
+                    closes_parent: true,
+                });
+            }
+        }
+        Ok(())
+    }
+}
+struct Node<'js> {
+    capability: Object<'js>,
+    parent: Option<usize>,
+    children: Vec<usize>,
+    numbering: String,
+    metrics: Metrics,
+}
+struct Frame {
+    children: Vec<usize>,
+    next: usize,
+}
+
+pub(super) fn render<'js>(
+    input: Object<'js>,
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut out = Writer {
+        output: String::new(),
+        limit,
+        deadline,
+        ticks: 0,
+    };
+    out.check()?;
+    let area_tree: Object = input.get("area")?;
+    let chapter_number: u64 = input.get("number")?;
+    let all_work: Array = input.get("work")?;
+    let references: Array = input.get("refs")?;
+    let context = area_tree.ctx().clone();
+    let area: Object = area_tree.get("product_area")?;
+    let area_id: String = area.get("id")?;
+    let kind: Option<String> = area.get("node_kind")?;
+    let kind = kind.unwrap_or_default();
+    let features: Array = area_tree.get("features")?;
+    if all_work.len().saturating_add(references.len()) > 100_000 {
+        return Err(failure("Product Docs chapter exceeds the source row limit"));
+    }
+    let mut nodes: Vec<Node> = Vec::new();
+    let mut root_nodes = Vec::new();
+    let mut pending = Vec::new();
+    let mut node_ids = HashMap::new();
+    let mut numbering_bytes = 0_usize;
+    if features.len() > 100_000 {
+        return Err(failure("Product Docs chapter exceeds the source row limit"));
+    }
+    let root_number = chapter_number.to_string();
+    for i in (0..features.len()).rev() {
+        out.check()?;
+        let suffix = (i + 1).to_string();
+        numbering_bytes = numbering_bytes
+            .checked_add(root_number.len() + 1 + suffix.len())
+            .ok_or_else(|| failure("Product Docs chapter exceeds the renderer limit"))?;
+        if numbering_bytes > limit {
+            return Err(failure("Product Docs chapter exceeds the renderer limit"));
+        }
+        pending.push((
+            features.get::<Object>(i)?,
+            None,
+            format!("{root_number}.{suffix}"),
+        ));
+    }
+    while let Some((tree, parent, numbering)) = pending.pop() {
+        out.check()?;
+        if nodes.len() >= 100_000 {
+            return Err(failure("Product Docs chapter exceeds the source row limit"));
+        }
+        let capability: Object = tree.get("capability")?;
+        let id: String = capability.get("id")?;
+        let children: Array = tree.get("children")?;
+        let index = nodes.len();
+        if node_ids.insert(id, index).is_some() {
+            return Err(failure("Product Docs chapter has duplicate IDs"));
+        }
+        nodes.push(Node {
+            capability,
+            parent,
+            children: Vec::new(),
+            numbering: numbering.clone(),
+            metrics: Metrics::default(),
+        });
+        match parent {
+            Some(parent) => nodes[parent].children.push(index),
+            None => root_nodes.push(index),
+        }
+        if nodes
+            .len()
+            .saturating_add(pending.len())
+            .saturating_add(children.len())
+            > 100_000
+        {
+            return Err(failure("Product Docs chapter exceeds the source row limit"));
+        }
+        for i in (0..children.len()).rev() {
+            out.check()?;
+            let suffix = (i + 1).to_string();
+            let size = numbering
+                .len()
+                .checked_add(1 + suffix.len())
+                .ok_or_else(|| failure("Product Docs chapter exceeds the renderer limit"))?;
+            numbering_bytes = numbering_bytes
+                .checked_add(size)
+                .ok_or_else(|| failure("Product Docs chapter exceeds the renderer limit"))?;
+            if numbering_bytes > limit {
+                return Err(failure("Product Docs chapter exceeds the renderer limit"));
+            }
+            pending.push((
+                children.get::<Object>(i)?,
+                Some(index),
+                format!("{numbering}.{suffix}"),
+            ));
+        }
+    }
+    let mut by_cap: Groups = HashMap::new();
+    let mut direct = Vec::new();
+    let mut area_metrics = Metrics::default();
+    for i in 0..all_work.len() {
+        out.check()?;
+        let item: Object = all_work.get(i)?;
+        let cap: Option<String> = item.get("capability_id")?;
+        let item_area: Option<String> = item.get("product_area_id")?;
+        let status: String = item.get("status")?;
+        let node = cap
+            .as_ref()
+            .filter(|id| !id.is_empty())
+            .and_then(|id| node_ids.get(id))
+            .copied();
+        if item_area.as_deref() == Some(area_id.as_str()) || node.is_some() {
+            area_metrics.add_status(&status);
+        }
+        if item_area.as_deref() == Some(area_id.as_str())
+            && cap.as_deref().is_none_or(str::is_empty)
+        {
+            direct.push(i);
+        }
+        if let Some(index) = node {
+            nodes[index].metrics.add_status(&status);
+        }
+        if let Some(cap) = cap {
+            by_cap.entry(cap).or_default().push(i);
+        }
+    }
+    for i in (0..nodes.len()).rev() {
+        out.check()?;
+        if let Some(parent) = nodes[i].parent {
+            let m = nodes[i].metrics;
+            nodes[parent].metrics.add(m);
+        }
+    }
+    let mut refs_by_scope: RefGroups = HashMap::new();
+    for i in 0..references.len() {
+        out.check()?;
+        let reference: Object = references.get(i)?;
+        let scope: String = reference.get("scope_type")?;
+        let id: String = reference.get("scope_id")?;
+        refs_by_scope.entry((scope, id)).or_default().push(i);
+    }
+    let direct_roots = work_roots(
+        &context,
+        &all_work,
+        Some(&direct),
+        collator,
+        limit,
+        deadline,
+    )?;
+    out.raw(
+        r####"
+    <section class="chapter" id=""####,
+    )?;
+    out.raw("product-area-")?;
+    out.raw(&area_id)?;
+    out.raw(
+        r####"">
+      <details open>
+        <summary>
+          <div class="chapter-header">
+            <div>
+              <div class="chapter-kicker">"####,
+    )?;
+    out.escape(kind_label(&kind))?;
+    out.raw(r####" "####)?;
+    out.number(chapter_number)?;
+    out.raw(
+        r####"</div>
+              <h3>"####,
+    )?;
+    out.escape(&area.get::<_, String>("name")?)?;
+    out.raw(
+        r####"</h3>
+              <p>"####,
+    )?;
+    out.paragraph(&first_nonempty(
+        &[area.get("description")?, area.get("purpose")?],
+        "Document this product area so the product architecture remains readable.",
+    ))?;
+    out.raw(
+        r####"</p>
+            </div>
+            <div class="count-row">
+              <span class="count-pill">"####,
+    )?;
+    out.number(features.len() as u64)?;
+    out.raw(r####" "####)?;
+    out.raw(if features.len() == 1 {
+        "child node"
+    } else {
+        "child nodes"
+    })?;
+    out.raw(
+        r####"</span>
+              "####,
+    )?;
+    out.metrics(area_metrics)?;
+    out.raw(
+        r####"
+            </div>
+          </div>
+        </summary>
+        <div class="chapter-body">
+          <div class="info-grid">
+            "####,
+    )?;
+    out.note("Purpose", &area.get::<_, String>("purpose")?)?;
+    out.raw(
+        r####"
+            "####,
+    )?;
+    out.note("Explanation", &area.get::<_, String>("explanation")?)?;
+    out.raw(
+        r####"
+            "####,
+    )?;
+    out.note("Examples", &area.get::<_, String>("examples")?)?;
+    out.raw(
+        r####"
+            "####,
+    )?;
+    out.note(
+        "Implementation Notes",
+        &area.get::<_, String>("implementation_notes")?,
+    )?;
+    out.raw(
+        r####"
+            "####,
+    )?;
+    out.note("Test Guidance", &area.get::<_, String>("test_guidance")?)?;
+    out.raw(
+        r####"
+          </div>
+          "####,
+    )?;
+    out.refs(scope_refs(
+        &context,
+        &references,
+        &refs_by_scope,
+        "product_area",
+        &area_id,
+    )?)?;
+    out.raw(
+        r####"
+          "####,
+    )?;
+
+    if !direct_roots.is_empty() {
+        out.raw(
+            r####"
+            <div class="section-header" style="margin-bottom: 12px;">
+              <div class="eyebrow">Direct Work</div>
+              <h3 style="font-size: 20px;">Chapter Delivery</h3>
+            </div>
+            "####,
+        )?;
+        out.work(direct_roots)?;
+        out.raw(
+            r####"
+          "####,
+        )?;
+    }
+    out.raw(
+        r####"
+          "####,
+    )?;
+
+    if features.is_empty() {
+        out.raw("<p class=\"muted-line\">No capabilities defined for this product area yet.</p>")?;
+    } else {
+        let mut stack = vec![Frame {
+            children: root_nodes,
+            next: 0,
+        }];
+        while let Some(frame) = stack.last_mut() {
+            out.check()?;
+            if frame.next == frame.children.len() {
+                let root = stack.len() == 1;
+                stack.pop();
+                if !root {
+                    out.raw(
+                        r####"
+        </div>
+      </details>
+    </section>
+  "####,
+                    )?;
+                }
+                continue;
+            }
+            let node_index = frame.children[frame.next];
+            frame.next += 1;
+            let node = &nodes[node_index];
+            let capability = node.capability.clone();
+            let numbering = node.numbering.clone();
+            let metrics = node.metrics;
+            let id: String = capability.get("id")?;
+            let kind: Option<String> = capability.get("node_kind")?;
+            let kind = kind.unwrap_or_default();
+            let cap_roots = work_roots(
+                &context,
+                &all_work,
+                by_cap.get(&id),
+                collator,
+                limit,
+                deadline,
+            )?;
+            out.raw(
+                r####"
+    <section class="capability" id=""####,
+            )?;
+            out.raw("capability-")?;
+            out.raw(&id)?;
+            out.raw(
+                r####"">
+      <details>
+        <summary>
+          <div class="capability-header">
+            <div>
+              <div class="chapter-kicker">"####,
+            )?;
+            out.raw(kind_label(&kind))?;
+            out.raw(r####" "####)?;
+            out.escape(&numbering)?;
+            out.raw(
+                r####"</div>
+              <h4 class="capability-title">"####,
+            )?;
+            out.escape(&capability.get::<_, String>("name")?)?;
+            out.raw(
+                r####"</h4>
+              <p>"####,
+            )?;
+            out.paragraph(&first_nonempty(
+                &[capability.get("description")?],
+                &format!(
+                    "Document what this {} is responsible for.",
+                    kind_label(&kind).to_ascii_lowercase()
+                ),
+            ))?;
+            out.raw(
+                r####"</p>
+            </div>
+            <div class="count-row">
+              <span class="meta-pill">"####,
+            )?;
+            out.escape(&capability.get::<_, String>("status")?.replace('_', " "))?;
+            out.raw(
+                r####"</span>
+              <span class="meta-pill">"####,
+            )?;
+            out.escape(&capability.get::<_, String>("priority")?)?;
+            out.raw(
+                r####" priority</span>
+              <span class="meta-pill">"####,
+            )?;
+            out.escape(&capability.get::<_, String>("risk")?)?;
+            out.raw(
+                r####" risk</span>
+              "####,
+            )?;
+            out.metrics(metrics)?;
+            out.raw(
+                r####"
+            </div>
+          </div>
+        </summary>
+        <div class="capability-body">
+          <div class="info-grid">
+            "####,
+            )?;
+            out.note(
+                "Acceptance Criteria",
+                &capability.get::<_, String>("acceptance_criteria")?,
+            )?;
+            out.raw(
+                r####"
+            "####,
+            )?;
+            out.note("Explanation", &capability.get::<_, String>("explanation")?)?;
+            out.raw(
+                r####"
+            "####,
+            )?;
+            out.note("Examples", &capability.get::<_, String>("examples")?)?;
+            out.raw(
+                r####"
+            "####,
+            )?;
+            out.note(
+                "Technical Notes",
+                &capability.get::<_, String>("technical_notes")?,
+            )?;
+            out.raw(
+                r####"
+            "####,
+            )?;
+            out.note(
+                "Implementation Notes",
+                &capability.get::<_, String>("implementation_notes")?,
+            )?;
+            out.raw(
+                r####"
+            "####,
+            )?;
+            out.note(
+                "Test Guidance",
+                &capability.get::<_, String>("test_guidance")?,
+            )?;
+            out.raw(
+                r####"
+          </div>
+          "####,
+            )?;
+            out.refs(scope_refs(
+                &context,
+                &references,
+                &refs_by_scope,
+                if kind == "feature" {
+                    "feature"
+                } else {
+                    "capability"
+                },
+                &id,
+            )?)?;
+            out.raw(
+                r####"
+
+          "####,
+            )?;
+
+            if !cap_roots.is_empty() {
+                out.raw(
+                    r####"
+            <div class="section-header" style="margin: 18px 0 12px;">
+              <div class="eyebrow">Delivery</div>
+              <h3 style="font-size: 20px;">Stories</h3>
+            </div>
+            "####,
+                )?;
+                out.work(cap_roots)?;
+                out.raw(
+                    r####"
+          "####,
+                )?;
+            } else {
+                out.raw("<p class=\"muted-line\" style=\"margin-top: 16px;\">No stories attached to this ")?;
+                out.raw(&kind_label(&kind).to_ascii_lowercase())?;
+                out.raw(" yet.</p>")?;
+            }
+            out.raw(
+                r####"
+
+          "####,
+            )?;
+
+            stack.push(Frame {
+                children: node.children.clone(),
+                next: 0,
+            });
+        }
+    }
+    out.raw(
+        r####"
+        </div>
+      </details>
+    </section>
+  "####,
+    )?;
+
+    out.check()?;
+    Ok(out.output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use icu_collator::{options::CollatorOptions, Collator};
+    use icu_locale_core::Locale;
+    use std::time::Duration;
+
+    #[test]
+    fn deep_docs_chapter_traversal_is_iterative() {
+        let locale: Locale = "en-US".parse().unwrap();
+        let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let input: Object = ctx.eval(r#"(() => {
+                let children=[];
+                for(let i=999;i>=0;i--) {
+                    const capability={id:`c${i}`,node_kind:'capability',name:`Chapter ${i}`,description:'',status:'draft',priority:'low',risk:'low',acceptance_criteria:'',explanation:'',examples:'',technical_notes:'',implementation_notes:'',test_guidance:''};
+                    children=[{capability,children}];
+                }
+                const product_area={id:'area',node_kind:'product_area',name:'Area',description:'',purpose:'',explanation:'',examples:'',implementation_notes:'',test_guidance:''};
+                return {area:{product_area,features:children},number:1,work:[],refs:[]};
+            })()"#).unwrap();
+            assert!(render(input.clone(), &collator, 1000, Instant::now()+Duration::from_secs(10)).is_err());
+            let html=render(input, &collator, 32*1024*1024, Instant::now()+Duration::from_secs(10)).unwrap();
+            assert_eq!(html.matches("<section class=\"capability\"").count(),1000);
+            assert!(html.contains("Chapter 999"));
+        });
+    }
+
+    #[test]
+    fn docs_chapters_match_desktop_source() {
+        let docs =
+            include_str!("../../../src/features/products/lib/productOverviewRenderHelpers.ts");
+        let core = &docs[docs.find("export function collectCapabilityIds").unwrap()
+            ..docs.find("export function renderMetricHtml").unwrap()];
+        let pills = &docs[docs
+            .find("export function renderMetricSummaryPills")
+            .unwrap()
+            ..docs.find("export function renderLegendRow").unwrap()];
+        let text = &docs[docs.find("export function summarizeText").unwrap()..];
+        let model = include_str!("../../../src/features/products/lib/productOverviewModel.ts");
+        let sort = &model[model.find("export function sortWorkItems").unwrap()
+            ..model.find("export function countCapabilities").unwrap()];
+        let hook_start = sort.find("  const native =").unwrap();
+        let hook_end = sort.find("  if (workItems.length === 0)").unwrap();
+        let sort = format!("{}{}", &sort[..hook_start], &sort[hook_end..]);
+        let metrics = &model[model.find("export function buildWorkItemMetrics").unwrap()
+            ..model
+                .find("export function buildProductOverviewToc")
+                .unwrap()];
+        let model = format!("{sort}\n{metrics}")
+            .replace("new Map<string, WorkItem[]>()", "new Map()")
+            .replace(": WorkItem[\"status\"]", "")
+            .replace(": WorkItemPresentation", "")
+            .replace(": WorkItemMetrics", "")
+            .replace(": WorkItemNode[]", "")
+            .replace(": WorkItemNode", "")
+            .replace(": WorkItem[]", "")
+            .replace(": WorkItem", "")
+            .replace(": ProductArea", "")
+            .replace(": Capability", "");
+        let refs = include_str!("../../../src/features/products/lib/bookExportReferences.ts");
+        let refs = &refs[refs.find("export function renderReferenceUri").unwrap()
+            ..refs
+                .find("export function renderBookReferencesHtml")
+                .unwrap()];
+        let refs = refs.replace("escapeHtml(uri)", "bookEscapeHtml(uri)");
+        let rich = include_str!("../../../src/features/products/lib/bookExportTextRendering.ts");
+        let rich = &rich[rich.find("export function escapeHtml").unwrap()..];
+        let rich = rich.replace("escapeHtml(", "bookEscapeHtml(");
+        let labels = include_str!("../../../src/features/products/lib/productReferences.ts");
+        let labels = &labels[labels
+            .find("export function getReferenceKindLabel")
+            .unwrap()..];
+        let helpers = r#"
+          function getHierarchyNodeKindLabel(k){return ({product_area:'Product Area',capability:'Capability',feature:'Feature'})[k] || 'Node';}
+          function getProductAreaReferenceScope(id){return {scopeType:'product_area',scopeId:id};}
+          function getCapabilityReferenceScope(c){return {scopeType:c.node_kind==='feature'?'feature':'capability',scopeId:c.id};}
+          function filterReferencesForScope(refs,scope){return refs.filter(r=>r.scope_type===scope.scopeType && r.scope_id===scope.scopeId);}
+        "#;
+        let js = format!("{core}\n{pills}\n{text}\n{model}\n{refs}\n{rich}\n{labels}\n{helpers}")
+            .lines()
+            .filter(|line| {
+                !line.contains("__aruvi_product_docs_chapter")
+                    && !line.contains("__aruvi_product_book_reference_uri")
+                    && !line.trim().starts_with("if (native)")
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+            .replace("export function", "function")
+            .replace("new Set<string>()", "new Set()")
+            .replace(": ProductReference[\"reference_kind\"]", "")
+            .replace(": ProductReference[]", "")
+            .replace(": ProductAreaTree", "")
+            .replace(": CapabilityTree[]", "")
+            .replace(": CapabilityTree", "")
+            .replace(": WorkItemMetrics", "")
+            .replace(": WorkItemNode[]", "")
+            .replace(": WorkItemNode", "")
+            .replace(": WorkItem[]", "")
+            .replace(": BookExportRenderMode", "")
+            .replace(": Set<string>", "")
+            .replace(": number", "")
+            .replace(": string[]", "")
+            .replace(": string", "");
+        for language in ["en-US", "sv-SE", "tr-TR"] {
+            let locale: Locale = language.parse().unwrap();
+            let collator =
+                Collator::try_new(locale.clone().into(), CollatorOptions::default()).unwrap();
+            let oracle_collator =
+                Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+            let runtime = rquickjs::Runtime::new().unwrap();
+            let context = rquickjs::Context::full(&runtime).unwrap();
+            context.with(|ctx|{
+                let compare=rquickjs::Function::new(ctx.clone(),move |left:String,right:String|->i32{match oracle_collator.compare(&left,&right){std::cmp::Ordering::Less=>-1,std::cmp::Ordering::Equal=>0,std::cmp::Ordering::Greater=>1}}).unwrap();
+                ctx.globals().set("compare",compare).unwrap();ctx.eval::<(),_>("String.prototype.localeCompare=function(other){return compare(String(this),String(other));};").unwrap();
+                if let Err(error)=ctx.eval::<(),_>(js.as_str()){use rquickjs::CatchResultExt;panic!("oracle source: {:?}",Err::<(),_>(error).catch(&ctx));}
+                let oracle:rquickjs::Function=ctx.globals().get("renderProductAreaHtml").unwrap();
+                let names=["","Zebra","apple","Ångström","İstanbul","<x>&","  \u{feff}  ","text `x&y`","\u{0} control"];
+                let statuses=["done","in_progress","in_planning","blocked","failed","draft","cancelled"];
+                let uris=["","https://example.org/a","javascript:alert(1)","docs/a","x\u{0}y"];
+                let mut state=0x96543210_u64;
+                for case in 0..300 {
+                    let mut nodes=Vec::new();
+                    for i in 0..case%4 {
+                        let make_cap=|id:String,kind:&str|serde_json::json!({"id":id,"node_kind":kind,"name":names[(case+i)%names.len()],"description":names[(case+i+1)%names.len()],"status":statuses[(case+i)%7],"priority":"high","risk":"medium","acceptance_criteria":names[(case+i+2)%names.len()],"explanation":"","examples":"Example <&>","technical_notes":"","implementation_notes":"  \u{feff}  ","test_guidance":"Line 1\nLine 2"});
+                        let children=if i%2==0 {vec![serde_json::json!({"capability":make_cap(format!("feature-{i}"),"feature"),"children":[]})]} else {vec![]};
+                        nodes.push(serde_json::json!({"capability":make_cap(if i==0 && case%37==0 {String::new()} else {format!("cap-{i}")},"capability"),"children":children}));
+                    }
+                    let area=serde_json::json!({"product_area":{"id":"area","node_kind":if case%5==0 {"unknown"} else {"product_area"},"name":names[case%names.len()],"description":names[(case+1)%names.len()],"purpose":names[(case+2)%names.len()],"explanation":"","examples":"Example <&>","implementation_notes":"  \u{feff}  ","test_guidance":"Line 1\nLine 2"},"features":nodes});
+                    let mut work=Vec::new();
+                    for i in 0..case%20 {
+                        state=state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                        let cap=match (state>>32)%5 {0=>None,1=>Some("cap-0"),2=>Some("feature-0"),3=>Some(""),_=>Some("unrelated")};
+                        let parent=if i>0 && state%3==0 {Some(format!("work-{}",(state as usize)%i))} else {None};
+                        work.push(serde_json::json!({"id":format!("work-{i}"),"product_area_id":if state%5==0 {"other"} else {"area"},"capability_id":cap,"parent_work_item_id":parent,"sort_order":((state>>24)%5) as i32-2,"created_at":"2024-01-01","title":names[(state as usize)%names.len()],"description":names[((state>>16) as usize)%names.len()],"problem_statement":"fallback","acceptance_criteria":"","status":statuses[((state>>8) as usize)%7],"work_item_type":"story","priority":"medium","complexity":"medium"}));
+                    }
+                    if case%11==0 && !work.is_empty() { work[0]["description"]=serde_json::json!(format!("{}😀x","a".repeat(218))); }
+                    let refs=(0..case%7).map(|i|serde_json::json!({"scope_type":(["product_area","capability","feature","product"][i%4]),"scope_id":(["area","cap-0","feature-0","other"][i%4]),"reference_kind":"external_doc","title":names[(case+i)%names.len()],"content":names[(case+i+1)%names.len()],"uri":uris[(case+i)%uris.len()]})).collect::<Vec<_>>();
+                    let number=(case%17+1) as u64;let input=serde_json::json!({"area":area,"number":number,"work":work,"refs":refs});
+                    let object=ctx.json_parse(input.to_string()).unwrap().into_object().unwrap();
+                    let wanted:String=oracle.call((object.get::<_,Object>("area").unwrap(),number,object.get::<_,Array>("work").unwrap(),object.get::<_,Array>("refs").unwrap())).unwrap();
+                    let found=render(object.clone(),&collator,1024*1024,Instant::now()+Duration::from_secs(3)).unwrap();
+                    assert_eq!(found,wanted,"{language} case {case}");
+                    assert!(render(object.clone(),&collator,10,Instant::now()+Duration::from_secs(3)).is_err());
+                    assert!(render(object,&collator,1024*1024,Instant::now()).is_err());
+                }
+            });
+        }
+    }
+}

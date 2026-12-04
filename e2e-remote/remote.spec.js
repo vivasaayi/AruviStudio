@@ -267,9 +267,14 @@ test("nested Book chapters preserve scoped work and references through MCP and b
       const rendered = await call("aruvi_catalog", "render_product_book", { product_id: product.id, format: "book", render_mode: mode });
       check(rendered.html);
     }
-    const response = await request.post(`/api/mobile/products/${product.id}/book-export`, { headers: { Authorization: `Bearer ${token}` }, data: { format: "book_html" } });
-    expect(response.ok()).toBeTruthy();
-    check(await response.text());
+    const docs = await call("aruvi_catalog", "render_product_book", { product_id: product.id, format: "docs" });
+    check(docs.html);
+    expect((docs.html.match(/<span class="status-pill is-tbd">2 TBD<\/span>/g) ?? []).length).toBeGreaterThanOrEqual(3);
+    for (const format of ["book_html", "docs_html"]) {
+      const response = await request.post(`/api/mobile/products/${product.id}/book-export`, { headers: { Authorization: `Bearer ${token}` }, data: { format } });
+      expect(response.ok()).toBeTruthy();
+      check(await response.text());
+    }
   } finally {
     await call("aruvi_catalog", "archive_product", { id: product.id });
   }

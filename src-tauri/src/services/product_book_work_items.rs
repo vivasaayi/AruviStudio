@@ -116,7 +116,7 @@ pub(super) fn render<'js>(
             .or_else(|| problem.as_deref().filter(|s| !s.is_empty()))
             .or_else(|| acceptance.as_deref().filter(|s| !s.is_empty()))
             .unwrap_or("No delivery notes captured yet.");
-        let excerpt = summarize(text, deadline)?;
+        let excerpt = summarize(text, 280, deadline)?;
         let (tone, label) = match status.as_str() {
             "done" => ("is-done", "Done"),
             "in_progress"
@@ -151,7 +151,11 @@ pub(super) fn render<'js>(
     Ok(out.output)
 }
 
-fn summarize(text: &str, deadline: Instant) -> rquickjs::Result<String> {
+pub(super) fn summarize(
+    text: &str,
+    max_length: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
     let mut normalized = String::new();
     let mut units = 0_usize;
     let mut pending_space = false;
@@ -177,14 +181,14 @@ fn summarize(text: &str, deadline: Instant) -> rquickjs::Result<String> {
         }
         normalized.push(c);
         units += c.len_utf16();
-        if units > 280 {
+        if units > max_length {
             break;
         }
     }
     if Instant::now() >= deadline {
         return Err(failure("Product Book rendering timed out"));
     }
-    if units <= 280 {
+    if units <= max_length {
         return Ok(normalized);
     }
     let mut prefix_units = 0;
@@ -192,15 +196,15 @@ fn summarize(text: &str, deadline: Instant) -> rquickjs::Result<String> {
     let mut split_surrogate = false;
     for (index, c) in normalized.char_indices() {
         let next = prefix_units + c.len_utf16();
-        if next > 279 {
-            if prefix_units < 279 {
+        if next > max_length.saturating_sub(1) {
+            if prefix_units < max_length.saturating_sub(1) {
                 split_surrogate = true;
             }
             break;
         }
         prefix_units = next;
         end = index + c.len_utf8();
-        if prefix_units == 279 {
+        if prefix_units == max_length.saturating_sub(1) {
             break;
         }
     }

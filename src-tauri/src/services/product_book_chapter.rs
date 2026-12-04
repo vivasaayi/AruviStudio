@@ -80,7 +80,7 @@ impl Writer {
         self.raw(&html)
     }
 }
-fn kind_label(kind: &str) -> &'static str {
+pub(super) fn kind_label(kind: &str) -> &'static str {
     match kind {
         "product_area" => "Product Area",
         "capability" => "Capability",
@@ -88,15 +88,15 @@ fn kind_label(kind: &str) -> &'static str {
         _ => "Node",
     }
 }
-fn first_nonempty(values: &[String], fallback: &str) -> String {
+pub(super) fn first_nonempty(values: &[String], fallback: &str) -> String {
     values
         .iter()
         .find(|value| !value.is_empty())
         .map_or_else(|| fallback.to_string(), Clone::clone)
 }
-type Groups = HashMap<String, Vec<usize>>;
-type RefGroups = HashMap<(String, String), Vec<usize>>;
-fn selected<'js>(
+pub(super) type Groups = HashMap<String, Vec<usize>>;
+pub(super) type RefGroups = HashMap<(String, String), Vec<usize>>;
+pub(super) fn selected<'js>(
     context: &Ctx<'js>,
     values: &Array<'js>,
     indices: Option<&Vec<usize>>,
@@ -109,7 +109,7 @@ fn selected<'js>(
     }
     Ok(result)
 }
-fn scope_refs<'js>(
+pub(super) fn scope_refs<'js>(
     context: &Ctx<'js>,
     values: &Array<'js>,
     groups: &RefGroups,
@@ -122,7 +122,7 @@ fn scope_refs<'js>(
         groups.get(&(scope.to_owned(), id.to_owned())),
     )
 }
-fn work_roots<'js>(
+pub(super) fn work_roots<'js>(
     context: &Ctx<'js>,
     values: &Array<'js>,
     indices: Option<&Vec<usize>>,

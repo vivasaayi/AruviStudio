@@ -63,6 +63,9 @@ export function getCapabilityScopedWorkItems(capabilityTree: CapabilityTree, all
 }
 
 export function renderProductAreaHtml(productAreaTree: ProductAreaTree, chapterNumber: number, allWorkItems: WorkItem[], references: ProductReference[]): string {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_docs_chapter?: (input: unknown) => string }).__aruvi_product_docs_chapter;
+  if (native) return native({ area: productAreaTree, number: chapterNumber, work: allWorkItems, refs: references });
+
   const productAreaScopedItems = getProductAreaScopedWorkItems(productAreaTree, allWorkItems);
   const productAreaMetrics = buildWorkItemMetrics(productAreaScopedItems);
   const directProductAreaWorkItems = buildScopedWorkItemTree(
