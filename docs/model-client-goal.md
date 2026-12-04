@@ -159,9 +159,9 @@ to that product, with an unavailable-product option and a warning rather than
 automatic fallback. A source-HTML browser fixture simulated the missing list
 entry and verified draft and selection retention; archiving the fixture product
 did not remove it from the server's product list, so it did not exercise this
-case. A source-HTML preview fixture also rejected the work-item shortcut and
-verified that the unsaved Work edit survived. Portfolio, accepted product
-changes outside Work, accepting the preview shortcut and physical unload
+case. A source-HTML preview fixture verified both rejecting the work-item
+shortcut while retaining the draft and accepting it while closing the editor.
+Portfolio, accepted product changes outside Work, and physical unload
 interaction still need direct lifecycle checks. This follow-up has not
 yet been built into the running image.
 

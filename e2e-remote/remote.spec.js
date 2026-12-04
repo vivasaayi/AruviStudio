@@ -264,7 +264,12 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
         await expect(panel).toBeVisible();
         await page.getByRole('button',{name:'Work',exact:true}).click();
         await expect(page.getByLabel('Edit outcome and context')).toHaveValue('Unsaved preview work edit');
-        await page.getByRole('button',{name:'Cancel edit',exact:true}).click();
+        await page.getByRole('button',{name:'Products',exact:true}).click();
+        await preview.click();
+        page.once('dialog', (dialog) => dialog.accept());
+        await frame.locator(`[data-work-item-id="${work.id}"]`).getByRole('button',{name:'Open work item Preview work item'}).click();
+        await expect(page.locator('#editWorkForm')).toBeHidden();
+        await expect(page.locator('#deliveryDetails')).toContainText('Preview work item');
       }
       await page.getByRole('button',{name:'Products',exact:true}).click(); await expect(panel).toBeHidden();
     }
