@@ -119,6 +119,7 @@ test("Docs exports keep unsafe reference URLs as text", async ({ page, request }
     for (const uri of ["javascript:alert(1)", "data:text/html,evil", "https://example.org/safe", "docs/architecture.md"]) {
       await call("create_reference", { scope_type: "product", scope_id: product.id, title: "Reference", uri });
     }
+    await call("create_reference", { scope_type: "product", scope_id: product.id, title: "long".repeat(80), uri: "" });
     const artifact = await call("export_product_book", { product_id: product.id, format: "docs_html" });
     const mcpHtml = Buffer.from(artifact.data_base64, "base64").toString("utf8");
     const response = await request.post(`/api/mobile/products/${product.id}/book-export`, {
@@ -126,13 +127,24 @@ test("Docs exports keep unsafe reference URLs as text", async ({ page, request }
     });
     expect(response.ok()).toBeTruthy();
     for (const html of [mcpHtml, await response.text()]) {
+      await page.setViewportSize({ width: 390, height: 844 });
       await page.setContent(html);
+      const sidebar = page.locator('.sidebar');
+      expect((await sidebar.boundingBox()).height).toBeLessThan(700);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+      await page.getByRole('button', { name: 'Hide Sidebar' }).click();
+      await expect(sidebar).toBeHidden();
+      await page.getByRole('button', { name: 'Show Sidebar' }).click();
+      await expect(sidebar).toBeVisible();
       for (const unsafe of ["javascript:alert(1)", "data:text/html,evil"]) {
         await expect(page.locator(".reference-uri").filter({ hasText: unsafe })).toHaveText(unsafe);
         await expect(page.locator("a.reference-uri").filter({ hasText: unsafe })).toHaveCount(0);
+        await expect(page.locator("span.reference-uri").filter({ hasText: unsafe })).toHaveCSS("color", "rgb(93, 108, 128)");
       }
       await expect(page.locator('a[href="https://example.org/safe"]')).toHaveCount(1);
       await expect(page.locator('a[href="docs/architecture.md"]')).toHaveCount(1);
+      await page.setViewportSize({ width: 1440, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
     }
   } finally {
     await call("archive_product", { id: product.id });

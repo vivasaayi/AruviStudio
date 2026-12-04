@@ -30,6 +30,19 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Docs export visual layout (branch validation in progress)
+
+A visual check of synthetic Docs exports at 390 px and 1440 px found an
+oversized phone sidebar, horizontal overflow for long unbroken text, and
+low-contrast unsafe-reference text. The shared desktop/backend Docs styles now
+size the mobile sidebar to its contents, wrap long content at both widths, and
+show unsafe URLs as readable non-links. The authenticated browser/MCP fixture
+reproduced each issue on the preceding build, then passed after the fix,
+including sidebar toggling and URL safety. The frontend build, eight focused
+frontend tests and the 2,102-item desktop export fixture passed. Visual
+inspection used synthetic data in headless Chrome; hosted images and branch
+deployment remain pending.
+
 ### Native Docs assembly (validation in progress)
 
 Docs data preparation and outer page assembly now run in Rust: work ordering
