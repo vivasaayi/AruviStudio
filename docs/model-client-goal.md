@@ -38,6 +38,10 @@ action-by-action with browser controls and the repository MCP handlers; see
 picker as machine-specific, documents server-side path semantics and browser
 tab persistence, and links existing fixture evidence. This source comparison
 does not complete native-window acceptance or establish full IDE parity.
+The disposable `cca80c6` image's Chrome fixture also verified that cancelling
+the close and reload prompts preserves a dirty inactive file while the active
+file is clean. Confirming a reload still discards in-memory tabs; other browsers
+and native desktop behavior were not tested by that fixture.
 
 ### Unicode voice selection
 

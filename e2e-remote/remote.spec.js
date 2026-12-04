@@ -515,6 +515,18 @@ test("optional code editor preserves tabs and uses guarded saves", async ({page,
   await expect.poll(() => page.evaluate(() => codeEditor.getValue())).toBe("const first = 42;\n");
   await page.keyboard.press("ControlOrMeta+S");
   await expect(page.locator("#status")).toHaveText("File saved");
+  // Only the inactive second tab is dirty now. Cancelling its close and a
+  // reload must preserve that buffer and leave the saved active tab intact.
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await page.getByRole("button", {name:"Close second.js"}).click();
+  await expect(page.locator("#repositoryFileTabs").getByRole("button", {name:"second.js • unsaved"})).toBeVisible();
+  const unloadDialog = page.waitForEvent("dialog");
+  const reload = page.reload({timeout:5000}).catch(() => null);
+  const dialog = await unloadDialog;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await reload;
+  await expect(page.locator("#repositoryFileTabs").getByRole("button", {name:"second.js • unsaved"})).toBeVisible();
   const result = await request.post("/api/mcp", {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"aruvi_repositories",arguments:{action:"read_repository_file",arguments:{repository_id:repository.id,relative_path:"first.js"}}}}});
   expect((await result.json()).result.structuredContent.result.content).toBe("const first = 42;\n");
   const externalEdit = await request.post("/api/mobile/repository-file/save", {headers,data:{repository_id:repository.id,relative_path:"first.js",expected_content:"const first = 42;\n",content:"const first = 88;\n"}});
