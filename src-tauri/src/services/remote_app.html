@@ -3187,7 +3187,7 @@
         const response = await fetch("/api/mobile/products/" + encodeURIComponent(productId) + "/book-export", {
           method: "POST",
           headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-          body: JSON.stringify({ format: el.productBookFormat.value, trim_preset: el.productBookTrim.value }),
+          body: JSON.stringify({ format: el.productBookFormat.value, trim_preset: el.productBookTrim.value, locale: navigator.language }),
         });
         if (!response.ok) throw new Error((await response.text()) || "Product Book export failed");
         const blob = await response.blob();

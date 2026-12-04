@@ -139,6 +139,33 @@ test("Docs exports keep unsafe reference URLs as text", async ({ page, request }
   }
 });
 
+test("Product Book index honors the requested locale through MCP and browser API", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires mobile and MCP tokens");
+  async function call(action, args) {
+    const response=await request.post("/api/mcp", {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"aruvi_catalog",arguments:{action,arguments:args}}}});
+    expect(response.ok()).toBeTruthy(); const result=(await response.json()).result;
+    expect(result.isError,JSON.stringify(result)).not.toBeTruthy(); return result.structuredContent.result;
+  }
+  const product=await call("create_product",{name:`Book collation fixture ${Date.now()}`});
+  const names=["Zebra", "apple", "Ångström", "İstanbul"];
+  try {
+    for (const name of names) await call("create_product_area",{product_id:product.id,name});
+    for (const locale of ["en-US","sv-SE","ta-IN","tr-TR"]) {
+      const expected=await page.evaluate(({names,locale})=>[...names].sort((a,b)=>a.localeCompare(b,locale)),{names,locale});
+      const rendered=await call("render_product_book",{product_id:product.id,format:"book",render_mode:"web",locale});
+      const artifact=await call("export_product_book",{product_id:product.id,format:"book_html",locale});
+      const response=await request.post(`/api/mobile/products/${product.id}/book-export`,{headers:{Authorization:`Bearer ${token}`},data:{format:"book_html",locale}});
+      expect(response.ok()).toBeTruthy();
+      for (const html of [rendered.html,Buffer.from(artifact.data_base64,"base64").toString("utf8"),await response.text()]) {
+        await page.setContent(html);
+        await expect(page.locator("#book-node-index .index-item strong")).toHaveText(expected);
+      }
+    }
+    const invalid=await request.post(`/api/mobile/products/${product.id}/book-export`,{headers:{Authorization:`Bearer ${token}`},data:{format:"book_html",locale:"en-@bad"}});
+    expect(invalid.status()).toBe(400);
+  } finally { await call("archive_product",{id:product.id}); }
+});
+
 test("browser rotates bridge tokens without exposing saved values", async ({ page, request }) => {
   test.skip(process.env.ARUVI_TEST_BRIDGE_TOKEN_ROTATION !== "1", "Requires disposable server with saved mobile token");
   const next = process.env.ARUVI_TEST_NEW_MOBILE_TOKEN;
@@ -1301,7 +1328,9 @@ test("browser registers and attaches a container workspace", async ({ page, requ
     for (const format of ["docs_html", "book_html"]) {
       await page.locator("#productBookFormat").selectOption(format);
       const promise = page.waitForEvent("download");
+      const exportRequest = page.waitForRequest(request => request.url().includes(artifactPath) && request.method() === "POST");
       await page.locator("#productBookDownload").click();
+      expect((await exportRequest).postDataJSON().locale).toBe(await page.evaluate(() => navigator.language));
       const downloadedHtml = await promise;
       const contents = await readFile(await downloadedHtml.path(), "utf8");
       expect(downloadedHtml.suggestedFilename()).toMatch(/\.html$/);

@@ -30,6 +30,17 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Product Book locale parity (branch validation)
+
+Desktop browser locale sorting and the server renderer previously disagreed on
+mixed-case and accented names. The renderer now uses ICU4X collation, accepting
+the browser locale through desktop and mobile requests and an optional locale
+through MCP render and export. A 501-item desktop fixture matched all four
+server render modes; native browser tests exercised MCP and mobile exports in
+English, Swedish, Tamil and Turkish. ICU data versions can differ from browser
+versions, and the QuickJS renderer and its documented resource limitations
+remain. This is a targeted parity fix, not completion of the migration.
+
 ### Patched dependency worktree deployment
 
 On 2026-12-03, both ARM64 and AMD64 clean-image jobs and hosted tests passed

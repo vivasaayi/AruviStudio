@@ -37,6 +37,7 @@ COPY --from=frontend /build/node_modules/monaco-editor/min/vs /usr/local/share/a
 COPY --from=frontend /build/node_modules/monaco-editor/LICENSE /usr/local/share/aruvi-monaco/LICENSE
 COPY --from=frontend /build/node_modules/monaco-editor/ThirdPartyNotices.txt /usr/local/share/aruvi-monaco/ThirdPartyNotices.txt
 COPY src-tauri/resources/render-product-book-pdf.cjs src-tauri/resources/product-book-pdf-server.cjs /usr/local/lib/aruvi-pdf/
+COPY LICENSE NOTICE src-tauri/resources/UNICODE-3.0.txt /usr/share/doc/aruvi-studio/
 USER aruvi
 WORKDIR /data
 ENV ARUVI_APP_DATA_DIR=/data ARUVI_DB_PATH=/data/aruvi-studio.db \

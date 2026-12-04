@@ -64,6 +64,13 @@ limitations and validation items below are not complete.
   seconds, and simultaneous snapshots/renders to two. Serialization now stops
   at the input limit. The source snapshot also has the conservative raw-data and
   row limits described above; neither limit is a strict process-memory cap.
+  Locale-aware sorting uses ICU4X in a native callback. Browser and desktop
+  requests send their browser locale; MCP accepts an optional BCP 47 `locale`,
+  defaulting to `en-US` when omitted. This default replaces the earlier
+  codepoint ordering. ICU and browser Unicode data versions may differ, so
+  identical sorting for every language and browser version is not guaranteed.
+  Native callback allocations are outside the JavaScript heap limit, and the
+  execution deadline cannot interrupt an individual native comparison.
   Desktop HTML, EPUB and PDF exports call this same backend renderer and retain
   their native file writers. Browser and MCP HTML/EPUB/PDF exports use it as well;
   image-resource packaging and broad visual comparison remain open.
@@ -98,7 +105,7 @@ limitations and validation items below are not complete.
   the GIF through MCP and was archived. Reader and physical desktop acceptance
   remain open.
   The export action accepts `product_id`, `format` (`docs_html`, `book_html`,
-  `epub`, or `pdf`) and `trim_preset` (`trade-6x9`, `a5`, or `us-letter`). For example:
+  `epub`, or `pdf`), `trim_preset` (`trade-6x9`, `a5`, or `us-letter`), and optional `locale`. For example:
 
   ```sh
   scripts/mcp call aruvi_catalog '{"action":"export_product_book","arguments":{"product_id":"PRODUCT_ID","format":"epub","trim_preset":"a5"}}'

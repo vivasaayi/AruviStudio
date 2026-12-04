@@ -7,7 +7,7 @@ test("desktop product exports include all product work items beyond a list page"
   expect(await page.evaluate(() => window.__ARUVI_E2E__.getInvokeCallCount("list_product_export_work_items"))).toBe(0);
   await page.getByRole("button", { name: "Load delivery items" }).click();
   await expect(page.getByText("Publish keyboard shortcuts guide", { exact: true })).toBeVisible();
-  await page.evaluate(() => { window.__ARUVI_E2E__.seedLargeBacklog(501); window.__ARUVI_E2E__.clearInvokeCalls(); });
+  await page.evaluate(() => { window.__ARUVI_E2E__.seedLargeBacklog(501); window.__ARUVI_E2E__.seedBookCollation(); window.__ARUVI_E2E__.clearInvokeCalls(); });
   let expectedSources = 0;
   const renderedVariants = {};
   for (const [label, command] of [["Docs HTML", "export_product_overview_html"], ["Book HTML", "export_product_overview_html"], ["EPUB", "export_product_overview_epub"], ["PDF", "export_product_overview_pdf"]]) {
@@ -20,6 +20,7 @@ test("desktop product exports include all product work items beyond a list page"
       format: label === "Docs HTML" ? "docs" : "book",
       renderMode: label === "PDF" ? "print" : label === "EPUB" ? "epub" : "web",
       trimPreset: "trade-6x9",
+      locale: await page.evaluate(() => navigator.language),
     });
     const args = calls.exports.at(-1).args;
     expect(args.html ?? args.request?.html).toContain("Virtual backlog story 501");

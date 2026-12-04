@@ -47,6 +47,8 @@ fn desktop_ipc_renders_product_book_with_camel_case_arguments() {
     let (state, temp_root) = runtime.block_on(async {
         let pool = create_test_pool("book_desktop_ipc").await;
         create_test_product(&pool, "desktop-book").await;
+        create_test_product_area(&pool, "area-z", "desktop-book", "Zebra").await;
+        create_test_product_area(&pool, "area-a", "desktop-book", "Ångström").await;
         create_work_item(&pool, test_work_item_input("desktop-story", "desktop-book", "Desktop IPC story")).await.unwrap();
         let temp_root = make_temp_dir("book_desktop_ipc_state");
         std::fs::create_dir_all(&temp_root).unwrap();
@@ -68,6 +70,15 @@ fn desktop_ipc_renders_product_book_with_camel_case_arguments() {
     assert_eq!(response["productName"], "Test Product");
     assert_eq!(response["trimPreset"]["id"], "a5");
     assert!(response["html"].as_str().unwrap().contains("Desktop IPC story"));
+    let swedish = tauri::test::get_ipc_response(&webview, tauri::webview::InvokeRequest {
+        cmd: "render_product_book".into(), callback:tauri::ipc::CallbackFn(0), error:tauri::ipc::CallbackFn(1),
+        url:"http://tauri.localhost".parse().unwrap(),
+        body:tauri::ipc::InvokeBody::Json(serde_json::json!({"productId":"desktop-book","format":"book","renderMode":"web","trimPreset":"a5","locale":"sv-SE"})),
+        headers:Default::default(), invoke_key:INVOKE_KEY.to_string(),
+    }).expect("desktop IPC should honor locale").deserialize::<serde_json::Value>().unwrap();
+    let html=swedish["html"].as_str().unwrap();
+    let index=html.split("id=\"book-node-index\"").nth(1).unwrap();
+    assert!(index.find("Zebra").unwrap() < index.find("Ångström").unwrap());
     drop(app);
     std::fs::remove_dir_all(temp_root).ok();
 }

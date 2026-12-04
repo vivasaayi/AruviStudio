@@ -437,7 +437,7 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             action_result("get_product_book_source", crate::persistence::product_book_repo::get_product_book_source(&state.db, &product_id).await?)
         }
         "render_product_book" => {
-            use crate::services::product_book_renderer::{render_product_book_for_product, ProductBookFormat, ProductBookRenderMode, ProductBookTrim};
+            use crate::services::product_book_renderer::{render_product_book_for_product_with_locale, ProductBookFormat, ProductBookRenderMode, ProductBookTrim};
             let product_id = args.required_string(&["product_id", "productId"], "product_id")?;
             let format = match args.string_or_default(&["format"], "book")?.as_str() {
                 "docs" => ProductBookFormat::Docs,
@@ -456,16 +456,18 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
                 "us-letter" => ProductBookTrim::UsLetter,
                 _ => return Err(AppError::Validation("trim_preset must be trade-6x9, a5 or us-letter".into())),
             };
-            let result = render_product_book_for_product(&state.db, &product_id, format, render_mode, trim).await?;
+            let locale = args.optional_string(&["locale"])?;
+            let result = render_product_book_for_product_with_locale(&state.db, &product_id, format, render_mode, trim, locale).await?;
             action_result("render_product_book", result)
         }
         "export_product_book" => {
             use base64::{engine::general_purpose::STANDARD, Engine as _};
-            use crate::services::product_book_artifact::{build_product_book_artifact, parse_trim, ProductBookArtifactFormat};
+            use crate::services::product_book_artifact::{build_product_book_artifact_with_locale, parse_trim, ProductBookArtifactFormat};
             let product_id = args.required_string(&["product_id", "productId"], "product_id")?;
             let format = ProductBookArtifactFormat::parse(&args.string_or_default(&["format"], "epub")?)?;
             let trim = parse_trim(&args.string_or_default(&["trim_preset", "trimPreset"], "trade-6x9")?)?;
-            let artifact = build_product_book_artifact(&state.db, &product_id, format, trim).await?;
+            let locale = args.optional_string(&["locale"])?;
+            let artifact = build_product_book_artifact_with_locale(&state.db, &product_id, format, trim, locale).await?;
             action_result("export_product_book", serde_json::json!({
                 "filename": artifact.filename,
                 "media_type": artifact.content_type,

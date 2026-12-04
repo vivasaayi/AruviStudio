@@ -15,3 +15,6 @@ ARUVI-PATCH.md for its origin and local modification.
 The optional web code editor uses Monaco Editor under its upstream MIT license.
 The container includes that license and upstream third-party notices under
 /usr/local/share/aruvi-monaco/.
+
+Product Book locale-aware ordering uses ICU4X under the Unicode License V3.
+See src-tauri/resources/UNICODE-3.0.txt for the copyright and permission notice.

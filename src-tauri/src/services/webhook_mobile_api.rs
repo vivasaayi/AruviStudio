@@ -2021,6 +2021,7 @@ pub(crate) async fn mobile_list_products(
 pub(crate) struct MobileProductBookExport {
     format: String,
     trim_preset: Option<String>,
+    locale: Option<String>,
 }
 
 pub(crate) async fn mobile_export_product_book(
@@ -2030,11 +2031,11 @@ pub(crate) async fn mobile_export_product_book(
     Json(request): Json<MobileProductBookExport>,
 ) -> impl IntoResponse {
     if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await { return response; }
-    use crate::services::product_book_artifact::{build_product_book_artifact, parse_trim, ProductBookArtifactFormat};
+    use crate::services::product_book_artifact::{build_product_book_artifact_with_locale, parse_trim, ProductBookArtifactFormat};
     let result = async {
         let format = ProductBookArtifactFormat::parse(&request.format)?;
         let trim = parse_trim(request.trim_preset.as_deref().unwrap_or("trade-6x9"))?;
-        build_product_book_artifact(&state.app_state.db, &product_id, format, trim).await
+        build_product_book_artifact_with_locale(&state.app_state.db, &product_id, format, trim, request.locale).await
     }.await;
     match result {
         Ok(artifact) => (

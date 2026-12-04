@@ -1,7 +1,7 @@
 use crate::error::AppError;
 use crate::services::product_book_epub::{render_epub_archive_with_images, BookExportTocItem};
 use crate::services::product_book_images::{prepare_book_images, ImageTarget};
-use crate::services::product_book_renderer::{render_product_book_for_product, ProductBookFormat, ProductBookRenderMode, ProductBookTrim};
+use crate::services::product_book_renderer::{render_product_book_for_product_with_locale, ProductBookFormat, ProductBookRenderMode, ProductBookTrim};
 use sqlx::SqlitePool;
 use std::sync::{Arc, OnceLock};
 
@@ -39,6 +39,10 @@ pub struct ProductBookArtifact {
 }
 
 pub async fn build_product_book_artifact(pool: &SqlitePool, product_id: &str, format: ProductBookArtifactFormat, trim: ProductBookTrim) -> Result<ProductBookArtifact, AppError> {
+    build_product_book_artifact_with_locale(pool, product_id, format, trim, None).await
+}
+
+pub async fn build_product_book_artifact_with_locale(pool: &SqlitePool, product_id: &str, format: ProductBookArtifactFormat, trim: ProductBookTrim, locale: Option<String>) -> Result<ProductBookArtifact, AppError> {
     let permit = ARTIFACT_SLOTS.get_or_init(|| Arc::new(tokio::sync::Semaphore::new(2)))
         .clone().acquire_owned().await.map_err(|_| AppError::Internal("Product Book export unavailable".into()))?;
     let (book_format, mode, suffix, content_type) = match format {
@@ -47,7 +51,7 @@ pub async fn build_product_book_artifact(pool: &SqlitePool, product_id: &str, fo
         ProductBookArtifactFormat::Epub => (ProductBookFormat::Book, ProductBookRenderMode::Epub, "book.epub", "application/epub+zip"),
         ProductBookArtifactFormat::Pdf => (ProductBookFormat::Book, ProductBookRenderMode::Print, "book.pdf", "application/pdf"),
     };
-    let rendered = render_product_book_for_product(pool, product_id, book_format, mode, trim).await?;
+    let rendered = render_product_book_for_product_with_locale(pool, product_id, book_format, mode, trim, locale).await?;
     if matches!(format, ProductBookArtifactFormat::Pdf) {
         let name = rendered["productName"].as_str().ok_or_else(|| AppError::Internal("Product Book title missing".into()))?;
         let html = rendered["html"].as_str().ok_or_else(|| AppError::Internal("Product Book HTML missing".into()))?;

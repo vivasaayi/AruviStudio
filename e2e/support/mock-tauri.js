@@ -1628,6 +1628,14 @@
         );
       }
     },
+    seedBookCollation() {
+      const items = getState().workItems.filter((item) => String(item.id).startsWith("work-item-large-backlog-"));
+      if (items.length < 3) throw new Error("Seed the backlog before collation fixtures");
+      for (const [index, title] of ["Zebra workflow", "apple workflow", "Ångström workflow"].entries()) {
+        items[index].title = title;
+        items[index].sort_order = 0;
+      }
+    },
     invoke(command, args) {
       invokeCalls.push({ command, args: deepClone(args ?? null) });
       const state = getState();

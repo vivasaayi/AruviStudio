@@ -1,6 +1,8 @@
 use crate::error::AppError;
 use crate::persistence::product_book_repo::ProductBookSource;
 use rquickjs::{Context, Function, Object, Runtime};
+use icu_collator::{options::CollatorOptions, Collator, CollatorBorrowed};
+use icu_locale_core::Locale;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::SqlitePool;
@@ -45,6 +47,10 @@ struct RenderRequest<'a> {
 
 /// Limit concurrent snapshots and runtimes, and keep CPU work off async workers.
 pub async fn render_product_book_for_product(pool: &SqlitePool, product_id: &str, format: ProductBookFormat, render_mode: ProductBookRenderMode, trim_preset: ProductBookTrim) -> Result<Value, AppError> {
+    render_product_book_for_product_with_locale(pool, product_id, format, render_mode, trim_preset, None).await
+}
+
+pub async fn render_product_book_for_product_with_locale(pool: &SqlitePool, product_id: &str, format: ProductBookFormat, render_mode: ProductBookRenderMode, trim_preset: ProductBookTrim, locale: Option<String>) -> Result<Value, AppError> {
     if matches!(format, ProductBookFormat::Docs) && !matches!(render_mode, ProductBookRenderMode::Web) {
         return Err(AppError::Validation("Docs output supports web mode only".into()));
     }
@@ -53,7 +59,7 @@ pub async fn render_product_book_for_product(pool: &SqlitePool, product_id: &str
     let source = crate::persistence::product_book_repo::get_product_book_source(pool, product_id).await?;
     tokio::task::spawn_blocking(move || {
         let _permit = permit;
-        let mut result = render_product_book(&source, format, render_mode, trim_preset)?;
+        let mut result = render_product_book_with_locale(&source, format, render_mode, trim_preset, locale.as_deref())?;
         result.as_object_mut().ok_or_else(|| AppError::Internal("Product Book renderer returned invalid output".into()))?
             .insert("productName".into(), Value::String(source.tree.product.name.clone()));
         Ok(result)
@@ -61,11 +67,15 @@ pub async fn render_product_book_for_product(pool: &SqlitePool, product_id: &str
 }
 
 pub fn render_product_book(source: &ProductBookSource, format: ProductBookFormat, render_mode: ProductBookRenderMode, trim_preset: ProductBookTrim) -> Result<Value, AppError> {
+    render_product_book_with_locale(source, format, render_mode, trim_preset, None)
+}
+
+fn render_product_book_with_locale(source: &ProductBookSource, format: ProductBookFormat, render_mode: ProductBookRenderMode, trim_preset: ProductBookTrim, locale: Option<&str>) -> Result<Value, AppError> {
     if matches!(format, ProductBookFormat::Docs) && !matches!(render_mode, ProductBookRenderMode::Web) {
         return Err(AppError::Validation("Docs output supports web mode only".into()));
     }
     let request = serialize_bounded(&RenderRequest { source, format, render_mode, trim_preset }, MAX_INPUT_BYTES)?;
-    render_request(&request)
+    render_request_with_locale(&request, locale)
 }
 
 struct BoundedWriter { bytes: Vec<u8>, limit: usize, exceeded: bool }
@@ -92,10 +102,24 @@ fn serialize_bounded<T: Serialize>(value: &T, limit: usize) -> Result<String, Ap
     String::from_utf8(writer.bytes).map_err(|_| AppError::Internal("Product Book serialization returned invalid UTF-8".into()))
 }
 
+#[cfg(test)]
 fn render_request(request: &str) -> Result<Value, AppError> {
+    render_request_with_locale(request, None)
+}
+
+fn book_collator(locale: Option<&str>) -> Result<CollatorBorrowed<'static>, AppError> {
+    let locale = locale.unwrap_or("en-US");
+    if locale.len() > 64 { return Err(AppError::Validation("Product Book locale must be at most 64 bytes".into())); }
+    let locale: Locale = locale.parse().map_err(|_| AppError::Validation("Product Book locale must be a valid BCP 47 tag".into()))?;
+    Collator::try_new(locale.into(), CollatorOptions::default())
+        .map_err(|_| AppError::Validation("Product Book locale is not supported".into()))
+}
+
+fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Value, AppError> {
     if request.len() > MAX_INPUT_BYTES {
         return Err(AppError::Validation("Product Book source exceeds the renderer input limit".into()));
     }
+    let collator = book_collator(locale)?;
     let runtime = Runtime::new().map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
     runtime.set_memory_limit(MAX_RUNTIME_BYTES);
     runtime.set_max_stack_size(1024 * 1024);
@@ -103,6 +127,15 @@ fn render_request(request: &str) -> Result<Value, AppError> {
     runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
     let context = Context::full(&runtime).map_err(|e| AppError::Internal(format!("Product Book context unavailable: {e}")))?;
     let output: String = context.with(|ctx| {
+        let compare = Function::new(ctx.clone(), move |left: String, right: String| -> i32 {
+            match collator.compare(&left, &right) {
+                std::cmp::Ordering::Less => -1,
+                std::cmp::Ordering::Equal => 0,
+                std::cmp::Ordering::Greater => 1,
+            }
+        })?;
+        ctx.globals().set("__aruvi_product_book_compare", compare)?;
+        ctx.eval::<(), _>("String.prototype.localeCompare = function(other) { return __aruvi_product_book_compare(String(this), String(other)); };")?;
         ctx.eval::<(), _>(RENDERER)?;
         let api: Object = ctx.globals().get("AruviProductBook")?;
         let function: Function = api.get("renderJson")?;
@@ -114,6 +147,17 @@ fn render_request(request: &str) -> Result<Value, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn collation_respects_locale_and_rejects_invalid_tags() {
+        use std::cmp::Ordering;
+        let en = book_collator(Some("en-US")).unwrap();
+        let sv = book_collator(Some("sv-SE")).unwrap();
+        assert_eq!(en.compare("apple", "Zebra"), Ordering::Less);
+        assert_eq!(en.compare("Ångström", "Zebra"), Ordering::Less);
+        assert_eq!(sv.compare("Ångström", "Zebra"), Ordering::Greater);
+        assert!(matches!(book_collator(Some("en-@bad")), Err(AppError::Validation(_))));
+        assert!(matches!(book_collator(Some(&"a".repeat(65))), Err(AppError::Validation(_))));
+    }
     #[test]
     fn rejects_oversized_input_before_starting_runtime() {
         assert!(matches!(render_request(&" ".repeat(MAX_INPUT_BYTES + 1)), Err(AppError::Validation(_))));
