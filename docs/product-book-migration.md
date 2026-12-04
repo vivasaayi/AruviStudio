@@ -158,8 +158,9 @@ unusual-ID checks were native renderer tests, not a deployed-data test.
   comparison passed, and five browser/MCP checks passed against a freshly
   rebuilt native server. Clean-image run `47438817220` for revision `78a3650`
   passed on ARM64 and AMD64: each ran 67 workflow tests, 77 remote tests, one
-  CI browser test and the PDF outage check. Worktree deployment of that change
-  remains pending; the later agent group change is not covered by that run.
+  CI browser test and the PDF outage check. The later `e1eba60` image includes
+  and deploys those changes to the Mac worktree; see `model-client-goal.md` for
+  its acceptance and limits.
   Docs data
   preparation and outer page assembly also run in Rust, including contents
   traversal and numbering with the desktop's distinct node-ID rules. The

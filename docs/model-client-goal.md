@@ -3,6 +3,40 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Worktree deployment of e1eba60
+
+Clean-image run `47440446512` passed on ARM64 and AMD64. Each architecture
+passed 67 workflow tests, 77 remote tests, one CI browser test and the PDF
+outage check. The ARM64 archive
+`/private/tmp/aruvi-verified-e1eba60/aruvi-branch-arm64.tar.gz` has SHA-256
+`e376dd469488de3bfd27f1a2e0608f87c4561a74235ab54ff1b7ee2efbb64af3`.
+Its 24 OCI blobs, revision and 11 layers were verified; the imported manifest,
+configuration and layers match Docker image
+`sha256:de0caaf3314a44b5d0a202abc6148c525700f08bee2372b5ba607d612aac90cc`.
+Commits from `e1eba60` through `7e10a6d` contain only documentation and an
+additional `#[cfg(test)]` test, not runtime changes.
+
+The imported image passed the local disposable fixtures: 67 workflow tests,
+77 remote tests (two skipped), the CI browser test, PDF isolation and outage
+checks, and discovery and completion against a loopback host-model fixture.
+The worktree app and PDF services now run it. Product persistence, MCP and
+mobile authentication, published-origin protection and PDF export passed
+after restart. The deployed MCP group action rejected a stale target list with
+the expected error and did not change existing bindings. A real local 7B model
+answered MCP coding and general Copilot requests, passed generated-code and
+token-limit checks, and completed a streaming browser Chat request. A synthetic
+Piper/Whisper round trip passed through MCP. Headless layout checks covered 13
+sections at phone and desktop sizes. These are sampled checks, not physical
+microphone, native-window or staging acceptance. The current dynamic URL after
+restart was `http://127.0.0.1:55185/remote`; recheck worktree status for changes.
+
+The online predeployment backup `/private/tmp/aruvi-deploy-e1eba60/predeploy.db`
+passed `quick_check` (SHA-256
+`72c3884594a17f7175e86457ddd6831b4f7784fb19626a5afc3af6868f3021ec`), with no
+active workflow, agent or external CLI runs. The preceding image remains tagged
+`aruvi-studio-worktree-backup:pre-e1eba60`. Docker had about 6.1 GiB free after
+acceptance. No merge, integration or VPS staging deployment is claimed.
+
 ## Atomic agent group model binding
 
 The browser and MCP can now bind the active or coding/developer agent group
