@@ -107,6 +107,19 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Current-image large Product Book acceptance
+
+On 2026-12-04 the worktree image for application revision `4474a91` passed the
+isolated `ARUVI_TEST_LARGE_BOOK=1` host-browser fixture. Browser downloads and
+MCP exports covered Docs HTML, Book HTML, EPUB and PDF for 2,101 stories and a
+child task; the fixture checked every story and excluded a second product's
+private story. macOS PDFKit checked the contents of both generated PDFs. The
+separate PDF container's isolation was checked and an outage failed closed.
+The app used disposable fixture data, not the persistent worktree database.
+The first attempt did not start a browser because Playwright's bundled browser
+was absent; the passing run selected the installed Chrome with
+`ARUVI_CHROME_PATH`. Native-window and reader acceptance remain open.
+
 ### Clean-image test correction
 
 The `f389b73` clean ARM64 and AMD64 images both built, but their remote browser

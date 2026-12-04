@@ -246,5 +246,8 @@ unusual-ID checks were native renderer tests, not a deployed-data test.
   browser downloads and MCP exports in all four formats; on macOS PDFKit also
   inspected both PDF results. Run `ARUVI_TEST_LARGE_BOOK=1 bash
   scripts/test-host-browser-fixture.sh remote -g 'large Product Book downloads
-  through browser and MCP'`. This synthetic fixture does not establish visual
-  layout or native-window acceptance; non-macOS checks only the PDF signature.
+  through browser and MCP'`. On 2026-12-04 this passed against worktree image
+  revision `4474a91` using the installed Chrome via `ARUVI_CHROME_PATH`;
+  macOS PDFKit inspected the contents of both PDFs. This synthetic fixture does
+  not establish visual layout or native-window acceptance; non-macOS checks
+  only the PDF signature.
