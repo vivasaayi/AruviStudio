@@ -127,8 +127,9 @@ rollback, concurrent plan decisions, manual plan approval/rejection and both
 test-review outcomes. Existing historical manual decisions are not backfilled.
 The expanded browser workflow assertion initially failed against the older
 deployed backend; it still needs to pass against a newly built backend and
-clean image. The full native Rust library suite passed 414 tests with nine
-ignored. A disposable newly built native server accepted a plan approval and
+clean image. The native Rust library and `--tests` runs each passed 414 tests
+with nine ignored; the latter also ran three binary test targets. A disposable
+newly built native server accepted a plan approval and
 exposed it through workflow history, delivery and the browser; its subsequent
 coding stage returned a repository-readiness error because the fixture had no
 repository. That verifies recording after a downstream failure, not a completed
