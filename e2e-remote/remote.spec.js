@@ -3290,6 +3290,7 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     return result.structuredContent.result;
   }
   const product = await mcp("aruvi_catalog", "create_product", { name: `Edit task ${Date.now()}` });
+  const otherProduct = await mcp("aruvi_catalog", "create_product", { name: `Other edit product ${Date.now()}` });
   let item, otherItem;
   try {
     const created = await request.post("/api/mobile/work-items", { headers, data: { product_id: product.id, title: "Original task", description: "Original description", acceptance_criteria: "Original criteria" } });
@@ -3332,6 +3333,16 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     await expect(page.locator("#workList .work-card").filter({hasText:"Other task"})).toBeVisible();
     await page.getByRole("button", { name: "Edit task", exact: true }).click();
     await page.getByLabel("Edit outcome and context").fill("First pending edit");
+    expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable:true })))).toBe(true);
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await page.locator("#workProductSelect").selectOption(otherProduct.id);
+    await expect(page.locator("#workProductSelect")).toHaveValue(product.id);
+    await expect(page.getByLabel("Edit outcome and context")).toHaveValue("First pending edit");
+    await page.locator("#workStatusFilter").selectOption("done");
+    await expect(page.locator("#status")).toHaveText("Unsaved work edit retained outside the current list");
+    await expect(page.getByLabel("Edit outcome and context")).toHaveValue("First pending edit");
+    await page.locator("#workStatusFilter").selectOption("");
+    await expect(page.locator("#workList .work-card").filter({hasText:"Other task"})).toBeVisible();
     page.once("dialog", (dialog) => dialog.dismiss());
     await page.locator("#workList .work-card").filter({hasText:"Other task"}).click();
     await expect(page.getByLabel("Edit outcome and context")).toHaveValue("First pending edit");
@@ -3375,6 +3386,7 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     if (otherItem) await mcp("aruvi_work_items", "delete_work_item", { id: otherItem.id });
     if (item) await mcp("aruvi_work_items", "delete_work_item", { id: item.id });
     await mcp("aruvi_catalog", "archive_product", { id: product.id });
+    await mcp("aruvi_catalog", "archive_product", { id: otherProduct.id });
   }
 });
 

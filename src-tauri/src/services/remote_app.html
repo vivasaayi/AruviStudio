@@ -4141,6 +4141,8 @@
             else if (error.status !== 404) throw error;
           }
         }
+        const retainedDraft = !keepSelected && selectedId === state.selectedWorkItemId && workEditDirty();
+        if (retainedDraft) keepSelected = true;
         if (!keepSelected && selectedId === state.selectedWorkItemId) {
           cancelWorkWorkspace();
           state.selectedWorkItemId = state.workItems[0] ? state.workItems[0].id : "";
@@ -4158,7 +4160,7 @@
           state.delivery = null;
           renderDelivery();
         }
-        setStatus("Connected", "ok");
+        setStatus(retainedDraft ? "Unsaved work edit retained outside the current list" : "Connected", retainedDraft ? "warn" : "ok");
       } catch (error) {
         if (requestId === workPageRequestId) { setStatus(error.message || String(error), "error"); renderWorkItems(error.message || String(error)); }
       } finally {
