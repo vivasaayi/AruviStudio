@@ -443,7 +443,14 @@ for (const scenario of ["passed", "failed", "skipped"]) test(`isolated workflow 
   if (assignedTeam) expect((await startResponse.json()).workflow_run.assigned_team_id).toBe(assignedTeam.id);
   await expect(page.locator("#deliveryStatus")).toHaveText("pending plan approval", { timeout: 60000 });
   if (scenario === "passed") {
+    await mcp("aruvi_checkpoints", "approve_work_item_plan", {work_item_id:workItem.id, notes:"Standalone review record"});
+    await page.locator("#refreshDeliveryButton").click();
+    const standalone = page.locator("#deliveryDetails details").filter({hasText:/Approvals · \d+ records?/});
+    await standalone.locator("summary").click();
+    await expect(standalone).toContainText("standalone record; does not advance a workflow");
+    await expect(standalone).toContainText("Standalone review record");
     const pending = await (await request.get(`/api/mobile/work-items/${workItem.id}/delivery`, {headers})).json();
+    expect(pending.workflow_run.current_stage).toBe("pending_plan_approval");
     const bypass = await request.post("/api/mcp", {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:"2.0",id:98,method:"tools/call",params:{name:"aruvi_workflows",arguments:{action:"advance_workflow",arguments:{workflow_run_id:pending.workflow_run.id}}}}});
     const result = (await bypass.json()).result;
     expect(result.isError).toBeTruthy();
@@ -479,7 +486,7 @@ for (const scenario of ["passed", "failed", "skipped"]) test(`isolated workflow 
     expect(delivery.approvals.some((approval) => approval.approval_type === "plan_approval" && approval.status === "approved")).toBeTruthy();
     const approvalHistory = page.locator("#deliveryDetails details").filter({hasText:/Approvals · \d+ records?/});
     await approvalHistory.locator("summary").click();
-    await expect(approvalHistory).toContainText("plan approval · approved");
+    await expect(approvalHistory).toContainText("plan approval · approved · workflow gate");
     const artifact = delivery.artifacts.find((entry) => entry.artifact_type === "coding_applied_files");
     const artifactPath = `/api/mobile/work-items/${workItem.id}/artifacts/${artifact.id}`;
     expect((await request.get(artifactPath)).status()).toBe(401);

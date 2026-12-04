@@ -4832,8 +4832,10 @@
       }
       for (const approval of approvals) {
         const entry = document.createElement("p");
+        const recordOnly = !approval.workflow_run_id && ["plan_approval", "test_review"].includes(approval.approval_type);
         entry.textContent = [String(approval.approval_type || "approval").replaceAll("_", " "),
-          String(approval.status || "unknown").replaceAll("_", " "), approval.acted_at || approval.created_at, approval.notes].filter(Boolean).join(" · ");
+          String(approval.status || "unknown").replaceAll("_", " "), recordOnly ? "standalone record; does not advance a workflow" : approval.workflow_run_id ? "workflow gate" : "",
+          approval.acted_at || approval.created_at, approval.notes].filter(Boolean).join(" · ");
         approvalHistory.appendChild(entry);
       }
       el.deliveryDetails.appendChild(approvalHistory);

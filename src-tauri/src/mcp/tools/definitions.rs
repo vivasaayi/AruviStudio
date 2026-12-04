@@ -155,7 +155,7 @@ pub(super) fn legacy_tool_definitions() -> Vec<ToolDefinition> {
         ),
         action_tool(
             "aruvi_checkpoints",
-            "Handle approvals, artifacts, findings, and logs for checkpointing and review.",
+            "Handle approvals, artifacts, findings, and logs for checkpointing and review. approve_work_item_plan, reject_work_item_plan and approve_work_item_test_review create standalone records and do not advance workflow gates; use aruvi_workflows.handle_workflow_user_action for a gate decision.",
             &[
                 "approve_work_item",
                 "reject_work_item",

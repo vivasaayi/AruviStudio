@@ -107,6 +107,18 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Distinguish standalone checkpoint records from workflow decisions
+
+The legacy MCP checkpoint actions for plan approval, plan rejection and test
+review create standalone approval records; they do not move a workflow gate.
+MCP discovery now states that distinction, and the current browser source labels
+standalone records and workflow-linked gate decisions separately. A disposable
+native server and source-HTML browser fixture verified both labels after an
+MCP-created standalone record and a manual gate decision. The fixture's later
+coding stage failed readiness because it had no repository; it was not a full
+delivery. Ten MCP discovery tests passed. Clean-image and deployment validation
+remain pending; existing checkpoint action behavior is unchanged.
+
 ### Guard stale workflow gate decisions
 
 Browser gate decisions now submit the displayed stage and status; MCP callers
