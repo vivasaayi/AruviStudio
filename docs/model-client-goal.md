@@ -30,6 +30,25 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Patched dependency worktree deployment
+
+On 2026-12-03, both ARM64 and AMD64 clean-image jobs and hosted tests passed
+for `406bce2d01c8ba38224cc653da2e997c8ee343cf`. Its ARM64 archive checksum,
+revision, configuration and layers were verified; Docker imported it as
+`sha256:602eeee5c5d35b3b215a11dc623bd5eb04e95cf77ba128fef22be3339743afa8`
+(hosted ID `sha256:828fffb4abfe71a2c065d0bd75dea493b32f61964aceeb0608387aa8dfb8a864`).
+The Mac packaged browser suite passed 66 tests with one skipped, workflow passed
+62, CI passed one, and PDF isolation and outage checks passed. With no active
+workflow, CLI or import jobs, a checked SQLite backup was retained at
+`/private/tmp/aruvi-deploy-406bce2` and the prior image tagged
+`aruvi-studio-worktree-backup:pre-406bce2`. Exact app/PDF image identity,
+persistence, authenticated MCP/mobile and PDF passed across restart. The live
+MCP/browser legacy comparison and injection regression, published-port origin,
+13-section layout, real coding through MCP and browser streaming, and synthetic
+speech through MCP and continuous browser voice passed. A disposable real-model
+Planner fixture staged an existing area and confirmed it through MCP after one
+format retry. This is a worktree deployment, not Mac integration or VPS staging.
+
 ### Dependency audit refresh on 2026-12-03
 
 A fresh isolated RustSec database at revision `7a3b44c` found
@@ -57,12 +76,18 @@ integration remained healthy, but Studio's coding validation provider pointed
 to a stopped dedicated host worktree at its old dynamic port. The host worktree
 was started from its previously deployed verified artifact, and the existing
 validation provider was refreshed using `scripts/configure-native-model-host`.
-Real 7B coding and token-limit checks, synthetic Piper/Whisper speech, published
+This validation host has no configured inference-scoped token, so that setup
+used the management credential; replacing it with a supported, inference-scoped
+credential remains open. Real 7B coding and token-limit checks, synthetic Piper/Whisper speech, published
 MCP origin restrictions and 13-section phone/desktop layout passed. That host
 worktree uses a dynamic port and is not persistent across a Mac restart; a later
 restart can require starting it and refreshing the provider again. The fixed-port
 integration host is a separate environment and did not contain this 7B model at
-the time of the check. The standalone packaged Rust client passed all 67 tests.
+the time of the check. Its configuration allows four loaded workers and an
+8192 MiB declared reservation, with four models configured for preload; the 7B
+fixture declares 7168 MiB. Moving that model into the shared host and exercising
+it would require checking eviction and concurrent-client impact first. The
+standalone packaged Rust client passed all 67 tests.
 An independent pinned consumer passed discovery, completion, streaming, JSON
 mode and token-limit handling against the restarted 7B host. It also passed
 synthetic speech generation/transcription plus discovery, completion, streaming
@@ -86,10 +111,12 @@ workflow, CLI or import jobs, a checked SQLite backup was retained at
 `aruvi-studio-worktree-backup:pre-f6fa27b`. App and PDF image identity,
 persistence, authenticated MCP/mobile and PDF passed across restart. The live
 MCP/browser legacy comparison and injection regression, published-port origin,
-13-section layout, real coding and synthetic speech passed. A disposable
-real-model Planner fixture staged an existing area and confirmed it through MCP
-after one format retry. This interim worktree image predates the `cookie`
-lockfile update in `406bce2`; its replacement clean images are building. This
+13-section layout, real coding and synthetic speech passed. Authenticated browser
+streaming also returned a real coding-model response, and continuous browser
+voice sent synthetic Piper audio through real Whisper and the local coding model.
+A disposable real-model Planner fixture staged an existing area and confirmed it through MCP
+after one format retry. That interim worktree image predates the `cookie` lockfile update; the later
+patched-dependency deployment supersedes it. This
 is not integration or VPS staging.
 
 The no-session and proposal snapshot path now renders in Rust rather than
@@ -171,8 +198,13 @@ source revision, configuration and layers were verified; Docker imported it as
 Local packaged browser passed 65 tests with one skipped, workflow passed 62,
 CI passed one, and PDF isolation and outage checks passed. After a checked
 SQLite backup at `/private/tmp/aruvi-deploy-2c4c79f`, the worktree was updated;
-`aruvi-studio-worktree-backup:pre-2c4c79f` retains the previous image. Exact
-image identity, persistence, authenticated MCP/mobile and PDF passed across
+`aruvi-studio-worktree-backup:pre-2c4c79f` initially retained the previous image.
+On 2026-12-03 that older, unused image was archived with both tags at
+`/private/tmp/aruvi-archive-4576218/image.tar.gz` (SHA-256
+`fbd73075d74dff765e1235f693d5d7e20eb94c03733e8675fae265bed26fb0f6`);
+its archive configuration and layers matched before its local tags were removed.
+It can be restored with `docker load -i` while the archive remains available.
+Exact image identity, persistence, authenticated MCP/mobile and PDF passed across
 restart. The deployed MCP/browser injection test passed, as did origin, 13-section
 phone/desktop layout, real local coding and synthetic speech through MCP.
 This is not a staging deployment.
