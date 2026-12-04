@@ -1,5 +1,8 @@
 //! Advisory inspection using the same selection functions as workflow execution.
-use crate::domain::{work_item::WorkItemStatus, workflow::WorkflowStage};
+use crate::domain::{
+    work_item::{WorkItemStatus, WorkItemType},
+    workflow::WorkflowStage,
+};
 use crate::error::AppError;
 use crate::persistence::{agent_repo, model_repo, repository_repo, work_item_repo, workflow_repo};
 use crate::services::{
@@ -14,16 +17,22 @@ pub struct WorkflowReadiness {
     pub blockers: Vec<String>,
     pub warnings: Vec<String>,
     pub checks: Vec<String>,
+    pub suggested_steps: Vec<String>,
 }
 
 pub async fn inspect(db: &SqlitePool, id: &str) -> Result<WorkflowReadiness, AppError> {
     let item = work_item_repo::get_work_item(db, id).await?;
     let active = workflow_repo::find_active_workflow_for_work_item(db, id).await?;
+    let workspace = repository_repo::resolve_repository_for_work_item(db, id).await?;
     let mut report = WorkflowReadiness {
         mode: if active.is_some() { "resume" } else { "start" },
         blockers: Vec::new(),
         warnings: Vec::new(),
         checks: Vec::new(),
+        suggested_steps: suggested_execution_steps(
+            &item.work_item_type,
+            workspace.as_ref().map(|repo| repo.name.as_str()),
+        ),
     };
     if item.status != WorkItemStatus::Approved {
         report
@@ -32,7 +41,7 @@ pub async fn inspect(db: &SqlitePool, id: &str) -> Result<WorkflowReadiness, App
     } else {
         report.checks.push("Work item is approved.".into());
     }
-    if let Some(repo) = repository_repo::resolve_repository_for_work_item(db, id).await? {
+    if let Some(repo) = workspace {
         report.checks.push(format!(
             "Workspace: {} (branch {}).",
             repo.name,
@@ -100,4 +109,54 @@ pub async fn inspect(db: &SqlitePool, id: &str) -> Result<WorkflowReadiness, App
     }
     report.warnings.push("Advisory snapshot only: settings can change, and provider connectivity, credentials, filesystem access and later stages are not checked.".into());
     Ok(report)
+}
+
+fn suggested_execution_steps(kind: &WorkItemType, workspace_name: Option<&str>) -> Vec<String> {
+    if matches!(kind, WorkItemType::Setup) {
+        return vec![
+            "Create the local workspace folder for this product.".into(),
+            "Register the workspace inside AruviStudio.".into(),
+            "Enable version history and create the default branch.".into(),
+            "Create baseline files such as README, .gitignore, and tests/ scaffold.".into(),
+            format!(
+                "Attach the workspace to the current product or product area scope{}.",
+                workspace_name
+                    .filter(|name| !name.is_empty())
+                    .map(|name| format!(" ({name})"))
+                    .unwrap_or_default()
+            ),
+            "Verify downstream stories and tasks can inherit the workspace automatically.".into(),
+        ];
+    }
+    let mut steps = vec![
+        "Confirm requirements, constraints, and acceptance criteria are complete.".into(),
+        "Resolve the workspace and working branch for this delivery story.".into(),
+        "Implement the scoped change in code.".into(),
+        "Produce verification artifacts for review.".into(),
+    ];
+    if matches!(kind, WorkItemType::Story) {
+        steps.push(
+            "Run or generate unit, integration, and UI validation coverage as required.".into(),
+        );
+    }
+    steps
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn suggested_steps_follow_work_item_type_and_workspace() {
+        let setup = suggested_execution_steps(&WorkItemType::Setup, Some("Example workspace"));
+        assert_eq!(setup.len(), 6);
+        assert!(setup[4].contains("(Example workspace)"));
+        assert!(!suggested_execution_steps(&WorkItemType::Setup, None)[4].contains("()"));
+        assert!(!suggested_execution_steps(&WorkItemType::Setup, Some(""))[4].contains("()"));
+        let story = suggested_execution_steps(&WorkItemType::Story, None);
+        let task = suggested_execution_steps(&WorkItemType::Task, None);
+        assert_eq!(story.len(), 5);
+        assert!(story[4].contains("unit, integration, and UI"));
+        assert_eq!(task.len(), 4);
+    }
 }

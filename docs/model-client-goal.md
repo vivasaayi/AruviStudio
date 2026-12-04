@@ -30,6 +30,21 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Suggested work-item steps (in progress)
+
+Desktop's work-item execution suggestions were previously computed only in
+TypeScript and absent from browser and MCP. The shared Rust readiness report
+now returns the same type-specific suggestions, including the resolved
+workspace name for setup work. Desktop and browser display them as guidance,
+not guaranteed execution stages, and MCP receives the same list. A Rust test
+covered setup, story and task variants; an authenticated database-backed test
+compared HTTP and MCP. The desktop browser interaction and a disposable native
+browser/MCP scenario passed. Frontend build, 143 frontend tests and 85 desktop
+browser tests passed. The Rust suite passed 399 tests with nine ignored before
+an empty-workspace-name edge-case adjustment; the focused type test passed
+afterward. Clean-image validation is pending; the deployed worktree still runs
+the previous candidate.
+
 ### Current Mac worktree deployment
 
 Runtime `122964455465b111b1e099f00ffed99e54b04677` passed both hosted test

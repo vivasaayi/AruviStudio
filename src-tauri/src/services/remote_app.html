@@ -4198,12 +4198,16 @@
         try {
           const report = await request("/api/mobile/work-items/" + encodeURIComponent(workItem.id) + "/readiness");
           if (!readinessCard.isConnected || state.selectedWorkItemId !== workItem.id || sequence !== readinessSequence) return;
-          if (![report.blockers, report.warnings, report.checks].every(Array.isArray)) throw new Error("Invalid readiness report");
+          if (![report.blockers, report.warnings, report.checks, report.suggested_steps].every(Array.isArray)) throw new Error("Invalid readiness report");
           workflowReadinessGate = { id: workItem.id, allowed: report.blockers.length === 0 };
           readinessBody.textContent = "";
           for (const [label, entries] of [["Blocker", report.blockers], ["Warning", report.warnings], ["OK", report.checks]]) {
             for (const entry of entries) { const line = document.createElement("p"); line.textContent = label + ": " + entry; readinessBody.appendChild(line); }
           }
+          const heading = document.createElement("strong"), explanation = document.createElement("p"), steps = document.createElement("ol");
+          heading.textContent = "Suggested execution steps"; explanation.textContent = "Guidance only; actual workflow stages may differ.";
+          for (const step of report.suggested_steps) { const item = document.createElement("li"); item.textContent = step; steps.appendChild(item); }
+          readinessBody.append(heading, explanation, steps);
         } catch (error) {
           if (readinessCard.isConnected && state.selectedWorkItemId === workItem.id && sequence === readinessSequence) {
             workflowReadinessGate = { id: workItem.id, allowed: false };

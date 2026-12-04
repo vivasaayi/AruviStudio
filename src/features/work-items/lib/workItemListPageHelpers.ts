@@ -174,32 +174,6 @@ export function formatWorkItemTypeLabel(workItemType: WorkItem["work_item_type"]
   return canonicalLabels[workItemType] ?? workItemType.replace(/_/g, " ");
 }
 
-export function getWorkItemExecutionSteps(workItem: WorkItem, workspaceName?: string | null): string[] {
-  if (workItem.work_item_type === "setup") {
-    return [
-      "Create the local workspace folder for this product.",
-      "Register the workspace inside AruviStudio.",
-      "Enable version history and create the default branch.",
-      "Create baseline files such as README, .gitignore, and tests/ scaffold.",
-      `Attach the workspace to the current product or product area scope${workspaceName ? ` (${workspaceName})` : ""}.`,
-      "Verify downstream stories and tasks can inherit the workspace automatically.",
-    ];
-  }
-
-  const steps = [
-    "Confirm requirements, constraints, and acceptance criteria are complete.",
-    "Resolve the workspace and working branch for this delivery story.",
-    "Implement the scoped change in code.",
-    "Produce verification artifacts for review.",
-  ];
-
-  if (workItem.work_item_type === "story") {
-    steps.push("Run or generate unit, integration, and UI validation coverage as required.");
-  }
-
-  return steps;
-}
-
 export function buildCapabilityPath(
   capability: Capability,
   productAreaById: Map<string, ProductArea>,

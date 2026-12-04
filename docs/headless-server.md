@@ -889,6 +889,16 @@ execution. Refresh the item and review it again after a conflict. The approval
 record and status update are committed together across browser, desktop and
 MCP task-decision paths.
 
+The readiness card and `aruvi_work_items` action `inspect_workflow_readiness`
+accept a work-item ID and return blockers, warnings, checks and suggested
+execution steps. The suggestions are general guidance, not a list of stages the
+engine will necessarily execute. The report uses execution's team, agent and
+model selection but does not test provider connectivity, credentials, filesystem
+access, team capacity or later stages. It uses separate reads and can become
+stale; refresh before acting. Browser and desktop disable Start while the
+report has blockers or cannot be loaded. Other start paths validate on the
+server and are not prevented by this advisory card.
+
 The Work view can filter by status and by an explicitly loaded hierarchy node.
 In the product tree, choose **View work** on an area or capability to open its
 work directly; this clears the status filter and retains an unsubmitted title.

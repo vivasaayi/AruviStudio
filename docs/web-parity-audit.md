@@ -196,6 +196,12 @@ to the inherited workspace. The delivery response combines separate database
 reads, so it is not a consistent snapshot during concurrent workspace changes;
 refresh before acting. See the goal checkpoint for validation and deployment.
 
+Desktop's suggested work-item execution steps are now returned by the shared
+Rust readiness report and displayed in the browser and desktop as general
+guidance; MCP receives the same list. Setup, story and task variants and
+HTTP/MCP equality have focused test coverage. Packaged-image validation remains
+pending. The suggestions are not a guarantee of actual workflow stages.
+
 Work detail now lists direct child work on demand in pages of 50, navigates to
 children or their parent, and can select a work item as the parent for a new
 draft. The list also shows each child's priority, complexity and description,

@@ -213,8 +213,8 @@ export function useWorkItemReviewSignals({
     refetchInterval: 5000,
   });
   const workflowReadiness = readinessQuery.isError
-    ? { blockers: ["Could not load workflow readiness. Check the connection and retry."], warnings: [], checks: [] }
-    : readinessQuery.data ?? { blockers: ["Checking workflow readiness..."], warnings: [], checks: [] };
+    ? { blockers: ["Could not load workflow readiness. Check the connection and retry."], warnings: [], checks: [], suggested_steps: [] }
+    : readinessQuery.data ?? { blockers: ["Checking workflow readiness..."], warnings: [], checks: [], suggested_steps: [] };
 
   return {
     selectedDagNodeId,

@@ -4035,16 +4035,18 @@ test("work readiness is shared by browser and MCP", async ({ page, request }) =>
   expect((await request.get(`/api/mobile/work-items/${work.id}/readiness`)).status()).toBe(401);
   const report = await (await request.get(`/api/mobile/work-items/${work.id}/readiness`, { headers })).json();
   expect(report.blockers.join(" ")).toContain("approved");
+  expect(report.suggested_steps).toContain("Confirm requirements, constraints, and acceptance criteria are complete.");
   const mcp = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${mcpToken}` }, data: { jsonrpc:"2.0", id:1, method:"tools/call", params:{ name:"aruvi_work_items", arguments:{ action:"inspect_workflow_readiness", arguments:{ work_item_id:work.id } } } } });
   expect((await mcp.json()).result.structuredContent.result).toEqual(report);
   await page.goto("/remote");
   await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
   await page.getByRole("button", { name:"Work", exact:true }).click();
   await page.locator("#workProductSelect").selectOption(product.id);
-  await expect(page.locator("#deliveryDetails")).toContainText("Workflow readiness");
+  await expect(page.locator("#deliveryDetails")).toContainText("Suggested execution steps");
+  await expect(page.locator("#deliveryDetails")).toContainText(report.suggested_steps[0]);
   await expect(page.locator("#deliveryDetails")).toContainText(report.blockers[0]);
   await expect(page.locator("#startWorkButton")).toBeDisabled();
-  await page.route(`**/api/mobile/work-items/${work.id}/readiness`, (route) => route.fulfill({json:{mode:"start",blockers:[],warnings:["fixture"],checks:[]}}));
+  await page.route(`**/api/mobile/work-items/${work.id}/readiness`, (route) => route.fulfill({json:{mode:"start",blockers:[],warnings:["fixture"],checks:[],suggested_steps:[]}}));
   await expect(page.locator("#startWorkButton")).toBeEnabled({timeout:8000});
   await page.unroute(`**/api/mobile/work-items/${work.id}/readiness`);
   await page.route(`**/api/mobile/work-items/${work.id}/readiness`, (route) => route.fulfill({status:500,body:"fixture failure"}));
@@ -4066,7 +4068,7 @@ test("work readiness is shared by browser and MCP", async ({ page, request }) =>
   const finished = new Promise((resolve) => { oldFinished = resolve; });
   await page.route(`**/api/mobile/work-items/${work.id}/readiness`, async (route) => {
     signalOld(); await oldPending;
-    await route.fulfill({json:{mode:"start",blockers:[],warnings:["stale result"],checks:[]}}).catch(() => {});
+    await route.fulfill({json:{mode:"start",blockers:[],warnings:["stale result"],checks:[],suggested_steps:[]}}).catch(() => {});
     oldFinished();
   });
   await page.getByRole("button", { name:"Refresh readiness" }).click();

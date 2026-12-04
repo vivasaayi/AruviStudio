@@ -2011,7 +2011,7 @@
             .slice(-Math.max(1, Math.min(limit, 2000))));
         }
         case "inspect_workflow_readiness":
-          return ok({ mode: "start", blockers: [], warnings: ["Advisory snapshot."], checks: [] });
+          return ok({ mode: "start", blockers: [], warnings: ["Advisory snapshot."], checks: [], suggested_steps: ["Confirm requirements, constraints, and acceptance criteria are complete."] });
         case "get_latest_workflow_run_for_work_item":
         case "get_workflow_run":
         case "get_work_item":
