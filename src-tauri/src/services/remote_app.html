@@ -3132,7 +3132,7 @@
       const list = portfolioElement("portfolioScopeProducts"); list.replaceChildren();
       if (!products.length) { const empty = document.createElement("p"); empty.className = "empty"; empty.textContent = "No products in this strategy scope."; list.appendChild(empty); return; }
       for (const product of products) {
-        const button = portfolioButton(product.name, () => { void loadProductSummary(product.id).catch((error) => setStatus(error.message || String(error), "error")); });
+        const button = portfolioButton(product.name, () => { if (confirmDiscardProductTree()) void loadProductSummary(product.id).catch((error) => setStatus(error.message || String(error), "error")); });
         list.appendChild(button);
       }
     }
@@ -3268,11 +3268,14 @@
       finally { button.disabled = false; }
     }
 
-    async function loadProducts() {
+    async function loadProducts(mayReplace = null, selectedProductId = null) {
       try {
         setBusy(true);
         setStatus("Loading products...", "warn");
-        state.products = await request("/api/mobile/products");
+        const products = await request("/api/mobile/products");
+        if (mayReplace && !mayReplace()) return;
+        state.products = products;
+        if (selectedProductId) { state.selectedProductId = selectedProductId; localStorage.setItem(storageKeys.selectedProduct, selectedProductId); }
         renderProducts();
         if (state.selectedProductId && state.products.some((product) => product.id === state.selectedProductId)) {
           await loadProductSummary(state.selectedProductId);
@@ -3295,15 +3298,18 @@
         setStatus("Product name is required", "error");
         return;
       }
+      if (!confirmDiscardProductTree()) return;
+      const revision = productTreeInputRevision;
       el.createProductButton.disabled = true;
       try {
         const product = await request("/api/mobile/products", { method: "POST", body: {
           name, description: el.newProductDescription.value.trim()
         }});
-        state.selectedProductId = product.id;
-        localStorage.setItem(storageKeys.selectedProduct, product.id);
         el.createProductForm.reset();
-        await loadProducts();
+        await loadProducts(() => {
+          if (revision === productTreeInputRevision) return true;
+          setStatus("Product created; the current tree changed, so refresh after saving your draft", "warn"); return false;
+        }, product.id);
       } catch (error) {
         setStatus(error.message || String(error), "error");
       } finally {
@@ -3332,6 +3338,7 @@
         card.type = "button";
         card.className = "product-card" + (product.id === state.selectedProductId ? " selected" : "");
         card.onclick = () => {
+          if (!confirmDiscardProductTree()) return;
           void loadProductSummary(product.id).catch((error) => {
             if (state.selectedProductId !== product.id) return;
             el.productStatus.textContent = "Unable to load product";
@@ -3564,6 +3571,7 @@
       el.resetPlanButton.disabled = true;
       el.productMetrics.replaceChildren();
       el.productTree.replaceChildren();
+      productTreeDirty = false; productTreeInputRevision++;
       document.getElementById("productPlannerActions").replaceChildren();
       const summary = await request("/api/mobile/products/" + encodeURIComponent(productId) + "/summary");
       if (state.selectedProductId !== productId) return;
@@ -3670,6 +3678,17 @@
 
     let productTreeDirty = false, productTreeInputRevision = 0;
     for (const eventName of ["input", "change"]) el.productTree.addEventListener(eventName, () => { productTreeDirty = true; productTreeInputRevision++; });
+    function confirmDiscardProductTree() {
+      return !productTreeDirty || confirm("This action refreshes the product tree and discards its unsaved form changes. Continue?");
+    }
+    function refreshProductsFromUser() {
+      if (!confirmDiscardProductTree()) return;
+      const revision = productTreeInputRevision;
+      void loadProducts(() => {
+        if (revision === productTreeInputRevision) return true;
+        setStatus("Product tree changed while loading; retry the refresh", "warn"); return false;
+      });
+    }
     function renderProductSummary() {
       el.productMetrics.innerHTML = "";
       el.productTree.innerHTML = "";
@@ -7329,7 +7348,7 @@
     el.confirmButton.addEventListener("click", confirmDraft);
     el.clearButton.addEventListener("click", clearDraft);
     el.newSessionButton.addEventListener("click", newSession);
-    el.refreshProductsButton.addEventListener("click", loadProducts);
+    el.refreshProductsButton.addEventListener("click", refreshProductsFromUser);
     document.getElementById("bulkImportForm").addEventListener("submit", (event) => void submitBulkImport(event));
     document.getElementById("bulkImportRefresh").addEventListener("click", () => void refreshBulkImports());
     el.createProductForm.addEventListener("submit", createProduct);
@@ -7381,7 +7400,7 @@
       }
     });
     el.discardRepositoryFileButton.addEventListener("click", discardRepositoryFileEdits);
-    window.addEventListener("beforeunload", (event) => { if (openRepositoryFiles.some((file) => fileIsDirty(file))) { event.preventDefault(); event.returnValue = ""; } });
+    window.addEventListener("beforeunload", (event) => { if (productTreeDirty || openRepositoryFiles.some((file) => fileIsDirty(file))) { event.preventDefault(); event.returnValue = ""; } });
     el.repositoryForm.addEventListener("submit", registerWorkspace);
     el.repositoryAttachForm.addEventListener("submit", attachWorkspace);
     el.createWorkspaceForm.addEventListener("submit", createWorkspace);

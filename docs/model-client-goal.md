@@ -95,8 +95,10 @@ native-window comparison, clean-image and deployed checks remain open.
 The chapter edit shortcut now asks before replacing a changed product-tree form
 and abandons its pending refresh if the form changes again or the preview is
 closed. The native browser fixture checked cancellation, edits during the refresh
-and closure during the refresh. This guard applies to this shortcut; it is not a
-general unsaved-form guard for every product navigation or refresh.
+and closure during the refresh. Product selection, explicit product refresh,
+creation and browser reload now also guard changed tree forms; the fixture
+checks cancellation and edits made during refresh or creation. Other
+mutation-triggered product refreshes still need equivalent protection.
 
 ### Agents grouped by team (in validation)
 

@@ -21,8 +21,11 @@ The chapter controls have not yet passed clean-image or deployed checks; see
 
 The chapter edit shortcut asks before replacing changed product-tree forms and
 does not replace them if the user edits again or closes the preview while its
-refresh is in flight. Other navigation and refresh paths do not yet have the
-same unsaved-form protection.
+refresh is in flight. Product selection, manual product refresh and product
+creation also ask before discarding changed tree forms; refresh and creation
+preserve newer edits made while their requests are in flight. Browser reload
+receives an unsaved-form warning. Other mutation-triggered refresh paths do not
+yet have the same unsaved-form protection.
 
 Record IDs used in Docs and Book HTML chapter, contents, reference and index
 attributes are escaped by both the backend renderer and the desktop comparison
