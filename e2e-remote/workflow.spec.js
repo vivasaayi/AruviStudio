@@ -1839,6 +1839,31 @@ test("voice records, reviews, and sends a transcribed message", async ({ page, r
   await expect(page.locator("#voiceMeta")).toHaveText("Transcript ready.");
 });
 
+test("browser groups agents by team and opens their editors", async ({ page, request }) => {
+  test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server");
+  const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };
+  async function post(path, data) { const response = await request.post(path, { headers, data }); expect(response.ok()).toBeTruthy(); return response.json(); }
+  const fields = { role: "developer", description: "", prompt_template_ref: "", allowed_tools: [], skill_tags: [], boundaries: {}, enabled: true, employment_status: "active" };
+  const agent = await post("/api/mobile/agents", { ...fields, name: "Grouped fixture agent" });
+  await post("/api/mobile/agents", { ...fields, name: "Unassigned fixture agent" });
+  const team = await post("/api/mobile/teams", { name: "Grouped fixture team", department: "", description: "", enabled: true, max_concurrent_workflows: 2 });
+  await post("/api/mobile/team-members", { team_id: team.id, agent_id: agent.id, title: "Reviewer", is_lead: true });
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1" || process.env.ARUVI_TEST_AGENTS_HTML_SOURCE === "1") {
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: readFileSync("src-tauri/src/services/remote_app.html", "utf8") }));
+  }
+  await page.goto("/remote"); await page.locator("#tokenInput").fill(process.env.ARUVI_MOBILE_API_TOKEN); await page.locator("#saveButton").click();
+  await page.getByRole("button", { name: "Agents", exact: true }).click();
+  const grouped = page.locator("#agentsByTeam");
+  await grouped.getByText("Grouped fixture team", { exact: true }).click();
+  await grouped.getByRole("button", { name: "Grouped fixture agent · developer · Reviewer · lead" }).click();
+  await expect(page.getByLabel("Agent name Grouped fixture agent")).toBeVisible();
+  await grouped.getByText("Unassigned agents", { exact: true }).click();
+  await expect(grouped.getByRole("button", { name: "Unassigned fixture agent · developer" })).toBeVisible();
+  await grouped.getByRole("button", { name: "Manage team Grouped fixture team" }).click();
+  await expect(page.getByLabel("Edit team name Grouped fixture team")).toBeVisible();
+  await expect(page.getByLabel("Edit team name Grouped fixture team")).toHaveValue("Grouped fixture team");
+});
+
 test("browser manages teams and preserves concurrent edits", async ({ page, request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server");
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };

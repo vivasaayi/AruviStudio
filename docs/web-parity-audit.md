@@ -388,10 +388,12 @@ prove every field and error path through all three interfaces.
 | Create, edit, enable, disable and delete skills; link skills to agents and teams | Skills controls and `aruvi_agents` skill and link actions | Browser edits use snapshot guards. Model use of an instruction still depends on execution and the model. |
 | Set or reset workflow-stage routing policies | Routing controls and `aruvi_agents` stage-policy actions | Browser changes are conflict checked; coordinator availability and system-only push stages still affect execution. |
 
-The desktop's expandable agent-by-team presentation and direct navigation to
-team editing are not reproduced as the same view in the browser; the Teams
-section provides the underlying membership operations. These are source-level
-findings, not new end-to-end test results.
+The browser Agents section also has expandable team groups, unassigned agents,
+and links to the matching agent and team editors. An isolated browser test with
+current HTML and a native server checked membership, unassigned agents and both
+navigation paths. This view reads agents, teams and memberships separately, so
+concurrent changes can require refresh. Clean-image and deployed validation of
+this addition remain pending; desktop native-window parity is not established.
 
 #### Direct chat action comparison — 2026-12-04
 

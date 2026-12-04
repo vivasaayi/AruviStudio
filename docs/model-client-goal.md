@@ -72,6 +72,14 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Agents grouped by team (in validation)
+
+The browser Agents section now groups agents under expandable teams, lists
+unassigned agents, and navigates to the corresponding agent or team editor.
+`bash scripts/test native-agent-teams` checks these paths with current HTML,
+an isolated native server and fixture records. The three roster reads are not
+an atomic snapshot. Clean-image, deployed, and native-window checks are pending.
+
 ### Independent browser Chat model (in validation)
 
 Browser Chat can now choose an enabled registered provider/model independently

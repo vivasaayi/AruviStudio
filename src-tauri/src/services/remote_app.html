@@ -1065,6 +1065,7 @@
             </section>
             <section class="panel"><div class="panel-header"><div class="panel-title">Agent definitions</div></div><div class="panel-body"><div class="stack" id="agentList"></div></div></section>
           </div>
+          <section class="panel"><div class="panel-header"><div class="panel-title">Agents by team</div></div><div class="panel-body"><div class="stack" id="agentsByTeam"></div></div></section>
           <section class="panel"><div class="panel-header"><div class="panel-title">Agent prompt templates</div><button class="secondary" id="refreshPromptTemplates" type="button">Refresh templates</button></div>
             <div class="panel-body stack"><p class="empty">Templates provide additional agent instructions; they do not change tool permissions. Use role * for any agent, or match an agent role exactly. Copy the template reference into the agent form.</p><div id="createPromptTemplate"></div><div id="promptTemplateList" class="stack"></div></div>
           </section>
@@ -1685,6 +1686,7 @@
     }
 
     function switchTab(tabId) {
+      if (tabId !== "teams") requestedTeamEditor = null;
       if (state.activeTab === "products" && tabId !== "products") clearProductBookPreview();
       if (tabId !== "voice" && voiceConversationSession) stopVoiceConversation();
       if (tabId !== "voice") cancelManualVoiceRecording();
@@ -1731,6 +1733,7 @@
       }
       if (tabId === "agents") {
         void loadAgents();
+        void loadAgentsByTeam();
         void loadPromptTemplates();
       }
       if (tabId === "skills") {
@@ -5969,7 +5972,7 @@
           if (!window.confirm("Delete agent " + agent.name + "? Memberships, skill links and model bindings will be removed. Agents with execution history cannot be deleted.")) return;
           remove.disabled = true;
           try { await request("/api/mobile/agents/delete", { method: "POST", body: { id: agent.id, expected: agentFields(agent) } });
-            await loadAgents(); setStatus("Agent deleted", "ok");
+            await loadAgents(); void loadAgentsByTeam(); setStatus("Agent deleted", "ok");
           } catch (error) { setStatus(error.message || String(error), "error"); }
           finally { remove.disabled = false; }
         });
@@ -5987,7 +5990,7 @@
             allowed_tools: parsedTools, skill_tags: parsedTags, boundaries: parsedBoundaries, enabled: enabled.checked, employment_status: status.value };
           await request(creating ? "/api/mobile/agents" : "/api/mobile/agents/update", { method: "POST", body: creating ? fields : { id: agent.id, expected: agentFields(agent), fields } });
           if (creating) { form.reset(); tools.value = "[]"; tags.value = "[]"; boundaries.value = "{}"; role.value = "developer"; enabled.checked = true; status.value = "active"; }
-          await loadAgents(); setStatus(creating ? "Agent created" : "Agent saved", "ok");
+          await loadAgents(); void loadAgentsByTeam(); setStatus(creating ? "Agent created" : "Agent saved", "ok");
         } catch (error) { setStatus(error.message || String(error), "error"); }
         finally { save.disabled = false; }
       });
@@ -6004,12 +6007,54 @@
         if (!agents.length) el.agentList.textContent = "No agents configured.";
         agents.forEach((agent) => {
           const card = document.createElement("div"); card.className = "tool-card";
+          card.dataset.agentId = agent.id;
           const heading = document.createElement("div"); heading.className = "tool-title";
           heading.textContent = agent.name + " · " + agent.role + " · " + agent.employment_status + (agent.enabled ? "" : " · disabled");
           const details = document.createElement("details"); const summary = document.createElement("summary"); summary.textContent = "Manage agent";
           details.append(summary, makeAgentForm(agent)); card.append(heading, details); el.agentList.appendChild(card);
         });
       } catch (error) { if (requestId === agentRequestId) setStatus(error.message || String(error), "error"); }
+    }
+
+    let agentsByTeamRequestId = 0, requestedTeamEditor = null;
+    async function loadAgentsByTeam() {
+      const requestId = ++agentsByTeamRequestId, container = document.getElementById("agentsByTeam");
+      try {
+        const [agents, teams, members] = await Promise.all([
+          request("/api/mobile/agents"), request("/api/mobile/teams"), request("/api/mobile/team-members")
+        ]);
+        if (requestId !== agentsByTeamRequestId) return;
+        container.replaceChildren();
+        const byId = new Map(agents.map((agent) => [agent.id, agent]));
+        const assigned = new Set(members.filter((member) => teams.some((team) => team.id === member.team_id)).map((member) => member.agent_id));
+        function agentLink(agent, member) {
+          const button = document.createElement("button"); button.type = "button"; button.className = "secondary";
+          button.textContent = agent.name + " · " + agent.role + (member?.title ? " · " + member.title : "") + (member?.is_lead ? " · lead" : "") + (agent.enabled ? "" : " · disabled");
+          button.addEventListener("click", () => {
+            const card = Array.from(el.agentList.children).find((item) => item.dataset.agentId === agent.id);
+            if (!card) { setStatus("Agent list changed; refresh and try again", "warn"); return; }
+            card.querySelector("details").open = true; card.scrollIntoView({ block: "start" }); card.querySelector("input")?.focus();
+          });
+          return button;
+        }
+        teams.forEach((team) => {
+          const details = document.createElement("details"), summary = document.createElement("summary");
+          summary.textContent = team.name + (team.enabled ? "" : " · disabled"); details.appendChild(summary);
+          const list = document.createElement("div"); list.className = "stack";
+          const edit = document.createElement("button"); edit.type = "button"; edit.className = "secondary"; edit.textContent = "Manage team " + team.name;
+          edit.addEventListener("click", () => { requestedTeamEditor = team.id; switchTab("teams"); }); list.appendChild(edit);
+          const entries = members.filter((member) => member.team_id === team.id && byId.has(member.agent_id));
+          if (!entries.length) { const empty = document.createElement("div"); empty.className = "empty"; empty.textContent = "No agents in this team."; list.appendChild(empty); }
+          entries.forEach((member) => list.appendChild(agentLink(byId.get(member.agent_id), member)));
+          details.appendChild(list); container.appendChild(details);
+        });
+        const unassigned = agents.filter((agent) => !assigned.has(agent.id));
+        if (unassigned.length) {
+          const details = document.createElement("details"), summary = document.createElement("summary"); summary.textContent = "Unassigned agents"; details.appendChild(summary);
+          const list = document.createElement("div"); list.className = "stack"; unassigned.forEach((agent) => list.appendChild(agentLink(agent))); details.appendChild(list); container.appendChild(details);
+        }
+        if (!teams.length && !unassigned.length) container.textContent = "No teams or agents configured.";
+      } catch (error) { if (requestId === agentsByTeamRequestId) { container.textContent = "Could not load agents by team."; setStatus(error.message || String(error), "error"); } }
     }
 
     function skillFields(skill) {
@@ -6134,6 +6179,7 @@
         if (!teams.length) el.teamList.textContent = "No teams configured.";
         teams.forEach((team) => {
           const card = document.createElement("div"); card.className = "tool-card";
+          card.dataset.teamId = team.id;
           const heading = document.createElement("div"); heading.className = "tool-title";
           heading.textContent = team.name + (team.enabled ? "" : " · disabled");
           const details = document.createElement("details");
@@ -6268,7 +6314,13 @@
           });
           el.teamList.appendChild(card);
         });
-      } catch (error) { if (requestId === teamRequestId) setStatus(error.message || String(error), "error"); }
+        if (requestedTeamEditor && state.activeTab === "teams") {
+          const card = Array.from(el.teamList.children).find((item) => item.dataset.teamId === requestedTeamEditor);
+          requestedTeamEditor = null;
+          if (card) { card.querySelector("details").open = true; card.scrollIntoView({ block: "start" }); card.querySelector("input")?.focus(); }
+          else setStatus("Team is no longer available; refresh and try again", "warn");
+        }
+      } catch (error) { if (requestId === teamRequestId) { requestedTeamEditor = null; setStatus(error.message || String(error), "error"); } }
     }
 
     async function createTeam(event) {
@@ -7183,7 +7235,7 @@
     el.refreshRoutingButton.addEventListener("click", loadRouting);
     document.getElementById("refreshWorkflowAutomation").addEventListener("click", () => void loadWorkflowAutomation());
     el.createAgentEditor.appendChild(makeAgentForm(null));
-    el.refreshAgentsButton.addEventListener("click", loadAgents);
+    el.refreshAgentsButton.addEventListener("click", () => { void loadAgents(); void loadAgentsByTeam(); });
     document.getElementById("createPromptTemplate").appendChild(makePromptTemplateForm(null));
     document.getElementById("refreshPromptTemplates").addEventListener("click", loadPromptTemplates);
     el.refreshSkillsButton.addEventListener("click", loadSkills);
