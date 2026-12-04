@@ -14,7 +14,7 @@ provider hosting into the model-host service as part of this work.
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
   merged revision. Runtime `1229644` is deployed and validated in the Mac
-  worktree; subsequent branch commits recorded deployment evidence only.
+  worktree; later branch changes have not yet been deployed there.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
   behavior. Validate actual native-window and physical audio interaction when
@@ -30,6 +30,38 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Work-item workspace creation (in progress)
+
+The browser Work detail can now create a Git workspace for the selected item's
+product or area, attach it as the scope default and assign the item to `main`,
+matching the desktop action. The shared desktop/MCP/browser creation path now
+holds a database write reservation while checking active work and initializing
+the folder, and commits the repository, attachment and item assignment together.
+The browser supplies the item's scope, workspace fields and resolved repository
+as an expected snapshot; MCP callers may supply the same optional snapshot.
+Active item runs and active work inheriting the changed scope default are
+rejected. A focused database test covered stale and concurrent edits, active
+workflow and CLI runs, rollback after an injected database failure, and MCP
+creation. A disposable native browser/MCP scenario created and verified an area
+workspace. The first temporary-directory shell cleanup was rejected by the
+command reviewer; the test was rerun successfully with an owned temporary
+directory managed by the test process. The first stale-default browser test
+exposed that work creation silently ignored explicit product-area fields; the
+API now forwards explicit area and capability fields and accepts camel-case
+scope/parent aliases. Shared work creation rejects a requested area that
+conflicts with the selected hierarchy node. Corrected browser tests verify
+actual area placement and stale-default rejection. The first-class MCP tool
+also advertises the optional conflict snapshot.
+
+Filesystem operations cannot roll back with SQLite: if initialization fails
+after a folder is created, the error identifies the folder for inspection.
+The database reservation spans Git/filesystem initialization, so slow storage
+can delay other writes; independent filesystem writers are not coordinated.
+The frontend build, 143 frontend tests, 85 desktop browser tests, terminology
+check and both focused native browser tests passed. The full Rust suite passed
+402 tests with nine ignored. Clean-image validation is pending, and the running
+worktree is still on the previous image.
+
 ### Suggested work-item steps (in progress)
 
 Desktop's work-item execution suggestions were previously computed only in
@@ -42,8 +74,9 @@ compared HTTP and MCP. The desktop browser interaction and a disposable native
 browser/MCP scenario passed. Frontend build, 143 frontend tests and 85 desktop
 browser tests passed. The Rust suite passed 399 tests with nine ignored before
 an empty-workspace-name edge-case adjustment; the focused type test passed
-afterward. Clean-image validation is pending; the deployed worktree still runs
-the previous candidate.
+afterward. Hosted test workflows and clean ARM64/AMD64 images and their browser
+fixtures passed for commit `ac33ea6`; the deployed worktree still runs the
+previous candidate.
 
 ### Current Mac worktree deployment
 

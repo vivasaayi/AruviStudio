@@ -10,6 +10,16 @@ pub(crate) struct WorkspaceBaseline {
 }
 
 #[derive(Debug, Deserialize)]
+pub(crate) struct WorkspaceCreationBaseline {
+    pub resolved_repository_id: Option<String>,
+    pub product_id: Option<String>,
+    pub product_area_id: Option<String>,
+    pub repo_override_id: Option<String>,
+    pub active_repo_id: Option<String>,
+    pub branch_name: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
 pub(crate) struct WorkItemBaseline {
     pub title: String,
     pub description: String,

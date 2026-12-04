@@ -1,3 +1,5 @@
+use serde_json::json;
+
 use super::super::definitions::{
     boolean_property, empty_object_schema, enum_property, first_class_tool, integer_property,
     object_schema, string_property, ToolDefinition,
@@ -87,6 +89,20 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
                     ("productId", string_property("Optional product id.")),
                     ("productAreaId", string_property("Optional product area id.")),
                     ("workItemId", string_property("Optional work item id.")),
+                    ("expected", json!({
+                        "type":"object",
+                        "description":"Optional snapshot for work-item creation; pass null for absent fields to reject concurrent changes.",
+                        "properties":{
+                            "product_id":{"type":["string","null"]},
+                            "product_area_id":{"type":["string","null"]},
+                            "resolved_repository_id":{"type":["string","null"]},
+                            "repo_override_id":{"type":["string","null"]},
+                            "active_repo_id":{"type":["string","null"]},
+                            "branch_name":{"type":["string","null"]}
+                        },
+                        "required":["product_id","product_area_id","resolved_repository_id","repo_override_id","active_repo_id","branch_name"],
+                        "additionalProperties":false
+                    })),
                     (
                         "preferredPath",
                         string_property("Optional preferred workspace path."),

@@ -198,3 +198,15 @@ fn discovery_exposes_work_item_pagination_metadata_option() {
     assert!(properties.contains_key("includePagination"));
     assert_eq!(properties["topLevelOnly"]["type"], "boolean");
 }
+
+#[test]
+fn workspace_creation_discloses_optional_conflict_snapshot() {
+    let tools = definitions();
+    let tool = tools.iter().find(|tool| tool.name == "repositories.workspaces.create_for_scope").unwrap();
+    let expected = &tool.input_schema["properties"]["expected"];
+    for field in ["product_id", "product_area_id", "resolved_repository_id", "repo_override_id", "active_repo_id", "branch_name"] {
+        assert!(expected["required"].as_array().unwrap().contains(&json!(field)));
+        assert_eq!(expected["properties"][field]["type"], json!(["string", "null"]));
+    }
+    assert_eq!(expected["additionalProperties"], false);
+}

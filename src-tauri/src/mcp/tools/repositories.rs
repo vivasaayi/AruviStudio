@@ -116,6 +116,7 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
                 args.optional_string(&["product_area_id", "productAreaId"])?,
                 args.optional_string(&["work_item_id", "workItemId"])?,
                 args.optional_string(&["preferred_path", "preferredPath"])?,
+                args.optional_deserialize::<crate::services::work_item_service::WorkspaceCreationBaseline>(&["expected"], "expected")?,
             )
             .await?;
             action_result("create_local_workspace", workspace)

@@ -4082,3 +4082,57 @@ test("work readiness is shared by browser and MCP", async ({ page, request }) =>
   await expect(page.locator("#startWorkButton")).toBeDisabled();
   await expect(page.locator("#deliveryDetails")).not.toContainText("stale result");
 });
+
+test("work detail creates and assigns a workspace for its area", async ({ page, request }) => {
+  test.skip(process.env.ARUVI_TEST_INSPECT !== "1" || !mcpToken, "Requires a disposable remote fixture and MCP token");
+  const headers = {Authorization:`Bearer ${token}`};
+  const post = async (path, data) => { const response = await request.post(path,{headers,data}); expect(response.ok(),await response.text()).toBeTruthy(); return response.json(); };
+  const call = async (name, action, args) => {
+    const response = await request.post('/api/mcp',{headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:{action,arguments:args}}}});
+    const result=(await response.json()).result; expect(result.isError,JSON.stringify(result)).not.toBeTruthy(); return result.structuredContent.result;
+  };
+  const product=await post('/api/mobile/products',{name:`Work workspace ${Date.now()}`});
+  const area=await call('aruvi_catalog','create_product_area',{product_id:product.id,name:'Implementation'});
+  const item=await post('/api/mobile/work-items',{product_id:product.id,product_area_id:area.id,title:'Workspace task'});
+  expect(item.product_area_id).toBe(area.id); expect(item.source_node_id).toBe(area.id);
+  await page.goto('/remote'); await page.locator('#tokenInput').fill(token); await page.locator('#saveButton').click();
+  await page.getByRole('button',{name:'Work',exact:true}).click(); await page.locator('#workProductSelect').selectOption(product.id);
+  const parent=page.getByLabel('Work item workspace parent directory'); await expect(parent).toBeVisible();
+  await parent.fill(process.env.ARUVI_TEST_WORKSPACE_PARENT || '/repositories');
+  await page.getByRole('button',{name:'Create work item workspace'}).click();
+  await expect(page.locator('#status')).toHaveText('Work item workspace created');
+  const updated=await call('aruvi_work_items','get_work_item',{id:item.id});
+  expect(updated.active_repo_id).toBeTruthy(); expect(updated.repo_override_id).toBeNull(); expect(updated.branch_name).toBe('main');
+  const resolved=await call('aruvi_repositories','resolve_repository_for_work_item',{work_item_id:item.id});
+  expect(resolved.id).toBe(updated.active_repo_id);
+  const readme=await call('aruvi_repositories','read_repository_file',{repository_id:resolved.id,relative_path:'README.md'});
+  expect(readme.content).toContain(product.name);
+  await expect(page.locator('#deliveryDetails')).toContainText(resolved.name);
+  await expect(page.getByRole('button',{name:'Create work item workspace'})).toHaveCount(0);
+});
+
+test("work workspace creation rejects a concurrently attached default", async ({ page, request }) => {
+  test.skip(process.env.ARUVI_TEST_INSPECT !== "1" || !mcpToken, "Requires a disposable remote fixture and MCP token");
+  const headers = {Authorization:`Bearer ${token}`};
+  const post = async (path, data) => { const response = await request.post(path,{headers,data}); expect(response.ok(),await response.text()).toBeTruthy(); return response.json(); };
+  const call = async (name, action, args) => {
+    const response = await request.post('/api/mcp',{headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:{action,arguments:args}}}});
+    const result=(await response.json()).result; expect(result.isError,JSON.stringify(result)).not.toBeTruthy(); return result.structuredContent.result;
+  };
+  const product=await post('/api/mobile/products',{name:`Stale work workspace ${Date.now()}`});
+  const area=await call('aruvi_catalog','create_product_area',{product_id:product.id,name:'Implementation'});
+  const item=await post('/api/mobile/work-items',{product_id:product.id,product_area_id:area.id,title:'Stale workspace task'});
+  expect(item.product_area_id).toBe(area.id); expect(item.source_node_id).toBe(area.id);
+  await page.goto('/remote'); await page.locator('#tokenInput').fill(token); await page.locator('#saveButton').click();
+  await page.getByRole('button',{name:'Work',exact:true}).click(); await page.locator('#workProductSelect').selectOption(product.id);
+  const parent=page.getByLabel('Work item workspace parent directory'); await expect(parent).toBeVisible();
+  const parentPath=process.env.ARUVI_TEST_WORKSPACE_PARENT || '/repositories'; await parent.fill(parentPath);
+  const competing=await call('aruvi_repositories','create_local_workspace',{product_id:product.id,product_area_id:area.id,preferred_path:parentPath});
+  await page.getByRole('button',{name:'Create work item workspace'}).click();
+  await expect(page.locator('#status')).toContainText('changed');
+  const resolved=await call('aruvi_repositories','resolve_repository_for_work_item',{work_item_id:item.id});
+  expect(resolved.id).toBe(competing.repository.id);
+  const current=await call('aruvi_work_items','get_work_item',{id:item.id}); expect(current.active_repo_id).toBeNull();
+  await page.locator('#refreshDeliveryButton').click();
+  await expect(page.getByRole('button',{name:'Create work item workspace'})).toHaveCount(0);
+});

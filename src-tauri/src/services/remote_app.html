@@ -4185,6 +4185,26 @@
       appendDetailCard("Work item workspace", workspace
         ? workspace.name + " · " + workspace.local_path + " · branch: " + (workItem.branch_name || workspace.default_branch) + " · " + (workspace.remote_configured ? "remote configured" : "no remote configured")
         : "No workspace resolved for this work item. Attach one to the product or area, or choose an override.");
+      if (!workspace && workItem.product_id) {
+        const form = document.createElement("form"), explanation = document.createElement("p"), label = document.createElement("label"), parent = document.createElement("input"), create = document.createElement("button");
+        form.className = "tool-card stack";
+        explanation.textContent = "Create a Git workspace for this work item's product or area. It becomes that scope's default and is assigned to this item. Existing folders are never overwritten.";
+        label.textContent = "Parent directory on server"; parent.value = "/repositories"; parent.required = true; parent.setAttribute("aria-label", "Work item workspace parent directory"); label.appendChild(parent);
+        create.type = "submit"; create.textContent = "Create work item workspace";
+        const expected = { resolved_repository_id:null, product_id:workItem.product_id, product_area_id:workItem.product_area_id, repo_override_id:workItem.repo_override_id, active_repo_id:workItem.active_repo_id, branch_name:workItem.branch_name };
+        form.addEventListener("submit", async (event) => {
+          event.preventDefault();
+          if (state.busy || state.selectedWorkItemId !== workItem.id || !form.isConnected) return;
+          create.disabled = true; parent.disabled = true;
+          try {
+            setBusy(true);
+            await request("/api/mobile/workspaces", { method:"POST", body:{ product_id:workItem.product_id, product_area_id:workItem.product_area_id, work_item_id:workItem.id, expected, parent_path:parent.value.trim() } });
+            if (state.selectedWorkItemId === workItem.id) { await loadWorkItems(); setStatus("Work item workspace created", "ok"); }
+          } catch (error) { if (state.selectedWorkItemId === workItem.id) setStatus(error.message || String(error), "error"); }
+          finally { create.disabled = false; parent.disabled = false; setBusy(false); }
+        });
+        form.append(explanation, label, create); el.deliveryDetails.appendChild(form);
+      }
       const readinessCard = document.createElement("div"), readinessHeading = document.createElement("strong"), readinessBody = document.createElement("div"), readinessRefresh = document.createElement("button");
       readinessCard.className = "tool-card"; readinessHeading.textContent = "Workflow readiness";
       readinessBody.setAttribute("aria-live", "polite"); readinessRefresh.type = "button"; readinessRefresh.className = "secondary"; readinessRefresh.textContent = "Refresh readiness";

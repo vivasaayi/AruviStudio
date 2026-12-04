@@ -216,6 +216,9 @@ pub(crate) async fn create_work_item_in_conn(conn: &mut SqliteConnection, input:
         input.parent_work_item_id,
     )
     .await?;
+    if input.product_area_id.is_some_and(|requested| Some(requested) != product_area_id.as_deref()) {
+        return Err(AppError::Validation("Requested product area does not match the selected hierarchy scope.".into()));
+    }
     if let Some(parent) = parent {
         if parent.source_node_id != source_node_id || parent.source_node_type != source_node_type {
             return Err(AppError::Validation("Child work item must use its parent's hierarchy scope.".into()));

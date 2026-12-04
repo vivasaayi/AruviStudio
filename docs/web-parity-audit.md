@@ -186,6 +186,14 @@ and refresh periodically; a disposable native-server/browser test covered
 blockers, refresh, failure and recovery. Approve-and-start and other callers
 still rely on backend validation. Packaged-image validation remains pending.
 
+When no workspace resolves, browser Work detail now offers workspace creation
+for the selected item, matching desktop's direct action. Shared creation
+atomically commits database changes, rejects active affected work, and accepts an
+optional optimistic snapshot through MCP; the browser supplies one. Focused
+native browser/MCP and database tests passed. Slow filesystem initialization
+holds a database write reservation, and a failed initialization may leave its
+new folder for inspection. Packaged-image validation remains pending.
+
 The browser Work detail now shows the workspace actually resolved for the
 selected item, including its name, server path, effective branch and whether a
 remote is configured. The authenticated delivery endpoint uses the same

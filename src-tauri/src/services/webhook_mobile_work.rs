@@ -29,6 +29,10 @@ pub(crate) struct MobileWorkItemListQuery {
 pub(crate) struct MobileCreateWorkItemRequest {
     #[serde(alias = "productId")]
     product_id: String,
+    #[serde(alias = "productAreaId")]
+    product_area_id: Option<String>,
+    #[serde(alias = "capabilityId")]
+    capability_id: Option<String>,
     title: String,
     description: Option<String>,
     #[serde(alias = "problemStatement")]
@@ -40,8 +44,11 @@ pub(crate) struct MobileCreateWorkItemRequest {
     work_item_type: Option<String>,
     priority: Option<String>,
     complexity: Option<String>,
+    #[serde(alias = "sourceNodeId")]
     source_node_id: Option<String>,
+    #[serde(alias = "sourceNodeType")]
     source_node_type: Option<String>,
+    #[serde(alias = "parentWorkItemId")]
     parent_work_item_id: Option<String>,
 }
 
@@ -436,8 +443,8 @@ pub(crate) async fn mobile_create_work_item(
         work_item_repo::CreateWorkItemInput {
             id: &id,
             product_id,
-            product_area_id: None,
-            capability_id: None,
+            product_area_id: body.product_area_id.as_deref(),
+            capability_id: body.capability_id.as_deref(),
             source_node_id: body.source_node_id.as_deref(),
             source_node_type: body.source_node_type.as_deref(),
             parent_work_item_id: body.parent_work_item_id.as_deref(),

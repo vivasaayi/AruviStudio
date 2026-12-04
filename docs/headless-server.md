@@ -889,6 +889,11 @@ execution. Refresh the item and review it again after a conflict. The approval
 record and status update are committed together across browser, desktop and
 MCP task-decision paths.
 
+The mobile work-item creation API accepts `product_area_id`, `capability_id`,
+`source_node_id`, `source_node_type` and `parent_work_item_id`, with their
+camel-case equivalents. The shared backend validates that a requested area
+matches the selected hierarchy scope and that the scope belongs to the product.
+
 The readiness card and `aruvi_work_items` action `inspect_workflow_readiness`
 accept a work-item ID and return blockers, warnings, checks and suggested
 execution steps. The suggestions are general guidance, not a list of stages the
@@ -898,6 +903,23 @@ access, team capacity or later stages. It uses separate reads and can become
 stale; refresh before acting. Browser and desktop disable Start while the
 report has blockers or cannot be loaded. Other start paths validate on the
 server and are not prevented by this advisory card.
+
+When a work item has no resolved workspace, its Work detail can create a Git
+workspace beneath a server-side parent directory. Creation makes it the default
+for the item's product or area and assigns that item to its `main` branch,
+clearing any prior item override. It rejects a changed item or resolved workspace,
+an active workflow/CLI run on the item, or active work inheriting the affected
+scope default. Repository registration, the default attachment and the item
+assignment commit together. Filesystem initialization is not transactional: if
+it fails after making the new folder, the error identifies it for inspection;
+existing folders are never overwritten. Creation holds a database write
+reservation while initializing Git, so a slow parent filesystem can delay other
+writes. External filesystem processes are not coordinated by this reservation.
+MCP `aruvi_repositories` / `create_local_workspace` can supply `work_item_id`
+and an optional `expected` snapshot containing `product_id`, `product_area_id`,
+`resolved_repository_id`, `repo_override_id`, `active_repo_id` and
+`branch_name`. Omitting the snapshot retains legacy last-write-wins behavior,
+though active-run checks still apply.
 
 The Work view can filter by status and by an explicitly loaded hierarchy node.
 In the product tree, choose **View work** on an area or capability to open its

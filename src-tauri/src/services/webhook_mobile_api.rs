@@ -825,6 +825,8 @@ pub(crate) struct MobileRegisterRepositoryRequest {
 pub(crate) struct MobileCreateWorkspaceRequest {
     product_id: String,
     product_area_id: Option<String>,
+    work_item_id: Option<String>,
+    expected: Option<crate::services::work_item_service::WorkspaceCreationBaseline>,
     parent_path: String,
 }
 
@@ -1469,10 +1471,19 @@ pub(crate) async fn mobile_create_workspace(State(state): State<WebhookState>, h
     if !std::path::Path::new(parent).is_absolute() {
         return (StatusCode::BAD_REQUEST, "An absolute parent directory on the server is required").into_response();
     }
+    if body.work_item_id.is_some() != body.expected.is_some() {
+        return (StatusCode::BAD_REQUEST, "Work item and its expected workspace snapshot are required together").into_response();
+    }
+    if let Some(expected) = body.expected.as_ref() {
+        if expected.product_id.as_deref() != Some(body.product_id.as_str()) || expected.product_area_id != body.product_area_id {
+            return (StatusCode::BAD_REQUEST, "Requested scope must match the work item snapshot").into_response();
+        }
+    }
     match crate::commands::repository_commands::create_local_workspace_for_scope(
-        &state.app_state, Some(body.product_id), body.product_area_id, None, Some(parent.to_string())
+        &state.app_state, Some(body.product_id), body.product_area_id, body.work_item_id, Some(parent.to_string()), body.expected
     ).await {
         Ok(workspace) => (StatusCode::CREATED, Json(workspace)).into_response(),
+        Err(crate::error::AppError::Validation(message)) if message.contains("changed;") || message.contains("active workflow") => (StatusCode::CONFLICT, message).into_response(),
         Err(error) => (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
     }
 }

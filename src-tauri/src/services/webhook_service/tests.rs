@@ -1564,3 +1564,106 @@ async fn workflow_readiness_matches_execution_routing_across_http_and_mcp() {
     assert!(resume.blockers.is_empty());
     assert!(resume.warnings.iter().any(|item| item.contains("resume or recover")));
 }
+
+#[tokio::test]
+async fn work_item_workspace_creation_is_guarded_and_database_atomic() {
+    let app: tauri::App<MockRuntime> = make_test_app("work_item_workspace_creation").await;
+    let state = app.state::<AppState>().inner().clone();
+    settings_repo::set_setting(&state.db, "mobile.api_token", "workspace-create-token").await.unwrap();
+    for sql in [
+        "INSERT INTO products (id,name) VALUES ('wc-p','Workspace Product')",
+        "INSERT INTO product_areas (id,product_id,name) VALUES ('wc-a','wc-p','Area')",
+        "INSERT INTO work_items (id,product_id,product_area_id,title) VALUES ('wc-w','wc-p','wc-a','Target'),('wc-other','wc-p','wc-a','Other')",
+        "INSERT INTO repositories (id,name,local_path) VALUES ('wc-old','Existing','/tmp/wc-existing')",
+        "INSERT INTO repository_attachments (id,scope_type,scope_id,repository_id,is_default) VALUES ('wc-old-attachment','product_area','wc-a','wc-old',1)",
+    ] { sqlx::query(sql).execute(&state.db).await.unwrap(); }
+    let root = tempfile::tempdir().unwrap();
+    let router = build_webhook_router(state.clone());
+    let expected = json!({"resolved_repository_id":"wc-old","product_id":"wc-p","product_area_id":"wc-a","repo_override_id":null,"active_repo_id":null,"branch_name":null});
+    let payload = json!({"product_id":"wc-p","product_area_id":"wc-a","work_item_id":"wc-w","expected":expected,"parent_path":root.path()});
+    assert_eq!(send_json(&router,Method::POST,"/api/mobile/workspaces",None,Some(payload.clone())).await.0,StatusCode::UNAUTHORIZED);
+    let mut stale = payload.clone(); stale["expected"]["branch_name"] = json!("old-branch");
+    assert_eq!(send_json(&router,Method::POST,"/api/mobile/workspaces",Some("workspace-create-token"),Some(stale)).await.0,StatusCode::CONFLICT);
+    let mut stale_default = payload.clone(); stale_default["expected"]["resolved_repository_id"] = Value::Null;
+    assert_eq!(send_json(&router,Method::POST,"/api/mobile/workspaces",Some("workspace-create-token"),Some(stale_default)).await.0,StatusCode::CONFLICT);
+    assert!(!root.path().join("workspace-product-area").exists());
+    let mut mismatch = payload.clone(); mismatch["product_id"] = json!("wrong");
+    assert_eq!(send_json(&router,Method::POST,"/api/mobile/workspaces",Some("workspace-create-token"),Some(mismatch)).await.0,StatusCode::BAD_REQUEST);
+    let mut writer = state.db.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    sqlx::query("UPDATE work_items SET branch_name='changed-concurrently' WHERE id='wc-w'").execute(&mut *writer).await.unwrap();
+    let concurrent_router = router.clone(); let concurrent_payload = payload.clone();
+    let pending = tokio::spawn(async move { send_json(&concurrent_router,Method::POST,"/api/mobile/workspaces",Some("workspace-create-token"),Some(concurrent_payload)).await.0 });
+    tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+    assert!(!pending.is_finished(), "creation must wait for a concurrent database writer");
+    writer.commit().await.unwrap();
+    assert_eq!(pending.await.unwrap(),StatusCode::CONFLICT);
+    assert!(!root.path().join("workspace-product-area").exists());
+    sqlx::query("UPDATE work_items SET branch_name=NULL WHERE id='wc-w'").execute(&state.db).await.unwrap();
+    workflow_repo::create_workflow_run(&state.db,"wc-active","wc-other").await.unwrap();
+    assert_eq!(send_json(&router,Method::POST,"/api/mobile/workspaces",Some("workspace-create-token"),Some(payload.clone())).await.0,StatusCode::CONFLICT);
+    assert!(!root.path().join("workspace-product-area").exists());
+    assert!(crate::mcp::dispatch_tool(&state,"aruvi_repositories",json!({"action":"create_local_workspace","arguments":{"work_item_id":"wc-other","preferred_path":root.path()}})).await.is_err());
+    sqlx::query("UPDATE workflow_runs SET status='failed',current_stage='failed' WHERE id='wc-active'").execute(&state.db).await.unwrap();
+    sqlx::query("INSERT INTO external_cli_runs (id,work_item_id,provider,label,command,status) VALUES ('wc-cli','wc-w','fixture','Fixture','fixture','running')").execute(&state.db).await.unwrap();
+    assert_eq!(send_json(&router,Method::POST,"/api/mobile/workspaces",Some("workspace-create-token"),Some(payload.clone())).await.0,StatusCode::CONFLICT);
+    assert!(!root.path().join("workspace-product-area").exists());
+    sqlx::query("UPDATE external_cli_runs SET status='completed' WHERE id='wc-cli'").execute(&state.db).await.unwrap();
+    let stale_mcp = json!({"resolved_repository_id":null,"product_id":"wc-p","product_area_id":"wc-a","repo_override_id":null,"active_repo_id":null,"branch_name":null});
+    assert!(crate::mcp::dispatch_tool(&state,"aruvi_repositories",json!({"action":"create_local_workspace","arguments":{"work_item_id":"wc-other","preferred_path":root.path(),"expected":stale_mcp}})).await.is_err());
+    let stale_first_class = json!({"resolved_repository_id":null,"product_id":"wc-p","product_area_id":"wc-a","repo_override_id":null,"active_repo_id":null,"branch_name":null});
+    assert!(crate::mcp::dispatch_tool(&state,"repositories.workspaces.create_for_scope",json!({"workItemId":"wc-other","preferredPath":root.path(),"expected":stale_first_class})).await.is_err());
+    assert!(!root.path().join("workspace-product-area").exists());
+    sqlx::query("CREATE TRIGGER wc_reject_attachment BEFORE INSERT ON repository_attachments WHEN NEW.scope_id='wc-a' BEGIN SELECT RAISE(ABORT,'fixture failure'); END").execute(&state.db).await.unwrap();
+    let (status, body) = send_json(&router,Method::POST,"/api/mobile/workspaces",Some("workspace-create-token"),Some(payload.clone())).await;
+    assert_eq!(status,StatusCode::BAD_REQUEST); assert!(body.contains("inspect that folder"));
+    let default_id: String = sqlx::query_scalar("SELECT repository_id FROM repository_attachments WHERE scope_type='product_area' AND scope_id='wc-a' AND is_default=1").fetch_one(&state.db).await.unwrap();
+    assert_eq!(default_id,"wc-old");
+    let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM repositories WHERE id<>'wc-old'").fetch_one(&state.db).await.unwrap();
+    assert_eq!(count,0);
+    let item = crate::persistence::work_item_repo::get_work_item(&state.db,"wc-w").await.unwrap();
+    assert!(item.active_repo_id.is_none() && item.branch_name.is_none());
+    sqlx::query("DROP TRIGGER wc_reject_attachment").execute(&state.db).await.unwrap();
+    let clean_root = tempfile::tempdir().unwrap(); let mut success = payload; success["parent_path"] = json!(clean_root.path());
+    let (status, body) = send_json(&router,Method::POST,"/api/mobile/workspaces",Some("workspace-create-token"),Some(success)).await;
+    assert_eq!(status,StatusCode::CREATED,"{body}"); let result: Value = serde_json::from_str(&body).unwrap();
+    let repo_id = result["repository"]["id"].as_str().unwrap();
+    assert!(git2::Repository::open(result["created_path"].as_str().unwrap()).is_ok());
+    let item = crate::persistence::work_item_repo::get_work_item(&state.db,"wc-w").await.unwrap();
+    assert_eq!(item.active_repo_id.as_deref(),Some(repo_id)); assert_eq!(item.branch_name.as_deref(),Some("main"));
+    let default_id: String = sqlx::query_scalar("SELECT repository_id FROM repository_attachments WHERE scope_type='product_area' AND scope_id='wc-a' AND is_default=1").fetch_one(&state.db).await.unwrap();
+    assert_eq!(default_id,repo_id);
+    let mcp_root = tempfile::tempdir().unwrap();
+    let mcp = crate::mcp::dispatch_tool(&state,"aruvi_repositories",json!({"action":"create_local_workspace","arguments":{"work_item_id":"wc-other","preferred_path":mcp_root.path()}})).await.unwrap();
+    let mcp_id = mcp["result"]["repository"]["id"].as_str().unwrap();
+    let other = crate::persistence::work_item_repo::get_work_item(&state.db,"wc-other").await.unwrap();
+    assert_eq!(other.active_repo_id.as_deref(),Some(mcp_id)); assert_eq!(other.branch_name.as_deref(),Some("main"));
+}
+
+#[tokio::test]
+async fn remote_work_creation_honors_explicit_area_and_capability_scope() {
+    let app: tauri::App<MockRuntime> = make_test_app("remote_work_explicit_scope").await;
+    let state = app.state::<AppState>().inner().clone();
+    settings_repo::set_setting(&state.db,"mobile.api_token","scope-token").await.unwrap();
+    for sql in [
+        "INSERT INTO products (id,name) VALUES ('scope-p','Product'),('scope-other','Other')",
+        "INSERT INTO product_areas (id,product_id,name) VALUES ('scope-a','scope-p','Area'),('scope-sibling','scope-p','Sibling'),('scope-foreign','scope-other','Other area')",
+        "INSERT INTO capabilities (id,product_area_id,name) VALUES ('scope-c','scope-a','Capability')",
+    ] { sqlx::query(sql).execute(&state.db).await.unwrap(); }
+    let router=build_webhook_router(state.clone());
+    let (status,body)=send_json(&router,Method::POST,"/api/mobile/work-items",Some("scope-token"),Some(json!({"productId":"scope-p","productAreaId":"scope-a","title":"Area item"}))).await;
+    assert_eq!(status,StatusCode::CREATED,"{body}"); let area: Value=serde_json::from_str(&body).unwrap();
+    assert_eq!(area["product_area_id"],"scope-a"); assert_eq!(area["source_node_id"],"scope-a"); assert_eq!(area["source_node_type"],"product_area");
+    let (status,body)=send_json(&router,Method::POST,"/api/mobile/work-items",Some("scope-token"),Some(json!({"productId":"scope-p","parentWorkItemId":area["id"],"title":"Child"}))).await;
+    assert_eq!(status,StatusCode::CREATED,"{body}"); let child: Value=serde_json::from_str(&body).unwrap();
+    assert_eq!(child["parent_work_item_id"],area["id"]); assert_eq!(child["product_area_id"],"scope-a");
+    let (status,body)=send_json(&router,Method::POST,"/api/mobile/work-items",Some("scope-token"),Some(json!({"productId":"scope-p","sourceNodeId":"scope-a","sourceNodeType":"product_area","title":"Explicit source"}))).await;
+    assert_eq!(status,StatusCode::CREATED,"{body}"); let source: Value=serde_json::from_str(&body).unwrap(); assert_eq!(source["product_area_id"],"scope-a");
+    let (status,body)=send_json(&router,Method::POST,"/api/mobile/work-items",Some("scope-token"),Some(json!({"product_id":"scope-p","capability_id":"scope-c","title":"Capability item"}))).await;
+    assert_eq!(status,StatusCode::CREATED,"{body}"); let capability: Value=serde_json::from_str(&body).unwrap();
+    assert_eq!(capability["product_area_id"],"scope-a"); assert_eq!(capability["capability_id"],"scope-c"); assert_eq!(capability["source_node_id"],"scope-c");
+    let (status,_)=send_json(&router,Method::POST,"/api/mobile/work-items",Some("scope-token"),Some(json!({"product_id":"scope-p","product_area_id":"scope-foreign","title":"Wrong product"}))).await;
+    assert_eq!(status,StatusCode::BAD_REQUEST);
+    let (status,_)=send_json(&router,Method::POST,"/api/mobile/work-items",Some("scope-token"),Some(json!({"product_id":"scope-p","product_area_id":"scope-sibling","capability_id":"scope-c","title":"Contradictory scope"}))).await;
+    assert_eq!(status,StatusCode::BAD_REQUEST);
+    let count: i64=sqlx::query_scalar("SELECT COUNT(*) FROM work_items WHERE title='Contradictory scope'").fetch_one(&state.db).await.unwrap(); assert_eq!(count,0);
+}
