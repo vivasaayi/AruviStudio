@@ -20,7 +20,7 @@ The exact imported image passed the local disposable fixtures: 77 remote tests
 behavior, and MCP discovery and completion against a loopback host model
 fixture. The first local remote attempt could not launch its missing Playwright
 headless-shell binary; the successful retry used installed Google Chrome via
-`ARUVI_CHROME_PATH`. This was a simulated model, not a new real-model test.
+`ARUVI_CHROME_PATH`. That fixture used a simulated model.
 
 The worktree app and PDF services now run this image. Product persistence,
 MCP and mobile authorization, browser origin checks and PDF export passed
@@ -34,6 +34,16 @@ completed imports. The preceding image is retained as
 `aruvi-studio-worktree-backup:pre-8a4722b`. This is worktree acceptance, not
 integration or staging deployment, complete desktop parity or physical-audio
 validation.
+
+On the deployed worktree, the real `qwen25-coder-7b-q4` Model Host model then
+answered MCP general Copilot and coding requests; generated JavaScript passed
+isolated assertions and a token-limited request produced the expected error.
+Authenticated browser Chat passed buffered and streaming requests while checking
+the selected registered model and custom settings. A real Piper-to-Whisper
+synthetic speech round trip passed through MCP. A headless browser checked all
+13 operational sections at phone and desktop widths for page errors and
+document-level overflow. These are sampled checks; physical audio, native-window
+comparison, live third-party providers and staging remain unverified.
 
 ## Earlier clean-image validation and Docker capacity
 
