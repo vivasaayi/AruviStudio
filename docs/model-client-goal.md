@@ -13,8 +13,8 @@ provider hosting into the model-host service as part of this work.
 ## Remaining acceptance work
 
 - [ ] Build and check the latest runtime revision on ARM64 and AMD64, and
-  validate and deploy the Mac worktree candidate. Repeat for the eventual
-  merged revision; the deployed `b015567` runtime passed these checks.
+  validate and deploy the Mac worktree candidate. The current `57e0809`
+  runtime passed these branch checks; repeat for the eventual merged revision.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
   behavior. Validate actual native-window and physical audio interaction when
@@ -29,6 +29,36 @@ provider hosting into the model-host service as part of this work.
   connectivity checks. Production promotion and release require separate work.
 
 ## Checkpoints
+
+### Branch deployment at `57e0809`
+
+Runtime revision `57e0809333a47d641dbebe53a6f08a13ecea5c8e` passed both
+hosted test runs and the ARM64 and AMD64 clean-image jobs. The ARM64 archive's
+checksum, source revision, image configuration, labels and all layer digests
+were verified. Its hosted image ID was
+`sha256:070e7aeb80e7012c3316b6960a281346cea7a40657aec6fc0336a8b302cdc393`;
+the imported Docker image ID is
+`sha256:69f97d17b63124df66d7bb6be224b479d555aca8c35edf311d3a3165c398f6fd`.
+The imported image passed 71 packaged browser/MCP tests (two skipped), 62
+workflow tests, one CI test, the large 2,102-item export fixture, and PDF
+worker isolation and outage checks. The worktree deployment passed image
+identity, restart, persistence, product, MCP, mobile authentication and PDF
+acceptance. Six focused live Docs/Book export tests, MCP origin, layout, real
+local coding, synthetic speech, coding UI and continuous browser voice passed;
+the voice sample had zero word errors. Physical audio, native-window behavior,
+other providers and staging remain unverified.
+
+The pre-switch SQLite backup at `/private/tmp/aruvi-deploy-57e0809/pre-deploy.db`
+matched the copied source hash and passed `quick_check` using immutable read
+mode. The first host read-only integrity attempt could not open the WAL-mode
+backup; no switch had occurred at that point, and a fresh backup was made and
+verified before deployment. The prior running image is retained as
+`aruvi-studio-worktree-backup:pre-57e0809`. An unused older image was archived
+at `/private/tmp/aruvi-archive-1f26f/image.tar.gz` (SHA-256
+`a4f5e17ce7cdc9f9ba8dc270eb511c4071988d2c1cd88ca00474e1d7c764d527`),
+checked against its configuration and layers, and removed from Docker after
+confirming no container references. Restore it with `docker load -i` while the
+temporary archive exists.
 
 ### VPS staging prerequisites
 

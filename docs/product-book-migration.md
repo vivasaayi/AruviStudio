@@ -76,8 +76,8 @@ limitations and validation items below are not complete.
   callbacks bound their output at 256 MiB and check the shared deadline while
   rendering. Their allocations and QuickJS argument/result copies are outside
   a single strict process-memory cap, and individual native operations cannot
-  be forcibly interrupted. The rest of the Docs and Book renderer still runs
-  in QuickJS.
+  be forcibly interrupted. The embedded layer remains responsible for styles,
+  formatted timestamps and request/result adaptation.
   Contents item numbering and tree construction, contents and web-sidebar HTML,
   and hierarchy-index collection and sorting now run in Rust. Index sorting
   is stable and checks the deadline between ICU
