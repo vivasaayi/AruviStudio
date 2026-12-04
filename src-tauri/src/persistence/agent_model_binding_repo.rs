@@ -140,6 +140,37 @@ mod tests {
     use super::*;
 
     #[tokio::test]
+    async fn group_binding_checks_targets_after_another_connection_commits() {
+        let dir = tempfile::tempdir().unwrap();
+        let options = sqlx::sqlite::SqliteConnectOptions::new().filename(dir.path().join("group.db"))
+            .create_if_missing(true).busy_timeout(std::time::Duration::from_secs(5));
+        let first = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect_with(options.clone()).await.unwrap();
+        let second = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect_with(options).await.unwrap();
+        for statement in [
+            "CREATE TABLE model_providers (id TEXT PRIMARY KEY,provider_type TEXT,enabled INTEGER)",
+            "CREATE TABLE model_definitions (id TEXT PRIMARY KEY,provider_id TEXT,name TEXT,enabled INTEGER)",
+            "CREATE TABLE agent_definitions (id TEXT PRIMARY KEY,role TEXT,enabled INTEGER,employment_status TEXT)",
+            "CREATE TABLE agent_model_bindings (id TEXT PRIMARY KEY,agent_id TEXT,model_id TEXT,priority INTEGER,created_at TEXT DEFAULT (datetime('now')))",
+            "INSERT INTO model_providers VALUES ('p','openai_compatible',1)",
+            "INSERT INTO model_definitions VALUES ('old','p','old',1),('new','p','new',1)",
+            "INSERT INTO agent_definitions VALUES ('a','developer',1,'active'),('b','coding',1,'active')",
+            "INSERT INTO agent_model_bindings (id,agent_id,model_id,priority) VALUES ('old-a','a','old',1),('old-b','b','old',1)",
+        ] { sqlx::query(statement).execute(&first).await.unwrap(); }
+        let mut writer = first.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        sqlx::query("UPDATE agent_definitions SET enabled=0 WHERE id='b'").execute(&mut *writer).await.unwrap();
+        let mut request = tokio::spawn(async move {
+            replace_group_agent_model_bindings(&second, "new", "active", Some(vec!["a".into(), "b".into()])).await
+        });
+        assert!(tokio::time::timeout(std::time::Duration::from_millis(100), &mut request).await.is_err());
+        writer.commit().await.unwrap();
+        let error = request.await.unwrap().unwrap_err();
+        assert!(error.to_string().contains("Agent group changed"));
+        let models: Vec<String> = sqlx::query_scalar("SELECT model_id FROM agent_model_bindings ORDER BY agent_id").fetch_all(&first).await.unwrap();
+        assert_eq!(models, vec!["old", "old"]);
+        first.close().await;
+    }
+
+    #[tokio::test]
     async fn group_binding_is_atomic_and_rejects_changed_targets() {
         let pool = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
         for statement in [

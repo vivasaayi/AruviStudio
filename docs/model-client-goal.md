@@ -18,6 +18,10 @@ disposable native browser/MCP fixture covered cancellation, authenticated and
 unauthenticated calls, a stale target list, simulated request failure and
 successful coding and active group updates. The Rust library suite passed 420
 tests with nine ignored; the additional provider cases passed independently.
+An additional two-connection SQLite test held a concurrent agent change open,
+then verified the waiting group update rechecked the committed target list and
+left the existing bindings untouched. A later writer can still change bindings
+after that transaction commits.
 Clean ARM64/AMD64 image and deployed-worktree checks remain pending. Desktop's
 older bulk shortcuts still perform separate writes, as described in the parity
 inventory.
