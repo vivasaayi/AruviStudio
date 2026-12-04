@@ -46,7 +46,10 @@ using an editable file. A disposable MCP fixture then used the real local
 the unsaved function name while confirming the saved file was unchanged. Its
 first run used a noncanonical macOS temporary path and correctly failed the
 workspace guard; the canonical-path retry passed. This is one model scenario;
-packaged-image validation is pending.
+packaged-image validation is pending. The browser's outdated instruction to
+save before proposing was corrected. Ctrl/Command+Enter now submits a Copilot
+question, and adding Shift requests a patch; a simulated-provider browser test
+checked both shortcuts and that patch submission stays disabled without a workspace.
 
 ### Workflow readiness parity (in progress)
 

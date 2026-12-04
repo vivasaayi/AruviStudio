@@ -725,7 +725,7 @@
               <div class="button-row"><button id="saveRepositoryFileButton" type="button" disabled>Save file</button><button id="discardRepositoryFileButton" class="secondary" type="button" disabled>Discard file edits</button><button id="downloadRepositoryFileButton" class="secondary" type="button" disabled>Download open copy</button><span class="empty">Download includes unsaved edits. In the editor, use ⌘/Ctrl+S to save.</span></div>
               <div class="tool-card stack">
                 <strong>Ask Copilot</strong>
-                <div class="empty">With a file open, sends its path and, when enabled, up to 12,000 characters of editor content with your question and recent conversation to the selected provider. Unsaved edits are included. Without an open file, only your conversation and instructions are sent; select a workspace to propose changes. Requests and responses are recorded in Activity. Conversation resets when settings or file content change. Save before proposing changes.</div>
+                <div class="empty">With a file open, sends its path and, when enabled, up to 12,000 characters of editor content with your question and recent conversation to the selected provider. Unsaved edits are included. Without an open file, only your conversation and instructions are sent; select a workspace to propose changes. Requests and responses are recorded in Activity. Conversation resets when settings or file content change. Patch previews check saved files; affected unsaved files must be saved or discarded before applying.</div>
                 <details><summary>Copilot settings</summary><div class="stack">
                   <label><span class="label">Copilot model</span><select id="repositoryCopilotModel"><option value="">Use Connection model</option></select></label>
                   <button id="refreshRepositoryCopilotModels" type="button" class="secondary">Refresh Copilot models</button>
@@ -739,6 +739,7 @@
                 <label><input id="repositoryCopilotStream" type="checkbox"> Stream Copilot response</label>
                 <button id="repositoryCopilotButton" type="button">Ask Copilot</button>
                 <button id="repositoryCopilotPatchButton" type="button" disabled>Propose changes</button>
+                <span class="empty">⌘/Ctrl+Enter asks Copilot; add Shift to propose changes.</span>
                 <button id="repositoryCopilotStop" type="button" class="secondary" disabled>Stop Copilot</button>
                 <button id="repositoryCopilotReset" type="button" class="secondary">New conversation</button>
                 <pre id="repositoryCopilotResult" style="white-space: pre-wrap; overflow-wrap: anywhere" aria-live="polite"></pre>
@@ -6899,6 +6900,13 @@
     el.repositoryFileContent.addEventListener("input", () => { updateFileControls(); renderFileTabs(); });
     document.getElementById("downloadRepositoryFileButton").addEventListener("click", downloadRepositoryFile);
     document.getElementById("repositoryCopilotIncludeFile").addEventListener("change", updateFileControls);
+    document.getElementById("repositoryCopilotQuestion").addEventListener("keydown", (event) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey || event.isComposing || event.repeat || event.key !== "Enter") return;
+      event.preventDefault();
+      const patchMode = event.shiftKey;
+      const button = document.getElementById(patchMode ? "repositoryCopilotPatchButton" : "repositoryCopilotButton");
+      if (!button.disabled) void askRepositoryCopilot(patchMode);
+    });
     document.getElementById("repositoryCopilotButton").addEventListener("click", () => void askRepositoryCopilot());
     document.getElementById("repositoryCopilotPatchButton").addEventListener("click", () => void askRepositoryCopilot(true));
     document.getElementById("repositoryCopilotStop").addEventListener("click", () => copilotStreamController?.abort());

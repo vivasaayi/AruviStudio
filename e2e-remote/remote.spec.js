@@ -1638,7 +1638,7 @@ test("browser registers and attaches a container workspace", async ({ page, requ
         expect((await rejected.json()).result.isError).toBeTruthy();
       }
       await page.getByLabel("Copilot question").fill("Explain code without a file");
-      await page.getByRole("button", { name: "Ask Copilot", exact: true }).click();
+      await page.getByLabel("Copilot question").press("ControlOrMeta+Enter");
       await expect(page.locator("#repositoryCopilotResult")).toContainText("Container provider reply");
       await page.getByLabel("Stream Copilot response").check();
       await page.getByLabel("Copilot question").fill("Continue without a file");
@@ -1913,7 +1913,7 @@ test("browser registers and attaches a container workspace", async ({ page, requ
         await page.locator("#repositoryTree").getByRole("button", { name: "inspection.txt", exact: true }).click();
         await page.getByLabel("Stream Copilot response").check();
         await page.getByLabel("Copilot question").fill("Propose fixture changes");
-        await page.getByRole("button", { name: "Propose changes" }).click();
+        await page.getByLabel("Copilot question").press("ControlOrMeta+Shift+Enter");
         await expect(page.locator("#repositoryPatchReview")).toContainText("Two fixture changes");
         await page.getByRole("button", { name: "Apply reviewed changes" }).click();
         await expect(page.locator("#status")).toContainText("Save or discard edits to all files in the patch first");

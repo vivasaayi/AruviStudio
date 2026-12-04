@@ -57,7 +57,11 @@ try {
   const page = await browser.newPage(); await page.goto(base+'/remote');
   await page.locator('#tokenInput').fill(token); await page.locator('#providerInput').fill(provider); await page.locator('#modelInput').fill('test-model'); await page.locator('#saveButton').click();
   await page.getByRole('button',{name:'Workspaces',exact:true}).click();
-  await page.locator('#repositoryCopilotQuestion').fill('Explain ownership'); await page.locator('#repositoryCopilotButton').click();
+  await page.locator('#repositoryCopilotQuestion').fill('Shortcut without a workspace');
+  await page.locator('#repositoryCopilotQuestion').press('ControlOrMeta+Shift+Enter');
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  assert.equal(captured.length,0,'Disabled patch shortcut must not call the provider');
+  await page.locator('#repositoryCopilotQuestion').fill('Explain ownership'); await page.locator('#repositoryCopilotQuestion').press('ControlOrMeta+Enter');
   await page.getByText('You: Explain ownership', {exact:false}).waitFor();
   assert((await page.locator('#repositoryCopilotResult').textContent()).includes('model answer'));
   await page.locator('#repositoryCopilotStream').check(); await page.locator('#repositoryCopilotQuestion').fill('Give an example'); await page.locator('#repositoryCopilotButton').click();
@@ -73,7 +77,7 @@ try {
   assert.equal(await page.locator('#repositoryPatchApply').isVisible(),false);
   assert.equal(await readFile(join(repo,'fixture.txt'),'utf8'),'fixture content\n');
   await page.locator('#repositoryCopilotQuestion').fill('Propose changes using my unsaved context');
-  await page.locator('#repositoryCopilotPatchButton').click();
+  await page.locator('#repositoryCopilotQuestion').press('ControlOrMeta+Shift+Enter');
   await page.locator('#repositoryPatchApply:not([disabled])').waitFor();
   assert(JSON.stringify(captured.at(-1).messages).includes('unsaved proposal context'));
   assert.equal(await readFile(join(repo,'fixture.txt'),'utf8'),'fixture content\n');
