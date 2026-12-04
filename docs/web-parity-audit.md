@@ -430,6 +430,27 @@ to server path and existing-folder checks. A desktop native picker and local
 machine paths are deliberately different from browser/server paths; those
 native interactions still need physical-window acceptance.
 
+#### Work backlog and review action comparison — 2026-12-04
+
+This compares the desktop backlog, selected-work detail and workflow review
+controls with the browser Work section and MCP handlers. Existing fixtures
+exercise representative scenarios; this source inventory is not a claim that
+every desktop state or native interaction has been verified.
+
+| Desktop action | Browser and MCP counterpart | Remaining distinction |
+| --- | --- | --- |
+| Browse a product backlog, filter status, select a story and open details | Browser Work list, status and hierarchy filters; `aruvi_work_items` list/get | Desktop pages and virtualizes the backlog; browser loads pages incrementally. Both can see concurrent data changes between reads. |
+| Create or edit a story, add a child task and delete an item | Browser work forms and child list; `aruvi_work_items` creation, update and deletion | Browser applies additional scope and stale-value checks. File and related-record effects follow the shared backend's rules. |
+| Approve or reject one or several backlog items | Browser individual and selected-item decisions; `aruvi_checkpoints` individual and batch actions | Browser batch selection is limited to 100 loaded items. Approval can trigger execution according to the configured policy. |
+| Drag to reorder backlog items | Browser drag and move controls; guarded `aruvi_work_items` move and legacy reorder actions | Browser disables reorder with filters and limits a move to 1,000 loaded items; the guarded and legacy operations have different conflict checks. |
+| Start or restart a workflow and mark a stuck run failed | Browser Start / Retry and mark-failed controls; `aruvi_workflows` start/restart and mark-failed actions | Marking a run failed updates its record and does not stop a running process or undo external effects. Browser start uses the selected work item's current readiness. |
+| Review workflow stages, approve or reject gates, inspect calls, tests, findings and artifacts | Browser delivery review and gate controls; `aruvi_workflows`, `aruvi_checkpoints` and work-item artifact actions | These views are assembled from separate reads and are not one frozen snapshot. Native-window review remains unverified. |
+| Choose or create a work-item workspace, launch an external CLI and inspect its history | Browser workspace and External coding CLI controls; work-item and external-CLI MCP actions | Paths are server-side. Remote CLI launch requires explicit server configuration and uses its isolated execution environment. |
+
+The desktop and web layouts and navigation differ. This inventory does not
+replace the detailed workflow, CLI and artifact evidence below or establish a
+live Aruvici deployment.
+
 #### Product references
 
 The browser can load references on demand for a product, area, capability or

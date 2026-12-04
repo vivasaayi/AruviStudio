@@ -30,6 +30,16 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Work backlog and review parity inventory
+
+A source comparison now maps the desktop backlog and workflow-review actions to
+the browser Work section and MCP: list/filter, create/edit/delete, decisions,
+reordering, workflow start/recovery, gates, artifacts and external CLI. It records
+the browser's selection and move limits, conflict checks, separate-read views and
+server-side CLI behavior. Existing fixtures provide representative evidence;
+the comparison does not establish native-window, all-state or live Aruvici
+acceptance. See `web-parity-audit.md` for the action-level table.
+
 ### Live cloud-provider availability recheck
 
 On 2026-12-04, the running worktree listed three enabled OpenAI-compatible
