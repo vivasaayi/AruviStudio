@@ -3,6 +3,57 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Worktree deployment of 8a4722b
+
+Clean-image run `47433147605` succeeded for `8a4722b` on ARM64 and AMD64.
+Each architecture passed 67 workflow tests, 77 remote tests, the CI browser
+test and the PDF outage check. The ARM64 archive at
+`/private/tmp/aruvi-verified-8a4722b/aruvi-branch-arm64.tar.gz` has SHA-256
+`c01b8a09b49e1c0e2534bc0c876d0b6091eb49e2a90393e670e8e95edea48d86`.
+Its source revision, 24 OCI blobs and 11 layers were verified; the imported
+manifest, configuration and layers match Docker image
+`sha256:fa30135bab4b46dedc9b308309d0170c44551797044fa02d84eac56cf8366a02`.
+The only committed changes between `8a4722b` and `c087717` are documentation.
+
+The exact imported image passed the local disposable fixtures: 77 remote tests
+(two skipped), 67 workflow tests, one CI browser test, PDF isolation and outage
+behavior, and MCP discovery and completion against a loopback host model
+fixture. The first local remote attempt could not launch its missing Playwright
+headless-shell binary; the successful retry used installed Google Chrome via
+`ARUVI_CHROME_PATH`. This was a simulated model, not a new real-model test.
+
+The worktree app and PDF services now run this image. Product persistence,
+MCP and mobile authorization, browser origin checks and PDF export passed
+after a service restart. The dynamic URL after the restart was
+`http://127.0.0.1:55179/remote`; obtain the current port from worktree status.
+Immediately before switching, the online SQLite backup
+`/private/tmp/aruvi-deploy-8a4722b/immediate-predeploy.db` passed `quick_check`
+(SHA-256 `2c28d72ea6ecd75763e8e1803b3346fa9f15ba2cebdb52e613479eeb888c7c5c`),
+and its snapshot showed no agent, workflow or external CLI runs and four
+completed imports. The preceding image is retained as
+`aruvi-studio-worktree-backup:pre-8a4722b`. This is worktree acceptance, not
+integration or staging deployment, complete desktop parity or physical-audio
+validation.
+
+## Earlier clean-image validation and Docker capacity
+
+Clean-image run `47431422643` for `e566a96` succeeded on ARM64 and AMD64.
+On each architecture the workflow suite passed 67 tests, the remote suite
+passed 77 tests, the CI browser fixture passed, and PDF renderer outage failed
+closed. This includes the standalone checkpoint versus workflow decision
+scenario. It does not validate later runtime revision `8a4722b`.
+
+After the Docker disk filled, unused untagged AruviStudio-derived build
+candidates were removed without forcing image deletion. The named rollback
+images and running services were retained. Available Docker filesystem space
+increased from approximately 6.4 GiB to 10.7 GiB; the existing worktree app
+and PDF services remained healthy at that checkpoint.
+An online worktree SQLite backup at `/private/tmp/aruvi-deploy-8a4722b/predeploy.db`
+passed `quick_check` (SHA-256
+`2c28d72ea6ecd75763e8e1803b3346fa9f15ba2cebdb52e613479eeb888c7c5c`).
+It showed no agent, workflow or external CLI runs and four completed imports.
+The later predeployment backup and acceptance are recorded above.
+
 ## Worktree deployment of 4474a91
 
 Both hosted test workflows and the clean ARM64 and AMD64 image jobs passed for
