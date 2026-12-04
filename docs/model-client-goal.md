@@ -42,6 +42,20 @@ VPS checkout deliberately has no tracking branch. Both existing services
 remained healthy afterward. This is preparation only: no Studio candidate,
 data migration or ingress change was deployed. See `headless-server.md`.
 
+An opt-in Compose staging ingress is prepared in the separate infrastructure
+branch `codex/aruvi-compose-staging` at `855748d`. It retains the native
+staging and production routes by default, rejects selecting production with the
+Compose option, and routes staging UI, assets, authenticated mobile API and
+MCP to the loopback Compose port only when explicitly selected. The product's
+exact external MCP origin must be configured separately. Infrastructure syntax,
+lint and three template tests passed. Nginx validated default staging,
+candidate staging and production configurations; an isolated TLS proxy test
+checked routing, Host/Origin forwarding and request-size limits against a mock
+upstream. The first syntax-test harness failed to import its helper; the
+corrected run passed. These tests do not establish live ingress or app-level
+authentication. The infra branch is not merged or applied; a host `--check
+--diff` and live checks remain required after a candidate is ready.
+
 ### Model-client packaging and yanked dependency
 
 The offline shared-client package check initially failed because the local
