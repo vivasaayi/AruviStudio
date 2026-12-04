@@ -30,6 +30,18 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Real Aruvici protocol candidate revalidation
+
+The deployed `57e0809` Studio image and a disposable native Studio server were
+tested against the separate Aruvici protocol candidate `33e5a08`. MCP health,
+targets, runs and browser API health passed; the Docker Studio image reached
+the service through the authenticated loopback relay and rejected invalid
+credentials and deployment requests. Target binding, guarded retry, artifact
+integrity, browser download with changed-byte rejection, and a 512 KiB artifact
+chunk through the relay passed. Worker execution was deliberately locked, so
+this run did not execute a build. It used a disposable service from an unmerged
+protocol branch, not a deployed Aruvici service or staging integration.
+
 ### Branch deployment at `57e0809`
 
 Runtime revision `57e0809333a47d641dbebe53a6f08a13ecea5c8e` passed both
