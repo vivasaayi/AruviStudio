@@ -442,6 +442,14 @@ for (const scenario of ["passed", "failed", "skipped"]) test(`isolated workflow 
   expect(startResponse.ok(), await startResponse.text()).toBeTruthy();
   if (assignedTeam) expect((await startResponse.json()).workflow_run.assigned_team_id).toBe(assignedTeam.id);
   await expect(page.locator("#deliveryStatus")).toHaveText("pending plan approval", { timeout: 60000 });
+  if (scenario === "passed") {
+    const pending = await (await request.get(`/api/mobile/work-items/${workItem.id}/delivery`, {headers})).json();
+    const bypass = await request.post("/api/mcp", {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:"2.0",id:98,method:"tools/call",params:{name:"aruvi_workflows",arguments:{action:"advance_workflow",arguments:{workflow_run_id:pending.workflow_run.id}}}}});
+    const result = (await bypass.json()).result;
+    expect(result.isError).toBeTruthy();
+    expect(JSON.stringify(result.content)).toContain("explicit approval or rejection");
+    expect((await (await request.get(`/api/mobile/work-items/${workItem.id}/delivery`, {headers})).json()).workflow_run.current_stage).toBe("pending_plan_approval");
+  }
   if (overrideRepo) {
     const blocked = await request.post("/api/mcp", { headers: { Authorization:`Bearer ${mcpToken}` }, data: { jsonrpc:"2.0", id:91, method:"tools/call", params:{name:"aruvi_work_items", arguments:{action:"assign_work_item_workspace", arguments:{id:workItem.id, repository_id:repository.id, branch_name:"main"}}} } });
     expect((await blocked.json()).result.isError).toBeTruthy();

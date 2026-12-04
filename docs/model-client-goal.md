@@ -107,6 +107,23 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Generic workflow advance respects approval gates
+
+The generic `advance_workflow` action previously advanced pending task, plan
+and test-review gates without an explicit decision. The shared Rust service now
+rejects that operation at all three gates; clients must use the approval or
+rejection action. This changes the behavior of existing desktop and MCP callers
+that used generic advance at a gate. Automatic approval continues through the
+existing configured workflow path. Eight focused workflow-advance tests passed,
+including unchanged non-gate and delivery behavior. A disposable native-server
+fixture verified an MCP bypass request was rejected without changing stage or
+creating an approval, then used the explicit plan-decision path. Its later
+coding stage failed repository readiness because no repository was attached;
+this fixture does not prove a completed workflow. A clean-image workflow test
+also covers the MCP rejection, but that image has not yet been built or deployed.
+The native Rust library suite passed 416 tests with nine ignored; after the MCP
+tool description was updated, all ten discovery tests also passed.
+
 ### Work approval-history parity
 
 The browser Work detail now displays the approvals already returned by the

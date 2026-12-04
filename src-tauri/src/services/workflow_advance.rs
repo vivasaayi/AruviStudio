@@ -27,6 +27,9 @@ pub(crate) async fn advance_workflow(
     if workflow_run.status != "running" {
         return Err(AppError::Validation("Workflow is no longer running; refresh before continuing".into()));
     }
+    if current_stage.is_approval_gate() {
+        return Err(AppError::Validation("Workflow is awaiting an explicit approval or rejection; use the gate decision action".into()));
+    }
 
     let Some(next_stage) = engine.next_stage(&current_stage) else {
         debug!(workflow_run_id = %workflow_run_id, current_stage = %current_stage.as_str(), "No next stage available, workflow is complete");
@@ -164,6 +167,21 @@ mod tests {
         assert_eq!(history[0].to_stage, "pending_plan_approval");
         assert_eq!(history[0].trigger, "automatic");
         assert_eq!(history[0].notes, "Workflow advancement");
+    }
+
+    #[tokio::test]
+    async fn advance_workflow_cannot_bypass_approval_gates() {
+        let pool = create_test_pool("approval_gates").await;
+        create_test_work_item(&pool, "product-gates", "work-item-gates").await;
+        workflow_repo::create_workflow_run(&pool, "workflow-gates", "work-item-gates").await.unwrap();
+        for stage in ["pending_task_approval", "pending_plan_approval", "pending_test_review"] {
+            workflow_repo::update_workflow_stage(&pool, "workflow-gates", stage).await.unwrap();
+            let error = advance_workflow(&pool, &WorkflowEngine::new(), "workflow-gates").await.unwrap_err();
+            assert!(error.to_string().contains("explicit approval or rejection"));
+            assert_eq!(workflow_repo::get_workflow_run(&pool, "workflow-gates").await.unwrap().current_stage, stage);
+            assert!(workflow_repo::get_workflow_history(&pool, "workflow-gates").await.unwrap().is_empty());
+            assert!(crate::persistence::approval_repo::list_approvals(&pool, "work-item-gates").await.unwrap().is_empty());
+        }
     }
 
     #[tokio::test]
