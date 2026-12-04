@@ -61,6 +61,12 @@ and navigation cleanup. Exact clean-image and deployed-worktree validation
 remain pending. The preview is not the desktop's interactive document editor;
 edit and Planner actions remain in the browser's product tree.
 
+An additional synthetic `meta refresh` in the preview response was blocked by
+the sandbox in host Chrome. The preview browser fixture passed with branch HTML
+against the deployed image's disposable backend, including the no-external-request
+assertion and PDF outage check. This does not establish other browsers' behavior
+or prevent a user from following a link within the frame.
+
 ### Native desktop acceptance preparation
 
 On 2026-12-04, source `bfff783` built a current ARM64 debug desktop binary

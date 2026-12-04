@@ -184,7 +184,7 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
     await page.route('https://preview-sentinel.invalid/**', (route) => { externalRequests++; return route.abort(); });
     await page.evaluate(() => { window.__previewMessage = false; window.addEventListener('message', () => { window.__previewMessage = true; }); });
     const artifact = `**/api/mobile/products/${first.id}/book-export`;
-    await page.route(artifact, (route) => route.fulfill({contentType:'text/html', body:'<!doctype html><html><head><style>body{background-image:url(https://preview-sentinel.invalid/style)}</style></head><body><h1 id="preview-sentinel">Safe preview</h1><script>parent.postMessage("escaped", "*")</script><img src="https://preview-sentinel.invalid/image"></body></html>'}));
+    await page.route(artifact, (route) => route.fulfill({contentType:'text/html', body:'<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://preview-sentinel.invalid/refresh"><style>body{background-image:url(https://preview-sentinel.invalid/style)}</style></head><body><h1 id="preview-sentinel">Safe preview</h1><script>parent.postMessage("escaped", "*")</script><img src="https://preview-sentinel.invalid/image"></body></html>'}));
     await preview.click(); await expect(frame.locator('#preview-sentinel')).toHaveText('Safe preview');
     await page.waitForTimeout(200);
     expect(externalRequests).toBe(0); expect(await page.evaluate(() => window.__previewMessage)).toBe(false);
