@@ -45,6 +45,26 @@ An individual passing scenario does not prove the whole row.
 
 ## Checkpoints
 
+### Independent browser Chat model (in validation)
+
+Browser Chat can now choose an enabled registered provider/model independently
+of the shared Connection fields, or explicitly keep using the Connection model.
+The selection lasts for the page session. Refresh excludes disabled providers,
+disabled models and known voice-only selectors; a previously selected model
+that becomes unavailable remains selected but cannot be sent. A failed refresh
+also prevents sending the selected model until a successful refresh or an
+explicit switch to Connection. Changes made elsewhere are detected on refresh;
+the selection is not an atomic lock on provider or model configuration.
+
+The 65-test isolated workflow fixture passed with branch HTML and the deployed
+container backend, covering independent routing, disabled and re-enabled
+providers, failed refresh, draft preservation and explicit Connection fallback.
+With the same mixed-source setup, real 15B Model Host browser requests passed
+in buffered and streaming modes even when the page's Connection values were
+deliberately different. Phone and desktop layout and terminology checks passed.
+Clean-image and deployed-worktree validation remain pending; these tests do not
+establish live third-party provider or physical audio behavior.
+
 ### Empty conversation layout branch deployment
 
 Both hosted test workflows and the clean ARM64 and AMD64 image jobs passed for

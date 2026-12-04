@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 const model = process.env.ARUVI_CODING_TEST_MODEL || "qwen25-coder-15b-q4";
 const streaming = process.argv.includes("--stream");
 const checkSettings = process.env.ARUVI_TEST_CHAT_SETTINGS === "1";
+const checkSelectedModel = process.env.ARUVI_TEST_CHAT_SELECTED_MODEL === "1";
 const plan = JSON.parse(execFileSync("bash", ["scripts/env", "worktree", "plan"], { encoding: "utf8" }));
 const env = `${plan.state}/environment.env`;
 const line = readFileSync(env, "utf8").split("\n").find((value) => value.startsWith("ARUVI_MOBILE_API_TOKEN="));
@@ -30,8 +31,18 @@ try {
   const card = page.locator("#modelList .tool-card").filter({ hasText: model }).filter({ hasText: provider.name });
   await card.getByRole("button", { name: "Use for this browser" }).click();
   await page.getByRole("button", { name: "Chat", exact: true }).click();
-  if (checkSettings) {
+  if (checkSettings || checkSelectedModel) {
     await page.getByText("Chat settings", { exact: true }).click();
+  }
+  if (checkSelectedModel) {
+    const selected = JSON.stringify([provider.id, model]);
+    await page.locator("#chatModel option").filter({ hasText: provider.name + " · " + model }).waitFor({ state: "attached" });
+    await page.locator("#chatModel").selectOption(selected);
+    // A separate browser context keeps this deliberately invalid connection
+    // local to the fixture. The selected Chat model must remain authoritative.
+    await page.evaluate(() => { document.getElementById("providerInput").value = "fixture-unused-provider"; document.getElementById("modelInput").value = "fixture-unused-model"; });
+  }
+  if (checkSettings) {
     await page.locator("#chatSystemPrompt").fill("Return only JavaScript code without explanations.");
     await page.locator("#chatTemperature").fill("0.1");
     await page.locator("#chatMaxTokens").fill("512");
@@ -43,6 +54,11 @@ try {
   await page.locator("#chatSendButton").click();
   const response = await completed;
   assert.equal(response.ok(), true, `Chat API returned ${response.status()}`);
+  if (checkSelectedModel) {
+    const body = response.request().postDataJSON();
+    assert.equal(body.provider_id, provider.id);
+    assert.equal(body.model_name, model);
+  }
   if (checkSettings) {
     const body = response.request().postDataJSON();
     assert.equal(body.temperature, 0.1);

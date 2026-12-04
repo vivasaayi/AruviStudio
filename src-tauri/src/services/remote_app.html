@@ -907,6 +907,9 @@
               <details>
                 <summary>Chat settings</summary>
                 <div class="stack">
+                  <label><span class="label">Chat model</span><select id="chatModel"><option value="">Use Connection model</option></select></label>
+                  <button id="refreshChatModels" class="secondary" type="button">Refresh chat models</button>
+                  <div id="chatModelStatus" class="empty" aria-live="polite">Choose an enabled registered model or use the Connection settings.</div>
                   <label><span class="label">System prompt</span><textarea id="chatSystemPrompt">You are Aruvi Studio's mobile assistant. Keep replies concise and useful for a phone screen.</textarea></label>
                   <label><span class="label">Temperature</span><input id="chatTemperature" type="number" min="0" max="2" step="any" value="0.7" /></label>
                   <label><span class="label">Maximum response tokens</span><input id="chatMaxTokens" type="number" min="1" max="9007199254740991" step="1" value="4096" /></label>
@@ -1593,6 +1596,7 @@
 
     let externalCliBusy = false;
     let workflowReadinessGate = null;
+    let chatModelsLoading = false;
     function updateStartWorkButton() {
       el.startWorkButton.disabled = state.busy || !state.selectedWorkItemId ||
         !workflowReadinessGate || workflowReadinessGate.id !== state.selectedWorkItemId || !workflowReadinessGate.allowed;
@@ -1621,6 +1625,9 @@
       ].forEach((button) => {
         button.disabled = nextBusy;
       });
+      document.getElementById("chatModel").disabled = nextBusy;
+      document.getElementById("refreshChatModels").disabled = nextBusy || chatModelsLoading;
+      if (chatModelsLoading) el.chatSendButton.disabled = true;
       if (state.voiceRecording) {
         el.voiceRecordButton.disabled = nextBusy;
         el.voiceSendButton.disabled = true;
@@ -1735,6 +1742,9 @@
       if (tabId === "models") {
         void loadModelConfiguration();
       }
+      if (tabId === "chat" && (el.tokenInput.value.trim() || localStorage.getItem(storageKeys.token))) {
+        void loadChatModels();
+      }
     }
 
     async function request(path, options = {}) {
@@ -1764,6 +1774,37 @@
       }
       return response.json();
     }
+
+    let chatModelRequestId = 0;
+    async function loadChatModels() {
+      const requestId = ++chatModelRequestId, select = document.getElementById("chatModel"), status = document.getElementById("chatModelStatus");
+      chatModelsLoading = true; setBusy(state.busy);
+      try {
+        const [providers, models] = await Promise.all([request("/api/mobile/providers"), request("/api/mobile/models")]);
+        if (requestId !== chatModelRequestId) return;
+        const previous = select.value;
+        select.replaceChildren(new Option("Use Connection model", ""));
+        for (const model of models) {
+          const provider = providers.find((entry) => entry.id === model.provider_id);
+          const selector = model.name.trim().toLowerCase();
+          if (!model.enabled || !provider?.enabled || provider.provider_type === "local_runtime" || ["deepseek-voice-transcription", "deepseek-voice-synthesis"].includes(selector)) continue;
+          select.add(new Option(provider.name + " · " + model.name, JSON.stringify([provider.id, model.name])));
+        }
+        if (previous && !Array.from(select.options).some((option) => option.value === previous)) {
+          const unavailable = new Option("Previously selected Chat model is unavailable", previous);
+          unavailable.disabled = true; select.add(unavailable);
+        }
+        select.value = previous;
+        status.textContent = select.selectedOptions[0]?.disabled ? "The selected model is unavailable; choose another model." : "Chat selection lasts for this page and does not change Connection settings.";
+      } catch (error) {
+        if (requestId !== chatModelRequestId) return;
+        if (select.value && select.selectedOptions[0]) select.selectedOptions[0].disabled = true;
+        status.textContent = "Could not refresh Chat models. Retry or choose Connection settings.";
+      } finally {
+        if (requestId === chatModelRequestId) { chatModelsLoading = false; setBusy(state.busy); }
+      }
+    }
+    document.getElementById("refreshChatModels").addEventListener("click", () => void loadChatModels());
 
     function appendMessage(target, role, content) {
       const bubble = document.createElement("div");
@@ -2752,7 +2793,7 @@
     }
 
     async function submitPrompt(mode) {
-      if (voiceConversationSession || (mode === "chat" && state.busy)) return;
+      if (voiceConversationSession || (mode === "chat" && (state.busy || chatModelsLoading))) return;
       const config = {
         planner: {
           box: el.composer,
@@ -2777,8 +2818,11 @@
       if (!prompt) {
         return;
       }
-      let chatTemperature, chatMaxTokens, chatSystemPrompt;
+      let chatTemperature, chatMaxTokens, chatSystemPrompt, chatProvider, chatModel;
       if (mode === "chat") {
+        const selection = document.getElementById("chatModel");
+        if (selection.selectedOptions[0]?.disabled) { setStatus("Selected Chat model is unavailable; refresh or choose another model", "error"); return; }
+        [chatProvider, chatModel] = selection.value ? JSON.parse(selection.value) : [el.providerInput.value.trim(), el.modelInput.value.trim()];
         const temperatureText = document.getElementById("chatTemperature").value.trim();
         const tokensText = document.getElementById("chatMaxTokens").value.trim();
         chatTemperature = Number(temperatureText); chatMaxTokens = Number(tokensText);
@@ -2816,8 +2860,8 @@
             userMessage
           ];
           const chatBody = {
-              provider_id: el.providerInput.value.trim() || undefined,
-              model_name: el.modelInput.value.trim() || undefined,
+              provider_id: (mode === "chat" ? chatProvider : el.providerInput.value.trim()) || undefined,
+              model_name: (mode === "chat" ? chatModel : el.modelInput.value.trim()) || undefined,
               messages,
               temperature: mode === "chat" ? chatTemperature : 0.7,
               max_tokens: mode === "chat" ? chatMaxTokens : 4096
