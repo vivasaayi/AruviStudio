@@ -42,8 +42,29 @@ terminology check and 146 frontend tests passed; 84 mocked desktop browser,
 381 Rust (eight ignored) and 47 native web/MCP tests (22 skipped) passed. Native
 callbacks have bounded output and cooperative deadline checks, but native copies,
 single collation calls and JSON serialization are not subject to a strict
-per-render process-memory or preemptive time limit. Native-window, clean-image
-and deployed validation remain open for this revision.
+per-render process-memory or preemptive time limit. Native-window validation
+remains open.
+
+The exact runtime revision `1245ce56e4b94e3a03089690cdce1199b682782c` passed
+clean ARM64 and AMD64 image jobs and one hosted test run; a duplicate test run
+was still active at this checkpoint. Its verified ARM64 image was imported as
+`sha256:47805723115a85de518c95495ad05edd629186e699cc595c7f322cd3bcacddc0`
+(hosted ID `sha256:80d396548cee3ca2a105e7234e4b025f9ac3b6a5616cf7b2e92a869721b23b89`).
+The Mac candidate passed 68 packaged-browser tests (one skipped), 62 workflow
+tests, one CI test, and PDF isolation/outage checks. The worktree deployment
+passed app/PDF identity, persistence, authenticated mobile/MCP and PDF checks
+across restart. A live MCP fixture verified nested contents, sidebar, index and
+escaping; live locale and WebP exports, MCP origin and layout checks passed.
+Real 7B coding and streaming, plus synthetic Piper/Whisper and continuous
+browser voice, passed after deployment. The pre-switch database backup at
+`/private/tmp/aruvi-deploy-1245ce5/pre-deploy.db` passed `quick_check`; the
+previous image is tagged `aruvi-studio-worktree-backup:pre-1245ce5`.
+
+To make room, unused image `dbc2d64` was archived with both tags at
+`/private/tmp/aruvi-archive-dbc2d64/image.tar.gz`, gzip-tested and checked
+against its configuration and layers before removing those tags. Its SHA-256 is
+`7fad65995474fda903b29d5572d6a8a7dd8dad223e101dbd6b3bf1f648d24cc4`;
+`docker load -i` restores it while that temporary archive remains available.
 
 ### Native Product Book rich-text blocks (branch validation)
 
