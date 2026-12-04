@@ -128,7 +128,9 @@ pub(super) fn render<'js>(
             _ => ("is-tbd", "TBD"),
         };
         let children: Array = node.get("children")?;
-        out.raw("\n    <div class=\"work-item\">\n      <div class=\"work-head\">\n        <div class=\"work-title\">")?;
+        out.raw("\n    <div class=\"work-item\" data-work-item-id=\"")?;
+        out.escape(&item.get::<_, String>("id")?)?;
+        out.raw("\">\n      <div class=\"work-head\">\n        <div class=\"work-title\">")?;
         out.escape(&title)?;
         out.raw("</div>\n        <div class=\"work-status ")?;
         out.raw(tone)?;
@@ -283,7 +285,7 @@ mod tests {
                         let status = statuses[((*seed >> 40) as usize) % statuses.len()];
                         let description = descriptions[((*seed >> 24) as usize) % descriptions.len()];
                         let children = if depth < 4 { make_nodes(seed, titles, statuses, descriptions, depth + 1) } else { Vec::new() };
-                        serde_json::json!({"workItem":{"title":title,"status":status,"description":description,"problem_statement":"fallback & problem","acceptance_criteria":"acceptance"},"children":children})
+                        serde_json::json!({"workItem":{"id":"item-\"-and-&","title":title,"status":status,"description":description,"problem_statement":"fallback & problem","acceptance_criteria":"acceptance"},"children":children})
                     }).collect()
                 }
                 for _ in 0..1000 {
@@ -294,20 +296,20 @@ mod tests {
                     assert_eq!(actual, expected, "legacy: {is_legacy}");
                 }
                 for length in [278_usize, 279, 280, 281, 560] {
-                    let input = serde_json::json!([{"workItem":{"title":"long","status":"done","description":"a".repeat(length),"problem_statement":"","acceptance_criteria":""},"children":[]}]);
+                    let input = serde_json::json!([{"workItem":{"id":"item-\"-and-&","title":"long","status":"done","description":"a".repeat(length),"problem_statement":"","acceptance_criteria":""},"children":[]}]);
                     let nodes = ctx.json_parse(input.to_string()).unwrap().into_array().unwrap();
                     let expected: String = reference.call((nodes.clone(),)).unwrap();
                     assert_eq!(render(nodes, is_legacy, 4096, Instant::now() + Duration::from_secs(2)).unwrap(), expected);
                 }
                 for length in 275..=282 {
                     for suffix in ["😀x", "😀😀x", " 😀 x", "😀   "] {
-                        let input = serde_json::json!([{"workItem":{"title":"unicode","status":"done","description":format!("{}{suffix}", "a".repeat(length)),"problem_statement":"","acceptance_criteria":""},"children":[]}]);
+                        let input = serde_json::json!([{"workItem":{"id":"item-\"-and-&","title":"unicode","status":"done","description":format!("{}{suffix}", "a".repeat(length)),"problem_statement":"","acceptance_criteria":""},"children":[]}]);
                         let nodes = ctx.json_parse(input.to_string()).unwrap().into_array().unwrap();
                         let expected: String = reference.call((nodes.clone(),)).unwrap();
                         assert_eq!(render(nodes, is_legacy, 4096, Instant::now() + Duration::from_secs(2)).unwrap(), expected);
                     }
                 }
-                let split = serde_json::json!([{"workItem":{"title":"surrogate","status":"done","description":format!("{}😀x", "a".repeat(278)),"problem_statement":"","acceptance_criteria":""},"children":[]}]);
+                let split = serde_json::json!([{"workItem":{"id":"item-\"-and-&","title":"surrogate","status":"done","description":format!("{}😀x", "a".repeat(278)),"problem_statement":"","acceptance_criteria":""},"children":[]}]);
                 let nodes = ctx.json_parse(split.to_string()).unwrap().into_array().unwrap();
                 let expected: String = reference.call((nodes.clone(),)).unwrap();
                 let actual = render(nodes.clone(), is_legacy, 4096, Instant::now() + Duration::from_secs(1)).unwrap();

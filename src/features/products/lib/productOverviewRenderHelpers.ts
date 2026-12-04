@@ -211,7 +211,7 @@ export function renderWorkItemNodeHtml(node: WorkItemNode): string {
   const excerpt = summarizeText(node.workItem.description || node.workItem.problem_statement || node.workItem.acceptance_criteria || "No delivery notes captured yet.");
 
   return `
-    <article class="work-item ${presentation.toneClass}">
+    <article class="work-item ${presentation.toneClass}" data-work-item-id="${escapeHtml(node.workItem.id)}">
       <div class="work-item-header">
         <div>
           <h5>${escapeHtml(node.workItem.title)}</h5>

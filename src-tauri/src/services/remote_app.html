@@ -3391,6 +3391,30 @@
         }
         for (const child of children || []) pending.push({ item: child.capability, children: child.children });
       }
+      for (const card of doc.querySelectorAll("[data-work-item-id]")) {
+        const id = card.dataset.workItemId;
+        if (!id) continue;
+        const title = card.querySelector(":scope > .work-head .work-title, :scope > .work-item-header h5")?.textContent || "";
+        const open = doc.createElement("button"); open.type = "button"; open.textContent = "Open work item";
+        open.setAttribute("aria-label", "Open work item " + title);
+        open.addEventListener("click", () => void openPreviewWorkItem(productId, id, generation));
+        card.insertBefore(open, card.firstChild);
+      }
+    }
+    async function openPreviewWorkItem(productId, itemId, generation) {
+      if (state.busy || generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
+      try {
+        const item = await request("/api/mobile/work-items/" + encodeURIComponent(itemId));
+        if (state.busy || generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
+        if (item.product_id !== productId) { setStatus("Work item is no longer in this product; refresh the preview", "warn"); return; }
+        await ensureWorkProducts();
+        if (state.busy || generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
+        cancelWorkWorkspace(); cancelWorkEdit(); state.delivery = null;
+        state.selectedWorkItemId = item.id; localStorage.setItem(storageKeys.selectedWorkItem, item.id);
+        document.getElementById("workStatusFilter").value = "";
+        document.getElementById("workHierarchyFilter").replaceChildren(new Option("All product work", ""));
+        switchTab("work");
+      } catch (error) { if (generation === productBookPreviewGeneration) setStatus(error.message || String(error), "error"); }
     }
     async function openPreviewHierarchyEditor(productId, itemId, generation) {
       if (generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;

@@ -228,6 +228,8 @@ impl Writer {
             };
             self.raw("\n    <article class=\"work-item ")?;
             self.raw(class)?;
+            self.raw("\" data-work-item-id=\"")?;
+            self.escape(&item.get::<_, String>("id")?)?;
             self.raw("\">\n      <div class=\"work-item-header\">\n        <div>\n          <h5>")?;
             self.escape(&title)?;
             self.raw("</h5>\n          <div class=\"meta-row\" style=\"margin-top: 8px;\">\n            <span class=\"status-pill ")?;

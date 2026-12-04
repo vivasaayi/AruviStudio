@@ -665,7 +665,7 @@ var AruviProductBook = (() => {
     const presentation = getWorkItemPresentation(node.workItem.status);
     const excerpt = summarizeText2(node.workItem.description || node.workItem.problem_statement || node.workItem.acceptance_criteria || "No delivery notes captured yet.");
     return `
-    <article class="work-item ${presentation.toneClass}">
+    <article class="work-item ${presentation.toneClass}" data-work-item-id="${escapeHtml2(node.workItem.id)}">
       <div class="work-item-header">
         <div>
           <h5>${escapeHtml2(node.workItem.title)}</h5>
@@ -1794,7 +1794,7 @@ var AruviProductBook = (() => {
       280
     );
     return `
-    <div class="work-item">
+    <div class="work-item" data-work-item-id="${escapeHtml(node.workItem.id)}">
       <div class="work-head">
         <div class="work-title">${escapeHtml(node.workItem.title)}</div>
         <div class="work-status ${presentation.toneClass}">${presentation.label}</div>

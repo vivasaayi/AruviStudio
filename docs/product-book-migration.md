@@ -7,7 +7,9 @@ limitations and validation items below are not complete.
 
 The current web source provides a Docs/Book HTML preview in a sandboxed frame
 using the authenticated export endpoint. Chapter controls open the corresponding
-guarded hierarchy editor, scoped Work view or Planner improvement request. The
+guarded hierarchy editor, scoped Work view or Planner improvement request; work
+cards open the selected item after checking its product. Exported HTML now
+includes the escaped work-item record IDs used for this navigation. The
 frame permits same-origin access for the parent to add these controls, but does
 not permit scripts; its content policy blocks external resources. A native-server
 browser fixture verifies these actions, script and external-resource blocking,

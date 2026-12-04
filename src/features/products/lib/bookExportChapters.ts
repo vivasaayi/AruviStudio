@@ -121,7 +121,7 @@ function renderBookWorkItem(node: WorkItemNode): string {
   );
 
   return `
-    <div class="work-item">
+    <div class="work-item" data-work-item-id="${escapeHtml(node.workItem.id)}">
       <div class="work-head">
         <div class="work-title">${escapeHtml(node.workItem.title)}</div>
         <div class="work-status ${presentation.toneClass}">${presentation.label}</div>

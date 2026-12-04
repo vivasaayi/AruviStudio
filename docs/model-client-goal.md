@@ -80,8 +80,13 @@ The parent adds them to a same-origin sandbox without script permission; a
 restrictive content policy blocks external resources. `bash scripts/test
 native-book-preview` checks both HTML formats, action routing, failed tree reads,
 stale product changes and attempts to run scripts and load external resources.
-It uses current HTML with an isolated native server. Work-item actions inside the
-document, inline edit forms, clean-image and deployed checks remain open.
+Work-item cards now carry escaped record IDs in the exported HTML and offer an
+Open work item action; the browser fetches the item and checks its product before
+selecting it. The fixture covers both formats and rejects an injected foreign
+product item. Native Product Book and Docs tests passed, as did the desktop
+2,102-item renderer comparison for Docs, Book, EPUB and PDF. The browser test
+uses current HTML with an isolated native server. Inline edit forms, additional
+work-item actions, clean-image and deployed checks remain open.
 
 ### Agents grouped by team (in validation)
 

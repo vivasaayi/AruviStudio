@@ -165,6 +165,10 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
   const second = await call('create_product',{name:`Preview second ${Date.now()}`});
   const area = await call('create_product_area',{product_id:first.id,name:'Preview action area'});
   await call('create_capability',{product_area_id:area.id,node_kind:'capability',name:'Preview action capability'});
+  const workResponse = await request.post('/api/mobile/work-items', {headers:{Authorization:`Bearer ${token}`}, data:{product_id:first.id,product_area_id:area.id,title:'Preview work item'}});
+  expect(workResponse.ok()).toBeTruthy(); const work = await workResponse.json();
+  const foreignResponse = await request.post('/api/mobile/work-items', {headers:{Authorization:`Bearer ${token}`}, data:{product_id:second.id,title:'Foreign work item'}});
+  expect(foreignResponse.ok()).toBeTruthy(); const foreign = await foreignResponse.json();
   try {
     await page.goto('/remote'); await page.locator('#tokenInput').fill(token); await page.locator('#saveButton').click();
     await page.getByRole('button',{name:'Products',exact:true}).click();
@@ -181,7 +185,10 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
       await frame.getByRole('button',{name:'Edit Preview action area'}).click();
       await expect(page.getByLabel('Edit name for Preview action area')).toBeVisible();
       await expect(frame.getByRole('button',{name:'View work for Preview action capability'})).toBeAttached();
-      await page.getByRole('button',{name:'Close preview'}).click(); await expect(panel).toBeHidden();
+      await frame.locator(`[data-work-item-id="${work.id}"]`).getByRole('button',{name:'Open work item Preview work item'}).click();
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('aruvi.remote.selected_work_item'))).toBe(work.id);
+      await expect(page.locator('#deliveryDetails')).toContainText('Preview work item');
+      await page.getByRole('button',{name:'Products',exact:true}).click(); await expect(panel).toBeHidden();
     }
     await page.locator('#productBookFormat').selectOption('epub'); await expect(preview).toBeDisabled();
     await page.locator('#productBookFormat').selectOption('docs_html');
@@ -198,10 +205,14 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
     await expect(page.locator('#status')).toContainText('chapter actions unavailable');
     await expect(frame.getByRole('button',{name:'Edit Preview action area'})).toHaveCount(0);
     await page.getByRole('button',{name:'Close preview'}).click(); await page.unroute(treePath);
+    const artifact = `**/api/mobile/products/${first.id}/book-export`;
+    await page.route(artifact, (route) => route.fulfill({contentType:'text/html', body:`<article class="work-item" data-work-item-id="${foreign.id}"><div class="work-item-header"><h5>Foreign work item</h5></div></article>`}));
+    await preview.click(); await frame.getByRole('button',{name:'Open work item Foreign work item'}).click();
+    await expect(page.locator('#status')).toContainText('no longer in this product'); await expect(panel).toBeVisible();
+    await page.getByRole('button',{name:'Close preview'}).click(); await page.unroute(artifact);
     let externalRequests = 0;
     await page.route('https://preview-sentinel.invalid/**', (route) => { externalRequests++; return route.abort(); });
     await page.evaluate(() => { window.__previewMessage = false; window.addEventListener('message', () => { window.__previewMessage = true; }); });
-    const artifact = `**/api/mobile/products/${first.id}/book-export`;
     await page.route(artifact, (route) => route.fulfill({contentType:'text/html', body:'<!doctype html><html><head><meta http-equiv="refresh" content="0;url=https://preview-sentinel.invalid/refresh"><style>body{background-image:url(https://preview-sentinel.invalid/style)}</style></head><body><h1 id="preview-sentinel">Safe preview</h1><script>parent.postMessage("escaped", "*")</script><a id="script-link" href="javascript:parent.postMessage(\'escaped\',\'*\')">Run</a><img src="https://preview-sentinel.invalid/image"></body></html>'}));
     await preview.click(); await expect(frame.locator('#preview-sentinel')).toHaveText('Safe preview');
     await frame.locator('#script-link').click();
