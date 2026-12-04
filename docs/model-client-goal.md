@@ -103,7 +103,10 @@ refreshing them away. Deleting a node or resetting a plan asks before discarding
 tree drafts, and a new edit during either request prevents automatic refresh.
 `bash scripts/test native-hierarchy-drafts` checks an in-flight edit during save,
 a product save with a tree draft, delete cancellation, creation and reorder.
-Other product mutations and reference-form draft handling still need audit.
+Reference forms now preserve edits made while a save is pending and clear their
+draft state after an unchanged successful save. Product, Work and Planner scope
+changes and reloads guard those drafts; the same native browser fixture checks
+cancelled and confirmed changes. Other product mutations still need audit.
 
 ### Agents grouped by team (in validation)
 

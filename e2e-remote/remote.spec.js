@@ -3335,6 +3335,61 @@ test("browser edits task details and preserves conflicting edits", async ({ page
   }
 });
 
+test("reference drafts survive pending saves and guard navigation", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
+  async function catalog(action, args) {
+    const response = await request.post('/api/mcp', {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'aruvi_catalog',arguments:{action,arguments:args}}}});
+    const result = (await response.json()).result; expect(result.isError).not.toBeTruthy(); return result.structuredContent.result;
+  }
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === '1') {
+    const html = await readFile('src-tauri/src/services/remote_app.html','utf8'); await page.route('**/remote', (route) => route.fulfill({contentType:'text/html',body:html}));
+  }
+  const product = await catalog('create_product',{name:`Reference drafts ${Date.now()}`});
+  const other = await catalog('create_product',{name:`Reference other ${Date.now()}`});
+  try {
+    const area = await catalog('create_product_area',{product_id:product.id,name:'Reference draft area'});
+    await page.goto('/remote'); await page.locator('#tokenInput').fill(token); await page.locator('#saveButton').click();
+    await page.getByRole('button',{name:'Products',exact:true}).click(); await page.locator('#productList .product-card').filter({hasText:product.name}).click();
+    const root = page.locator('#productReferences'); await root.getByText('References',{exact:true}).click();
+    await root.getByLabel('Reference title').fill('First reference');
+    let release, notify; const held = new Promise((resolve) => { notify = resolve; });
+    const path = `**/api/mobile/products/${product.id}/references`;
+    await page.route(path, async (route) => { if (route.request().method() === 'POST') await new Promise((resolve) => { release = resolve; notify(); }); await route.continue(); });
+    await root.getByRole('button',{name:'Add reference'}).click(); await held;
+    await root.getByLabel('Reference title').fill('Newer reference draft'); release();
+    await expect(page.locator('#status')).toHaveText('Reference added; newer draft preserved');
+    await expect(root.getByLabel('Reference title')).toHaveValue('Newer reference draft'); await page.unroute(path);
+    page.once('dialog', (dialog) => dialog.dismiss()); await page.locator('#productList .product-card').filter({hasText:other.name}).click();
+    await expect(page.locator('#productStatus')).toHaveText(product.name);
+    await page.getByRole('button',{name:'Work',exact:true}).click();
+    await expect(page.locator('#workProductSelect option').filter({hasText:other.name})).toHaveCount(1);
+    page.once('dialog', (dialog) => dialog.dismiss()); await page.locator('#workProductSelect').selectOption(other.id);
+    await expect(page.locator('#workProductSelect')).toHaveValue(product.id);
+    await page.getByRole('button',{name:'Planner',exact:true}).click();
+    await expect(page.locator('#plannerProductSelect option').filter({hasText:other.name})).toHaveCount(1);
+    page.once('dialog', (dialog) => dialog.dismiss()); await page.locator('#plannerProductSelect').selectOption(other.id);
+    await expect(page.locator('#plannerProductSelect')).toHaveValue(product.id);
+    await page.getByRole('button',{name:'Products',exact:true}).click();
+    await expect(root.getByLabel('Reference title')).toHaveValue('Newer reference draft');
+    expect(await page.evaluate(() => { const event = new Event('beforeunload',{cancelable:true}); window.dispatchEvent(event); return event.defaultPrevented; })).toBe(true);
+    await root.getByRole('button',{name:'Add reference'}).click(); await expect(page.locator('#status')).toHaveText('Reference added');
+    await expect(root.getByLabel('Reference title')).toHaveValue('');
+    await page.getByRole('button',{name:'Load product tree'}).click();
+    const areaNode = page.locator(`#productTree details[data-hierarchy-id="${area.id}"]`);
+    await areaNode.locator(':scope > summary').click();
+    const scoped = areaNode.locator(':scope > details').filter({has:page.locator(':scope > summary',{hasText:'References'})});
+    await scoped.locator(':scope > summary').click(); await scoped.getByLabel('Reference title').fill('Scoped reference');
+    await scoped.getByRole('button',{name:'Add reference'}).click(); await expect(scoped.getByLabel('Reference title')).toHaveValue('');
+    expect(await page.evaluate(() => { const event = new Event('beforeunload',{cancelable:true}); window.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
+    await scoped.getByLabel('Reference title').fill('Discard after confirmation');
+    await page.getByRole('button',{name:'Work',exact:true}).click();
+    page.once('dialog', (dialog) => dialog.accept()); await page.locator('#workProductSelect').selectOption(other.id);
+    await expect(page.locator('#workProductSelect')).toHaveValue(other.id);
+    await page.getByRole('button',{name:'Products',exact:true}).click(); await expect(page.locator('#productStatus')).toHaveText(other.name);
+    expect(await page.evaluate(() => { const event = new Event('beforeunload',{cancelable:true}); window.dispatchEvent(event); return event.defaultPrevented; })).toBe(false);
+  } finally { await catalog('archive_product',{id:product.id}); await catalog('archive_product',{id:other.id}); }
+});
+
 test("hierarchy mutations preserve other unsaved forms", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
   async function catalog(action, args) {

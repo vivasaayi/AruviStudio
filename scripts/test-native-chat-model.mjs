@@ -54,7 +54,7 @@ try {
   if (bookPreview || plannerActions || hierarchyDrafts) env.ARUVI_TEST_REMOTE_HTML_SOURCE = "1";
   server = spawn(resolve("src-tauri/target/debug/aruvi-studio-server"), [], { stdio: "ignore", env });
   await ready(base + "/health", server);
-  const filter = bookPreview ? "browser previews Product Book HTML" : hierarchyDrafts ? "hierarchy mutations preserve other unsaved forms|browser builds a product hierarchy|browser reorders product hierarchy" : plannerActions ? "product and work actions prepare scoped planner requests|late catalog staging" : agentTeams ? "browser groups agents by team" : "browser chat (selects a model independently|applies settings|retains earlier turns|streams, reports errors)";
+  const filter = bookPreview ? "browser previews Product Book HTML" : hierarchyDrafts ? "reference drafts survive pending saves|hierarchy mutations preserve other unsaved forms|browser builds a product hierarchy|browser reorders product hierarchy" : plannerActions ? "product and work actions prepare scoped planner requests|late catalog staging" : agentTeams ? "browser groups agents by team" : "browser chat (selects a model independently|applies settings|retains earlier turns|streams, reports errors)";
   const browser = spawn(resolve("node_modules/.bin/playwright"), ["test", "-c", "playwright.remote.config.js", bookPreview || plannerActions || hierarchyDrafts ? "remote.spec.js" : "workflow.spec.js", "-g", filter, "--workers=1"], { stdio: "inherit", env });
   const result = await new Promise((done, reject) => { browser.once("error", reject); browser.once("exit", (code, signal) => done({ code, signal })); });
   if (result.code !== 0) throw new Error(`Native browser fixture failed: ${result.code ?? result.signal}`);

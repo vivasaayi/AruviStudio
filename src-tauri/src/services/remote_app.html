@@ -2614,6 +2614,11 @@
     }
     el.plannerProductSelect.addEventListener("change", () => {
       if (el.plannerProductSelect.value === "__choose__") return;
+      if (!prepareProductScopeChange(el.plannerProductSelect.value)) {
+        el.plannerProductSelect.value = state.selectedProductId;
+        if (el.plannerProductSelect.value !== state.selectedProductId) el.plannerProductSelect.value = "__choose__";
+        return;
+      }
       state.selectedProductId = el.plannerProductSelect.value;
       localStorage.setItem(storageKeys.selectedProduct, state.selectedProductId);
       state.selectedNodeId = "";
@@ -3575,7 +3580,8 @@
       el.resetPlanButton.disabled = true;
       el.productMetrics.replaceChildren();
       el.productTree.replaceChildren();
-      productTreeDirty = false; productTreeDirtyForms.clear(); productTreeInputRevision++;
+      document.getElementById("productReferences").replaceChildren();
+      productTreeDirty = false; productTreeDirtyForms.clear(); referenceDrafts.clear(); productTreeInputRevision++;
       document.getElementById("productPlannerActions").replaceChildren();
       const summary = await request("/api/mobile/products/" + encodeURIComponent(productId) + "/summary");
       if (state.selectedProductId !== productId) return;
@@ -3605,6 +3611,11 @@
       const more = document.createElement("button"); more.type = "button"; more.className = "secondary"; more.textContent = "Load references"; section.appendChild(more);
       let offset = 0, loading = false, mutating = false;
       const form = document.createElement("form"); form.className = "stack";
+      let referenceRevision = 0;
+      for (const eventName of ["input", "change"]) form.addEventListener(eventName, () => {
+        referenceRevision++; referenceDrafts.add(form);
+        if (!el.productTree.contains(form)) productTreeInputRevision++;
+      });
       function field(label, input) { const wrapper = document.createElement("label"); const text = document.createElement("span"); text.className = "label"; text.textContent = label; wrapper.append(text, input); form.appendChild(wrapper); }
       const name = document.createElement("input"); name.required = true; name.maxLength = 200; field("Reference title", name);
       const kind = document.createElement("select"); for (const value of ["note","external_doc","architecture","customer_evidence","regulatory","design_packet","standard","other"]) kind.add(new Option(value.replaceAll("_", " "), value)); field("Reference kind", kind);
@@ -3614,7 +3625,13 @@
       async function reload() { list.replaceChildren(); offset = 0; more.hidden = false; await load(); }
       form.addEventListener("submit", async (event) => {
         event.preventDefault(); if (loading || mutating) return; mutating = true; submit.disabled = true; more.disabled = true;
-        try { await request(`/api/mobile/products/${encodeURIComponent(productId)}/references`, {method:"POST", body:{scope_type:scopeType,scope_id:scopeId,title:name.value.trim(),reference_kind:kind.value,uri:uri.value,content:content.value}}); form.reset(); await reload(); setStatus("Reference added", "ok"); }
+        const revision = referenceRevision;
+        try {
+          await request(`/api/mobile/products/${encodeURIComponent(productId)}/references`, {method:"POST", body:{scope_type:scopeType,scope_id:scopeId,title:name.value.trim(),reference_kind:kind.value,uri:uri.value,content:content.value}});
+          const newer = referenceRevision !== revision;
+          if (!newer) { form.reset(); referenceDrafts.delete(form); productTreeDirtyForms.delete(form); productTreeDirty = productTreeDirtyForms.size > 0; }
+          await reload(); setStatus(newer ? "Reference added; newer draft preserved" : "Reference added", newer ? "warn" : "ok");
+        }
         catch (error) { setStatus(error.message || String(error), "error"); }
         finally { mutating = false; submit.disabled = false; more.disabled = false; }
       });
@@ -3681,6 +3698,7 @@
     }
 
     let productTreeDirty = false, productTreeInputRevision = 0;
+    const referenceDrafts = new Set();
     const productTreeDirtyForms = new Map();
     for (const eventName of ["input", "change"]) el.productTree.addEventListener(eventName, (event) => {
       productTreeDirty = true; productTreeInputRevision++;
@@ -3690,11 +3708,20 @@
       const changed = productTreeInputRevision !== revision;
       if (submittedForm && (productTreeDirtyForms.get(submittedForm) || 0) <= revision) productTreeDirtyForms.delete(submittedForm);
       productTreeDirty = productTreeDirtyForms.size > 0;
-      if (changed || productTreeDirty) { setStatus(successMessage + "; preserve unsaved tree changes and refresh afterward", "warn"); return false; }
+      if (changed || productTreeDirty || referenceDrafts.size) { setStatus(successMessage + "; preserve unsaved tree changes and refresh afterward", "warn"); return false; }
       return true;
     }
     function confirmDiscardProductTree() {
-      return !productTreeDirty || confirm("This action refreshes the product tree and discards its unsaved form changes. Continue?");
+      return !(productTreeDirty || referenceDrafts.size) || confirm("This action refreshes the product view and discards its unsaved form changes. Continue?");
+    }
+    function prepareProductScopeChange(productId) {
+      if (productId === state.selectedProductId) return true;
+      if (!confirmDiscardProductTree()) return false;
+      clearProductBookPreview();
+      el.productTree.replaceChildren(); document.getElementById("productReferences").replaceChildren();
+      productTreeDirty = false; productTreeDirtyForms.clear(); referenceDrafts.clear(); productTreeInputRevision++;
+      state.productSummary = null; state.productSummaryProductId = ""; updateProductBookPreviewButton();
+      return true;
     }
     function refreshProductsFromUser() {
       if (!confirmDiscardProductTree()) return;
@@ -3707,7 +3734,7 @@
     function renderProductSummary() {
       el.productMetrics.innerHTML = "";
       el.productTree.innerHTML = "";
-      productTreeDirty = false; productTreeDirtyForms.clear(); productTreeInputRevision++;
+      productTreeDirty = false; productTreeDirtyForms.clear(); referenceDrafts.clear(); productTreeInputRevision++;
       const plannerActions = document.getElementById("productPlannerActions"); plannerActions.replaceChildren();
       const summary = state.productSummary;
       el.productBookDownload.disabled = !summary || productBookExporting;
@@ -3747,6 +3774,7 @@
       try {
         const tree = await request("/api/mobile/products/" + encodeURIComponent(productId) + "/tree");
         if (state.selectedProductId !== productId || (mayReplace && !mayReplace())) { button.textContent = previousText; button.disabled = previousDisabled; return false; }
+        for (const form of referenceDrafts) if (el.productTree.contains(form)) referenceDrafts.delete(form);
         el.productTree.replaceChildren();
         productTreeDirty = false; productTreeDirtyForms.clear(); productTreeInputRevision++;
         const areas = tree.product_areas || [];
@@ -3873,7 +3901,7 @@
           deleteForm.addEventListener("submit", async (event) => {
             event.preventDefault();
             if (confirmName.value !== item.name || !confirmCheck.checked) { setStatus("Type the exact node name and confirm deletion", "error"); return; }
-            if (Array.from(productTreeDirtyForms.keys()).some((form) => form !== deleteForm) && !confirm("Deleting this node refreshes the tree and discards other unsaved form changes. Continue?")) return;
+            if ((referenceDrafts.size || Array.from(productTreeDirtyForms.keys()).some((form) => form !== deleteForm)) && !confirm("Deleting this node refreshes the product view and discards other unsaved form changes. Continue?")) return;
             const treeRevision = productTreeInputRevision;
             remove.disabled = true;
             try {
@@ -7437,7 +7465,7 @@
       }
     });
     el.discardRepositoryFileButton.addEventListener("click", discardRepositoryFileEdits);
-    window.addEventListener("beforeunload", (event) => { if (productTreeDirty || openRepositoryFiles.some((file) => fileIsDirty(file))) { event.preventDefault(); event.returnValue = ""; } });
+    window.addEventListener("beforeunload", (event) => { if (productTreeDirty || referenceDrafts.size || openRepositoryFiles.some((file) => fileIsDirty(file))) { event.preventDefault(); event.returnValue = ""; } });
     el.repositoryForm.addEventListener("submit", registerWorkspace);
     el.repositoryAttachForm.addEventListener("submit", attachWorkspace);
     el.createWorkspaceForm.addEventListener("submit", createWorkspace);
@@ -7467,6 +7495,7 @@
     el.discoveredModels.addEventListener("change", () => { if (el.discoveredModels.value) el.newModelName.value = el.discoveredModels.value; });
     el.agentBindingForm.addEventListener("submit", saveAgentBinding);
     el.workProductSelect.addEventListener("change", () => {
+      if (!prepareProductScopeChange(el.workProductSelect.value)) { el.workProductSelect.value = state.selectedProductId; return; }
       cancelWorkWorkspace();
       resetWorkScope();
       resetWorkFilterScopes();

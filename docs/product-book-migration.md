@@ -26,7 +26,9 @@ creation also ask before discarding changed tree forms; refresh and creation
 preserve newer edits made while their requests are in flight. Browser reload
 receives an unsaved-form warning. Hierarchy saves, creation and reorder preserve
 other drafts, and deleting a node or resetting a plan asks before discarding them.
-Other product mutations and reference-form draft handling still need audit.
+Reference forms retain newer edits made during a save and participate in product,
+Work and Planner scope-change and reload warnings. Other product mutations still
+need audit.
 
 Record IDs used in Docs and Book HTML chapter, contents, reference and index
 attributes are escaped by both the backend renderer and the desktop comparison
