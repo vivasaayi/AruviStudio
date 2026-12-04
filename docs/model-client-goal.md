@@ -41,8 +41,28 @@ and PDF modes. The frontend build and 146 frontend tests passed; 84 mocked
 desktop browser tests, 379 Rust tests (eight ignored) and 47 native web/MCP
 tests (22 skipped) passed. The callbacks use bounded output and a cooperative
 deadline, not a strict per-render process-memory limit. Other Product Book
-sections still run in QuickJS. Native-window, clean-image and deployment checks
-for this revision remain open.
+sections still run in QuickJS. Native-window validation remains open.
+
+The exact runtime revision `708ac891698336b007508676d37196679987bb11` passed
+both hosted test runs and clean ARM64 and AMD64 image jobs. Its verified ARM64
+image was imported as
+`sha256:92d68d2493e1315bf924bdde67e29818f738265fd468ae144a75471dc899ae6c`
+(hosted ID `sha256:fbcfe25ebc86a1e9972c33b8129e27ace8499c099a49a6978eb1c7576054b9ab`).
+The Mac candidate passed 68 packaged-browser tests (one skipped), 62 workflow
+tests, one CI test, and PDF isolation/outage checks. The worktree deployment
+passed app/PDF identity, persistence, authenticated mobile/MCP and PDF checks
+across restart. A live MCP fixture verified mixed rich-text blocks and escaping
+in web, print and EPUB modes; live WebP and locale exports, MCP origin and layout
+checks passed. Real 7B coding and streaming, plus synthetic Piper/Whisper and
+continuous browser voice, passed after deployment. The pre-switch database backup
+at `/private/tmp/aruvi-deploy-708ac89/pre-deploy.db` passed `quick_check`; the
+previous image is tagged `aruvi-studio-worktree-backup:pre-708ac89`.
+
+To make room, unused image `406bce2` was archived with both tags at
+`/private/tmp/aruvi-archive-406bce2/image.tar.gz`, gzip-tested and checked
+against its configuration and layers before removing those tags. Its SHA-256 is
+`057006dc4f3e33ba9464ab09ee29a0399969f94ce2a9f4203340bf3461ce0874`;
+`docker load -i` restores it while that temporary archive remains available.
 
 ### Native Product Book inline rendering (branch validation)
 
