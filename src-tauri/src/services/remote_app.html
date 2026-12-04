@@ -3453,7 +3453,13 @@
     }
     async function openPreviewHierarchyEditor(productId, itemId, generation) {
       if (generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
-      const loaded = await loadProductTree(productId, document.createElement("button"));
+      if (productTreeDirty && !confirm("Opening this editor refreshes the product tree and discards its unsaved form changes. Continue?")) return;
+      const revision = productTreeInputRevision;
+      const loaded = await loadProductTree(productId, document.createElement("button"), () => {
+        if (generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return false;
+        if (revision !== productTreeInputRevision) { setStatus("Product tree changed while loading; retry to open the editor", "warn"); return false; }
+        return true;
+      });
       if (!loaded) return;
       if (generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
       const target = Array.from(el.productTree.querySelectorAll("details[data-hierarchy-id]")).find((entry) => entry.dataset.hierarchyId === itemId);
@@ -3662,9 +3668,12 @@
         switchTab("planner");
     }
 
+    let productTreeDirty = false, productTreeInputRevision = 0;
+    for (const eventName of ["input", "change"]) el.productTree.addEventListener(eventName, () => { productTreeDirty = true; productTreeInputRevision++; });
     function renderProductSummary() {
       el.productMetrics.innerHTML = "";
       el.productTree.innerHTML = "";
+      productTreeDirty = false; productTreeInputRevision++;
       const plannerActions = document.getElementById("productPlannerActions"); plannerActions.replaceChildren();
       const summary = state.productSummary;
       el.productBookDownload.disabled = !summary || productBookExporting;
@@ -3697,13 +3706,14 @@
       el.productTree.appendChild(button);
     }
 
-    async function loadProductTree(productId, button) {
+    async function loadProductTree(productId, button, mayReplace = null) {
       button.disabled = true;
       button.textContent = "Loading tree…";
       try {
         const tree = await request("/api/mobile/products/" + encodeURIComponent(productId) + "/tree");
-        if (state.selectedProductId !== productId) return;
+        if (state.selectedProductId !== productId || (mayReplace && !mayReplace())) return false;
         el.productTree.replaceChildren();
+        productTreeDirty = false; productTreeInputRevision++;
         const areas = tree.product_areas || [];
         if (!areas.length) {
           el.productTree.textContent = "No product areas yet.";

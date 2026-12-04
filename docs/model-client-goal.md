@@ -92,6 +92,12 @@ action handler. Native Product Book and Docs tests passed, as did the desktop
 uses current HTML with an isolated native server. Inline edit forms, broader
 native-window comparison, clean-image and deployed checks remain open.
 
+The chapter edit shortcut now asks before replacing a changed product-tree form
+and abandons its pending refresh if the form changes again or the preview is
+closed. The native browser fixture checked cancellation, edits during the refresh
+and closure during the refresh. This guard applies to this shortcut; it is not a
+general unsaved-form guard for every product navigation or refresh.
+
 ### Agents grouped by team (in validation)
 
 The browser Agents section now groups agents under expandable teams, lists

@@ -186,6 +186,30 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
       await expect(page.getByLabel('Edit product name')).toHaveValue(first.name);
       await frame.getByRole('button',{name:'Edit Preview action area'}).click();
       await expect(page.getByLabel('Edit name for Preview action area')).toBeVisible();
+      if (format === 'docs_html') {
+        const name = page.getByLabel('Edit name for Preview action area');
+        await name.fill('Unsaved hierarchy draft');
+        page.once('dialog', (dialog) => dialog.dismiss());
+        await frame.getByRole('button',{name:'Edit Preview action area'}).click();
+        await expect(name).toHaveValue('Unsaved hierarchy draft');
+        let releaseTree, notifyTree;
+        const heldTree = new Promise((resolve) => { notifyTree = resolve; });
+        const treePath = `**/api/mobile/products/${first.id}/tree`;
+        await page.route(treePath, async (route) => { await new Promise((resolve) => { releaseTree = resolve; notifyTree(); }); await route.continue(); });
+        page.once('dialog', (dialog) => dialog.accept());
+        await frame.getByRole('button',{name:'Edit Preview action area'}).click(); await heldTree;
+        await name.fill('Newer hierarchy draft'); releaseTree();
+        await expect(page.locator('#status')).toContainText('Product tree changed while loading');
+        await expect(name).toHaveValue('Newer hierarchy draft'); await page.unroute(treePath);
+        let releaseClosed, notifyClosed;
+        const heldClosed = new Promise((resolve) => { notifyClosed = resolve; });
+        await page.route(treePath, async (route) => { await new Promise((resolve) => { releaseClosed = resolve; notifyClosed(); }); await route.continue(); });
+        page.once('dialog', (dialog) => dialog.accept());
+        await frame.getByRole('button',{name:'Edit Preview action area'}).click(); await heldClosed;
+        await page.getByRole('button',{name:'Close preview'}).click(); releaseClosed(); await page.unroute(treePath);
+        await expect(name).toHaveValue('Newer hierarchy draft');
+        await preview.click();
+      }
       await expect(frame.getByRole('button',{name:'View work for Preview action capability'})).toBeAttached();
       await expect(frame.getByRole('button',{name:'Plan children for Preview action area'})).toBeAttached();
       await expect(frame.getByRole('button',{name:'Plan stories for Preview action capability'})).toBeAttached();
