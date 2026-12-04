@@ -30,6 +30,24 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Model-client packaging and yanked dependency
+
+The offline shared-client package check initially failed because the local
+cache only had yanked `pin-project-lite` versions. The registry's 0.2.19 was
+then cached and the packaged client passed 67 tests. The committed Studio and
+independent-consumer lockfiles now select 0.2.19 instead of yanked 0.2.17;
+upstream describes a macro soundness fix in its
+[changelog](https://github.com/taiki-e/pin-project-lite/blob/main/CHANGELOG.md).
+The independent pinned consumer passed 32 tests and its source/pin checks.
+Cargo-audit 0.23.0 using the cached 2026-12-03 RustSec database reported zero
+vulnerabilities or warnings for the consumer lockfile and one RSA advisory,
+14 unmaintained and two unsound warnings for Studio. `cargo tree --target all
+-i rsa` selected no RSA dependency; the lockfile advisory is not proof of a
+reachable vulnerability. The scan does not review the local SQLx patch, and
+the cached database may be stale. The full Rust suite passed 397 tests with
+nine ignored. Clean-image and deployment checks for the lockfile update remain
+pending.
+
 ### Docs export visual layout (branch validation in progress)
 
 A visual check of synthetic Docs exports at 390 px and 1440 px found an
