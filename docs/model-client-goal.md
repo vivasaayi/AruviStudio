@@ -41,6 +41,34 @@ English, Swedish, Tamil and Turkish. ICU data versions can differ from browser
 versions, and the QuickJS renderer and its documented resource limitations
 remain. This is a targeted parity fix, not completion of the migration.
 
+The runtime revision `dbc2d6497c18b1b0c79daea38ec1265695741010` passed
+clean ARM64 and AMD64 image jobs. The verified ARM64 archive's source,
+checksum, image configuration and layers matched the imported image
+`sha256:0aa8045797883cd30ab779899642398e016a20763e044bb92caee846b0c6f053`
+(hosted ID `sha256:b8e84801d3ee3c4680e9a4f45aa2e5001e2b999d773e6771630ba1f29d2c64a9`).
+The Mac Docker fixtures passed 67 browser tests (one skipped), 62 workflow
+tests, one CI test, and PDF isolation/outage checks. The native Rust suite
+passed 373 tests (eight ignored); 146 frontend, 84 mocked-desktop and 46 native
+remote tests passed (22 remote skips). An unsigned debug Mac bundle built and
+contained the Unicode license. One hosted test run passed; a duplicate was
+still installing Linux dependencies when this checkpoint was written.
+
+The verified image is deployed in the isolated Mac worktree. A SQLite backup at
+`/private/tmp/aruvi-deploy-dbc2d64/pre-deploy.db` passed `quick_check`; the
+previous image is tagged `aruvi-studio-worktree-backup:pre-dbc2d64` for rollback.
+App/PDF image identity, product persistence, authenticated MCP/mobile and PDF
+passed across restart. Live MCP origin, desktop/mobile layout, Planner packet
+rendering and locale-aware Product Book exports passed. Real local 7B coding,
+streaming, synthetic Piper/Whisper voice and a browser Planner existing-node
+proposal passed; the Planner needed one model-format retry. Physical devices,
+native-window behavior, real external services and staging remain unverified.
+
+To make room, unused image `2c4c79f` was archived with its two tags at
+`/private/tmp/aruvi-archive-2c4c79f/image.tar.gz`, gzip-tested and checked
+against its configuration and layers before removing those tags. Its SHA-256 is
+`d6a11bcfaffc23c5604f2bdf599a9e6a9dffa7e2d331f55ea0db50a0c96c3ff3`;
+`docker load -i` restores it while that temporary archive remains available.
+
 ### Patched dependency worktree deployment
 
 On 2026-12-03, both ARM64 and AMD64 clean-image jobs and hosted tests passed
