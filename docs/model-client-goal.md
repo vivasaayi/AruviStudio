@@ -48,9 +48,10 @@ export passed. Browser checks at 390 and 1280 pixels saw both bulk controls and
 cancelled their confirmation without writes. The first browser attempt checked
 model options before their asynchronous load finished; the corrected check
 waited for an option. The 13-section layout check and a real local 15B coding
-request with token-limit handling through Studio MCP passed. The current
-dynamic URL is `http://127.0.0.1:55134/remote`; obtain it from worktree status
-after a restart.
+request with token-limit handling through Studio MCP passed. A synthetic speech
+round trip also passed through MCP using the real Piper and Whisper services;
+this does not exercise physical audio devices. The current dynamic URL is
+`http://127.0.0.1:55134/remote`; obtain it from worktree status after a restart.
 
 The final online database backup
 `/private/tmp/aruvi-deploy-52827ad/predeploy-final.db` passed `quick_check`,
