@@ -118,7 +118,8 @@ try:
             except json.JSONDecodeError as error: raise CheckError("Real model response was not a valid patch proposal") from error
             if proposal.get("type") != "patch_proposal" or not isinstance(proposal.get("patches"), list) or not proposal["patches"]:
                 raise CheckError("Real model response did not contain a patch proposal")
-            if "unsavedMarker" not in content: raise CheckError("Real model patch did not preserve the name from the unsaved buffer")
+            if not any(isinstance(item, dict) and item.get("path") == "fixture.js" and isinstance(item.get("patch"), str) and "unsavedMarker" in item["patch"] for item in proposal["patches"]):
+                raise CheckError("Real model patch did not preserve the name from the unsaved buffer")
             if (repo / "fixture.js").read_text() != saved: raise CheckError("Patch generation changed the saved file")
             print("Native MCP generated a real model patch using unsaved context without changing the saved file.")
         if args.browser:
