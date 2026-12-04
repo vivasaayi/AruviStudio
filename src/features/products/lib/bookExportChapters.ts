@@ -24,6 +24,9 @@ export function renderBookProductAreaHtml(
   references: ProductReference[],
   renderMode: BookExportRenderMode,
 ): string {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_chapter?: (input: unknown) => string }).__aruvi_product_book_chapter;
+  if (native) return native({ area: productAreaTree, number: chapterNumber, work: allWorkItems, refs: references, mode: renderMode });
+
   const productAreaScopedItems = allWorkItems.filter((workItem) => workItem.product_area_id === productAreaTree.product_area.id);
   const metrics = buildWorkItemMetrics(productAreaScopedItems);
   const directProductAreaWorkItems = buildScopedWorkItemTree(

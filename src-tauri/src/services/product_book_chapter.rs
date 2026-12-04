@@ -1,0 +1,713 @@
+//! Native rendering of Product Book product-area and capability chapters.
+use icu_collator::CollatorBorrowed;
+use rquickjs::{Array, Ctx, Object};
+use std::collections::HashMap;
+use std::time::Instant;
+
+fn failure(message: &'static str) -> rquickjs::Error {
+    rquickjs::Error::new_from_js_message("Product Book chapter", "HTML", message)
+}
+struct Writer {
+    output: String,
+    limit: usize,
+    deadline: Instant,
+    ticks: usize,
+}
+impl Writer {
+    fn check(&self) -> rquickjs::Result<()> {
+        if Instant::now() >= self.deadline {
+            Err(failure("Product Book rendering timed out"))
+        } else {
+            Ok(())
+        }
+    }
+    fn raw(&mut self, value: &str) -> rquickjs::Result<()> {
+        super::product_book_inline::push(&mut self.output, value, self.limit).map_err(failure)
+    }
+    fn number(&mut self, value: u64) -> rquickjs::Result<()> {
+        self.raw(&value.to_string())
+    }
+    fn escape(&mut self, value: &str) -> rquickjs::Result<()> {
+        super::product_book_inline::append_escaped(
+            &mut self.output,
+            value,
+            false,
+            self.limit,
+            self.deadline,
+            &mut self.ticks,
+        )
+        .map_err(failure)
+    }
+    fn rich(&mut self, value: &str) -> rquickjs::Result<()> {
+        let html = super::product_book_rich_text::render(
+            value,
+            self.limit.saturating_sub(self.output.len()),
+            self.deadline,
+        )
+        .map_err(failure)?;
+        self.raw(&html)
+    }
+    fn note(&mut self, label: &str, value: &str) -> rquickjs::Result<()> {
+        self.check()?;
+        if value
+            .trim_matches(super::product_book_rich_text::js_space)
+            .is_empty()
+        {
+            return Ok(());
+        }
+        self.raw("\n    <div class=\"note-block\">\n      <div class=\"note-label\">")?;
+        self.escape(label)?;
+        self.raw("</div>\n      <div class=\"note-copy\">")?;
+        self.rich(value)?;
+        self.raw("</div>\n    </div>\n  ")
+    }
+    fn refs(&mut self, refs: Array<'_>, mode: &str) -> rquickjs::Result<()> {
+        let html = super::product_book_references::render(
+            refs,
+            mode,
+            self.limit.saturating_sub(self.output.len()),
+            self.deadline,
+        )?;
+        self.raw(&html)
+    }
+    fn work(&mut self, roots: Array<'_>) -> rquickjs::Result<()> {
+        let html = super::product_book_work_items::render(
+            roots,
+            false,
+            self.limit.saturating_sub(self.output.len()),
+            self.deadline,
+        )?;
+        self.raw(&html)
+    }
+}
+fn kind_label(kind: &str) -> &'static str {
+    match kind {
+        "product_area" => "Product Area",
+        "capability" => "Capability",
+        "feature" => "Feature",
+        _ => "Node",
+    }
+}
+fn first_nonempty(values: &[String], fallback: &str) -> String {
+    values
+        .iter()
+        .find(|value| !value.is_empty())
+        .map_or_else(|| fallback.to_string(), Clone::clone)
+}
+type Groups = HashMap<String, Vec<usize>>;
+type RefGroups = HashMap<(String, String), Vec<usize>>;
+fn selected<'js>(
+    context: &Ctx<'js>,
+    values: &Array<'js>,
+    indices: Option<&Vec<usize>>,
+) -> rquickjs::Result<Array<'js>> {
+    let result = Array::new(context.clone())?;
+    if let Some(indices) = indices {
+        for (i, &index) in indices.iter().enumerate() {
+            result.set(i, values.get::<Object>(index)?)?;
+        }
+    }
+    Ok(result)
+}
+fn scope_refs<'js>(
+    context: &Ctx<'js>,
+    values: &Array<'js>,
+    groups: &RefGroups,
+    scope: &str,
+    id: &str,
+) -> rquickjs::Result<Array<'js>> {
+    selected(
+        context,
+        values,
+        groups.get(&(scope.to_owned(), id.to_owned())),
+    )
+}
+fn work_roots<'js>(
+    context: &Ctx<'js>,
+    values: &Array<'js>,
+    indices: Option<&Vec<usize>>,
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<Array<'js>> {
+    let items = selected(context, values, indices)?;
+    let plan = super::product_book_work_tree::plan(items.clone(), collator, limit, deadline)?;
+    let plan: Vec<(usize, Option<usize>)> =
+        serde_json::from_str(&plan).map_err(|_| failure("Product Book work plan is invalid"))?;
+    let mut nodes = Vec::with_capacity(plan.len());
+    let mut children = Vec::with_capacity(plan.len());
+    for (item_index, _) in &plan {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        let node = Object::new(context.clone())?;
+        let child = Array::new(context.clone())?;
+        node.set("workItem", items.get::<Object>(*item_index)?)?;
+        node.set("children", child.clone())?;
+        nodes.push(node);
+        children.push(child);
+    }
+    let roots = Array::new(context.clone())?;
+    for (i, (_, parent)) in plan.iter().enumerate() {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        match parent {
+            Some(parent) => children[*parent].set(children[*parent].len(), nodes[i].clone())?,
+            None => roots.set(roots.len(), nodes[i].clone())?,
+        }
+    }
+    Ok(roots)
+}
+struct Frame<'js> {
+    children: Array<'js>,
+    next: usize,
+    numbering: String,
+}
+
+pub(super) fn render<'js>(
+    input: Object<'js>,
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let area_tree: Object<'js> = input.get("area")?;
+    let chapter_number: u64 = input.get("number")?;
+    let all_work: Array<'js> = input.get("work")?;
+    let references: Array<'js> = input.get("refs")?;
+    let mode: String = input.get("mode")?;
+    let mut out = Writer {
+        output: String::new(),
+        limit,
+        deadline,
+        ticks: 0,
+    };
+    out.check()?;
+    let context = area_tree.ctx().clone();
+    let area: Object = area_tree.get("product_area")?;
+    let area_id: String = area.get("id")?;
+    let kind: Option<String> = area.get("node_kind")?;
+    let kind = kind.unwrap_or_default();
+    let features: Array = area_tree.get("features")?;
+    if all_work.len().saturating_add(references.len()) > 100_000 {
+        return Err(failure("Product Book chapter exceeds the source row limit"));
+    }
+    let mut by_cap: Groups = HashMap::new();
+    let mut direct = Vec::new();
+    let mut done = 0_u64;
+    let mut wip = 0_u64;
+    let mut tbd = 0_u64;
+    for i in 0..all_work.len() {
+        out.check()?;
+        let item: Object = all_work.get(i)?;
+        let cap: Option<String> = item.get("capability_id")?;
+        let area: Option<String> = item.get("product_area_id")?;
+        if area.as_deref() == Some(area_id.as_str()) {
+            let status: String = item.get("status")?;
+            match status.as_str() {
+                "done" => done += 1,
+                "in_progress"
+                | "in_planning"
+                | "in_validation"
+                | "waiting_human_review"
+                | "ready_for_review" => wip += 1,
+                "blocked" | "failed" => {}
+                _ => tbd += 1,
+            }
+            if cap.as_deref().is_none_or(str::is_empty) {
+                direct.push(i);
+            }
+        }
+        if let Some(cap) = cap {
+            by_cap.entry(cap).or_default().push(i);
+        }
+    }
+    let mut refs_by_scope: RefGroups = HashMap::new();
+    for i in 0..references.len() {
+        out.check()?;
+        let reference: Object = references.get(i)?;
+        let scope: String = reference.get("scope_type")?;
+        let id: String = reference.get("scope_id")?;
+        refs_by_scope.entry((scope, id)).or_default().push(i);
+    }
+    let direct_roots = work_roots(
+        &context,
+        &all_work,
+        Some(&direct),
+        collator,
+        limit,
+        deadline,
+    )?;
+    out.raw(
+        r####"
+    <section class="page" id=""####,
+    )?;
+    out.raw("product-area-")?;
+    out.raw(&area_id)?;
+    out.raw(
+        r####"">
+      <div class="chapter-kicker">"####,
+    )?;
+    out.escape(kind_label(&kind))?;
+    out.raw(r####" "####)?;
+    out.number(chapter_number as u64)?;
+    out.raw(
+        r####"</div>
+      <h2 class="chapter-title">"####,
+    )?;
+    out.escape(&area.get::<_, String>("name")?)?;
+    out.raw(
+        r####"</h2>
+      <div class="chapter-intro">"####,
+    )?;
+    out.rich(&first_nonempty(
+        &[area.get("description")?, area.get("purpose")?],
+        "This chapter describes the product area's role inside the product.",
+    ))?;
+    out.raw(
+        r####"</div>
+      <div class="chapter-stats">
+        <span class="stat-pill">"####,
+    )?;
+    out.number(features.len() as u64)?;
+    out.raw(r####" "####)?;
+    out.raw(if features.len() == 1 {
+        "child node"
+    } else {
+        "child nodes"
+    })?;
+    out.raw(
+        r####"</span>
+        <span class="stat-pill">"####,
+    )?;
+    out.number(done)?;
+    out.raw(
+        r####" done</span>
+        <span class="stat-pill">"####,
+    )?;
+    out.number(wip)?;
+    out.raw(
+        r####" active</span>
+        <span class="stat-pill">"####,
+    )?;
+    out.number(tbd)?;
+    out.raw(
+        r####" planned</span>
+      </div>
+      "####,
+    )?;
+    out.note("Purpose", &area.get::<_, String>("purpose")?)?;
+    out.raw(
+        r####"
+      "####,
+    )?;
+    out.note("Explanation", &area.get::<_, String>("explanation")?)?;
+    out.raw(
+        r####"
+      "####,
+    )?;
+    out.note("Examples", &area.get::<_, String>("examples")?)?;
+    out.raw(
+        r####"
+      "####,
+    )?;
+    out.note(
+        "Implementation Notes",
+        &area.get::<_, String>("implementation_notes")?,
+    )?;
+    out.raw(
+        r####"
+      "####,
+    )?;
+    out.note("Test Guidance", &area.get::<_, String>("test_guidance")?)?;
+    out.raw(
+        r####"
+      "####,
+    )?;
+    out.refs(
+        scope_refs(
+            &context,
+            &references,
+            &refs_by_scope,
+            "product_area",
+            &area_id,
+        )?,
+        &mode,
+    )?;
+    out.raw(
+        r####"
+      "####,
+    )?;
+
+    if !direct_roots.is_empty() {
+        out.raw(
+            r####"
+        <div class="section-block">
+          <div class="section-kicker">Direct Delivery Notes</div>
+          "####,
+        )?;
+        out.work(direct_roots)?;
+        out.raw(
+            r####"
+        </div>
+      "####,
+        )?;
+    }
+    out.raw(
+        r####"
+      "####,
+    )?;
+
+    if features.is_empty() {
+        out.raw("<div class=\"section-block\"><div class=\"body-copy\">No child nodes are defined for this product area yet.</div></div>")?;
+    } else {
+        let mut stack = vec![Frame {
+            children: features.clone(),
+            next: 0,
+            numbering: chapter_number.to_string(),
+        }];
+        let mut count = 0_usize;
+        while let Some(frame) = stack.last_mut() {
+            out.check()?;
+            if frame.next == frame.children.len() {
+                let is_root = stack.len() == 1;
+                stack.pop();
+                if !is_root {
+                    out.raw(
+                        r####"
+    </section>
+  "####,
+                    )?;
+                }
+                continue;
+            }
+            if count >= 100_000 {
+                return Err(failure("Product Book chapter exceeds the source row limit"));
+            }
+            count += 1;
+            let index = frame.next;
+            frame.next += 1;
+            if frame.numbering.len().saturating_add(24) > limit {
+                return Err(failure("Product Book chapter exceeds the renderer limit"));
+            }
+            let numbering = format!("{}.{}", frame.numbering, index + 1);
+            let tree: Object = frame.children.get(index)?;
+            let capability: Object = tree.get("capability")?;
+            let children: Array = tree.get("children")?;
+            let id: String = capability.get("id")?;
+            let kind: Option<String> = capability.get("node_kind")?;
+            let kind = kind.unwrap_or_default();
+            let cap_roots = work_roots(
+                &context,
+                &all_work,
+                by_cap.get(&id),
+                collator,
+                limit,
+                deadline,
+            )?;
+            out.raw(
+                r####"
+    <section class="capability" id=""####,
+            )?;
+            out.raw("capability-")?;
+            out.raw(&id)?;
+            out.raw(
+                r####"">
+      <div class="section-kicker">"####,
+            )?;
+            out.escape(kind_label(&kind))?;
+            out.raw(r####" "####)?;
+            out.escape(&numbering)?;
+            out.raw(
+                r####"</div>
+      <h3 class="capability-title">"####,
+            )?;
+            out.escape(&capability.get::<_, String>("name")?)?;
+            out.raw(
+                r####"</h3>
+      <div class="body-copy" style="margin-top: 10px;">"####,
+            )?;
+            out.rich(&first_nonempty(
+                &[capability.get("description")?],
+                &format!(
+                    "This {} needs a fuller narrative in Aruvi Studio.",
+                    kind_label(&kind).to_ascii_lowercase()
+                ),
+            ))?;
+            out.raw(
+                r####"</div>
+      <div class="capability-meta">
+        <span class="meta-chip">"####,
+            )?;
+            out.escape(&capability.get::<_, String>("status")?.replace('_', " "))?;
+            out.raw(
+                r####"</span>
+        <span class="meta-chip">"####,
+            )?;
+            out.escape(&capability.get::<_, String>("priority")?)?;
+            out.raw(
+                r####" priority</span>
+        <span class="meta-chip">"####,
+            )?;
+            out.escape(&capability.get::<_, String>("risk")?)?;
+            out.raw(
+                r####" risk</span>
+      </div>
+      "####,
+            )?;
+            out.note(
+                "Acceptance",
+                &capability.get::<_, String>("acceptance_criteria")?,
+            )?;
+            out.raw(
+                r####"
+      "####,
+            )?;
+            out.note("Explanation", &capability.get::<_, String>("explanation")?)?;
+            out.raw(
+                r####"
+      "####,
+            )?;
+            out.note("Examples", &capability.get::<_, String>("examples")?)?;
+            out.raw(
+                r####"
+      "####,
+            )?;
+            out.note(
+                "Technical Notes",
+                &capability.get::<_, String>("technical_notes")?,
+            )?;
+            out.raw(
+                r####"
+      "####,
+            )?;
+            out.note(
+                "Implementation Notes",
+                &capability.get::<_, String>("implementation_notes")?,
+            )?;
+            out.raw(
+                r####"
+      "####,
+            )?;
+            out.note(
+                "Test Guidance",
+                &capability.get::<_, String>("test_guidance")?,
+            )?;
+            out.raw(
+                r####"
+      "####,
+            )?;
+            out.refs(
+                scope_refs(
+                    &context,
+                    &references,
+                    &refs_by_scope,
+                    if kind == "feature" {
+                        "feature"
+                    } else {
+                        "capability"
+                    },
+                    &id,
+                )?,
+                &mode,
+            )?;
+            out.raw(
+                r####"
+      "####,
+            )?;
+
+            if !cap_roots.is_empty() {
+                out.raw(
+                    r####"
+        <div class="section-block">
+          <div class="section-kicker">Delivery Notes</div>
+          "####,
+                )?;
+                out.work(cap_roots)?;
+                out.raw(
+                    r####"
+        </div>
+      "####,
+                )?;
+            }
+            out.raw(
+                r####"
+      "####,
+            )?;
+
+            stack.push(Frame {
+                children,
+                next: 0,
+                numbering,
+            });
+        }
+    }
+    out.raw(
+        r####"
+      <div class="footer-note">End of chapter "####,
+    )?;
+    out.number(chapter_number as u64)?;
+    out.raw(
+        r####".</div>
+    </section>
+  "####,
+    )?;
+
+    out.check()?;
+    Ok(out.output)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use icu_collator::{options::CollatorOptions, Collator};
+    use icu_locale_core::Locale;
+    use std::time::Duration;
+
+    #[test]
+    fn deep_chapter_traversal_is_iterative() {
+        let locale: Locale = "en-US".parse().unwrap();
+        let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let input: Object = ctx.eval(r#"(() => {
+                let children=[];
+                for(let i=999;i>=0;i--) {
+                    const capability={id:`c${i}`,node_kind:'capability',name:`Chapter ${i}`,description:'',status:'draft',priority:'low',risk:'low',acceptance_criteria:'',explanation:'',examples:'',technical_notes:'',implementation_notes:'',test_guidance:''};
+                    children=[{capability,children}];
+                }
+                const product_area={id:'area',node_kind:'product_area',name:'Area',description:'',purpose:'',explanation:'',examples:'',implementation_notes:'',test_guidance:''};
+                return {area:{product_area,features:children},number:1,work:[],refs:[],mode:'web'};
+            })()"#).unwrap();
+            let html = render(input, &collator, 32*1024*1024, Instant::now()+Duration::from_secs(10)).unwrap();
+            assert_eq!(html.matches("<section class=\"capability\"").count(), 1000);
+            assert!(html.contains("Chapter 999"));
+        });
+    }
+
+    #[test]
+    fn chapters_match_desktop_source() {
+        let chapters = include_str!("../../../src/features/products/lib/bookExportChapters.ts");
+        let chapters = &chapters[chapters
+            .find("export function renderBookProductAreaHtml")
+            .unwrap()..];
+        let chapters = chapters
+            .lines()
+            .filter(|line| {
+                !line.contains("__aruvi_product_book_chapter")
+                    && !line.contains("__aruvi_product_book_work_items")
+                    && !line.trim().starts_with("if (native)")
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+            .replace(": ProductTree[\"product_areas\"][number]", "")
+            .replace(": CapabilityTree", "")
+            .replace(": ProductReference[]", "")
+            .replace(": BookExportRenderMode", "")
+            .replace(": WorkItemNode[]", "")
+            .replace(": WorkItemNode", "")
+            .replace(": WorkItem[]", "")
+            .replace(": number", "")
+            .replace(": string", "");
+        let model = include_str!("../../../src/features/products/lib/productOverviewModel.ts");
+        let sort = &model[model.find("export function sortWorkItems").unwrap()
+            ..model.find("export function countCapabilities").unwrap()];
+        let hook_start = sort.find("  const native =").unwrap();
+        let hook_end = sort.find("  if (workItems.length === 0)").unwrap();
+        let sort = format!("{}{}", &sort[..hook_start], &sort[hook_end..]);
+        let metrics = &model[model.find("export function buildWorkItemMetrics").unwrap()
+            ..model
+                .find("export function buildProductOverviewToc")
+                .unwrap()];
+        let model = format!("{sort}\n{metrics}")
+            .replace("new Map<string, WorkItem[]>()", "new Map()")
+            .replace(": WorkItem[\"status\"]", "")
+            .replace(": WorkItemPresentation", "")
+            .replace(": WorkItemNode[]", "")
+            .replace(": WorkItemNode", "")
+            .replace(": WorkItemMetrics", "")
+            .replace(": WorkItem[]", "")
+            .replace(": WorkItem", "")
+            .replace(": ProductArea", "")
+            .replace(": Capability", "");
+        let refs = include_str!("../../../src/features/products/lib/bookExportReferences.ts");
+        let refs = &refs[refs.find("export function renderReferenceUri").unwrap()
+            ..refs.find("export function filterBookReferences").unwrap()];
+        let labels = include_str!("../../../src/features/products/lib/productReferences.ts");
+        let labels = &labels[labels
+            .find("export function getReferenceKindLabel")
+            .unwrap()..];
+        let rich = include_str!("../../../src/features/products/lib/bookExportTextRendering.ts");
+        let helpers = r#"
+          function getHierarchyNodeKindLabel(k) { return ({product_area:'Product Area',capability:'Capability',feature:'Feature'})[k] || 'Node'; }
+          function getProductAreaReferenceScope(id) { return {scopeType:'product_area',scopeId:id}; }
+          function getCapabilityReferenceScope(c) { return {scopeType:c.node_kind==='feature'?'feature':'capability',scopeId:c.id}; }
+          function filterReferencesForScope(refs,scope) { return refs.filter(r=>r.scope_type===scope.scopeType && r.scope_id===scope.scopeId); }
+        "#;
+        let js = format!("{rich}\n{refs}\n{labels}\n{model}\n{chapters}\n{helpers}")
+            .lines()
+            .filter(|line| {
+                !line.contains("__aruvi_product_book_") && !line.trim().starts_with("if (native)")
+            })
+            .collect::<Vec<_>>()
+            .join("\n")
+            .replace("export function", "function")
+            .replace(": ProductReference[\"reference_kind\"]", "")
+            .replace(": ProductReference[]", "")
+            .replace(": BookExportRenderMode", "")
+            .replace(": string[]", "")
+            .replace(": string", "");
+        for language in ["en-US", "sv-SE", "tr-TR"] {
+            let locale: Locale = language.parse().unwrap();
+            let collator =
+                Collator::try_new(locale.clone().into(), CollatorOptions::default()).unwrap();
+            let oracle_collator =
+                Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+            let runtime = rquickjs::Runtime::new().unwrap();
+            let context = rquickjs::Context::full(&runtime).unwrap();
+            context.with(|ctx| {
+                let compare = rquickjs::Function::new(ctx.clone(), move |left: String, right: String| -> i32 {
+                    match oracle_collator.compare(&left, &right) { std::cmp::Ordering::Less => -1, std::cmp::Ordering::Equal => 0, std::cmp::Ordering::Greater => 1 }
+                }).unwrap();
+                ctx.globals().set("compare", compare).unwrap();
+                ctx.eval::<(), _>("String.prototype.localeCompare=function(other){return compare(String(this),String(other));};").unwrap();
+                if let Err(error) = ctx.eval::<(), _>(js.as_str()) {
+                    use rquickjs::CatchResultExt;
+                    panic!("oracle source: {:?}", Err::<(), _>(error).catch(&ctx));
+                }
+                let oracle: rquickjs::Function = ctx.globals().get("renderBookProductAreaHtml").unwrap();
+                let names=["", "Zebra", "apple", "Ångström", "İstanbul", "<x>&", "  \u{feff}  ", "text `x&y`"];
+                let statuses=["done","in_progress","in_planning","blocked","failed","draft","cancelled"];
+                let uris=["", "https://example.org/a", "javascript:alert(1)", "docs/a"];
+                let mut state=0x89765432_u64;
+                for case in 0..300 {
+                    let mut nodes=Vec::new();
+                    for i in 0..case%4 {
+                        let make_cap=|id:String,kind:&str| serde_json::json!({"id":id,"node_kind":kind,"name":names[(case+i)%names.len()],"description":names[(case+i+1)%names.len()],"status":statuses[(case+i)%statuses.len()],"priority":"high","risk":"medium","acceptance_criteria":names[(case+i+2)%names.len()],"explanation":"","examples":"Example <&>","technical_notes":"","implementation_notes":"  \u{feff}  ","test_guidance":"- one\n- two"});
+                        let id=format!("cap-{i}");
+                        let children=if i%2==0 {vec![serde_json::json!({"capability":make_cap(format!("feature-{i}"),"feature"),"children":[]})]} else {vec![]};
+                        nodes.push(serde_json::json!({"capability":make_cap(id,"capability"),"children":children}));
+                    }
+                    let area=serde_json::json!({"product_area":{"id":"area","node_kind":if case%5==0 {"unknown"} else {"product_area"},"name":names[case%names.len()],"description":names[(case+1)%names.len()],"purpose":names[(case+2)%names.len()],"explanation":"","examples":"Example <&>","implementation_notes":"  \u{feff}  ","test_guidance":"- one\n- two"},"features":nodes});
+                    let mut work=Vec::new();
+                    for i in 0..case%20 {
+                        state=state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                        let cap=match (state>>32)%4 {0=>None,1=>Some("cap-0"),2=>Some("feature-0"),_=>Some("unrelated")};
+                        let parent=if i>0 && state%3==0 {Some(format!("work-{}",(state as usize)%i))} else {None};
+                        work.push(serde_json::json!({"id":format!("work-{i}"),"product_area_id":if state%5==0 {"other"} else {"area"},"capability_id":cap,"parent_work_item_id":parent,"sort_order":((state>>24)%5) as i32-2,"created_at":"2024-01-01","title":names[(state as usize)%names.len()],"description":names[((state>>16) as usize)%names.len()],"problem_statement":"fallback","acceptance_criteria":"","status":statuses[((state>>8) as usize)%statuses.len()]}));
+                    }
+                    let refs=(0..case%7).map(|i| serde_json::json!({"scope_type":(["product_area","capability","feature","product"][i%4]),"scope_id":(["area","cap-0","feature-0","other"][i%4]),"reference_kind":"external_doc","title":names[(case+i)%names.len()],"content":names[(case+i+1)%names.len()],"uri":uris[(case+i)%uris.len()]})).collect::<Vec<_>>();
+                    let mode=["web","print","epub"][case%3]; let number=(case%17+1) as u64;
+                    let input=serde_json::json!({"area":area,"number":number,"work":work,"refs":refs,"mode":mode});
+                    let object=ctx.json_parse(input.to_string()).unwrap().into_object().unwrap();
+                    let wanted:String=oracle.call((object.get::<_,Object>("area").unwrap(),number,object.get::<_,Array>("work").unwrap(),object.get::<_,Array>("refs").unwrap(),mode)).unwrap();
+                    let found=render(object.clone(),&collator,1024*1024,Instant::now()+Duration::from_secs(3)).unwrap();
+                    assert_eq!(found,wanted,"{language} case {case}");
+                    assert!(render(object.clone(),&collator,10,Instant::now()+Duration::from_secs(3)).is_err());
+                    assert!(render(object,&collator,1024*1024,Instant::now()).is_err());
+                }
+            });
+        }
+    }
+}

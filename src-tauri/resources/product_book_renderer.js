@@ -1702,6 +1702,8 @@ var AruviProductBook = (() => {
 
   // src/features/products/lib/bookExportChapters.ts
   function renderBookProductAreaHtml2(productAreaTree, chapterNumber, allWorkItems, references, renderMode) {
+    const native = globalThis.__aruvi_product_book_chapter;
+    if (native) return native({ area: productAreaTree, number: chapterNumber, work: allWorkItems, refs: references, mode: renderMode });
     const productAreaScopedItems = allWorkItems.filter((workItem) => workItem.product_area_id === productAreaTree.product_area.id);
     const metrics = buildWorkItemMetrics(productAreaScopedItems);
     const directProductAreaWorkItems = buildScopedWorkItemTree(

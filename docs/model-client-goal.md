@@ -30,6 +30,29 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book chapters (branch validation in progress)
+
+Product-area and nested capability/feature chapter HTML now renders in Rust,
+including scoped references, delivery trees, chapter metrics and note blocks.
+The chapter traversal is iterative, and work and reference scope indices are
+built once per product area. The embedded outer Book assembler still calls this
+backend renderer; the original desktop chapter implementation remains the
+comparison oracle. Differential tests covered 900 generated cases in English,
+Swedish and Turkish, including nested nodes, scoped and unrelated references,
+work-item parents, statuses, rich text and empty sections. A synthetic
+1,000-level hierarchy tested the chapter callback itself, not end-to-end JSON
+parsing or real database depth. The 2,102-item desktop fixture matched all four
+render variants. The frontend build, terminology check and 146 frontend
+tests passed, along with 84 mocked desktop browser tests, 49 native web/MCP
+tests (23 skipped), and a native PDF fixture containing 2,101 stories and a
+child task across 310 pages. The full Rust suite passed 389 tests (nine ignored); it was started before the
+separate depth test was added, which passed in the focused chapter suite. Clean images, packaged
+tests and branch deployment remain pending. Native callbacks use cooperative
+deadlines; serialization, sorting and individual native operations are not
+preemptible, and native allocations and QuickJS copies are outside a strict
+shared memory cap. Outer Book assembly and parts of Docs remain in QuickJS;
+native-window and physical audio validation remain open.
+
 ### Native Product Book delivery tree planning (branch validation)
 
 Product Book delivery-tree sorting and parent planning now run in Rust; the
