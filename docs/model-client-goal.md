@@ -180,7 +180,10 @@ rejection against one SQLite database: exactly one transition and one matching
 approval were recorded. Existing historical manual decisions are not backfilled.
 The automatic path's focused tests cover rollback and competing transitions,
 and the full native Rust library suite passed 416 tests with nine ignored after
-the change. Clean-image validation and deployment remain pending.
+the change. Clean ARM64 and AMD64 images at revision `1620794` each passed 67
+workflow and 77 remote browser/MCP tests, including the gate-bypass rejection;
+the PDF renderer outage failed closed. Later stale-decision and checkpoint-label
+changes require their own image checks, and deployment remains pending.
 The expanded browser workflow assertion initially failed against the older
 deployed backend. It subsequently passed in both clean ARM64 and AMD64 images
 at revision `0e2ebd2`, each with 67 workflow and 77 remote tests passed. The
