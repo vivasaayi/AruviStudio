@@ -30,6 +30,16 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Packaged work-item parity checks
+
+On 2026-12-04, a disposable container fixture using the deployed `cca80c6`
+image passed three Chrome browser/MCP scenarios: workflow readiness and its
+Start gate, work-item workspace creation, and rejection of a concurrent default
+workspace change. The PDF sidecar isolation and fail-closed outage checks also
+passed. The first attempt stopped before running any tests because Playwright's
+bundled Chromium was absent; the retry used the installed Chrome. The fixture
+used temporary data, and does not establish physical desktop or staging parity.
+
 ### Independent client and branch checks
 
 On 2026-12-04, the independent client pin and offline package checks passed,

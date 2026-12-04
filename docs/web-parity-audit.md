@@ -179,20 +179,25 @@ than evaluated as new runs. A database-backed fixture checked team precedence,
 team-first routing, shared fallback, unavailable providers and an active run,
 and compared authenticated HTTP with MCP. Desktop browser interaction passed with mocked IPC, and a disposable native
 server and browser passed readiness display, refresh, HTTP authentication and
-MCP agreement. Packaged-image checks remain pending. Reads are not an atomic snapshot; the report does not test
+MCP agreement. Clean ARM64/AMD64 image fixtures passed for `ac33ea6`; a later
+deployed worktree browser checked HTTP/MCP equality, refresh and the Start gate.
+See the suggested-steps and previous-worktree checkpoints in
+`model-client-goal.md` for the revisions and scope. Reads are not an atomic snapshot; the report does not test
 provider reachability, credentials, filesystem access, team capacity or later
 stages and does not guarantee execution will succeed. Desktop and browser disable Start for reported blockers or an unavailable report
 and refresh periodically; a disposable native-server/browser test covered
 blockers, refresh, failure and recovery. Approve-and-start and other callers
-still rely on backend validation. Packaged-image validation remains pending.
+still rely on backend validation.
 
 When no workspace resolves, browser Work detail now offers workspace creation
 for the selected item, matching desktop's direct action. Shared creation
 atomically commits database changes, rejects active affected work, and accepts an
 optional optimistic snapshot through MCP; the browser supplies one. Focused
-native browser/MCP and database tests passed. Slow filesystem initialization
+native browser/MCP and database tests passed. On 2026-12-04, a disposable
+container fixture using the deployed `cca80c6` image passed browser/MCP workspace
+creation and rejection of a concurrently attached default. Slow filesystem initialization
 holds a database write reservation, and a failed initialization may leave its
-new folder for inspection. Packaged-image validation remains pending.
+new folder for inspection.
 
 The browser Work detail now shows the workspace actually resolved for the
 selected item, including its name, server path, effective branch and whether a
@@ -207,8 +212,8 @@ refresh before acting. See the goal checkpoint for validation and deployment.
 Desktop's suggested work-item execution steps are now returned by the shared
 Rust readiness report and displayed in the browser and desktop as general
 guidance; MCP receives the same list. Setup, story and task variants and
-HTTP/MCP equality have focused test coverage. Packaged-image validation remains
-pending. The suggestions are not a guarantee of actual workflow stages.
+HTTP/MCP equality have focused test coverage, and clean-image browser fixtures
+passed. The suggestions are not a guarantee of actual workflow stages.
 
 Work detail now lists direct child work on demand in pages of 50, navigates to
 children or their parent, and can select a work item as the parent for a new
