@@ -44,8 +44,11 @@ after an incomplete response where the UI also displayed a seventh error bubble;
 the assertion was corrected to check the incomplete message. The 64-test
 workflow fixture then passed with branch HTML and the existing isolated
 container backend. Phone and desktop layout checks and the terminology check
-also passed. Clean-image, deployed-worktree and physical-device validation
-remain open.
+also passed. A separate browser check supplied branch HTML to the deployed
+backend and recorded synthetic Piper audio through real local Whisper; its
+nine-word transcript had zero word errors and was inserted into an existing
+chat draft without sending. Clean-image, deployed-worktree and physical-device
+validation remain open.
 
 ### Workspace list parity inventory
 

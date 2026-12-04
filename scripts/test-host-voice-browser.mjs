@@ -23,6 +23,8 @@ const port = execFileSync("docker", ["compose", "--project-name", plan.project, 
 const providers = JSON.parse(execFileSync("scripts/mcp", ["call", "aruvi_models", '{"action":"list_providers","arguments":{}}'], { encoding: "utf8" })).result;
 const plannerMode = process.argv.includes("--planner");
 const continuousMode = process.argv.includes("--continuous");
+const chatDraftMode = process.argv.includes("--chat-draft");
+if (chatDraftMode && (plannerMode || continuousMode)) throw new Error("Chat draft cannot be combined with planner or continuous mode");
 const provider = providers.find((item) => item.name === "Aruvi Model Host (Native Staging)");
 if (!provider) throw new Error("Native Model Host provider is not configured");
 const args = { action: "generate_speech", arguments: { provider_id: provider.id, model: "piper-ljspeech", text: plannerMode ? "Show draft." : sentence } };
@@ -53,6 +55,10 @@ sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "2" : plannerMode ? "
   browser = await chromium.launch({ executablePath: process.env.ARUVI_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true,
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${path}`] });
   const page = await browser.newPage();
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  }
   let capturedRate = null;
   page.on("request", (request) => {
     if (request.method() !== "POST" || !request.url().endsWith("/api/mobile/speech/transcribe")) return;
@@ -69,6 +75,10 @@ sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "2" : plannerMode ? "
     await page.locator("#modelInput").fill(process.env.ARUVI_CODING_TEST_MODEL || "qwen25-coder-7b-q4");
   }
   await page.locator("#saveButton").click();
+  if (chatDraftMode) {
+    await page.getByRole("button", { name: "Chat", exact: true }).click();
+    await page.locator("#chatComposer").fill("Existing draft");
+  }
   if (plannerMode) {
     await page.getByRole("button", { name: "Planner", exact: true }).click();
     await page.waitForFunction(() => !document.querySelector("#plannerProductSelect").disabled);
@@ -113,6 +123,14 @@ sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "2" : plannerMode ? "
     await page.locator("#voiceConversation").getByText("There is no staged design tree yet.").waitFor({ timeout: 120000 });
   } else {
     checkSentence(text);
+    if (chatDraftMode) {
+      await page.getByRole("button", { name: "Insert transcript into Chat" }).click();
+      const draft = await page.locator("#chatComposer").inputValue();
+      assert.ok(draft.startsWith("Existing draft "), "Existing chat draft was not preserved");
+      checkSentence(draft.slice("Existing draft ".length));
+      assert.equal(await page.locator("#chatConversation .bubble").count(), 0, "Transcript was sent instead of added to the draft");
+      console.log("Real Whisper transcript was inserted into the existing chat draft without sending.");
+    }
   }
   assert.ok(capturedRate >= 8000 && capturedRate <= 192000, "Browser sent an unsupported WAV sample rate");
   console.log(`Browser recorded synthetic Piper audio at ${capturedRate} Hz and transcribed it with real Model Host Whisper${plannerMode ? "; a reviewed and corrected transcript reached the planner voice endpoint" : ""}.`);
