@@ -4042,8 +4042,7 @@ test("work readiness is shared by browser and MCP", async ({ page, request }) =>
   await expect(page.locator("#deliveryDetails")).toContainText(report.blockers[0]);
   await expect(page.locator("#startWorkButton")).toBeDisabled();
   await page.route(`**/api/mobile/work-items/${work.id}/readiness`, (route) => route.fulfill({json:{mode:"start",blockers:[],warnings:["fixture"],checks:[]}}));
-  await page.getByRole("button", { name:"Refresh readiness" }).click();
-  await expect(page.locator("#startWorkButton")).toBeEnabled();
+  await expect(page.locator("#startWorkButton")).toBeEnabled({timeout:8000});
   await page.unroute(`**/api/mobile/work-items/${work.id}/readiness`);
   await page.route(`**/api/mobile/work-items/${work.id}/readiness`, (route) => route.fulfill({status:500,body:"fixture failure"}));
   await page.getByRole("button", { name:"Refresh readiness" }).click();
@@ -4053,4 +4052,26 @@ test("work readiness is shared by browser and MCP", async ({ page, request }) =>
   await page.getByRole("button", { name:"Refresh readiness" }).click();
   await expect(page.locator("#deliveryDetails")).toContainText(report.blockers[0]);
   await expect(page.locator("#startWorkButton")).toBeDisabled();
+  await post("/api/mobile/work-items", { product_id:product.id, title:"Other readiness task" });
+  await page.locator("#refreshWorkButton").click();
+  await expect(page.locator("#workList .work-card").filter({hasText:"Other readiness task"})).toBeVisible();
+  await expect(page.locator("#deliveryDetails")).toContainText(report.blockers[0]);
+  let releaseOld, signalOld;
+  const oldPending = new Promise((resolve) => { releaseOld = resolve; });
+  const oldRequested = new Promise((resolve) => { signalOld = resolve; });
+  let oldFinished;
+  const finished = new Promise((resolve) => { oldFinished = resolve; });
+  await page.route(`**/api/mobile/work-items/${work.id}/readiness`, async (route) => {
+    signalOld(); await oldPending;
+    await route.fulfill({json:{mode:"start",blockers:[],warnings:["stale result"],checks:[]}}).catch(() => {});
+    oldFinished();
+  });
+  await page.getByRole("button", { name:"Refresh readiness" }).click();
+  await oldRequested;
+  await page.locator("#workList .work-card").filter({hasText:"Other readiness task"}).click();
+  await expect(page.locator("#deliveryDetails")).toContainText("Other readiness task");
+  await expect(page.locator("#deliveryDetails")).toContainText("approved");
+  releaseOld(); await finished;
+  await expect(page.locator("#startWorkButton")).toBeDisabled();
+  await expect(page.locator("#deliveryDetails")).not.toContainText("stale result");
 });

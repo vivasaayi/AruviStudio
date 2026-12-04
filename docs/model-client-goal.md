@@ -46,7 +46,8 @@ comparison. Packaged browser/image checks are pending; do not treat this as stag
 The report is advisory, uses separate reads and does not check network access,
 credentials, filesystem access, capacity or later workflow stages. Desktop and browser now disable Start while the latest report has blockers or
 cannot be loaded, and refresh the report periodically. A disposable native
-server/browser test covered blockers, refresh, request failure and recovery; the
+server/browser test covered blockers, periodic and manual refresh, request failure,
+recovery, and a delayed response after switching to another task; the
 first attempt used the earlier compiled HTML and failed, and the corrected
 source-HTML run passed. The freshly compiled native server then passed the same
 browser/MCP scenario with its embedded HTML; the broader native remote suite
