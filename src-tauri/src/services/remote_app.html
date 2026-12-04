@@ -4986,6 +4986,7 @@
         setStatus("Choose a product and enter a work item title", "warn");
         return;
       }
+      let retainedEdit = false;
       try {
         const parentId = el.workParentInput.value;
         const scope = el.workScopeInput.value ? JSON.parse(el.workScopeInput.value) : null;
@@ -5006,11 +5007,14 @@
             source_node_id: scope?.id, source_node_type: scope?.type, parent_work_item_id: parentId || undefined
           }
         });
-        cancelWorkWorkspace();
-        state.selectedWorkItemId = workItem.id;
-        state.delivery = null;
-        renderDelivery();
-        localStorage.setItem(storageKeys.selectedWorkItem, workItem.id);
+        retainedEdit = workEditDirty();
+        if (!retainedEdit) {
+          cancelWorkWorkspace();
+          state.selectedWorkItemId = workItem.id;
+          state.delivery = null;
+          renderDelivery();
+          localStorage.setItem(storageKeys.selectedWorkItem, workItem.id);
+        }
         el.workTitleInput.value = "";
         el.workProblemInput.value = "";
         el.workDescriptionInput.value = "";
@@ -5026,6 +5030,7 @@
         setBusy(false);
       }
       await loadWorkItems();
+      if (retainedEdit) setStatus("Work item created; unsaved edit retained", "warn");
     }
 
     async function decideWorkItem(action) {

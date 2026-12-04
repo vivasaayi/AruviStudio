@@ -3291,7 +3291,7 @@ test("browser edits task details and preserves conflicting edits", async ({ page
   }
   const product = await mcp("aruvi_catalog", "create_product", { name: `Edit task ${Date.now()}` });
   const otherProduct = await mcp("aruvi_catalog", "create_product", { name: `Other edit product ${Date.now()}` });
-  let item, otherItem;
+  let item, otherItem, createdWhileEditing;
   try {
     const created = await request.post("/api/mobile/work-items", { headers, data: { product_id: product.id, title: "Original task", description: "Original description", acceptance_criteria: "Original criteria" } });
     expect(created.status()).toBe(201);
@@ -3343,6 +3343,12 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     await expect(page.getByLabel("Edit outcome and context")).toHaveValue("First pending edit");
     await page.locator("#workStatusFilter").selectOption("");
     await expect(page.locator("#workList .work-card").filter({hasText:"Other task"})).toBeVisible();
+    await page.locator("#workTitleInput").fill("Created while editing");
+    const createdResponse = page.waitForResponse((response) => response.url().endsWith("/api/mobile/work-items") && response.request().method() === "POST");
+    await page.locator("#createWorkButton").click();
+    createdWhileEditing = await (await createdResponse).json();
+    await expect(page.locator("#status")).toHaveText("Work item created; unsaved edit retained");
+    await expect(page.getByLabel("Edit outcome and context")).toHaveValue("First pending edit");
     page.once("dialog", (dialog) => dialog.dismiss());
     await page.locator("#workList .work-card").filter({hasText:"Other task"}).click();
     await expect(page.getByLabel("Edit outcome and context")).toHaveValue("First pending edit");
@@ -3383,6 +3389,7 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     await expect(page.getByLabel("Edit outcome and context")).toHaveValue("Unsaved browser edit");
     expect((await (await request.get(`/api/mobile/work-items/${item.id}`, { headers })).json()).description).toBe("Concurrent MCP edit");
   } finally {
+    if (createdWhileEditing) await mcp("aruvi_work_items", "delete_work_item", { id: createdWhileEditing.id });
     if (otherItem) await mcp("aruvi_work_items", "delete_work_item", { id: otherItem.id });
     if (item) await mcp("aruvi_work_items", "delete_work_item", { id: item.id });
     await mcp("aruvi_catalog", "archive_product", { id: product.id });

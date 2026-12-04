@@ -127,9 +127,11 @@ list prompt, preserving the draft when reselecting the same item, and rejecting
 a Work product switch. When a filter or refresh excludes the selected item,
 an unsaved edit remains selected outside the list with a warning; a filtered
 fixture checked that behavior. A synthetic beforeunload event was canceled for
-the dirty draft. The preview shortcut, physical unload interaction, product
-switch acceptance and work creation still need direct lifecycle checks. This
-follow-up has not yet been built into the running image.
+the dirty draft. Creating another work item retains an open dirty edit instead
+of changing selection; a source-HTML browser fixture checked creation and the
+retained draft. The preview shortcut, physical unload interaction, product
+switch acceptance and product changes initiated outside Work still need direct
+lifecycle checks. This follow-up has not yet been built into the running image.
 
 ### Current-image large Product Book acceptance
 
