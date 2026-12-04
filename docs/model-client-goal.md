@@ -110,6 +110,11 @@ That local revision was three commits ahead of its configured upstream; the
 VPS checkout deliberately has no tracking branch. Both existing services
 remained healthy afterward. This is preparation only: no Studio candidate,
 data migration or ingress change was deployed. See `headless-server.md`.
+On the same day, the VPS Model Host staging container remained healthy, and
+its loopback and public HTTPS health endpoints returned 200. A disposable
+rootless container also reached that HTTPS health endpoint successfully. This
+checks generic container egress and TLS, not the future Studio Compose network,
+credentials, model availability or inference.
 
 An opt-in Compose staging ingress is prepared in the separate infrastructure
 branch `codex/aruvi-compose-staging` at `aacd938` and draft
