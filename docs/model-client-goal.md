@@ -42,6 +42,9 @@ directories were not Git repositories, and the corrected run passed. The
 authenticated Rust delivery test and frontend build/terminology check passed.
 The broader native browser/MCP suite passed 50 tests with 23 fixture-dependent
 skips, and the full Rust suite passed 397 tests with nine ignored.
+An additional disposable native browser/MCP scenario verified that an area
+workspace takes precedence over the product workspace and that detaching it
+falls back to the product; both interfaces agreed on the resolved repository.
 Delivery uses separate reads rather than a single database snapshot; the display
 can become stale and does not guarantee a future workflow will use that exact
 workspace. Hosted image and deployment checks remain pending.
