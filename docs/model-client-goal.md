@@ -40,11 +40,32 @@ combinations and irregular levels, plus output/deadline limits. The 501-item
 desktop fixture matched all four export modes. The frontend build, terminology
 check and 146 frontend tests passed; 382 Rust tests (eight ignored), 47 native
 web/MCP tests (22 skipped), and three focused desktop Product Book tests passed.
-The full 84-test desktop run emitted 84 progress marks without a failure but its
-worker had not exited at this checkpoint, so the run is not counted as passed.
-Native-window, clean-image and deployed validation remain open. Other Product
+The full desktop run eventually exited successfully with 84 tests passed after
+an unusually long teardown. Native-window validation remains open. Other Product
 Book layout and chapter code remains in QuickJS; native copies and JSON
 serialization are not covered by a strict per-render process-memory limit.
+
+The exact runtime revision `861ffbe3af91519e58bdddd899f0d430082888c8` passed
+both hosted test runs and clean ARM64 and AMD64 image jobs. Its verified ARM64
+image was imported as
+`sha256:5aeb59a3dbb6a661d16446e69b1cb8907d8daad2cf97156c1e04879ab5e70b0d`
+(hosted ID `sha256:c16957e0881e375d6b39188a0b860042e81bcac429fea37f6b59f62816f4c666`).
+The Mac candidate passed 68 packaged-browser tests (one skipped), 62 workflow
+tests, one CI test, and PDF isolation/outage checks. The worktree deployment
+passed app/PDF identity, persistence, authenticated mobile/MCP and PDF checks
+across restart. Live MCP verified nested contents numbering and escaping in web,
+print and EPUB modes; locale and WebP exports, MCP origin and layout also passed.
+Real 7B coding and streaming, plus continuous browser voice with synthetic audio,
+passed. The first synthetic Piper/Whisper MCP round trip missed its transcript
+similarity threshold (0.89); an immediate retry passed. The pre-switch database
+backup at `/private/tmp/aruvi-deploy-861ffbe/pre-deploy.db` passed `quick_check`;
+the previous image is tagged `aruvi-studio-worktree-backup:pre-861ffbe`.
+
+To make room, unused image `beb4822` was archived with both tags at
+`/private/tmp/aruvi-archive-beb4822/image.tar.gz`, gzip-tested and checked
+against its configuration and layers before removing those tags. Its SHA-256 is
+`d36a7d5dcde35738ca0f341bdc58ce225849adfefae432b747972cde4af4db5f`;
+`docker load -i` restores it while that temporary archive remains available.
 
 ### Native Product Book contents and index (branch validation)
 
