@@ -30,6 +30,21 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Real coding workflow revalidation
+
+On 2026-12-04, disposable fixtures using the deployed `337358e` image and the
+real `qwen25-coder-7b-q4` Model Host model exercised a multi-file coding workflow
+with a work-item workspace override and browser approval gates. In the
+negative scenario, a deliberately missing file failed the test gate and the
+disposable Git remote remained unchanged. In a separate successful scenario,
+the model produced both requested files, independent generated-code assertions
+passed, browser plan and test approvals completed, and the work-item override
+received the result while the product default workspace remained untouched.
+The model initially claimed no changes were needed; the tool loop rejected that
+response and the model then wrote the files. These are two model samples, not a
+guarantee of general model correctness or external Git delivery. Both fixtures
+were disposable and used the host's management-capable credential.
+
 ### Model/provider parity recheck
 
 The model-screen actions were compared across desktop source, browser controls
