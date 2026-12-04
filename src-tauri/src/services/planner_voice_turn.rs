@@ -10,6 +10,7 @@ use crate::services::planner_session::{
 };
 use crate::services::planner_text_turn::submit_planner_turn_locked;
 use crate::services::planner_turn_policy::{ensure_draft_product_scope, normalize};
+use futures_util::TryStreamExt;
 
 fn exact_voice_command_text(normalized: &str) -> &str {
     normalized
@@ -20,15 +21,27 @@ fn exact_voice_command_text(normalized: &str) -> &str {
 
 async fn find_existing_voice_nodes(conn: &mut sqlx::SqliteConnection, product_id: &str, kind: &str, name: &str) -> Result<Vec<String>, AppError> {
     let sql = match kind {
-        "product" => "SELECT id FROM products WHERE id=? AND trim(name)=trim(?) COLLATE NOCASE LIMIT 2",
-        "product_area" => "SELECT id FROM product_areas WHERE product_id=? AND trim(name)=trim(?) COLLATE NOCASE LIMIT 2",
-        "capability" => "SELECT c.id FROM capabilities c JOIN product_areas a ON a.id=c.product_area_id WHERE a.product_id=? AND trim(c.name)=trim(?) COLLATE NOCASE LIMIT 2",
-        "feature" => "SELECT c.id FROM capabilities c JOIN product_areas a ON a.id=c.product_area_id WHERE a.product_id=? AND c.node_kind='feature' AND trim(c.name)=trim(?) COLLATE NOCASE LIMIT 2",
-        "story" => "SELECT id FROM work_items WHERE product_id=? AND work_item_type='story' AND trim(title)=trim(?) COLLATE NOCASE LIMIT 2",
-        "task" => "SELECT id FROM work_items WHERE product_id=? AND work_item_type='task' AND trim(title)=trim(?) COLLATE NOCASE LIMIT 2",
-        _ => "SELECT id FROM work_items WHERE product_id=? AND trim(title)=trim(?) COLLATE NOCASE LIMIT 2",
+        "product" => "SELECT id, name FROM products WHERE id=?",
+        "product_area" => "SELECT id, name FROM product_areas WHERE product_id=?",
+        "capability" => "SELECT c.id, c.name FROM capabilities c JOIN product_areas a ON a.id=c.product_area_id WHERE a.product_id=?",
+        "feature" => "SELECT c.id, c.name FROM capabilities c JOIN product_areas a ON a.id=c.product_area_id WHERE a.product_id=? AND c.node_kind='feature'",
+        "story" => "SELECT id, title FROM work_items WHERE product_id=? AND work_item_type='story'",
+        "task" => "SELECT id, title FROM work_items WHERE product_id=? AND work_item_type='task'",
+        _ => "SELECT id, title FROM work_items WHERE product_id=?",
     };
-    Ok(sqlx::query_scalar::<_, String>(sql).bind(product_id).bind(name).fetch_all(conn).await?)
+    // SQLite NOCASE handles ASCII only. Compare Unicode lowercase mappings in
+    // Rust, streaming rows so duplicate detection never loads the full catalog.
+    // Preserve SQLite trim()'s space-only behavior and do not fold accents.
+    let wanted = name.trim_matches(' ').to_lowercase();
+    let mut rows = sqlx::query_as::<_, (String, String)>(sql).bind(product_id).fetch(conn);
+    let mut matches = Vec::new();
+    while let Some((id, candidate)) = rows.try_next().await? {
+        if candidate.trim_matches(' ').to_lowercase() == wanted {
+            matches.push(id);
+            if matches.len() == 2 { break; }
+        }
+    }
+    Ok(matches)
 }
 
 #[cfg(test)]

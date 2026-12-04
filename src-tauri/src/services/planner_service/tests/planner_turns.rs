@@ -3,6 +3,31 @@ use crate::persistence::{product_repo, work_item_repo};
 use serde_json::json;
 
 #[tokio::test]
+async fn voice_existing_selection_uses_unicode_case_and_rejects_ambiguity() {
+    use crate::services::planner_session::load_session_from_db;
+    let _guard = acquire_planner_test_lock().await;
+    let state = make_test_state("voice_unicode_catalog").await;
+    for (id, name) in [("unicode-product", "Product"), ("unicode-other", "Other")] {
+        product_repo::create_product(&state.db, product_repo::CreateProductInput { id, name, description:"", vision:"", goals:"[]", tags:"[]", lifecycle:None, health:None, owner_label:None, investment_status:None, roadmap:None, evidence:None }).await.unwrap();
+    }
+    let area = |id: &'static str, product_id: &'static str, name: &'static str| product_repo::CreateProductAreaInput { id, product_id, name, description:"", purpose:"", node_kind:None, explanation:"", examples:"", implementation_notes:"", test_guidance:"" };
+    product_repo::create_product_area(&state.db, area("unicode-area", "unicode-product", "ÉTÉ")).await.unwrap();
+    product_repo::create_product_area(&state.db, area("unicode-other-area", "unicode-other", "été")).await.unwrap();
+    let session = create_planner_session(state.planner_service.clone(), &state.db, None, None).await.unwrap();
+    let selected = submit_planner_voice_turn(state.planner_service.clone(), &state, session.session_id.clone(), "Select existing product area été".into(), None, Some("unicode-product".into())).await.unwrap();
+    assert_eq!(selected.selected_draft_node_id.as_deref(), Some("unicode-area"));
+    let before = load_session_from_db(&state.db, &session.session_id).await.unwrap();
+    let unmatched = submit_planner_voice_turn(state.planner_service.clone(), &state, session.session_id.clone(), "Select existing product area ete".into(), Some("unicode-area".into()), Some("unicode-product".into())).await.unwrap_err();
+    assert!(unmatched.to_string().contains("No matching existing item"));
+    product_repo::create_product_area(&state.db, area("unicode-duplicate", "unicode-product", "été")).await.unwrap();
+    let error = submit_planner_voice_turn(state.planner_service.clone(), &state, session.session_id.clone(), "Select existing product area été".into(), Some("unicode-area".into()), Some("unicode-product".into())).await.unwrap_err();
+    assert!(error.to_string().contains("Multiple existing items"));
+    let after = load_session_from_db(&state.db, &session.session_id).await.unwrap();
+    assert_eq!(serde_json::to_value(&after.draft_plan).unwrap(), serde_json::to_value(&before.draft_plan).unwrap());
+    assert_eq!(after.conversation.len(), before.conversation.len());
+}
+
+#[tokio::test]
 async fn voice_stages_existing_nodes_with_scope_and_atomic_exchange() {
     use crate::services::planner_session::load_session_from_db;
     let _guard = acquire_planner_test_lock().await;

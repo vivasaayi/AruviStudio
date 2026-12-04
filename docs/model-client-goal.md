@@ -30,6 +30,19 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Unicode voice selection
+
+Existing catalog selection by voice now compares Unicode lowercase mappings in
+the shared backend instead of SQLite's ASCII-only `NOCASE`. Matching remains
+product-scoped, exact after that mapping, and rejects ambiguity before staging.
+It does not perform Unicode normalization, locale-specific case folding or
+accent-insensitive matching. Rows are streamed and matching stops at two, but
+the lookup can scan the selected product while holding the staging transaction.
+The full Rust library suite passed 410 tests with nine ignored. A disposable
+native-server browser/MCP fixture passed Unicode selection and duplicate
+rejection; physical audio, packaged-image and deployed validation are still
+outstanding.
+
 ### Packaged work-item parity checks
 
 On 2026-12-04, a disposable container fixture using the deployed `cca80c6`
@@ -1745,8 +1758,8 @@ Product, area, capability, feature, story, task and work-item types are supporte
 story and task matches are type-specific. The shared staging transaction binds
 and snapshots the item and its ancestors, and records the voice exchange
 atomically. Missing, ambiguous and cross-product matches are rejected without
-staging a different item. ASCII case-insensitive matching is supported;
-non-ASCII names require their stored case. An isolated database test covers
+staging a different item. Matching at this checkpoint was ASCII case-insensitive;
+the later Unicode voice-selection checkpoint supersedes that limitation. An isolated database test covers
 scope, duplicates, story/task identity and rollback on conversation failure. A
 native browser/MCP fixture stages an area, capability, story and task through
 voice transcripts and verifies that an ambiguous request preserves its text

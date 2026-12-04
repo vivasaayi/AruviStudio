@@ -1184,21 +1184,21 @@ test("voice stages an existing catalog node through browser and MCP", async ({ p
   }
   const product=await mcp("aruvi_catalog","create_product",{name:`Voice existing ${Date.now()}`});
   try {
-    const area=await mcp("aruvi_catalog","create_product_area",{product_id:product.id,name:"Voice inventory"});
+    const area=await mcp("aruvi_catalog","create_product_area",{product_id:product.id,name:"ÉTÉ inventory"});
     const capability=await mcp("aruvi_catalog","create_capability",{product_area_id:area.id,name:"Voice stock alerts"});
     await page.goto("/remote"); await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
     await page.locator("#plannerProductSelect").selectOption(product.id);
     await page.getByRole("button",{name:"Voice",exact:true}).click();
     await page.getByLabel("Send transcript to").selectOption("planner");
-    await page.locator("#voiceComposer").fill("Select existing product area Voice inventory.");
+    await page.locator("#voiceComposer").fill("Select existing product area été inventory.");
     const submitted=page.waitForResponse(response=>response.url().endsWith("/voice-turn"));
     await page.locator("#voiceSendButton").click();
     const response=await submitted; expect(response.status()).toBe(200);
     const staged=await response.json(); expect(staged.selected_draft_node_id).toBe(area.id);
     await expect(page.locator("#voiceConversation")).toContainText("Staged existing product area");
-    await mcp("aruvi_catalog","create_product_area",{product_id:product.id,name:"Voice inventory"});
+    await mcp("aruvi_catalog","create_product_area",{product_id:product.id,name:"été inventory"});
     await page.getByRole("button",{name:"Voice",exact:true}).click();
-    const duplicateRequest="Select existing product area Voice inventory";
+    const duplicateRequest="Select existing product area été inventory";
     await page.locator("#voiceComposer").fill(duplicateRequest);
     const rejected=page.waitForResponse(response=>response.url().endsWith("/voice-turn"));
     await page.locator("#voiceSendButton").click();
