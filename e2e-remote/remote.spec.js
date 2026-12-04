@@ -3333,6 +3333,8 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     await expect(page.locator("#workList .work-card").filter({hasText:"Other task"})).toBeVisible();
     await page.getByRole("button", { name: "Edit task", exact: true }).click();
     await page.getByLabel("Edit outcome and context").fill("First pending edit");
+    await page.getByRole("button", { name: "Edit task", exact: true }).click();
+    await expect(page.getByLabel("Edit outcome and context")).toHaveValue("First pending edit");
     expect(await page.evaluate(() => !window.dispatchEvent(new Event("beforeunload", { cancelable:true })))).toBe(true);
     page.once("dialog", (dialog) => dialog.dismiss());
     await page.locator("#workProductSelect").selectOption(otherProduct.id);

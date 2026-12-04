@@ -4890,6 +4890,7 @@
     function editWorkItem() {
       if (!state.delivery || state.delivery.work_item.id !== state.selectedWorkItemId) return;
       const item = state.delivery.work_item;
+      if (editingWorkItemId === item.id && !el.editWorkForm.hidden) { el.editWorkTitle.focus(); return; }
       editingWorkSession++;
       editingWorkItemId = item.id; editingWorkBaseline = taskFields(item);
       el.editWorkTitle.value = item.title; el.editWorkProblem.value = item.problem_statement;

@@ -119,6 +119,8 @@ served from source against a disposable current-image server; it does not yet
 verify a newly built or deployed image. Other work-editor navigation and draft
 lifecycle paths still require audit.
 
+Reopening the editor for the same work item now focuses the existing form
+instead of resetting it; the source-HTML fixture checked draft retention.
 The Work list and Product Book work-item shortcut now ask before discarding a
 changed work edit; selecting the already-edited item retains the form. The Work
 product selector also asks, and browser unload includes dirty work edits. A
