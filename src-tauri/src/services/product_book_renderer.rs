@@ -121,6 +121,7 @@ fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Val
     }
     let collator = book_collator(locale)?;
     let index_collator = book_collator(locale)?;
+    let work_collator = book_collator(locale)?;
     let runtime = Runtime::new().map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
     runtime.set_memory_limit(MAX_RUNTIME_BYTES);
     runtime.set_max_stack_size(1024 * 1024);
@@ -170,6 +171,10 @@ fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Val
             super::product_book_work_items::render(nodes, legacy, MAX_RUNTIME_BYTES, deadline)
         })?;
         ctx.globals().set("__aruvi_product_book_work_items", work_items)?;
+        let work_tree = Function::new(ctx.clone(), move |items: rquickjs::Array| -> rquickjs::Result<String> {
+            super::product_book_work_tree::plan(items, &work_collator, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_work_tree", work_tree)?;
         let reference_uri = Function::new(ctx.clone(), move |uri: String, mode: String| -> rquickjs::Result<String> {
             super::product_book_references::uri(&uri, &mode, MAX_RUNTIME_BYTES, deadline)
         })?;

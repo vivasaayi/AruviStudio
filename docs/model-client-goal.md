@@ -30,6 +30,25 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book delivery tree planning (branch validation in progress)
+
+Product Book delivery-tree sorting and parent planning now run in Rust; the
+embedded renderer attaches the original objects to the returned flat plan.
+The planner uses the same backend ICU locale, preserves stable order and treats
+parents outside a scope as roots. Duplicate IDs and non-finite sort values fail
+explicitly. The original desktop algorithm remains the comparison oracle.
+Differential tests covered 3,000 generated cases across English, Swedish and
+Turkish, including missing parents and unreachable cycles. A 10,000-level
+synthetic chain verified the planner itself is iterative. The 2,102-item desktop
+fixture matched all four export variants. The frontend build, terminology
+check and 146 frontend tests passed, along with 84 mocked desktop browser
+tests and 49 native web/MCP tests (23 skipped). After a deadline-handling
+adjustment, the final full Rust suite passed 388 tests (nine ignored), and the
+310-page native PDF fixture retained all 2,101 stories and its child task. The sort and an individual ICU comparison cannot be
+interrupted, and native allocations plus QuickJS copies are outside a strict
+shared memory cap. Clean images, packaged tests and branch deployment remain
+pending. Book chapter layout and parts of Docs layout still use QuickJS.
+
 ### Native Product Book front matter (branch validation)
 
 Book title, publishing details and contents front matter now render in Rust,

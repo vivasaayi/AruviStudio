@@ -73,6 +73,7 @@ mod product_book_work_items;
 mod product_book_references;
 mod product_book_back_matter;
 mod product_book_front_matter;
+mod product_book_work_tree;
 pub mod planner_text_turn_response;
 pub mod planner_tool_loop;
 pub mod planner_turn_policy;

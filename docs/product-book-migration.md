@@ -83,8 +83,14 @@ limitations and validation items below are not complete.
   is stable and checks the deadline between ICU
   comparisons. A single comparison and JSON serialization cannot be forcibly
   interrupted, and the native copies are outside the JavaScript heap limit.
-  Nested delivery work-item lists now render in Rust for both desktop overview
-  and Book variants. The shared excerpt truncation replaces a split UTF-16
+  Delivery work-item sorting and parent planning also run in Rust; the embedded
+  renderer attaches the original items to the resulting plan. Duplicate IDs or
+  non-finite sort values fail rather than producing an ambiguous tree. Sorting
+  uses the same ICU locale as the backend renderer. As with other native
+  callbacks, its allocations are outside the QuickJS heap limit. A sort and
+  an individual collation comparison cannot be interrupted; an expired deadline
+  is reported after sorting to keep the comparator consistent. Nested delivery work-item lists now render in Rust
+  for both desktop overview and Book variants. The shared excerpt truncation replaces a split UTF-16
   surrogate with U+FFFD: previously, truncating an emoji at that boundary could
   leave invalid Unicode and cause a backend export serialization error.
   Product Book reference scoping, atlas entries, URI safety decisions and

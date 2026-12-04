@@ -112,6 +112,17 @@ var AruviProductBook = (() => {
     );
   }
   function buildScopedWorkItemTree(workItems) {
+    const native = globalThis.__aruvi_product_book_work_tree;
+    if (native) {
+      const plan = JSON.parse(native(workItems));
+      const nodes = plan.map(([index]) => ({ workItem: workItems[index], children: [] }));
+      const roots2 = [];
+      plan.forEach(([, parent], index) => {
+        if (parent === null) roots2.push(nodes[index]);
+        else nodes[parent].children.push(nodes[index]);
+      });
+      return roots2;
+    }
     if (workItems.length === 0) {
       return [];
     }

@@ -1,0 +1,204 @@
+//! Bounded sorting and parent planning for Product Book work-item trees.
+use icu_collator::CollatorBorrowed;
+use rquickjs::{Array, Object};
+use std::cmp::Ordering;
+use std::collections::HashMap;
+use std::time::Instant;
+
+struct Item {
+    original_index: usize,
+    id: String,
+    parent: Option<String>,
+    sort_order: f64,
+    title: String,
+    created_at: String,
+}
+
+fn failure(message: &'static str) -> rquickjs::Error {
+    rquickjs::Error::new_from_js_message("Product Book work tree", "plan", message)
+}
+
+pub(super) fn plan(
+    items: Array<'_>,
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
+    if items.len() > 100_000 {
+        return Err(failure(
+            "Product Book work tree exceeds the source row limit",
+        ));
+    }
+    let mut sorted = Vec::with_capacity(items.len());
+    let mut bytes = 0_usize;
+    for i in 0..items.len() {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        let item: Object = items.get(i)?;
+        let id: String = item.get("id")?;
+        let parent: Option<String> = item.get("parent_work_item_id")?;
+        let title: String = item.get("title")?;
+        let created_at: String = item.get("created_at")?;
+        let sort_order: f64 = item.get("sort_order")?;
+        if !sort_order.is_finite() {
+            return Err(failure("Product Book work tree has an invalid sort order"));
+        }
+        bytes = bytes
+            .checked_add(id.len())
+            .and_then(|n| n.checked_add(parent.as_ref().map_or(0, String::len)))
+            .and_then(|n| n.checked_add(title.len()))
+            .and_then(|n| n.checked_add(created_at.len()))
+            .ok_or_else(|| failure("Product Book work tree exceeds the renderer limit"))?;
+        if bytes > limit {
+            return Err(failure("Product Book work tree exceeds the renderer limit"));
+        }
+        sorted.push(Item {
+            original_index: i,
+            id,
+            parent,
+            sort_order,
+            title,
+            created_at,
+        });
+    }
+    let mut comparisons = 0_usize;
+    let mut timed_out = false;
+    sorted.sort_by(|left, right| {
+        comparisons += 1;
+        if comparisons % 256 == 0 && Instant::now() >= deadline {
+            timed_out = true;
+        }
+        // Keep the ordering consistent even after the deadline expires; changing
+        // the comparator mid-sort could make the sort panic. Reject afterward.
+        left.sort_order
+            .partial_cmp(&right.sort_order)
+            .unwrap_or(Ordering::Equal)
+            .then_with(|| collator.compare(&left.title, &right.title))
+            .then_with(|| collator.compare(&left.created_at, &right.created_at))
+    });
+    if timed_out || Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
+    let mut positions = HashMap::with_capacity(sorted.len());
+    for (position, item) in sorted.iter().enumerate() {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        if positions.insert(item.id.as_str(), position).is_some() {
+            return Err(failure("Product Book work tree has duplicate IDs"));
+        }
+    }
+    let mut plan = Vec::with_capacity(sorted.len());
+    for item in &sorted {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        let parent = item
+            .parent
+            .as_deref()
+            .filter(|id| !id.is_empty())
+            .and_then(|id| positions.get(id).copied());
+        plan.push((item.original_index, parent));
+    }
+    let result = super::product_book_renderer::serialize_bounded(&plan, limit)
+        .map_err(|_| failure("Product Book work tree exceeds the renderer limit"))?;
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use icu_collator::{options::CollatorOptions, Collator};
+    use icu_locale_core::Locale;
+    use std::time::Duration;
+
+    #[test]
+    fn deep_tree_plan_is_iterative() {
+        let locale: Locale = "en-US".parse().unwrap();
+        let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let rows = (0..10_000).map(|i| serde_json::json!({
+                "id": format!("id-{i}"), "parent_work_item_id": if i == 0 { None } else { Some(format!("id-{}", i-1)) },
+                "sort_order": i, "title": "story", "created_at": "2024-01-01"
+            })).collect::<Vec<_>>();
+            let array = ctx.json_parse(serde_json::to_string(&rows).unwrap()).unwrap().into_array().unwrap();
+            let result = plan(array, &collator, 8*1024*1024, Instant::now()+Duration::from_secs(5)).unwrap();
+            let plan: Vec<(usize, Option<usize>)> = serde_json::from_str(&result).unwrap();
+            assert_eq!(plan.len(), 10_000);
+            for (i, (index, parent)) in plan.into_iter().enumerate() {
+                assert_eq!(index, i);
+                assert_eq!(parent, i.checked_sub(1));
+            }
+        });
+    }
+
+    #[test]
+    fn work_tree_matches_desktop_sort_and_parenting() {
+        let source = include_str!("../../../src/features/products/lib/productOverviewModel.ts");
+        let source = &source[source.find("export function sortWorkItems").unwrap()
+            ..source.find("export function countCapabilities").unwrap()];
+        let hook_start = source.find("  const native =").unwrap();
+        let hook_end = source.find("  if (workItems.length === 0)").unwrap();
+        let source = format!("{}{}", &source[..hook_start], &source[hook_end..])
+            .replace("new Map<string, WorkItem[]>()", "new Map()")
+            .replace("export function", "function")
+            .replace(": WorkItemNode[]", "")
+            .replace(": WorkItemNode", "")
+            .replace(": WorkItem[]", "")
+            .replace(": WorkItem", "");
+        for language in ["en-US", "sv-SE", "tr-TR"] {
+            let locale: Locale = language.parse().unwrap();
+            let collator =
+                Collator::try_new(locale.clone().into(), CollatorOptions::default()).unwrap();
+            let oracle_collator =
+                Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+            let runtime = rquickjs::Runtime::new().unwrap();
+            let context = rquickjs::Context::full(&runtime).unwrap();
+            context.with(|ctx| {
+                let compare = rquickjs::Function::new(ctx.clone(), move |left: String, right: String| -> i32 {
+                    match oracle_collator.compare(&left, &right) { Ordering::Less => -1, Ordering::Equal => 0, Ordering::Greater => 1 }
+                }).unwrap();
+                ctx.globals().set("compare", compare).unwrap();
+                ctx.eval::<(), _>("String.prototype.localeCompare = function(other) { return compare(String(this),String(other)); };").unwrap();
+                ctx.eval::<(), _>(format!("{source}\nfunction expected(items) {{ return JSON.stringify(buildScopedWorkItemTree(items)); }}\nfunction actual(items, planJson) {{ const p=JSON.parse(planJson), nodes=p.map(([i])=>({{workItem:items[i],children:[]}})), roots=[]; p.forEach(([,parent],i)=>parent===null?roots.push(nodes[i]):nodes[parent].children.push(nodes[i])); return JSON.stringify(roots); }}")).unwrap();
+                let expected: rquickjs::Function = ctx.globals().get("expected").unwrap();
+                let actual: rquickjs::Function = ctx.globals().get("actual").unwrap();
+                let names=["Zebra", "apple", "Ångström", "İstanbul", "é", "same"];
+                let dates=["2024-01-01", "2024-02-01", "é", "same"];
+                let mut state = 0x12345678_u64;
+                for case in 0..1000 {
+                    let mut rows=Vec::new();
+                    for i in 0..(case % 24) {
+                        state=state.wrapping_mul(6364136223846793005).wrapping_add(1);
+                        let parent=match (state >> 32) % 6 {
+                            0 => None,
+                            1 => Some("outside".to_string()),
+                            2 => Some(format!("id-{i}")),
+                            _ if i > 0 => Some(format!("id-{}", (state as usize) % i)),
+                            _ => None,
+                        };
+                        rows.push(serde_json::json!({"id":format!("id-{i}"),"parent_work_item_id":parent,"sort_order":((state >> 24) % 5) as i32-2,"title":names[(state as usize)%names.len()],"created_at":dates[((state >> 16) as usize)%dates.len()]}));
+                    }
+                    let array=ctx.json_parse(serde_json::to_string(&rows).unwrap()).unwrap().into_array().unwrap();
+                    let wanted: String=expected.call((array.clone(),)).unwrap();
+                    let result=plan(array.clone(), &collator, 1024*1024, Instant::now()+Duration::from_secs(2)).unwrap();
+                    let found: String=actual.call((array.clone(),result)).unwrap();
+                    assert_eq!(found,wanted,"{language}, case {case}");
+                    assert!(plan(array, &collator, 1024*1024, Instant::now()).is_err());
+                }
+                let duplicate=ctx.json_parse(r#"[{"id":"x","parent_work_item_id":null,"sort_order":0,"title":"a","created_at":"a"},{"id":"x","parent_work_item_id":null,"sort_order":0,"title":"a","created_at":"a"}]"#).unwrap().into_array().unwrap();
+                assert!(plan(duplicate.clone(), &collator, 1024*1024, Instant::now()+Duration::from_secs(2)).is_err());
+                assert!(plan(duplicate, &collator, 0, Instant::now()+Duration::from_secs(2)).is_err());
+            });
+        }
+    }
+}
