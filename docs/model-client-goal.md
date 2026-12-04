@@ -32,6 +32,14 @@ provider hosting into the model-host service as part of this work.
 
 ### Real Aruvici protocol candidate revalidation
 
+The deployed `57e0809` image subsequently passed a disposable real Rust/OCI
+pipeline with Aruvici candidate `33e5a08`: Chrome cancelled a running test
+before package publication, retried it, inspected the resulting artifact and
+queued a distinct build. The container's authenticated relay, browser API and
+OCI integrity checks passed. The fixture used a synthetic local repository;
+Gitleaks 8.30.1 was checked against its release checksum. This does not prove
+the deployed Aruvici service or a real product build works.
+
 The deployed `57e0809` Studio image and a disposable native Studio server were
 tested against the separate Aruvici protocol candidate `33e5a08`. MCP health,
 targets, runs and browser API health passed; the Docker Studio image reached
