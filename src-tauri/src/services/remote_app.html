@@ -3071,6 +3071,15 @@
             strategyToggles.set(node.id, toggle); card.appendChild(toggle);
           }
           const title = document.createElement("div"); title.className = "tool-title"; title.textContent = node.name + " · " + node.node_kind + (node.parent_node_id ? " · parent: " + (nodeNames.get(node.parent_node_id) || node.parent_node_id) : " · root"); card.appendChild(title);
+          const childKind = node.node_kind === "strategic_product_area" ? "domain" : node.node_kind === "domain" ? "sub_domain" : null;
+          if (childKind) {
+            const add = portfolioButton("Add child", () => {
+              const form = portfolioElement("strategyCreate"), fields = form.elements;
+              fields.kind.value = childKind; fields.parent.value = node.id;
+              form.scrollIntoView({ block:"nearest" }); fields.name.focus();
+            });
+            add.setAttribute("aria-label", `Add child to ${node.name}`); card.appendChild(add);
+          }
           const edit = document.createElement("details"); const summary = document.createElement("summary"); summary.textContent = "Edit strategy"; edit.appendChild(summary);
           const editForm = document.createElement("form"); editForm.className = "stack";
           function field(label, input) { const wrapper = document.createElement("label"); const caption = document.createElement("span"); caption.className = "label"; caption.textContent = label; wrapper.append(caption, input); editForm.appendChild(wrapper); }

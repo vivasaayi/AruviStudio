@@ -34,7 +34,9 @@ provider hosting into the model-host service as part of this work.
 
 The browser strategy list now renders parent-before-child hierarchy with
 individual and global expand/collapse controls, closing a desktop navigation
-gap. Toggling preserves unsaved edit forms; expansion state survives a portfolio
+gap. Root and domain nodes also offer a direct add-child action that selects the
+valid child type and parent without clearing the creation form's other fields.
+Toggling preserves unsaved edit forms; expansion state survives a portfolio
 refresh for existing nodes. An isolated native-server browser/MCP fixture
 covered three levels, individual and global toggles, unsaved edits, refresh,
 scope filtering, guarded changes and a phone viewport. The native server built
@@ -44,6 +46,11 @@ page supplied from branch source; PDF isolation and outage checks passed too.
 That mixed-source fixture is not an exact-image build. Clean-image and
 deployed-branch validation remain pending; the running `6551e48` image does not
 contain this change.
+The add-child action passed both a rebuilt native-server browser/MCP fixture
+and the mixed-source packaged-backend fixture, including creation, type and
+parent selection, draft preservation and absence on leaf nodes. The first
+mixed-source run failed on an ambiguous test label; scoping the selector to the
+creation form resolved it. Exact-image validation remains pending.
 
 ### Current Mac worktree deployment
 

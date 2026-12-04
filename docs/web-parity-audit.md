@@ -445,7 +445,9 @@ checkpoint.
 The current source also renders strategy nodes in hierarchy order with individual
 and global expand/collapse controls. A native-server browser/MCP fixture checked
 three levels, preservation of unsaved edit fields while toggling, refresh and a
-phone viewport. This latest hierarchy change is not yet in the deployed image;
+phone viewport. Root and domain nodes also have add-child shortcuts that select
+the correct kind and parent while preserving other creation fields. Native and
+mixed-source packaged-backend browser fixtures exercised those shortcuts. This latest hierarchy change is not yet in the deployed image;
 clean-image and native-window validation remain open.
 
 #### Settings and outbound contact comparison — 2026-11-14
