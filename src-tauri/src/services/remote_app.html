@@ -3457,6 +3457,7 @@
         if (!item) return;
         await ensureWorkProducts();
         if (state.busy || generation !== productBookPreviewGeneration || productId !== state.selectedProductId) return;
+        if (!confirmDiscardWorkEdit()) return;
         cancelWorkWorkspace(); cancelWorkEdit(); state.delivery = null;
         state.selectedWorkItemId = item.id; localStorage.setItem(storageKeys.selectedWorkItem, item.id);
         document.getElementById("workStatusFilter").value = "";
@@ -4320,6 +4321,8 @@
     }
 
     async function selectWorkItem(workItemId) {
+      if (workItemId === state.selectedWorkItemId && editingWorkItemId) return;
+      if (!confirmDiscardWorkEdit()) return;
       cancelWorkWorkspace();
       state.selectedWorkItemId = workItemId;
       localStorage.setItem(storageKeys.selectedWorkItem, workItemId);
@@ -4858,6 +4861,19 @@
       return { title: item.title, description: item.description, problem_statement: item.problem_statement,
         acceptance_criteria: item.acceptance_criteria, constraints: item.constraints, status: item.status };
     }
+    function currentWorkEditFields() {
+      return { title: el.editWorkTitle.value, problem_statement: el.editWorkProblem.value,
+        description: el.editWorkDescription.value, acceptance_criteria: el.editWorkAcceptance.value,
+        constraints: el.editWorkConstraints.value, status: el.editWorkStatus.value };
+    }
+    function workEditDirty() {
+      if (!editingWorkItemId || !editingWorkBaseline) return false;
+      const current = currentWorkEditFields();
+      return Object.keys(current).some((key) => current[key] !== editingWorkBaseline[key]);
+    }
+    function confirmDiscardWorkEdit() {
+      return !workEditDirty() || window.confirm("Discard unsaved work item edits?");
+    }
     function cancelWorkEdit() {
       editingWorkSession++;
       editingWorkItemId = ""; editingWorkBaseline = null; el.editWorkForm.hidden = true;
@@ -4876,14 +4892,12 @@
       const id = editingWorkItemId;
       if (!id || id !== state.selectedWorkItemId || !editingWorkBaseline) return;
       const session = editingWorkSession;
-      const fields = { title: el.editWorkTitle.value, problem_statement: el.editWorkProblem.value,
-        description: el.editWorkDescription.value, acceptance_criteria: el.editWorkAcceptance.value, constraints: el.editWorkConstraints.value, status: el.editWorkStatus.value };
+      const fields = currentWorkEditFields();
       el.saveWorkEditButton.disabled = true;
       try {
         const saved = await request("/api/mobile/work-items/" + encodeURIComponent(id), { method: "POST", body: { expected: editingWorkBaseline, fields } });
         if (id === state.selectedWorkItemId && editingWorkSession === session) {
-          const current = { title: el.editWorkTitle.value, problem_statement: el.editWorkProblem.value,
-            description: el.editWorkDescription.value, acceptance_criteria: el.editWorkAcceptance.value, constraints: el.editWorkConstraints.value, status: el.editWorkStatus.value };
+          const current = currentWorkEditFields();
           if (Object.keys(fields).some((key) => current[key] !== fields[key])) {
             editingWorkBaseline = taskFields(saved);
             setStatus("Task saved; newer edits are still unsaved", "warn");
@@ -7476,7 +7490,7 @@
       }
     });
     el.discardRepositoryFileButton.addEventListener("click", discardRepositoryFileEdits);
-    window.addEventListener("beforeunload", (event) => { if (productTreeDirty || referenceDrafts.size || openRepositoryFiles.some((file) => fileIsDirty(file))) { event.preventDefault(); event.returnValue = ""; } });
+    window.addEventListener("beforeunload", (event) => { if (productTreeDirty || referenceDrafts.size || workEditDirty() || openRepositoryFiles.some((file) => fileIsDirty(file))) { event.preventDefault(); event.returnValue = ""; } });
     el.repositoryForm.addEventListener("submit", registerWorkspace);
     el.repositoryAttachForm.addEventListener("submit", attachWorkspace);
     el.createWorkspaceForm.addEventListener("submit", createWorkspace);
@@ -7506,7 +7520,9 @@
     el.discoveredModels.addEventListener("change", () => { if (el.discoveredModels.value) el.newModelName.value = el.discoveredModels.value; });
     el.agentBindingForm.addEventListener("submit", saveAgentBinding);
     el.workProductSelect.addEventListener("change", () => {
+      if (!confirmDiscardWorkEdit()) { el.workProductSelect.value = state.selectedProductId; return; }
       if (!prepareProductScopeChange(el.workProductSelect.value)) { el.workProductSelect.value = state.selectedProductId; return; }
+      cancelWorkEdit();
       cancelWorkWorkspace();
       resetWorkScope();
       resetWorkFilterScopes();

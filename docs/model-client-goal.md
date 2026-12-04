@@ -119,6 +119,15 @@ served from source against a disposable current-image server; it does not yet
 verify a newly built or deployed image. Other work-editor navigation and draft
 lifecycle paths still require audit.
 
+The Work list and Product Book work-item shortcut now ask before discarding a
+changed work edit; selecting the already-edited item retains the form. The Work
+product selector also asks, and browser unload includes dirty work edits. A
+host-Chrome fixture with source HTML verified accepting and rejecting the Work
+list prompt and preserving the draft when reselecting the same item. Product
+switch, preview shortcut and physical unload interaction still need direct
+tests, and filters, refreshes and creation still need lifecycle audit. This
+follow-up has not yet been built into the running image.
+
 ### Current-image large Product Book acceptance
 
 On 2026-12-04 the worktree image for application revision `4474a91` passed the

@@ -3290,7 +3290,7 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     return result.structuredContent.result;
   }
   const product = await mcp("aruvi_catalog", "create_product", { name: `Edit task ${Date.now()}` });
-  let item;
+  let item, otherItem;
   try {
     const created = await request.post("/api/mobile/work-items", { headers, data: { product_id: product.id, title: "Original task", description: "Original description", acceptance_criteria: "Original criteria" } });
     expect(created.status()).toBe(201);
@@ -3326,6 +3326,22 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     expect(saved.title).toBe("Updated task");
     expect(saved.constraints).toBe("Keep the API stable");
     expect(saved.status).toBe("blocked");
+    const otherResponse = await request.post("/api/mobile/work-items", { headers, data: { product_id: product.id, title: "Other task" } });
+    expect(otherResponse.status()).toBe(201); otherItem = await otherResponse.json();
+    await page.locator("#refreshWorkButton").click();
+    await expect(page.locator("#workList .work-card").filter({hasText:"Other task"})).toBeVisible();
+    await page.getByRole("button", { name: "Edit task", exact: true }).click();
+    await page.getByLabel("Edit outcome and context").fill("First pending edit");
+    page.once("dialog", (dialog) => dialog.dismiss());
+    await page.locator("#workList .work-card").filter({hasText:"Other task"}).click();
+    await expect(page.getByLabel("Edit outcome and context")).toHaveValue("First pending edit");
+    await page.locator("#workList .work-card").filter({hasText:"Updated task"}).click();
+    await expect(page.getByLabel("Edit outcome and context")).toHaveValue("First pending edit");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("#workList .work-card").filter({hasText:"Other task"}).click();
+    await expect(page.locator("#deliveryDetails")).toContainText("Other task");
+    await page.locator("#workList .work-card").filter({hasText:"Updated task"}).click();
+    await expect(page.locator("#deliveryDetails")).toContainText("Updated task");
     await page.getByRole("button", { name: "Edit task", exact: true }).click();
     await page.getByLabel("Edit outcome and context").fill("First pending edit");
     let releaseSave, notifySave;
@@ -3356,6 +3372,7 @@ test("browser edits task details and preserves conflicting edits", async ({ page
     await expect(page.getByLabel("Edit outcome and context")).toHaveValue("Unsaved browser edit");
     expect((await (await request.get(`/api/mobile/work-items/${item.id}`, { headers })).json()).description).toBe("Concurrent MCP edit");
   } finally {
+    if (otherItem) await mcp("aruvi_work_items", "delete_work_item", { id: otherItem.id });
     if (item) await mcp("aruvi_work_items", "delete_work_item", { id: item.id });
     await mcp("aruvi_catalog", "archive_product", { id: product.id });
   }
