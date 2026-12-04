@@ -5,6 +5,14 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fixtureWordErrors } from "./voice-transcript-check.mjs";
+
+const sentence = "The quick brown fox jumps over the lazy dog.";
+function checkSentence(transcript) {
+  const errors = fixtureWordErrors(transcript, sentence);
+  assert.ok(errors <= 1, `Expected the synthetic sentence with at most one word error; got ${errors}: ${JSON.stringify(transcript)}`);
+  console.log(`Synthetic sentence transcription: ${errors} word error(s) out of 9.`);
+}
 
 const plan = JSON.parse(execFileSync("bash", ["scripts/env", "worktree", "plan"], { encoding: "utf8" }));
 const env = `${plan.state}/environment.env`;
@@ -17,7 +25,7 @@ const plannerMode = process.argv.includes("--planner");
 const continuousMode = process.argv.includes("--continuous");
 const provider = providers.find((item) => item.name === "Aruvi Model Host (Native Staging)");
 if (!provider) throw new Error("Native Model Host provider is not configured");
-const args = { action: "generate_speech", arguments: { provider_id: provider.id, model: "piper-ljspeech", text: plannerMode ? "Show draft." : "The quick brown fox jumps over the lazy dog." } };
+const args = { action: "generate_speech", arguments: { provider_id: provider.id, model: "piper-ljspeech", text: plannerMode ? "Show draft." : sentence } };
 const audio = JSON.parse(execFileSync("scripts/mcp", ["call", "aruvi_speech", "-"], { input: JSON.stringify(args), encoding: "utf8", maxBuffer: 24 * 1024 * 1024, timeout: 120000 })).result;
 assert.equal(audio.mime_type, "audio/wav");
 const directory = mkdtempSync(join(tmpdir(), "aruvi-fake-microphone-"));
@@ -25,7 +33,7 @@ let browser;
 try {
   const path = join(directory, "fixture.wav");
   let wav = Buffer.from(audio.audio_bytes_base64, "base64");
-  if (plannerMode || continuousMode) {
+  {
     // Chrome loops fake microphone files. Pad this short command with silence
     // so the five-second recording contains the command only once.
     wav = execFileSync("python3", ["-c", `import io, sys, wave
@@ -33,13 +41,13 @@ source = wave.open(io.BytesIO(sys.stdin.buffer.read()), 'rb')
 channels, width, rate, frames = source.getnchannels(), source.getsampwidth(), source.getframerate(), source.getnframes()
 if width != 2: raise ValueError('Expected 16-bit PCM fixture')
 samples = source.readframes(frames)
-if sys.argv[1] == '1':
-    samples = bytes(rate * 2 * channels * width) + samples
+lead_frames = int(rate * float(sys.argv[1]))
+samples = bytes(lead_frames * channels * width) + samples
 samples += bytes(max(0, rate * 7 - frames) * channels * width)
 out = io.BytesIO()
 with wave.open(out, 'wb') as writer:
     writer.setnchannels(channels); writer.setsampwidth(width); writer.setframerate(rate); writer.writeframes(samples)
-sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "1" : "0"], { input: wav, maxBuffer: 4 * 1024 * 1024 });
+sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "2" : plannerMode ? "0" : "0.5"], { input: wav, maxBuffer: 4 * 1024 * 1024 });
   }
   writeFileSync(path, wav, { mode: 0o600 });
   browser = await chromium.launch({ executablePath: process.env.ARUVI_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true,
@@ -81,8 +89,7 @@ sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "1" : "0"], { input: 
     const body = await response.json();
     assert.ok(body.content?.trim(), "Expected a real coding-model response");
     const transcript = response.request().postDataJSON().messages.findLast((message) => message.role === "user")?.content || "";
-    assert.match(transcript.toLowerCase(), /\bfox\b/, "Expected the synthetic sentence in the recognized user turn");
-    assert.match(transcript.toLowerCase(), /\bdog\b/, "Expected the synthetic sentence in the recognized user turn");
+    checkSentence(transcript);
     await page.getByRole("button", { name: "End voice conversation" }).click();
     await page.getByRole("button", { name: "Start voice conversation" }).waitFor({ state: "visible" });
     assert.ok(capturedRate >= 8000 && capturedRate <= 192000, "Browser sent an unsupported WAV sample rate");
@@ -105,8 +112,7 @@ sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "1" : "0"], { input: 
     assert.equal(response.request().postDataJSON().product_id, null);
     await page.locator("#voiceConversation").getByText("There is no staged design tree yet.").waitFor({ timeout: 120000 });
   } else {
-    assert.match(text, /\bfox\b/);
-    assert.match(text, /\bdog\b/);
+    checkSentence(text);
   }
   assert.ok(capturedRate >= 8000 && capturedRate <= 192000, "Browser sent an unsupported WAV sample rate");
   console.log(`Browser recorded synthetic Piper audio at ${capturedRate} Hz and transcribed it with real Model Host Whisper${plannerMode ? "; a reviewed and corrected transcript reached the planner voice endpoint" : ""}.`);

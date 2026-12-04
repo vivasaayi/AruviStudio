@@ -30,6 +30,17 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Voice smoke-test recognition tolerance
+
+The real Model Host browser voice smoke test now compares the complete known
+synthetic sentence by word edit distance and reports its error count. It allows
+one word error out of nine, so a missing sentence or two matching keywords alone
+cannot pass. Manual and continuous browser checks both passed with zero errors
+using Piper and Whisper; continuous mode also reached the local coding model.
+This is a smoke-test threshold, not a speech accuracy benchmark, and does not
+validate physical microphones. Comparison cases run with
+`node --test scripts/voice-transcript-check.test.mjs`.
+
 ### Native Product Book assembly (branch validation)
 
 Book data preparation and outer HTML assembly now run in Rust, including work
