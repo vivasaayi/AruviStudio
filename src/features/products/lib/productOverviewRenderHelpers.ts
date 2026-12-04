@@ -277,7 +277,8 @@ export function summarizeText(text: string, maxLength = 220) {
   if (normalized.length <= maxLength) {
     return normalized;
   }
-  return `${normalized.slice(0, maxLength - 1).trimEnd()}…`;
+  const excerpt = normalized.slice(0, maxLength - 1).trimEnd().replace(/[\uD800-\uDBFF]$/, "\uFFFD");
+  return `${excerpt}…`;
 }
 
 export function toHtmlParagraph(text: string) {

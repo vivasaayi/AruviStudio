@@ -408,7 +408,8 @@ var AruviProductBook = (() => {
     if (normalized.length <= maxLength) {
       return normalized;
     }
-    return `${normalized.slice(0, maxLength - 1).trimEnd()}\u2026`;
+    const excerpt = normalized.slice(0, maxLength - 1).trimEnd().replace(/[\uD800-\uDBFF]$/, "\uFFFD");
+    return `${excerpt}\u2026`;
   }
   function escapeHtml(value) {
     return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "\uFFFD").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
@@ -700,7 +701,8 @@ var AruviProductBook = (() => {
     if (normalized.length <= maxLength) {
       return normalized;
     }
-    return `${normalized.slice(0, maxLength - 1).trimEnd()}\u2026`;
+    const excerpt = normalized.slice(0, maxLength - 1).trimEnd().replace(/[\uD800-\uDBFF]$/, "\uFFFD");
+    return `${excerpt}\u2026`;
   }
   function toHtmlParagraph(text) {
     return escapeHtml2(text).replace(/\n/g, "<br />");
@@ -1751,6 +1753,8 @@ var AruviProductBook = (() => {
   `;
   }
   function renderBookWorkItemList2(nodes) {
+    const native = globalThis.__aruvi_product_book_work_items;
+    if (native) return native(nodes, false);
     return `<div class="work-list">${nodes.map((node) => renderBookWorkItem(node)).join("")}</div>`;
   }
   function renderBookWorkItem(node) {

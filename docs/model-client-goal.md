@@ -30,6 +30,23 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
+### Native Product Book delivery lists and Unicode excerpts (branch validation)
+
+Nested delivery work-item lists now render in Rust for both existing desktop
+Book variants. Differential tests compared 2,000 generated trees, all status
+classes, nested items, fallback descriptions, whitespace, control characters
+and truncation boundaries against the two desktop implementations. An existing
+deployed MCP Book export failed when a 279-unit excerpt split an emoji's UTF-16
+surrogate pair; both the desktop reference and Rust renderer now replace that
+split surrogate with U+FFFD so the export remains valid. The expanded 501-item
+desktop fixture matched all four export modes, and a native MCP regression test
+passed for web, print and EPUB render modes. The frontend build and 146 frontend
+tests passed; 84 mocked desktop browser tests, 383 Rust tests (eight ignored)
+and 48 native web/MCP tests (22 skipped) passed. Native output and deadline
+checks are cooperative; input/result copies are outside a strict process-memory
+cap. Other Product Book layout and chapter code remains in QuickJS. Native-window,
+clean-image and deployment checks for this revision remain open.
+
 ### Native Product Book contents-tree construction (branch validation)
 
 Product Book contents-item numbering and tree construction now run in Rust,

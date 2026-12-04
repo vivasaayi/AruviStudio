@@ -24,6 +24,7 @@ test("desktop product exports include all product work items beyond a list page"
     });
     const args = calls.exports.at(-1).args;
     expect(args.html ?? args.request?.html).toContain("Virtual backlog story 501");
+    if (label !== "Docs HTML") expect(args.html ?? args.request?.html).toContain(`${"a".repeat(278)}�…`);
     renderedVariants[label] = args.html ?? args.request?.html;
     if (label === "EPUB" && process.env.ARUVI_EPUB_FIXTURE_PATH) {
       await writeFile(process.env.ARUVI_EPUB_FIXTURE_PATH, JSON.stringify(args));

@@ -83,6 +83,10 @@ limitations and validation items below are not complete.
   is stable and checks the deadline between ICU
   comparisons. A single comparison and JSON serialization cannot be forcibly
   interrupted, and the native copies are outside the JavaScript heap limit.
+  Nested delivery work-item lists now render in Rust for both desktop overview
+  and Book variants. The shared excerpt truncation replaces a split UTF-16
+  surrogate with U+FFFD: previously, truncating an emoji at that boundary could
+  leave invalid Unicode and cause a backend export serialization error.
   Desktop HTML, EPUB and PDF exports call this same backend renderer and retain
   their native file writers. Browser and MCP HTML/EPUB/PDF exports use it as well;
   image-resource packaging and broad visual comparison remain open.

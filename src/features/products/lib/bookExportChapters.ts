@@ -102,6 +102,8 @@ function renderBookCapabilityHtml(capabilityTree: CapabilityTree, numbering: str
 }
 
 export function renderBookWorkItemList(nodes: WorkItemNode[]): string {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_work_items?: (nodes: WorkItemNode[], legacy: boolean) => string }).__aruvi_product_book_work_items;
+  if (native) return native(nodes, false);
   return `<div class="work-list">${nodes.map((node) => renderBookWorkItem(node)).join("")}</div>`;
 }
 

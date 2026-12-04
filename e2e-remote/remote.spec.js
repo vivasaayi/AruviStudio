@@ -190,6 +190,25 @@ test("WebP Product Book images export through MCP and the browser API", async ({
   } finally { await call("archive_product", { id:product.id }); }
 });
 
+test("Product Book exports a valid excerpt when an emoji crosses the truncation boundary", async ({ request }) => {
+  test.skip(!mcpToken, "Requires an MCP token");
+  const call = async (tool, action, args) => {
+    const response = await request.post("/api/mcp", { headers:{ Authorization:`Bearer ${mcpToken}` }, data:{ jsonrpc:"2.0", id:1, method:"tools/call", params:{ name:tool, arguments:{ action, arguments:args } } } });
+    expect(response.ok()).toBeTruthy();
+    const result = (await response.json()).result;
+    expect(result.isError, JSON.stringify(result)).not.toBeTruthy();
+    return result.structuredContent.result;
+  };
+  const product = await call("aruvi_catalog", "create_product", { name:`Emoji excerpt fixture ${Date.now()}` });
+  try {
+    await call("aruvi_work_items", "create_work_item", { product_id:product.id, title:"Boundary excerpt", description:`${"a".repeat(278)}😀x` });
+    for (const render_mode of ["web", "print", "epub"]) {
+      const book = await call("aruvi_catalog", "render_product_book", { product_id:product.id, format:"book", render_mode });
+      expect(book.html).toContain(`${"a".repeat(278)}�…`);
+    }
+  } finally { await call("aruvi_catalog", "archive_product", { id:product.id }); }
+});
+
 test("browser rotates bridge tokens without exposing saved values", async ({ page, request }) => {
   test.skip(process.env.ARUVI_TEST_BRIDGE_TOKEN_ROTATION !== "1", "Requires disposable server with saved mobile token");
   const next = process.env.ARUVI_TEST_NEW_MOBILE_TOKEN;

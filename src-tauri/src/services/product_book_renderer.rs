@@ -166,6 +166,10 @@ fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Val
             super::product_book_toc::tree(items, MAX_RUNTIME_BYTES, deadline)
         })?;
         ctx.globals().set("__aruvi_product_book_toc_tree", toc_tree)?;
+        let work_items = Function::new(ctx.clone(), move |nodes: rquickjs::Array, legacy: bool| -> rquickjs::Result<String> {
+            super::product_book_work_items::render(nodes, legacy, MAX_RUNTIME_BYTES, deadline)
+        })?;
+        ctx.globals().set("__aruvi_product_book_work_items", work_items)?;
         ctx.eval::<(), _>("String.prototype.localeCompare = function(other) { return __aruvi_product_book_compare(String(this), String(other)); };")?;
         ctx.eval::<(), _>(RENDERER)?;
         let api: Object = ctx.globals().get("AruviProductBook")?;
