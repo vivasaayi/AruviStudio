@@ -73,7 +73,8 @@ remained healthy afterward. This is preparation only: no Studio candidate,
 data migration or ingress change was deployed. See `headless-server.md`.
 
 An opt-in Compose staging ingress is prepared in the separate infrastructure
-branch `codex/aruvi-compose-staging` at `855748d`. It retains the native
+branch `codex/aruvi-compose-staging` at `855748d` and draft
+[infrastructure PR #1](https://github.com/vivasaayi/infra/pull/1). It retains the native
 staging and production routes by default, rejects selecting production with the
 Compose option, and routes staging UI, assets, authenticated mobile API and
 MCP to the loopback Compose port only when explicitly selected. The product's
