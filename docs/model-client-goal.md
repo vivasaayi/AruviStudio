@@ -67,7 +67,8 @@ SQLite backup at `/private/tmp/aruvi-deploy-e43161b/pre-deploy.db` passed
 immutable `quick_check` and checksum comparison (SHA-256
 `e3d846fa583c3baa3d8435e7d7e6ac644cd1b7d31c404229487ba06eba2495f7`).
 The previous image is retained as `aruvi-studio-worktree-backup:pre-e43161b`.
-The switched Docker disk had approximately 4.3 GiB free.
+The switched Docker disk had approximately 4.3 GiB free. Archiving the older,
+unused `2e59d32` image as recorded below restored approximately 6.6 GiB free.
 
 ### Work-item workspace creation (in progress)
 
@@ -146,8 +147,14 @@ Piper/Whisper speech through MCP, and continuous browser voice with synthetic
 audio also passed; the nine-word transcription had zero word errors. Physical
 microphone, playback and native-window validation remain open.
 
-The previous `2e59d32` image is retained as
-`aruvi-studio-worktree-backup:pre-1229644`; the pre-switch SQLite backup at
+The previous `2e59d32` image is archived at
+`/private/tmp/aruvi-archive-2e59d32/image.tar.gz` (SHA-256
+`f483cc3421a464d6453c62adeaf7a50d7252da3028e54a29c635a3b6d1c6f859`).
+Its manifest, tags, platform, revision and 13 blob digests were verified, and
+its layers matched the local image before the unused tags were removed to
+restore Docker headroom. Restore its tags with `docker load --input
+/private/tmp/aruvi-archive-2e59d32/image.tar.gz` while the archive exists.
+The pre-switch SQLite backup at
 `/private/tmp/aruvi-deploy-1229644/pre-deploy.db` passed checksum comparison
 and immutable `quick_check` (SHA-256
 `4e42b12dfe7f848cd6b2fc83d9f6bd66e75d7c6ce224a273bcf149601d605aea`).
