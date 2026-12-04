@@ -30,16 +30,20 @@ provider hosting into the model-host service as part of this work.
 
 ## Checkpoints
 
-### Workflow readiness parity audit
+### Workflow readiness parity (in progress)
 
-Source comparison found that desktop's client-side workflow readiness can
-disagree with execution's enabled-team precedence, team-first role selection,
-shared-model fallback and stage-specific workspace checks; the browser has no
-equivalent readiness report. Existing focused desktop and Rust resolver tests
-passed independently, but did not compare the same end-to-end scenario. This
-is an unresolved functional parity gap: implement and validate shared backend
-readiness against execution before using it to gate or describe web workflows.
-Details and limitations are recorded in `web-parity-audit.md`.
+The previous desktop-only calculation has been replaced with a backend advisory
+report shared by desktop IPC, authenticated browser HTTP and MCP. The service
+reuses execution's team, stage-agent and model selection; reports a missing
+workspace as a later-stage warning; and avoids applying new-run checks to an
+active run. A database-backed fixture passed team specificity, team-first agent
+selection, shared fallback, disabled providers, resume handling, HTTP auth and
+MCP/HTTP equality. The frontend build and 143 frontend tests pass; the Rust library suite passed
+398 tests with nine ignored, and the desktop browser suite passed 84 tests plus
+a new readiness interaction test using installed Chrome. Packaged browser/image
+checks are pending; do not treat this as staging-ready.
+The report is advisory, uses separate reads and does not check network access,
+credentials, filesystem access, capacity or later workflow stages.
 
 ### Work-item resolved workspace (branch validation)
 

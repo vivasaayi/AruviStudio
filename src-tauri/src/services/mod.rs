@@ -125,3 +125,5 @@ pub mod workflow_repository_guard;
 pub mod workflow_service;
 pub mod workflow_stage_transition;
 pub mod workflow_user_action;
+
+pub mod workflow_readiness;

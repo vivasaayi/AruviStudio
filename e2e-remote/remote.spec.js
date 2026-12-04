@@ -4014,3 +4014,28 @@ test("long header status remains readable and keyboard-scrollable", async ({ pag
     await expect(page.locator("#statusOverflowHint")).toBeHidden();
   }
 });
+
+test("work readiness is shared by browser and MCP", async ({ page, request }) => {
+  test.skip(process.env.ARUVI_TEST_INSPECT !== "1" || !mcpToken, "Requires a disposable remote fixture and MCP token");
+  const headers = { Authorization: `Bearer ${token}` };
+  const post = async (path, data) => {
+    const response = await request.post(path, { headers, data });
+    expect(response.ok(), await response.text()).toBeTruthy();
+    return response.json();
+  };
+  const product = await post("/api/mobile/products", { name: "Readiness fixture" });
+  const work = await post("/api/mobile/work-items", { product_id: product.id, title: "Readiness task" });
+  expect((await request.get(`/api/mobile/work-items/${work.id}/readiness`)).status()).toBe(401);
+  const report = await (await request.get(`/api/mobile/work-items/${work.id}/readiness`, { headers })).json();
+  expect(report.blockers.join(" ")).toContain("approved");
+  const mcp = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${mcpToken}` }, data: { jsonrpc:"2.0", id:1, method:"tools/call", params:{ name:"aruvi_work_items", arguments:{ action:"inspect_workflow_readiness", arguments:{ work_item_id:work.id } } } } });
+  expect((await mcp.json()).result.structuredContent.result).toEqual(report);
+  await page.goto("/remote");
+  await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
+  await page.getByRole("button", { name:"Work", exact:true }).click();
+  await page.locator("#workProductSelect").selectOption(product.id);
+  await expect(page.locator("#deliveryDetails")).toContainText("Workflow readiness");
+  await expect(page.locator("#deliveryDetails")).toContainText(report.blockers[0]);
+  await page.getByRole("button", { name:"Refresh readiness" }).click();
+  await expect(page.locator("#deliveryDetails")).toContainText(report.blockers[0]);
+});

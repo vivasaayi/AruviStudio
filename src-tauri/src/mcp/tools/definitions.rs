@@ -68,6 +68,7 @@ pub(super) fn legacy_tool_definitions() -> Vec<ToolDefinition> {
                 "create_task",
                 "create_work_item",
                 "get_work_item",
+                "inspect_workflow_readiness",
                 "list_work_items",
                 "list_product_export_work_items",
                 "summarize_work_items_by_product",

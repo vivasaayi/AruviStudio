@@ -657,3 +657,12 @@ pub(crate) async fn mobile_handle_workflow_action(
         Err(error) => bad_request(error),
     }
 }
+
+pub(crate) async fn mobile_workflow_readiness(State(state): State<WebhookState>, headers: HeaderMap, Path(id): Path<String>) -> impl IntoResponse {
+    if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await { return response; }
+    match crate::services::workflow_readiness::inspect(&state.app_state.db, &id).await {
+        Ok(report) => Json(report).into_response(),
+        Err(AppError::NotFound(_)) => (StatusCode::NOT_FOUND, "Work item not found").into_response(),
+        Err(error) => bad_request(error),
+    }
+}

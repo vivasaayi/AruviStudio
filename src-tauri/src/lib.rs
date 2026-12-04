@@ -124,6 +124,7 @@ pub fn run() {
             // Work item commands
             commands::work_item_commands::create_work_item,
             commands::work_item_commands::get_work_item,
+            commands::work_item_commands::inspect_workflow_readiness,
             commands::work_item_commands::list_work_items,
             commands::work_item_commands::list_work_items_page,
             commands::work_item_commands::list_product_export_work_items,

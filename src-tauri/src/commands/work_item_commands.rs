@@ -322,3 +322,8 @@ pub async fn reorder_work_items(
 
 #[cfg(test)]
 mod tests;
+
+#[tauri::command]
+pub async fn inspect_workflow_readiness(state: State<'_, AppState>, work_item_id: String) -> Result<crate::services::workflow_readiness::WorkflowReadiness, AppError> {
+    crate::services::workflow_readiness::inspect(&state.db, &work_item_id).await
+}

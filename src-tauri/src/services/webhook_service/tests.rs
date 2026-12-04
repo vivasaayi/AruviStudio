@@ -1516,3 +1516,43 @@ async fn concurrent_partial_product_updates_preserve_other_fields() {
     assert_eq!(final_product["result"]["vision"], "New vision");
     assert_eq!(final_product["result"]["description"], "New description");
 }
+
+#[tokio::test]
+async fn workflow_readiness_matches_execution_routing_across_http_and_mcp() {
+    let app: tauri::App<MockRuntime> = make_test_app("workflow_readiness_parity").await;
+    let state = app.state::<AppState>().inner().clone();
+    settings_repo::set_setting(&state.db, "mobile.api_token", "readiness-token").await.unwrap();
+    for sql in [
+        "INSERT INTO products (id,name) VALUES ('ready-p','Product')",
+        "INSERT INTO product_areas (id,product_id,name) VALUES ('ready-a','ready-p','Area')",
+        "INSERT INTO work_items (id,product_id,product_area_id,title,status) VALUES ('ready-w','ready-p','ready-a','Work','approved')",
+        "INSERT INTO agent_teams (id,name) VALUES ('ready-product-team','Product team'),('ready-area-team','Area team')",
+        "INSERT INTO team_assignments (id,team_id,scope_type,scope_id) VALUES ('ready-pa','ready-product-team','product','ready-p'),('ready-aa','ready-area-team','product_area','ready-a')",
+        "INSERT INTO agent_definitions (id,name,role) VALUES ('ready-global','Global manager','manager'),('ready-team','Team analyst','analyst')",
+        "INSERT INTO agent_team_memberships (id,team_id,agent_id) VALUES ('ready-member','ready-area-team','ready-team')",
+        "INSERT INTO model_providers (id,name,provider_type,base_url) VALUES ('ready-provider','Provider','openai_compatible','http://127.0.0.1')",
+        "INSERT INTO model_definitions (id,provider_id,name) VALUES ('ready-model','ready-provider','Test model')",
+    ] { sqlx::query(sql).execute(&state.db).await.unwrap(); }
+    let router = build_webhook_router(state.clone());
+    let uri = "/api/mobile/work-items/ready-w/readiness";
+    assert_eq!(send_json(&router, Method::GET, uri, None, None).await.0, StatusCode::UNAUTHORIZED);
+    let (status, body) = send_json(&router, Method::GET, uri, Some("readiness-token"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    let report: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(report["mode"], "start");
+    assert_eq!(report["blockers"], json!([]));
+    let checks = report["checks"].to_string();
+    assert!(checks.contains("Area team") && checks.contains("Team analyst") && checks.contains("shared fallback"), "{checks}");
+    assert!(!checks.contains("Global manager"));
+    assert!(report["warnings"].to_string().contains("No workspace"));
+    let mcp = crate::mcp::dispatch_tool(&state, "aruvi_work_items", json!({"action":"inspect_workflow_readiness","arguments":{"work_item_id":"ready-w"}})).await.unwrap();
+    assert_eq!(mcp["result"], report);
+    sqlx::query("UPDATE model_providers SET enabled=0").execute(&state.db).await.unwrap();
+    let blocked = crate::services::workflow_readiness::inspect(&state.db, "ready-w").await.unwrap();
+    assert!(blocked.blockers.iter().any(|item| item.contains("No enabled model")));
+    workflow_repo::create_workflow_run(&state.db, "ready-run", "ready-w").await.unwrap();
+    let resume = crate::services::workflow_readiness::inspect(&state.db, "ready-w").await.unwrap();
+    assert_eq!(resume.mode, "resume");
+    assert!(resume.blockers.is_empty());
+    assert!(resume.warnings.iter().any(|item| item.contains("resume or recover")));
+}

@@ -44,7 +44,7 @@ impl AgentService {
         }
 
         let (stage_agent, expected_role) =
-            self.find_agent_for_stage(stage_name, team.as_ref()).await?;
+            Self::find_agent_for_stage(&self.db, stage_name, team.as_ref()).await?;
 
         Ok(TeamExecutionContext {
             team,
@@ -55,16 +55,16 @@ impl AgentService {
     }
 
     /// Find the appropriate agent for a stage.
-    async fn find_agent_for_stage(
-        &self,
+    pub(crate) async fn find_agent_for_stage(
+        db: &sqlx::SqlitePool,
         stage_name: &str,
         team: Option<&AgentTeam>,
     ) -> Result<(AgentDefinition, String), AppError> {
         debug!(stage_name = %stage_name, team_id = ?team.as_ref().map(|entry| entry.id.as_str()), "Finding agent for stage");
-        let expected_roles = self.stage_role_candidates(stage_name).await?;
+        let expected_roles = Self::stage_role_candidates(db, stage_name).await?;
 
         if let Some(team) = team {
-            let team_agents = agent_repo::list_agents_for_team(&self.db, &team.id).await?;
+            let team_agents = agent_repo::list_agents_for_team(db, &team.id).await?;
             if let Some(agent) = select_agent_for_roles(team_agents, &expected_roles) {
                 let matched_role = agent.role.clone();
                 debug!(stage_name = %stage_name, team_id = %team.id, agent_id = %agent.id, matched_role = %matched_role, "Found team agent for stage");
@@ -72,7 +72,7 @@ impl AgentService {
             }
         }
 
-        let all_agents = agent_repo::list_agent_definitions(&self.db).await?;
+        let all_agents = agent_repo::list_agent_definitions(db).await?;
         if let Some(agent) = select_agent_for_roles(all_agents, &expected_roles) {
             let matched_role = agent.role.clone();
             debug!(stage_name = %stage_name, agent_id = %agent.id, matched_role = %matched_role, "Found fallback agent for stage");
@@ -87,8 +87,8 @@ impl AgentService {
         )))
     }
 
-    async fn stage_role_candidates(&self, stage_name: &str) -> Result<Vec<String>, AppError> {
-        if let Some(policy) = agent_repo::get_workflow_stage_policy(&self.db, stage_name).await? {
+    async fn stage_role_candidates(db: &sqlx::SqlitePool, stage_name: &str) -> Result<Vec<String>, AppError> {
+        if let Some(policy) = agent_repo::get_workflow_stage_policy(db, stage_name).await? {
 
             let mut roles = policy.primary_roles;
             roles.extend(policy.fallback_roles);

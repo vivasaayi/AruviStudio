@@ -162,22 +162,16 @@ provider. Live-provider behavior and full IDE parity remain open.
 
 ### Audit findings before merge
 
-Workflow readiness remains a parity gap. Desktop computes it in
-`workItemWorkflowReadiness.ts` and disables Start when its blockers are
-nonempty; the browser does not yet present an equivalent readiness report.
-Source comparison found that desktop picks the first matching team assignment
-and first globally matching agent, while execution resolves the most specific
-enabled team and tries its agents in configured role order before global
-fallback. Desktop also blocks a missing direct model binding even though the
-backend can select an enabled shared model, and blocks a missing workspace up
-front although the backend checks workspace availability at later stages.
-Consequently copying the desktop calculation into the browser would carry over
-potentially misleading results. The existing desktop readiness tests and Rust
-team-resolution, model-binding and shared-fallback tests passed independently;
-they do not establish end-to-end equivalence for the same fixture. A shared
-backend readiness calculation should use execution's selection rules, report
-uncertainty and stage-specific checks, and be exercised through desktop,
-browser and MCP before treating this as complete.
+Workflow readiness now uses a shared backend advisory report for desktop,
+browser and MCP. It calls the workflow engine's team, stage-agent and model
+selection functions, including shared-model fallback. Workspace absence is a
+warning for later stages; existing runs are reported as possible resumes rather
+than evaluated as new runs. A database-backed fixture checked team precedence,
+team-first routing, shared fallback, unavailable providers and an active run,
+and compared authenticated HTTP with MCP. The desktop browser interaction passed with mocked IPC. Browser and packaged-image checks
+remain pending. Reads are not an atomic snapshot; the report does not test
+provider reachability, credentials, filesystem access, team capacity or later
+stages and does not guarantee execution will succeed.
 
 The browser Work detail now shows the workspace actually resolved for the
 selected item, including its name, server path, effective branch and whether a

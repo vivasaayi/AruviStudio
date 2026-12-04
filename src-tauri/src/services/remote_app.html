@@ -4177,6 +4177,22 @@
       appendDetailCard("Work item workspace", workspace
         ? workspace.name + " · " + workspace.local_path + " · branch: " + (workItem.branch_name || workspace.default_branch) + " · " + (workspace.remote_configured ? "remote configured" : "no remote configured")
         : "No workspace resolved for this work item. Attach one to the product or area, or choose an override.");
+      const readinessCard = document.createElement("div"), readinessHeading = document.createElement("strong"), readinessBody = document.createElement("div"), readinessRefresh = document.createElement("button");
+      readinessCard.className = "tool-card"; readinessHeading.textContent = "Workflow readiness";
+      readinessBody.setAttribute("aria-live", "polite"); readinessRefresh.type = "button"; readinessRefresh.className = "secondary"; readinessRefresh.textContent = "Refresh readiness";
+      const loadReadiness = async () => {
+        readinessRefresh.disabled = true; readinessBody.textContent = "Checking workflow readiness…";
+        try {
+          const report = await request("/api/mobile/work-items/" + encodeURIComponent(workItem.id) + "/readiness");
+          if (!readinessCard.isConnected || state.selectedWorkItemId !== workItem.id) return;
+          readinessBody.textContent = "";
+          for (const [label, entries] of [["Blocker", report.blockers], ["Warning", report.warnings], ["OK", report.checks]]) {
+            for (const entry of entries) { const line = document.createElement("p"); line.textContent = label + ": " + entry; readinessBody.appendChild(line); }
+          }
+        } catch (error) { if (readinessCard.isConnected && state.selectedWorkItemId === workItem.id) readinessBody.textContent = "Could not load readiness: " + (error.message || String(error)); }
+        finally { readinessRefresh.disabled = false; }
+      };
+      readinessRefresh.addEventListener("click", loadReadiness); readinessCard.append(readinessHeading, readinessBody, readinessRefresh); el.deliveryDetails.appendChild(readinessCard); loadReadiness();
       if (workflow) {
         appendDetailCard(
           "Workflow",

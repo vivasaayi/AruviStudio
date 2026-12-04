@@ -11,6 +11,10 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
     let args = tool_action.args();
 
     match tool_action.action.as_str() {
+        "inspect_workflow_readiness" => {
+            let id = args.required_string(&["work_item_id", "workItemId", "id"], "work_item_id")?;
+            action_result("inspect_workflow_readiness", crate::services::workflow_readiness::inspect(&state.db, &id).await?)
+        }
         "move_work_item" => {
             let product_id = args.required_string(&["product_id", "productId"], "product_id")?;
             let source_id = args.required_string(&["source_id", "sourceId"], "source_id")?;
