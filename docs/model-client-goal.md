@@ -3,6 +3,21 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Native Studio and 7B coding model recheck
+
+At Studio revision `2354d41` (whose server source matches `c0cd297`), the
+separate running Model Host validation worktree advertised both
+`qwen25-coder-7b-q4` and `qwen25-coder-15b-q4`. A disposable native Studio
+instance used the 7B model for buffered and streaming browser Chat and MCP
+coding and general Copilot; synthetic Piper and Whisper used the integration
+host. The fixture passed with its default 256-token Copilot budget. The host
+credentials were management-capable; physical audio, model quality, the latest
+container image and VPS staging were not established by this check.
+On the same native server source, the general isolated browser/MCP run passed
+53 scenarios with 26 skipped. Seven of those skipped work and agent scenarios
+then passed separately with the disposable inspection fixture enabled. The other
+specialized fixtures were not covered by this run.
+
 ## Current native Studio and Model Host recheck
 
 At Studio revision `c0cd297`, a disposable native Studio instance discovered
