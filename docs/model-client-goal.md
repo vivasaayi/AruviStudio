@@ -11,8 +11,13 @@ unchanged token during recovery. A restored database with a stale credential
 requires a one-shot reconfiguration. The watcher is not installed as a service.
 The 21 focused helper tests passed, including provider/model loss, malformed
 responses and recovery; a read-only probe matched the running worktree's actual
-7B provider and model. This does not make the validation host's dynamic endpoint
-a stable shared coding service or validate an actual database replacement.
+7B provider and model. A separate disposable Docker Studio with a simulated
+authenticated host removed the registered model and then the provider while
+the watcher ran. It recreated both and completed a model request; the fixture
+used temporary data and did not replace the running worktree database. Run it
+with `bash scripts/test native-model-host-recovery`. This does not make the
+validation host's dynamic endpoint a stable shared coding service or validate
+an actual database replacement.
 
 ## Security and clean-image recheck (2026-12-05)
 
