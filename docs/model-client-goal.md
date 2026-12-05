@@ -3,6 +3,24 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Product Book shortcut worktree deployment
+
+Clean-image run `47548939526` passed ARM64 and AMD64 for `9f746e88`;
+both hosted test runs also passed. The ARM64 archive SHA-256 was
+`64cd7e7a5c4e4d0cb5e1a6badb0e48b7f0a2b2c85332665d90574e097db9da10`.
+Its configuration, source revision, platform and 11 layer IDs were verified
+before both worktree services were switched to
+`sha256:766115c37d46998bed1f8798fa5d741550ef90629ea01ab069224243fcc323ce`.
+The prior image is tagged `aruvi-studio-worktree-backup:pre-9f746e88`; an online
+SQLite backup at `/private/tmp/aruvi-deploy-9f746e88/predeploy.db` passed
+`quick_check`, with no active jobs observed before deployment. Product, MCP and
+mobile authorization, origin protection, PDF export and restart persistence
+passed on the running stack. A separate local browser fixture using the same
+image passed 80 tests with two skipped and a PDF outage check, including the
+new Product Book edit path and delayed-navigation guard. The loopback endpoint
+after acceptance was `http://127.0.0.1:55012/remote`; worktree ports can change.
+This is branch validation, not merged integration, full parity or VPS staging.
+
 ## Product Book work-item editing shortcut
 
 The browser Product Book preview now offers a direct work-item edit action. It
