@@ -3,6 +3,32 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Clean 511ec373 worktree deployment
+
+After increasing Docker Desktop's disk allocation, the full clean ARM64 image
+for `511ec37391f48078067eeabb8cf4f1de89ba72d7` was imported from successful
+hosted run `47491644246`. Its archive SHA-256 was
+`d1a652e1ea0b2aed8423917d6d4bc0c99c93f9728ee160053bcea174e477a5aa`;
+the archive configuration SHA-256, ARM64 platform, revision label and all 11
+layer IDs matched the hosted artifact. Both worktree services run image
+`sha256:8e6f12787f293c537f52a70096a5bd9b48977bfe67f33787363b0e2b1c079d7a`.
+The previous image is retained as `aruvi-studio-worktree-backup:pre-511ec373`;
+the existing database was backed up at `/private/tmp/aruvi-deploy-511ec373/predeploy.db`
+and passed SQLite `quick_check`. Before deployment no workflow, agent or CLI
+runs were present and all import jobs were complete.
+
+On the deployed image, restart acceptance verified product and work-item creation,
+MCP/mobile authorization, browser-origin checks, PDF export and persistence.
+Browser layout checks covered 13 sections at phone and desktop sizes; MCP origin
+checks passed on the published port and through a disposable TLS proxy. The real
+`qwen25-coder-7b-q4` Model Host passed MCP Copilot and coding checks and a
+disposable packaged browser quick start. A separate disposable workflow on this
+image used the same model, browser plan/test approvals, syntax and behavioral
+checks and a temporary Git origin, and completed successfully. The worktree
+endpoint after deployment was `http://127.0.0.1:55003/remote` (its port is
+dynamic). This is not full desktop/native hardware parity, merged Mac integration
+or VPS staging acceptance; those remain open.
+
 ## Real model through the official MCP client
 
 The disposable native workflow also passed with every MCP action sent over HTTP
