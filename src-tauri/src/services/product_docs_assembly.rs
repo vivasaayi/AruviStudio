@@ -153,9 +153,13 @@ pub(super) fn render_with_areas<'js>(
     let name: String = product.get("name")?;
     let id: String = product.get("id")?;
     let roots: Array = tree.get("roots")?;
-    if native_roots.is_some_and(|items| items.len() != roots.len()) {
-        return Err(failure("Product hierarchy does not match the source snapshot"));
-    }
+    let roots_omitted = input.get::<_, Option<bool>>("rootValuesOmitted")?.unwrap_or(false);
+    let root_count = match native_roots {
+        Some(items) if roots_omitted && roots.is_empty() && native_refs.is_some() => items.len(),
+        Some(items) if !roots_omitted && items.len() == roots.len() => items.len(),
+        None if !roots_omitted => roots.len(),
+        _ => return Err(failure("Product hierarchy does not match the source snapshot")),
+    };
     let areas: Array = tree.get("product_areas")?;
     let areas_omitted = input.get::<_, Option<bool>>("areaValuesOmitted")?.unwrap_or(false);
     let area_count = match native_areas {
@@ -300,7 +304,7 @@ pub(super) fn render_with_areas<'js>(
             13 => out.raw(&done.to_string())?,
             14 => out.raw(&total.to_string())?,
             15 | 16 => out.raw(&completion.to_string())?,
-            17 => out.metric("Product Areas", roots.len() as u64)?,
+            17 => out.metric("Product Areas", root_count as u64)?,
             18 => out.metric("Total Nodes", node_count)?,
             19 => out.metric("Leaf Nodes", leaf_count)?,
             20 => out.metric("Active Stories", active)?,

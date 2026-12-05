@@ -141,11 +141,13 @@ pub(super) fn render_with_areas<'js>(
     let name: String = product.get("name")?;
     let product_id: String = product.get("id")?;
     let roots: Array = tree.get("roots")?;
-    if native_roots.is_some_and(|items| items.len() != roots.len()) {
-        return Err(failure(
-            "Product hierarchy does not match the source snapshot",
-        ));
-    }
+    let roots_omitted = input.get::<_, Option<bool>>("rootValuesOmitted")?.unwrap_or(false);
+    let root_count = match native_roots {
+        Some(items) if roots_omitted && roots.is_empty() && native_refs.is_some() => items.len(),
+        Some(items) if !roots_omitted && items.len() == roots.len() => items.len(),
+        None if !roots_omitted => roots.len(),
+        _ => return Err(failure("Product hierarchy does not match the source snapshot")),
+    };
     let areas: Array = tree.get("product_areas")?;
     let areas_omitted = input.get::<_, Option<bool>>("areaValuesOmitted")?.unwrap_or(false);
     let area_count = match native_areas {
@@ -421,7 +423,7 @@ pub(super) fn render_with_areas<'js>(
         let front = Object::new(context.clone())?;
         front.set("product", product.clone())?;
         front.set("metrics", metrics.clone())?;
-        front.set("rootSectionCount", roots.len() as u64)?;
+        front.set("rootSectionCount", root_count as u64)?;
         front.set("totalNodeCount", total_nodes)?;
         let work_count = direct_roots.len();
         front.set("references", book_refs.clone())?;

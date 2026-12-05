@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Hierarchy roots omitted from QuickJS (in validation)
+
+The production Book and Docs request now also omits hierarchy roots; typed
+roots supply navigation, counts and reference scope. Inconsistent omitted
+inputs fail closed, and the complete original source still receives the same
+input-size check. Differential tests cover Docs and all Book modes, contents,
+scope, counts and missing snapshots. The focused renderer suite passed 44
+tests with six ignored; the full Rust suite passed 429 tests with nine ignored.
+The desktop export comparison and rebuilt-server browser preview passed. The
+product and other small assembly values still use QuickJS; clean-image and
+deployment checks remain pending.
+
 ## Product-area values omitted from QuickJS (in validation)
 
 Book and Docs now omit product-area and capability trees from the QuickJS
