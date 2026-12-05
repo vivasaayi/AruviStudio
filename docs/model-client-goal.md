@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Current-image Aruvici relay and browser check
+
+The deployed `9f746e88` image and current native headless server were exercised
+against a separate disposable Aruvici service from candidate `33e5a08`. Studio
+reached the real service through its authenticated loopback relay, rejected an
+invalid relay token and a deploy request, and queued a disposable Rust/OCI build
+with mapped repository roots. MCP and browser API checks, OCI integrity, browser
+inspection and a distinct browser-queued build passed. The fixture used a
+temporary repository and service, not a deployed Aruvici instance or an actual
+product build; those remain open.
+
 ## Product Book shortcut worktree deployment
 
 Clean-image run `47548939526` passed ARM64 and AMD64 for `9f746e88`;
