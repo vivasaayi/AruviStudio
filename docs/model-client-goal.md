@@ -1,5 +1,29 @@
 # Shared model client and Aruvi Model Host integration
 
+## Provider-update worktree deployment
+
+Clean hosted run `47565288976` passed ARM64 and AMD64 image validation for
+revision `4dd43ca4527c7cfab0677d4f43f44507577362ef`. Its ARM64 archive
+SHA-256 is `4fe77d7e1fda451bab6eecf9345b3d70e4a88be99222528bfd3c7290c66840ea`;
+the archive configuration, all 11 layer IDs, platform and source revision
+matched the imported image `sha256:c9bfbcc780ee7fd1f11ae6a4bf1cab09dbc8c393aaf8fe4a8ca9f0fbf34ba611`.
+Changes from that revision to the current branch were confined to the goal
+checkpoint and native test scripts, not the runtime inputs checked here.
+
+Before switching the worktree, no workflow, external CLI or agent runs were
+recorded. The online SQLite backup at
+`/private/tmp/aruvi-deploy-4dd43ca4/predeploy.db` passed `quick_check`; its
+SHA-256 is `9ce2a51cb550ac12e268289abf1f337e8959635152968e9b9c78b0deea393d3e`.
+The prior image remains tagged `aruvi-studio-worktree-backup:pre-4dd43ca4`.
+The shared worktree `up` command started a local rebuild, which was interrupted
+before service changes; the verified imported image was then started using
+Compose `--no-build`. Product, MCP/mobile authorization, origin, PDF export
+and persistence checks passed across restart. Headless Chrome checked all 13
+sections at phone and desktop sizes, and a real local coding model passed
+MCP coding, Copilot and token-limit checks. The endpoint after restart was
+`http://127.0.0.1:55038/remote`; it is dynamically assigned. This is an
+isolated branch deployment, not merged integration or VPS staging acceptance.
+
 ## Current native real-model MCP delivery
 
 A disposable native Studio server built from runtime source `4dd43ca4` used
