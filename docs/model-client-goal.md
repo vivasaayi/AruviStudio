@@ -1,5 +1,17 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current native Model Host revalidation
+
+On 2026-12-05 a disposable native Studio server built from runtime source
+`4dd43ca4` connected to the running native Model Host validation worktree.
+Using the installed `qwen25-coder-7b-q4` model, it discovered the model and
+received coding and general Copilot responses through MCP. Headless Chrome
+used the registered model for both buffered and streaming Chat. The fixture
+used a disposable Studio database and the host's existing management-capable
+credential. This validates a real local-model sample, not physical audio, live
+cloud providers, the updated container or staging. Commit `72791be3` changes
+only the provider browser fixture and checkpoint, not runtime source.
+
 ## Concurrent provider edits
 
 Provider updates previously read the existing provider outside the write, so
