@@ -38,7 +38,12 @@ browser request after an MCP move. The complete macOS Rust library suite passed
 438 tests with nine ignored; the headless Rust library suite passed 396 tests
 with eight ignored. Formatting, terminology, tool-discovery and client-pin checks
 passed. Clean ARM64/AMD64 images and deployed-worktree acceptance are still
-required for this change.
+required for this change. Separately, a synthetic migration-42 database was
+upgraded by a native server built from the adjacent-move source and by the
+previously deployed `79bfbdea` Linux image; its product, hierarchy, work item,
+model and binding records survived startup and restart, and integrity checks
+passed. This does not cover all historical databases or the not-yet-built
+current image.
 
 ## Merged-client worktree deployment (2026-12-05)
 
