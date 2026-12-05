@@ -14,6 +14,13 @@ at `/private/tmp/aruvi-native-parity-20261205/data`. The deployed worktree UI
 continued to return HTTP 200. This confirms startup only, not native-window or
 physical-device parity.
 
+A follow-up used a fresh fixture bundle path and a reserved loopback port.
+After the embedded server's `/health` returned HTTP 200, computer use still
+reported `cgWindowNotFound` for both the bundle path and running identifier.
+This rules out an early lookup before backend readiness for that attempt; it
+does not establish whether the underlying cause is Tauri or the desktop
+environment. The fixture process and Vite server were stopped afterward.
+
 ## Story-detail parity recheck (2026-12-05)
 
 The Product Management story-detail controls were compared with the browser
