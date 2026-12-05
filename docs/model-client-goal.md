@@ -1,5 +1,18 @@
 # Shared model client and Aruvi Model Host integration
 
+## Packaged real-model delivery and browser gates
+
+The deployed worktree image `sha256:c9bfbcc780ee7fd1f11ae6a4bf1cab09dbc8c393aaf8fe4a8ca9f0fbf34ba611`
+also passed a full disposable `qwen25-coder-7b-q4` coding workflow. MCP created
+the product, work item and workspace; headless Chrome approved the plan and
+test gates. The coding request included the enabled skill and excluded the
+disabled skill. The generated JavaScript passed syntax and independent
+behavioral assertions before delivery to a temporary Git origin, which was
+unchanged before test review. The fixture container and its owned volumes were
+removed afterward; the branch app and PDF services remained healthy. This is
+one real-model sample, not broad model reliability, physical-device, merged
+integration or staging acceptance.
+
 ## Provider-update worktree deployment
 
 Clean hosted run `47565288976` passed ARM64 and AMD64 image validation for
