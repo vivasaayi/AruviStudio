@@ -20,11 +20,18 @@ try {
         const result = await client.callTool({name: request.tool, arguments: {
           action: request.action, arguments: request.arguments,
         }}, undefined, {timeout: 300000});
-        if (result.isError || !result.structuredContent || !('result' in result.structuredContent)) throw Error();
+        if (result.isError) {
+          process.stdout.write('{"ok":false,"kind":"tool_error"}\n');
+          continue;
+        }
+        if (!result.structuredContent || !('result' in result.structuredContent)) {
+          process.stdout.write('{"ok":false,"kind":"invalid_result"}\n');
+          continue;
+        }
         process.stdout.write(JSON.stringify({ok: true, value: result.structuredContent.result}) + '\n');
       }
     } catch {
-      process.stdout.write('{"ok":false}\n');
+      process.stdout.write('{"ok":false,"kind":"transport_or_client_error"}\n');
     }
   }
 } finally {

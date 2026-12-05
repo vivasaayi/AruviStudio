@@ -121,7 +121,11 @@ try:
                     raise RuntimeError("MCP SDK bridge exited")
                 response = json.loads(line)
                 if not response.get("ok"):
-                    raise RuntimeError("MCP SDK request failed")
+                    kind = response.get("kind")
+                    if kind not in ("tool_error", "invalid_result", "transport_or_client_error"):
+                        kind = "unknown"
+                    action = message.get("action", "connect")
+                    raise RuntimeError(f"MCP SDK {action} failed ({kind})")
                 return response.get("value")
 
             sdk_request({"connect": True, "url": base + "/api/mcp", "token": token})

@@ -10,7 +10,13 @@ A freshly built headless server passed the isolated browser/MCP stale-provider
 update fixture. The same native server also used the real 7B coding-validation
 host for MCP coding and general Copilot, and for buffered and streaming browser
 Chat and general Copilot. These samples used the separate validation host, not
-the stable shared host. Strict all-target Clippy still fails: the repository cleanup
+the stable shared host. An official MCP SDK real-model workflow failed after
+reaching plan approval; its original fixture did not expose the failed action or
+cause. A repeat completed plan and test review, checked generated JavaScript
+behavior in an isolated container, and delivered the reviewed file to a
+disposable Git origin. The fixture now reports the action and a redacted error
+category. The first failure remains unexplained; a successful retry does not
+establish consistent model behavior. Strict all-target Clippy still fails: the repository cleanup
 reduced its findings from 14 to 12 for the library and from 18 to 16 for the
 library test target. The headless build also emits 13 warnings. Formatting and
 the focused checks passed, but the modified Rust source has not yet passed a
