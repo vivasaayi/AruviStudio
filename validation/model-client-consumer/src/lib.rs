@@ -392,6 +392,18 @@ mod tests {
         assert!(!error.contains("synthetic-secret"));
     }
 
+    #[test]
+    fn fallible_client_rejects_credential_url_at_construction() {
+        let result = OpenAiCompatibleClient::with_options(
+            "https://user:synthetic-secret@example.invalid/v1".into(), None,
+            aruvi_model_client::ClientOptions::default(),
+        );
+        match result {
+            Err(aruvi_model_client::ClientError::InvalidInput(message)) => assert!(!message.contains("synthetic-secret")),
+            _ => panic!("expected credential-bearing base URL to be rejected"),
+        }
+    }
+
     #[tokio::test]
     async fn consumes_cr_delimited_buffered_completion() {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();

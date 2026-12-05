@@ -11,8 +11,9 @@ requests, consistent with the Anthropic and DeepSeek constructors. The legacy
 infallible constructor still checks at request time. The client suite and a
 separately packaged crate each passed 67 tests offline. Studio's running
 worktree image predates this change; its image and integration checks remain
-to be repeated. The independent Git consumer pin must be updated and tested
-against the new client source before the branch is ready.
+to be repeated. The independent Git consumer now pins the updated client;
+source-parity checks and all 33 consumer tests pass, including constructor
+rejection of a credential-bearing URL.
 
 ## Standalone MCP workflow CI coverage (pending hosted validation)
 

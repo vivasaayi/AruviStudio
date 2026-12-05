@@ -268,7 +268,7 @@ Studio Git repository as the shared source and pin an immutable, tested commit:
 
 ```toml
 [dependencies]
-aruvi-model-client = { git = "https://github.com/vivasaayi/AruviStudio.git", rev = "484cce1f698be34c7ae901717640e6ad299deb95" }
+aruvi-model-client = { git = "https://github.com/vivasaayi/AruviStudio.git", rev = "689d75ad2b4fb88c4b645f67891a06238ac3763a" }
 ```
 
 This revision is an integration checkpoint, not a release or a promise of API
