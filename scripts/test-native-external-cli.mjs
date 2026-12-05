@@ -115,11 +115,13 @@ try {
   const changeWorkspace = await fetch(`${base}/api/mcp`, {method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:3,method:"tools/call",params:{name:"aruvi_work_items",arguments:{action:"assign_work_item_workspace",arguments:{id:item.id,repository_id:repository.id}}}})});
   const changed = await changeWorkspace.json(); assert.equal(changed.result.isError,true);
   assert.match(JSON.stringify(changed.result),/CLI run/);
+  assert.equal(sqlite("import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); print(c.execute(\"SELECT count(*) FROM workflow_runs WHERE work_item_id=?\", (sys.argv[2],)).fetchone()[0])", item.id), "0", "No workflow should exist before the conflict check");
   const workflow = await fetch(`${base}/api/mobile/work-items/${item.id}/workflow/start`, {method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:"{}"});
   assert.equal(workflow.status,409);
   assert.match(await workflow.text(), /external CLI run is active|work item is active/i);
   const stillRunning = await call("aruvi_work_items", "list_external_cli_runs", {work_item_id:item.id});
   assert.equal(stillRunning[0]?.status, "running", "The conflicting CLI must still be active");
+  assert.equal(sqlite("import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); print(c.execute(\"SELECT count(*) FROM workflow_runs WHERE work_item_id=?\", (sys.argv[2],)).fetchone()[0])", item.id), "0", "The conflict must not create a workflow");
   let runs;
   for (let attempt=0; attempt<300; attempt++) {
     runs = await call("aruvi_work_items", "list_external_cli_runs", {work_item_id:item.id});

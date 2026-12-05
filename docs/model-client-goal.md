@@ -11,7 +11,8 @@ and binary workspace download. The CLI fixture initially failed on a stale
 selector after reorder controls were added, then on a conflict message changed by
 the atomic workflow reservation. The updated fixture targets the work card and
 checks that the conflicting CLI remains running; the rerun passed with a fake
-CLI, not a live provider. The checks do not establish container or staging
+CLI, not a live provider. A further rerun confirmed the rejected start leaves
+no workflow record. The checks do not establish container or staging
 acceptance.
 
 ## Product Book renderer parity recheck
