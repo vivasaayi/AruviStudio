@@ -3663,6 +3663,12 @@ test("hierarchy mutations preserve other unsaved forms", async ({ page, request 
     await expect(page.locator('#status')).toHaveText('Hierarchy details saved');
     const savedTree = await (await request.get(`/api/mobile/products/${product.id}/tree`,{headers:{Authorization:`Bearer ${token}`}})).json();
     expect(savedTree.product_areas.find((entry) => entry.product_area.id === area.id).features[0].capability).toMatchObject({explanation:'Capability explanation',examples:'Capability examples',implementation_notes:'Capability implementation notes',test_guidance:'Capability test guidance'});
+    for (const format of ['docs','book']) {
+      const rendered = await catalog('render_product_book',{product_id:product.id,format});
+      for (const scope of ['Area','Capability']) {
+        for (const field of ['explanation','examples','implementation notes','test guidance']) expect(rendered.html).toContain(`${scope} ${field}`);
+      }
+    }
     const refreshedArea = page.locator(`#productTree details[data-hierarchy-id="${area.id}"]`);
     const refreshedCap = page.locator(`#productTree details[data-hierarchy-id="${capability.id}"]`);
     await refreshedArea.locator(':scope > summary').click();

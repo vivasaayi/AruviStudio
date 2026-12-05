@@ -12,6 +12,8 @@ clients. A disposable browser/API fixture checked both node types, stale and
 cross-product requests, missing expected values, authorization, older-client
 preservation and unsaved drafts; Product Book preview also passed. The first
 browser attempt found a JavaScript syntax error and the corrected retry passed.
+The same disposable fixture subsequently rendered Docs and Book through MCP
+and verified that all eight saved area and capability values appeared.
 Clean-image and deployed validation remain pending.
 
 ## Dependency audit refresh
