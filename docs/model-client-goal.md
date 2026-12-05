@@ -3,6 +3,15 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Model setup draft protection (in validation)
+
+Provider creation, model creation and local speech-model registration now
+retain newer form edits made while a request is pending. A delayed-response
+browser fixture covered all three paths; provider and model creation used a
+disposable server, while speech registration used a simulated response. Three
+related provider/model browser regressions also passed and the native headless
+server built. Clean-image and deployed-image validation remain open.
+
 ## Browser bridge bind draft protection (in validation)
 
 A browser reload now warns when loaded bridge bind settings have unsaved edits.

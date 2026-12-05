@@ -4829,3 +4829,57 @@ test("work workspace creation rejects a concurrently attached default", async ({
   await page.locator('#refreshDeliveryButton').click();
   await expect(page.getByRole('button',{name:'Create work item workspace'})).toHaveCount(0);
 });
+
+test("model setup retains newer drafts while requests are pending", async ({ page }) => {
+  test.skip(!token, "Requires a disposable authenticated server");
+  await page.goto("/remote");
+  await page.locator("#tokenInput").fill(token);
+  await page.locator("#saveButton").click();
+  await page.getByRole("button", { name: "Models", exact: true }).click();
+  async function holdPost(path, fake = false) {
+    let release, arrived;
+    const held = new Promise((resolve) => { release = resolve; });
+    const started = new Promise((resolve) => { arrived = resolve; });
+    const handler = async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      arrived(route.request().postDataJSON());
+      await held;
+      if (fake) return route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
+      return route.continue();
+    };
+    await page.route(`**${path}`, handler);
+    return { started, release, remove: () => page.unroute(`**${path}`, handler) };
+  }
+  const provider = await holdPost("/api/mobile/providers");
+  await page.locator("#providerName").fill("Submitted provider");
+  await page.locator("#providerUrl").fill("http://localhost:1234/v1");
+  await page.locator("#createProviderButton").click();
+  expect((await provider.started).name).toBe("Submitted provider");
+  await page.locator("#providerName").fill("Next provider draft");
+  await page.locator("#providerKey").fill("new-draft-key");
+  provider.release();
+  await expect(page.locator("#status")).toContainText("newer provider draft retained");
+  await expect(page.locator("#providerName")).toHaveValue("Next provider draft");
+  await expect(page.locator("#providerKey")).toHaveValue("new-draft-key");
+  await provider.remove();
+  const model = await holdPost("/api/mobile/models");
+  await page.locator("#newModelName").fill("submitted-model");
+  await page.locator("#createModelButton").click();
+  expect((await model.started).name).toBe("submitted-model");
+  await page.locator("#newModelName").fill("next-model");
+  model.release();
+  await expect(page.locator("#status")).toContainText("newer model draft retained");
+  await expect(page.locator("#newModelName")).toHaveValue("next-model");
+  await model.remove();
+  const speech = await holdPost("/api/mobile/models/local-register", true);
+  await page.locator("#localProviderName").fill("Submitted speech provider");
+  await page.locator("#localModelName").fill("submitted-speech");
+  await page.locator("#localModelPath").fill("/tmp/submitted.bin");
+  await page.locator("#registerLocalModelButton").click();
+  expect((await speech.started).model_name).toBe("submitted-speech");
+  await page.locator("#localModelName").fill("next-speech");
+  speech.release();
+  await expect(page.locator("#status")).toContainText("newer draft retained");
+  await expect(page.locator("#localModelName")).toHaveValue("next-speech");
+  await speech.remove();
+});

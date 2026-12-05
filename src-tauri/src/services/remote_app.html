@@ -7000,11 +7000,13 @@
     async function createProvider(event) {
       event.preventDefault();
       el.createProviderButton.disabled = true;
+      const submitted = [el.providerName.value, el.providerProtocol.value, el.providerUrl.value, el.providerKey.value];
       try {
         await request("/api/mobile/providers", { method: "POST", body: { name: el.providerName.value.trim(), protocol: el.providerProtocol.value === "openai_reasoning" ? "openai_compatible" : el.providerProtocol.value, completion_profile: el.providerProtocol.value === "openai_reasoning" ? "openai_reasoning" : "standard", base_url: el.providerUrl.value.trim(), api_key: el.providerKey.value || null } });
-        el.providerForm.reset();
+        const newerDraft = JSON.stringify(submitted) !== JSON.stringify([el.providerName.value, el.providerProtocol.value, el.providerUrl.value, el.providerKey.value]);
+        if (!newerDraft) el.providerForm.reset();
         await loadModelConfiguration();
-        setStatus("Provider added", "ok");
+        setStatus(newerDraft ? "Provider added; newer provider draft retained" : "Provider added", newerDraft ? "warn" : "ok");
       } catch (error) { setStatus(error.message || String(error), "error"); }
       finally { el.createProviderButton.disabled = false; }
     }
@@ -7012,11 +7014,13 @@
     async function registerLocalModel(event) {
       event.preventDefault();
       el.registerLocalModelButton.disabled = true;
+      const submitted = [el.localProviderName.value, el.localModelName.value, el.localModelPath.value];
       try {
         await request("/api/mobile/models/local-register", { method: "POST", body: { provider_name: el.localProviderName.value.trim(), model_name: el.localModelName.value.trim(), model_path: el.localModelPath.value.trim() } });
-        el.localModelForm.reset();
+        const newerDraft = JSON.stringify(submitted) !== JSON.stringify([el.localProviderName.value, el.localModelName.value, el.localModelPath.value]);
+        if (!newerDraft) el.localModelForm.reset();
         await loadModelConfiguration();
-        setStatus("Local speech model registered", "ok");
+        setStatus(newerDraft ? "Local speech model registered; newer draft retained" : "Local speech model registered", newerDraft ? "warn" : "ok");
       } catch (error) { setStatus(error.message || String(error), "error"); }
       finally { el.registerLocalModelButton.disabled = false; }
     }
@@ -7076,14 +7080,15 @@
     async function createModel(event) {
       event.preventDefault();
       el.createModelButton.disabled = true;
+      const submitted = [el.modelProvider.value, el.newModelName.value, el.newModelContext.value, el.newModelTags.value, el.newModelNotes.value];
       try {
         const context = el.newModelContext.value === "" ? null : Number(el.newModelContext.value);
         if (context !== null && (!Number.isSafeInteger(context) || context <= 0)) throw new Error("Context window must be a positive whole number");
         await request("/api/mobile/models", { method: "POST", body: { provider_id: el.modelProvider.value, name: el.newModelName.value.trim(), context_window: context, capability_tags: el.newModelTags.value.split(",").map((tag) => tag.trim()).filter(Boolean), notes: el.newModelNotes.value.trim() } });
-        el.newModelName.value = "";
-        el.newModelContext.value = ""; el.newModelTags.value = ""; el.newModelNotes.value = "";
+        const newerDraft = JSON.stringify(submitted) !== JSON.stringify([el.modelProvider.value, el.newModelName.value, el.newModelContext.value, el.newModelTags.value, el.newModelNotes.value]);
+        if (!newerDraft) { el.newModelName.value = ""; el.newModelContext.value = ""; el.newModelTags.value = ""; el.newModelNotes.value = ""; }
         await loadModelConfiguration();
-        setStatus("Model added", "ok");
+        setStatus(newerDraft ? "Model added; newer model draft retained" : "Model added", newerDraft ? "warn" : "ok");
       } catch (error) { setStatus(error.message || String(error), "error"); }
       finally { el.createModelButton.disabled = false; }
     }
