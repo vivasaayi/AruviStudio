@@ -3,6 +3,14 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Current native Model Host recheck
+
+A disposable native Studio server built from `5659090` passed buffered and
+streaming browser Chat, browser general Copilot, MCP model discovery and coding,
+MCP general Copilot, and synthetic Piper/Whisper speech against the running
+Model Host, using `qwen25-coder-7b-q4`. The test used existing host credentials.
+This is not validation of the container image, physical audio or staging.
+
 ## Shared CI target bindings (in validation)
 
 CI target bindings, repository matching and guarded queueing now live in a
