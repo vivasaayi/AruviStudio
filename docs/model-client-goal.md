@@ -13,7 +13,8 @@ now selects `/usr/bin/true` for native execution and the rerun passed. This does
 not test a real-model workflow or the deployed image. `bash scripts/test
 native-mcp-workflow` repeats the isolated check. With an explicitly supplied
 TypeScript MCP SDK 1.32.2, the same workflow passed with every MCP action sent
-through the SDK; the raw-HTTP version also passed.
+through the SDK over HTTP and standalone stdio; the raw-HTTP version also passed.
+The stdio fixture rejects a missing SDK path rather than silently using HTTP.
 
 ## Reduced headless container dependencies (in validation)
 

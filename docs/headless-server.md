@@ -642,7 +642,12 @@ through the official SDK installed above, use:
 ```sh
 ARUVI_TEST_MCP_SDK_DIR=/tmp/aruvi-mcp-sdk/node_modules/@modelcontextprotocol/sdk \
   bash scripts/test native-mcp-workflow
+ARUVI_TEST_MCP_SDK_DIR=/tmp/aruvi-mcp-sdk/node_modules/@modelcontextprotocol/sdk \
+  ARUVI_TEST_MCP_TRANSPORT=stdio bash scripts/test native-mcp-workflow
 ```
+
+The stdio run also requires the standalone MCP binary built by
+`bash scripts/build-mcp.sh`. Both processes use the fixture's temporary database.
 
 To edit a registered workspace through MCP, first call
 `aruvi_repositories.list_repositories` and pass the complete returned repository

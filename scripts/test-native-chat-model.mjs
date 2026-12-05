@@ -5,11 +5,13 @@ import { join, resolve } from "node:path";
 import { execFileSync, spawn } from "node:child_process";
 import net from "node:net";
 
-const root = await mkdtemp(join(tmpdir(), "aruvi-native-chat-model-"));
 const agentTeams = process.argv[2] === "agent-teams";
 const agentBindings = process.argv[2] === "agent-bindings";
 const workspacePatches = process.argv[2] === "workspace-patches";
 const mcpWorkflow = process.argv[2] === "mcp-workflow";
+if (mcpWorkflow && process.env.ARUVI_TEST_MCP_TRANSPORT && !["http", "stdio"].includes(process.env.ARUVI_TEST_MCP_TRANSPORT)) throw new Error("MCP fixture transport must be http or stdio");
+if (mcpWorkflow && process.env.ARUVI_TEST_MCP_TRANSPORT === "stdio" && !process.env.ARUVI_TEST_MCP_SDK_DIR) throw new Error("The stdio workflow fixture requires ARUVI_TEST_MCP_SDK_DIR");
+const root = await mkdtemp(join(tmpdir(), "aruvi-native-chat-model-"));
 const chatRecording = process.argv[2] === "chat-recording";
 const bookPreview = process.argv[2] === "book-preview";
 const plannerActions = process.argv[2] === "planner-actions";
@@ -70,6 +72,7 @@ try {
     env.ARUVI_TEST_MCP_REPOSITORY_PATH = await realpath(repo);
     env.ARUVI_TEST_MCP_TEST_EXECUTABLE = "/usr/bin/true";
     env.ARUVI_TEST_MCP_MOCK_RESET_URL = `http://127.0.0.1:${mockPort}/workflow/reset`;
+    env.ARUVI_TEST_MCP_BINARY = resolve("src-tauri/target/debug/aruvi-studio-mcp");
   }
   if (workspacePatches) {
     const path = join(root, "workspace");

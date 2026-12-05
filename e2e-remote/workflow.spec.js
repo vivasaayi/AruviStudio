@@ -621,9 +621,16 @@ test("MCP creates a product and drives a workflow through delivery", async ({ pa
     const { pathToFileURL } = await import("node:url");
     const sdk = resolve(process.env.ARUVI_TEST_MCP_SDK_DIR, "dist/esm/client");
     const { Client } = await import(pathToFileURL(resolve(sdk, "index.js")).href);
-    const { StreamableHTTPClientTransport } = await import(pathToFileURL(resolve(sdk, "streamableHttp.js")).href);
     sdkClient = new Client({ name: "aruvi-workflow-fixture", version: "1.0.0" });
-    await sdkClient.connect(new StreamableHTTPClientTransport(new URL("/api/mcp", process.env.ARUVI_REMOTE_URL), { requestInit: { headers: auth } }));
+    if (process.env.ARUVI_TEST_MCP_TRANSPORT === "stdio") {
+      const { StdioClientTransport } = await import(pathToFileURL(resolve(sdk, "stdio.js")).href);
+      const env = Object.fromEntries(["PATH", "HOME", "TMPDIR", "LANG", "ARUVI_APP_DATA_DIR", "ARUVI_DB_PATH"].filter((key) => process.env[key]).map((key) => [key, process.env[key]]));
+      if (!env.ARUVI_APP_DATA_DIR || !env.ARUVI_DB_PATH || !process.env.ARUVI_TEST_MCP_BINARY) throw new Error("Stdio workflow requires the isolated native fixture");
+      await sdkClient.connect(new StdioClientTransport({ command: process.env.ARUVI_TEST_MCP_BINARY, env, stderr: "pipe" }));
+    } else {
+      const { StreamableHTTPClientTransport } = await import(pathToFileURL(resolve(sdk, "streamableHttp.js")).href);
+      await sdkClient.connect(new StreamableHTTPClientTransport(new URL("/api/mcp", process.env.ARUVI_REMOTE_URL), { requestInit: { headers: auth } }));
+    }
   }
   async function mcp(name, action, arguments_) {
     let result;
