@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed hierarchy counts and contents (in validation)
+
+Book and Docs now count hierarchy nodes and construct table-of-contents items
+from the typed Rust tree. Their value-based implementations remain available for
+comparison. Generated mixed hierarchies matched both contents formats and
+exercised numbering, work and back-matter entries, deadlines and size limits.
+Other tree and document values still use QuickJS. The full Rust suite passed
+429 tests with nine ignored; desktop export comparison and rebuilt-server
+browser preview also passed. Clean-image and deployment checks remain pending.
+
 ## Reference values omitted from QuickJS (in validation)
 
 The production Book and Docs renderers no longer serialize work-item or

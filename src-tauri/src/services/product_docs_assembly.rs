@@ -209,29 +209,34 @@ pub(super) fn render<'js>(
         &context, &sorted, Some(&direct), native_work.map(|items| (items, original_order.as_slice())), collator, limit, deadline,
     )?);
     let has_direct_roots = !direct_roots.as_ref().ok_or_else(|| failure("Product Docs work forest is unavailable"))?.is_empty();
-    let (mut node_count, mut leaf_count) = (0_u64, 0_u64);
-    let mut stack = vec![(roots.clone(), 0_usize)];
-    while let Some((nodes, index)) = stack.last_mut() {
-        out.check()?;
-        if *index == nodes.len() {
-            stack.pop();
-            continue;
+    let (node_count, leaf_count) = if let Some(nodes) = native_roots {
+        super::product_book_toc::count_native(nodes, deadline)?
+    } else {
+        let (mut node_count, mut leaf_count) = (0_u64, 0_u64);
+        let mut stack = vec![(roots.clone(), 0_usize)];
+        while let Some((nodes, index)) = stack.last_mut() {
+            out.check()?;
+            if *index == nodes.len() {
+                stack.pop();
+                continue;
+            }
+            if node_count >= 100_000 {
+                return Err(failure(
+                    "Product Docs assembly exceeds the source row limit",
+                ));
+            }
+            let node: Object = nodes.get(*index)?;
+            *index += 1;
+            node_count += 1;
+            let children: Array = node.get("children")?;
+            if children.is_empty() {
+                leaf_count += 1;
+            } else {
+                stack.push((children, 0));
+            }
         }
-        if node_count >= 100_000 {
-            return Err(failure(
-                "Product Docs assembly exceeds the source row limit",
-            ));
-        }
-        let node: Object = nodes.get(*index)?;
-        *index += 1;
-        node_count += 1;
-        let children: Array = node.get("children")?;
-        if children.is_empty() {
-            leaf_count += 1;
-        } else {
-            stack.push((children, 0));
-        }
-    }
+        (node_count, leaf_count)
+    };
     let chosen: Vec<usize> = if let Some(items) = native_refs {
         super::product_book_references::filter_native(&id, roots.clone(), native_roots, items, limit, deadline)?
     } else {
@@ -255,12 +260,11 @@ pub(super) fn render<'js>(
             book_refs.set(i, reference)?;
         }
     }
-    let toc_json = super::product_book_toc::docs_items(
-        roots.clone(),
-        has_direct_roots,
-        limit,
-        deadline,
-    )?;
+    let toc_json = if let Some(nodes) = native_roots {
+        super::product_book_toc::items_native(nodes, has_direct_roots, false, true, limit, deadline)?
+    } else {
+        super::product_book_toc::docs_items(roots.clone(), has_direct_roots, limit, deadline)?
+    };
     let items: Vec<TocItem> = serde_json::from_str(&toc_json)
         .map_err(|_| failure("Product Docs contents are invalid"))?;
     let description: Option<String> = product.get("description")?;

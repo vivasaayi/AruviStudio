@@ -184,27 +184,32 @@ pub(super) fn render<'js>(
     let direct_roots = super::product_book_chapter::prepare_scoped_work(
         &context, &sorted, Some(&direct), native_work.map(|items| (items, original_order.as_slice())), collator, limit, deadline,
     )?;
-    let mut total_nodes = 0_u64;
-    let mut stack = vec![(roots.clone(), 0_usize)];
-    while let Some((nodes, index)) = stack.last_mut() {
-        out.check()?;
-        if *index == nodes.len() {
-            stack.pop();
-            continue;
+    let total_nodes = if let Some(nodes) = native_roots {
+        super::product_book_toc::count_native(nodes, deadline)?.0
+    } else {
+        let mut total_nodes = 0_u64;
+        let mut stack = vec![(roots.clone(), 0_usize)];
+        while let Some((nodes, index)) = stack.last_mut() {
+            out.check()?;
+            if *index == nodes.len() {
+                stack.pop();
+                continue;
+            }
+            if total_nodes >= 100_000 {
+                return Err(failure(
+                    "Product Book assembly exceeds the source row limit",
+                ));
+            }
+            let node: Object = nodes.get(*index)?;
+            *index += 1;
+            total_nodes += 1;
+            let children: Array = node.get("children")?;
+            if !children.is_empty() {
+                stack.push((children, 0));
+            }
         }
-        if total_nodes >= 100_000 {
-            return Err(failure(
-                "Product Book assembly exceeds the source row limit",
-            ));
-        }
-        let node: Object = nodes.get(*index)?;
-        *index += 1;
-        total_nodes += 1;
-        let children: Array = node.get("children")?;
-        if !children.is_empty() {
-            stack.push((children, 0));
-        }
-    }
+        total_nodes
+    };
     let selected: Vec<usize> = if let Some(items) = native_refs {
         super::product_book_references::filter_native(&product_id, roots.clone(), native_roots, items, limit, deadline)?
     } else {
@@ -232,13 +237,11 @@ pub(super) fn render<'js>(
         .json_parse(index_json)?
         .into_array()
         .ok_or_else(|| failure("Product Book node index is invalid"))?;
-    let toc_json = super::product_book_toc::items(
-        roots.clone(),
-        !direct_roots.is_empty(),
-        include_back,
-        limit,
-        deadline,
-    )?;
+    let toc_json = if let Some(nodes) = native_roots {
+        super::product_book_toc::items_native(nodes, !direct_roots.is_empty(), include_back, false, limit, deadline)?
+    } else {
+        super::product_book_toc::items(roots.clone(), !direct_roots.is_empty(), include_back, limit, deadline)?
+    };
     let toc_items = context
         .json_parse(toc_json.as_str())?
         .into_array()

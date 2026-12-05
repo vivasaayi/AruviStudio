@@ -246,6 +246,168 @@ fn items_inner<'js>(
     Ok(output)
 }
 
+pub(super) fn items_native(
+    nodes: &[crate::domain::product::HierarchyTreeNode],
+    has_work: bool,
+    back_matter: bool,
+    docs: bool,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut result = Vec::<TocItem>::new();
+    let mut total_bytes = 0_usize;
+    fn add(
+        result: &mut Vec<TocItem>,
+        total_bytes: &mut usize,
+        item: TocItem,
+        limit: usize,
+    ) -> rquickjs::Result<()> {
+        if result.len() >= 100_007 {
+            return Err(failure(
+                "Product Book contents exceeds the source row limit",
+            ));
+        }
+        *total_bytes = total_bytes
+            .checked_add(item.id.len())
+            .and_then(|n| n.checked_add(item.title.len()))
+            .ok_or_else(|| failure("Product Book contents exceeds the renderer limit"))?;
+        if *total_bytes > limit {
+            return Err(failure("Product Book contents exceeds the renderer limit"));
+        }
+        result.push(item);
+        Ok(())
+    }
+    let initial: &[(&str, &str)] = if docs { &[("product-overview-top", "Overview")] } else { &[
+        ("product-overview-top", "Title Page"),
+        ("book-publishing-details", "Publishing Details"),
+        ("book-contents", "Contents"),
+    ] };
+    for &(id, title) in initial {
+        add(
+            &mut result,
+            &mut total_bytes,
+            TocItem {
+                id: id.into(),
+                title: title.into(),
+                level: 0,
+            },
+            limit,
+        )?;
+    }
+    if has_work {
+        add(
+            &mut result,
+            &mut total_bytes,
+            TocItem {
+                id: "product-delivery".into(),
+                title: if docs { "Product Delivery" } else { "Product Delivery Themes" }.into(),
+                level: 0,
+            },
+            limit,
+        )?;
+    }
+    struct NativeFrame<'a> { nodes: &'a [crate::domain::product::HierarchyTreeNode], index: usize, prefix: String }
+    let mut stack = vec![NativeFrame { nodes, index: 0, prefix: String::new() }];
+    while let Some(frame) = stack.last_mut() {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        if frame.index == frame.nodes.len() {
+            stack.pop();
+            continue;
+        }
+        let node = &frame.nodes[frame.index];
+        frame.index += 1;
+        let suffix = frame.index.to_string();
+        if frame
+            .prefix
+            .len()
+            .saturating_add(suffix.len())
+            .saturating_add(1)
+            > limit
+        {
+            return Err(failure("Product Book contents exceeds the renderer limit"));
+        }
+        let numbering = if frame.prefix.is_empty() {
+            suffix
+        } else {
+            format!("{}.{}", frame.prefix, suffix)
+        };
+        let node_type = node.node_type.to_string();
+        let node_id = &node.id;
+        let id = if docs {
+            if node_type == "product_area" { format!("product-area-{node_id}") }
+            else { format!("{node_type}-{node_id}") }
+        } else if node_type == "product_area" {
+            format!("product-area-{node_id}")
+        } else {
+            format!("capability-{}", node.capability_id.as_deref().unwrap_or(node_id))
+        };
+        let name = &node.name;
+        if numbering.len().saturating_add(name.len()).saturating_add(2) > limit {
+            return Err(failure("Product Book contents exceeds the renderer limit"));
+        }
+        let title = format!("{numbering}. {name}");
+        let children = &node.children;
+        add(
+            &mut result,
+            &mut total_bytes,
+            TocItem {
+                id,
+                title,
+                level: stack.len() - 1,
+            },
+            limit,
+        )?;
+        if !children.is_empty() {
+            stack.push(NativeFrame {
+                nodes: children,
+                index: 0,
+                prefix: numbering,
+            });
+        }
+    }
+    if back_matter {
+        for (id, title) in [
+            ("book-reference-atlas", "Reference Atlas"),
+            ("book-node-index", "Node Index"),
+            ("book-export-notes", "Export Notes"),
+        ] {
+            add(
+                &mut result,
+                &mut total_bytes,
+                TocItem {
+                    id: id.into(),
+                    title: title.into(),
+                    level: 0,
+                },
+                limit,
+            )?;
+        }
+    }
+    let output = super::product_book_renderer::serialize_bounded(&result, limit)
+        .map_err(|_| failure("Product Book contents exceeds the renderer limit"))?;
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
+    Ok(output)
+}
+
+pub(super) fn count_native(
+    roots: &[crate::domain::product::HierarchyTreeNode], deadline: Instant,
+) -> rquickjs::Result<(u64, u64)> {
+    let mut stack = vec![(roots, 0_usize)];
+    let (mut count, mut leaves) = (0_u64, 0_u64);
+    while let Some((nodes, index)) = stack.last_mut() {
+        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+        if *index == nodes.len() { stack.pop(); continue; }
+        if count >= 100_000 { return Err(failure("Product Book nodes exceed the source row limit")); }
+        let node = &nodes[*index]; *index += 1; count += 1;
+        if node.children.is_empty() { leaves += 1; } else { stack.push((&node.children, 0)); }
+    }
+    Ok((count, leaves))
+}
+
 pub(super) fn tree(items: Array<'_>, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
     if items.len() > 100_007 {
         return Err(failure(
@@ -555,6 +717,39 @@ fn end_node(out: &mut Writer, _style: Style) -> rquickjs::Result<()> {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn typed_toc_matches_value_hierarchy_and_bounds() {
+        use crate::domain::product::{HierarchyNodeKind, HierarchyNodeType, HierarchyTreeNode};
+        let source: serde_json::Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
+        let roots: Vec<HierarchyTreeNode> = serde_json::from_value(source["tree"]["roots"].clone()).unwrap();
+        let mut generated = Vec::new();
+        for i in 0..24 {
+            let mut node = roots[0].clone(); node.id = format!("node-{i}"); node.name = format!("Name 😀 & {i}");
+            node.node_type = if i % 3 == 0 { HierarchyNodeType::ProductArea } else { HierarchyNodeType::Capability };
+            node.node_kind = if i % 2 == 0 { HierarchyNodeKind::Feature } else { HierarchyNodeKind::Capability };
+            node.capability_id = if i % 4 == 0 { None } else { Some(format!("cap-{i}")) };
+            node.children.clear(); generated.push(node);
+        }
+        let children = generated.split_off(12); generated[0].children = children;
+        let runtime = rquickjs::Runtime::new().unwrap(); let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let values = ctx.json_parse(serde_json::to_string(&generated).unwrap()).unwrap().into_array().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            for has_work in [false, true] {
+                for back in [false, true] {
+                    let expected = items(values.clone(), has_work, back, 1024 * 1024, deadline).unwrap();
+                    assert_eq!(items_native(&generated, has_work, back, false, 1024 * 1024, deadline).unwrap(), expected);
+                }
+                let expected = docs_items(values.clone(), has_work, 1024 * 1024, deadline).unwrap();
+                assert_eq!(items_native(&generated, has_work, false, true, 1024 * 1024, deadline).unwrap(), expected);
+            }
+            assert_eq!(count_native(&generated, deadline).unwrap(), (24, 23));
+            assert!(count_native(&generated, Instant::now()).is_err());
+            assert!(items_native(&generated, true, true, false, 10, deadline).is_err());
+            assert!(items_native(&generated, true, true, false, 1024 * 1024, Instant::now()).is_err());
+        });
+    }
 
     #[test]
     fn docs_toc_uses_desktop_node_ids_and_enforces_limits() {
