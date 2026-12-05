@@ -41,6 +41,26 @@ quotes and compare the backend with the desktop renderer. The sandboxed preview
 remains sandboxed. The containing image is deployed in the worktree; the
 unusual-ID checks were native renderer tests, not a deployed-data test.
 
+## Overview action comparison
+
+This comparison is based on the desktop overview components and controller and
+the browser preview source. It is not a native-window acceptance test. The
+desktop overview is an interactive React view; the browser preview is rendered
+export HTML with controls added by the parent page.
+
+| Desktop overview action | Browser preview action | Difference to validate |
+| --- | --- | --- |
+| Edit Book | Edit product | Desktop opens a product dialog; browser opens the separate product form. |
+| Improve Book; Add Chapter | Improve product; Plan a product area | Both prepare Planner requests; compare the resulting staged scope and prompts. |
+| Edit chapter or section | Edit the named hierarchy node | Desktop opens a dialog; browser refreshes the tree and opens its editor, subject to draft protection. |
+| Improve chapter or section; Add Section or Child Section | Improve the named node; Plan children | Both prepare Planner requests; compare staged scope and generated results. |
+| Add Story to a capability | Plan stories for the named node | Compare staged scope and generated results. |
+| Open or improve a work item | Open work item; Improve work item | Browser verifies the current product before navigation or staging; compare desktop interaction and nested work cards. |
+
+These mappings do not establish identical layout, focus behavior, dialog state,
+loading behavior, or Planner results. Those require native-window and browser
+interaction checks with representative products.
+
 ## Existing behavior to preserve
 
 - Docs HTML renders product narrative, hierarchy, scoped references, delivery
