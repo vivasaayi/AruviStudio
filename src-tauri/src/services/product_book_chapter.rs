@@ -61,13 +61,12 @@ impl Writer {
         self.rich(value)?;
         self.raw("</div>\n    </div>\n  ")
     }
-    fn refs(&mut self, refs: Array<'_>, mode: &str) -> rquickjs::Result<()> {
-        let html = super::product_book_references::render(
-            refs,
-            mode,
-            self.limit.saturating_sub(self.output.len()),
-            self.deadline,
-        )?;
+    fn refs(&mut self, refs: ScopedReferences<'_, '_>, mode: &str) -> rquickjs::Result<()> {
+        let remaining = self.limit.saturating_sub(self.output.len());
+        let html = match refs {
+            ScopedReferences::Native(items, indices) => super::product_book_references::render_native(items, &indices, mode, remaining, self.deadline)?,
+            ScopedReferences::Value(refs) => super::product_book_references::render(refs, mode, remaining, self.deadline)?,
+        };
         self.raw(&html)
     }
     fn work(&mut self, roots: ScopedWork<'_, '_>) -> rquickjs::Result<()> {
@@ -121,6 +120,20 @@ pub(super) fn scope_refs<'js>(
         groups.get(&(scope.to_owned(), id.to_owned())),
     )
 }
+pub(super) type NativeReferences<'a> = (&'a [crate::domain::product::ProductReference], &'a [usize]);
+pub(super) enum ScopedReferences<'js, 'a> { Native(&'a [crate::domain::product::ProductReference], Vec<usize>), Value(Array<'js>) }
+pub(super) fn scoped_references<'js, 'a>(
+    context: &Ctx<'js>, values: &Array<'js>, groups: &RefGroups, scope: &str, id: &str, native: Option<NativeReferences<'a>>,
+) -> rquickjs::Result<ScopedReferences<'js, 'a>> {
+    if let Some((items, selected)) = native {
+        let mut indices = Vec::new();
+        if let Some(group) = groups.get(&(scope.to_owned(), id.to_owned())) {
+            for &position in group { indices.push(*selected.get(position).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?); }
+        }
+        Ok(ScopedReferences::Native(items, indices))
+    } else { Ok(ScopedReferences::Value(scope_refs(context, values, groups, scope, id)?)) }
+}
+
 pub(super) fn work_roots<'js>(
     context: &Ctx<'js>,
     values: &Array<'js>,
@@ -209,12 +222,12 @@ struct Frame<'js> {
 pub(super) fn render<'js>(
     input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
 ) -> rquickjs::Result<String> {
-    render_with_native(input, collator, limit, deadline, None)
+    render_with_native(input, collator, limit, deadline, None, None)
 }
 
 pub(super) fn render_with_native<'js>(
     input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
-    native_work: Option<NativeWork<'_>>,
+    native_work: Option<NativeWork<'_>>, native_refs: Option<NativeReferences<'_>>,
 ) -> rquickjs::Result<String> {
     let area_tree: Object<'js> = input.get("area")?;
     let chapter_number: u64 = input.get("number")?;
@@ -273,9 +286,14 @@ pub(super) fn render_with_native<'js>(
     let mut refs_by_scope: RefGroups = HashMap::new();
     for i in 0..references.len() {
         out.check()?;
-        let reference: Object = references.get(i)?;
-        let scope: String = reference.get("scope_type")?;
-        let id: String = reference.get("scope_id")?;
+        let (scope, id) = if let Some((items, selected)) = native_refs {
+            let index = *selected.get(i).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
+            let reference = items.get(index).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
+            (reference.scope_type.clone(), reference.scope_id.clone())
+        } else {
+            let reference: Object = references.get(i)?;
+            (reference.get::<_, String>("scope_type")?, reference.get::<_, String>("scope_id")?)
+        };
         refs_by_scope.entry((scope, id)).or_default().push(i);
     }
     let direct_roots = prepare_scoped_work(
@@ -374,13 +392,7 @@ pub(super) fn render_with_native<'js>(
       "####,
     )?;
     out.refs(
-        scope_refs(
-            &context,
-            &references,
-            &refs_by_scope,
-            "product_area",
-            &area_id,
-        )?,
+        scoped_references(&context, &references, &refs_by_scope, "product_area", &area_id, native_refs)?,
         &mode,
     )?;
     out.raw(
@@ -548,17 +560,7 @@ pub(super) fn render_with_native<'js>(
       "####,
             )?;
             out.refs(
-                scope_refs(
-                    &context,
-                    &references,
-                    &refs_by_scope,
-                    if kind == "feature" {
-                        "feature"
-                    } else {
-                        "capability"
-                    },
-                    &id,
-                )?,
+                scoped_references(&context, &references, &refs_by_scope, if kind == "feature" { "feature" } else { "capability" }, &id, native_refs)?,
                 &mode,
             )?;
             out.raw(

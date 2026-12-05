@@ -54,13 +54,11 @@ impl Writer {
         .map_err(failure)?;
         self.raw(&html)
     }
-    fn references(&mut self, refs: Array<'_>, mode: &str) -> rquickjs::Result<()> {
-        let html = super::product_book_references::render(
-            refs,
-            mode,
-            self.limit.saturating_sub(self.output.len()),
-            self.deadline,
-        )?;
+    fn references(&mut self, refs: Array<'_>, mode: &str, native: Option<(&[crate::domain::product::ProductReference], &[usize])>) -> rquickjs::Result<()> {
+        let remaining = self.limit.saturating_sub(self.output.len());
+        let html = if let Some((items, indices)) = native {
+            super::product_book_references::render_native(items, indices, mode, remaining, self.deadline)?
+        } else { super::product_book_references::render(refs, mode, remaining, self.deadline)? };
         self.raw(&html)
     }
     fn contents(&mut self, nodes: Array<'_>) -> rquickjs::Result<()> {
@@ -75,11 +73,12 @@ impl Writer {
 pub(super) fn render(
     input: Object<'_>, limit: usize, deadline: Instant,
 ) -> rquickjs::Result<String> {
-    render_with_work_count(input, limit, deadline, None)
+    render_with_work_count(input, limit, deadline, None, None)
 }
 
 pub(super) fn render_with_work_count(
     input: Object<'_>, limit: usize, deadline: Instant, native_work_count: Option<usize>,
+    native_refs: Option<super::product_book_chapter::NativeReferences<'_>>,
 ) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
@@ -102,13 +101,18 @@ pub(super) fn render_with_work_count(
         ));
     }
     let scoped = Array::new(input.ctx().clone())?;
+    let mut scoped_indices = Vec::new();
     for i in 0..references.len() {
         out.check()?;
-        let reference: Object = references.get(i)?;
-        let scope_type: String = reference.get("scope_type")?;
-        let scope_id: String = reference.get("scope_id")?;
-        if scope_type == "product" && scope_id == product_id {
-            scoped.set(scoped.len(), reference)?;
+        if let Some((items, selected)) = native_refs {
+            let index = *selected.get(i).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
+            let reference = items.get(index).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
+            if reference.scope_type == "product" && reference.scope_id == product_id { scoped_indices.push(index); }
+        } else {
+            let reference: Object = references.get(i)?;
+            let scope_type: String = reference.get("scope_type")?;
+            let scope_id: String = reference.get("scope_id")?;
+            if scope_type == "product" && scope_id == product_id { scoped.set(scoped.len(), reference)?; }
         }
     }
     out.raw(
@@ -251,7 +255,7 @@ pub(super) fn render_with_work_count(
       </div>
       "####,
     )?;
-    out.references(scoped, &mode)?;
+    out.references(scoped, &mode, native_refs.map(|(items, _)| (items, scoped_indices.as_slice())))?;
     out.raw(
         r####"
       <div class="toc-list">

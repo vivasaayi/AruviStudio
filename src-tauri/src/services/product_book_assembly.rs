@@ -288,7 +288,7 @@ pub(super) fn render<'js>(
         front.set("generatedAt", generated_at.clone())?;
         front.set("tocTree", toc_tree.clone())?;
         front.set("renderMode", mode.clone())?;
-        let html = super::product_book_front_matter::render_with_work_count(front, out.remaining(), deadline, Some(work_count))?;
+        let html = super::product_book_front_matter::render_with_work_count(front, out.remaining(), deadline, Some(work_count), native_refs.map(|items| (items, selected.as_slice())))?;
         out.raw(&html)?;
     }
     out.raw(
@@ -343,7 +343,7 @@ pub(super) fn render<'js>(
             chapter.set("refs", book_refs.clone())?;
             chapter.set("mode", mode.clone())?;
             let html =
-                super::product_book_chapter::render_with_native(chapter, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())))?;
+                super::product_book_chapter::render_with_native(chapter, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())), native_refs.map(|items| (items, selected.as_slice())))?;
             out.raw(&html)?;
         }
     }

@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Book reference HTML (in validation)
+
+Book front matter and product-area/capability reference sections now group and
+render references from the typed Rust snapshot. The value-based path remains
+for comparison; Docs reference rendering and other document values still use
+QuickJS. Focused tests compare web, print and EPUB HTML, scope selection,
+invalid indices, deadlines and output limits. The full Rust suite passed 427
+tests with nine ignored; the desktop export comparison and rebuilt-server
+browser preview also passed. Clean-image and deployment checks remain pending.
+
 ## Typed reference hierarchy scopes (in validation)
 
 The production reference filter and Book atlas now build their scope map from

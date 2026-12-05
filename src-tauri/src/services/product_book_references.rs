@@ -52,6 +52,29 @@ impl Writer {
         )
         .map_err(failure)
     }
+    fn reference(&mut self, kind: &str, title: &str, content: &str, uri: &str, mode: &str) -> rquickjs::Result<()> {
+        self.raw("\n        <div class=\"reference-item\">\n          <div class=\"meta-label\">")?;
+        let label = kind_label(kind, self.limit.saturating_sub(self.output.len()), self.deadline)?;
+        self.escape(&label)?;
+        self.raw("</div>\n          <h3 style=\"margin-top: 6px;\">")?;
+        self.escape(title)?;
+        self.raw("</h3>\n          ")?;
+        if !content.is_empty() {
+            self.raw("<div class=\"note-copy\">")?;
+            let html = super::product_book_rich_text::render(
+                content,
+                self.limit.saturating_sub(self.output.len()),
+                self.deadline,
+            )
+            .map_err(failure)?;
+            self.raw(&html)?;
+            self.raw("</div>")?;
+        }
+        self.raw("\n          ")?;
+        write_uri(self, uri, mode)?;
+        self.raw("\n        </div>\n      ")?;
+        Ok(())
+    }
     fn check(&self) -> rquickjs::Result<()> {
         if Instant::now() >= self.deadline {
             Err(failure("Product Book rendering timed out"))
@@ -174,30 +197,27 @@ pub(super) fn render(
         let title: String = reference.get("title")?;
         let content: String = reference.get("content")?;
         let uri: String = reference.get("uri")?;
-        out.raw("\n        <div class=\"reference-item\">\n          <div class=\"meta-label\">")?;
-        let label = kind_label(&kind, limit.saturating_sub(out.output.len()), deadline)?;
-        out.escape(&label)?;
-        out.raw("</div>\n          <h3 style=\"margin-top: 6px;\">")?;
-        out.escape(&title)?;
-        out.raw("</h3>\n          ")?;
-        if !content.is_empty() {
-            out.raw("<div class=\"note-copy\">")?;
-            let html = super::product_book_rich_text::render(
-                &content,
-                limit.saturating_sub(out.output.len()),
-                deadline,
-            )
-            .map_err(failure)?;
-            out.raw(&html)?;
-            out.raw("</div>")?;
-        }
-        out.raw("\n          ")?;
-        write_uri(&mut out, &uri, mode)?;
-        out.raw("\n        </div>\n      ")?;
+        out.reference(&kind, &title, &content, &uri, mode)?;
     }
     out.raw("\n    </div>\n  ")?;
     out.check()?;
     Ok(out.output)
+}
+
+pub(super) fn render_native(
+    references: &[crate::domain::product::ProductReference], indices: &[usize],
+    mode: &str, limit: usize, deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut out = Writer::new(limit, deadline); out.check()?;
+    if indices.is_empty() { return Ok(out.output); }
+    if indices.len() > 100_000 { return Err(failure("Product Book references exceed the source row limit")); }
+    out.raw("\n    <div class=\"reference-list\">\n      ")?;
+    for &index in indices {
+        out.check()?;
+        let reference = references.get(index).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
+        out.reference(&reference.reference_kind, &reference.title, &reference.content, &reference.uri, mode)?;
+    }
+    out.raw("\n    </div>\n  ")?; out.check()?; Ok(out.output)
 }
 
 fn scopes<'js>(
@@ -520,6 +540,15 @@ mod tests {
             assert_eq!(scopes_native(product, "Product", &generated, 1024 * 1024, deadline).unwrap(), scopes(product, "Product", generated_values, 1024 * 1024, deadline).unwrap());
             let chosen = Array::new(ctx.clone()).unwrap();
             for (i, &index) in selected.iter().enumerate() { chosen.set(i, values.get::<Object>(index).unwrap()).unwrap(); }
+            for mode in ["web", "print", "epub"] {
+                let expected_html = render(chosen.clone(), mode, 1024 * 1024, deadline).unwrap();
+                let actual_html = render_native(&refs, &selected, mode, 1024 * 1024, deadline).unwrap();
+                assert_eq!(actual_html, expected_html);
+                assert_eq!(render_native(&refs, &selected, mode, actual_html.len(), deadline).unwrap(), expected_html);
+                assert!(render_native(&refs, &selected, mode, actual_html.len()-1, deadline).is_err());
+                assert!(render_native(&refs, &[refs.len()], mode, 1024 * 1024, deadline).is_err());
+                assert!(render_native(&refs, &selected, mode, 1024 * 1024, Instant::now()).is_err());
+            }
             let actual = atlas_native(product, "Product", roots.clone(), None, &refs, &selected, 1024 * 1024, deadline).unwrap();
             let expected = atlas(product, "Product", roots.clone(), chosen, 1024 * 1024, deadline).unwrap();
             assert_eq!(actual, expected);
