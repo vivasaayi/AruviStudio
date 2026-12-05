@@ -85,6 +85,15 @@ uncompressed mimetype and XML parsing checks. The fixture output is retained
 under `/private/tmp/aruvi-book-d24`; this small sample does not establish EPUB
 reader compatibility, physical desktop rendering or full visual parity.
 
+The image-bearing EPUB was then opened in an isolated headless Chrome session
+using the epub.js 0.3.93 reader engine. Its seven table-of-contents entries
+loaded, the title and chapter links navigated, and all five displayed image
+instances decoded with nonzero dimensions. The chapter render was visually
+inspected. This is a single browser-reader sample with a temporary test-only
+dependency, not validation in Apple Books or across EPUB readers. The first
+fixture attempt inspected the navigation spine item rather than the title page;
+the corrected check explicitly selected the title link before checking images.
+
 ## Model gateway base URL validation
 
 The fallible OpenAI-compatible constructor and shared gateway factory now
