@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Native browser parity recheck
+
+The native server built from `5659090` passed 54 general browser scenarios;
+26 specialized scenarios were skipped in that run. A separate disposable
+inspection run passed 12 editor, workspace, agent, import and work scenarios.
+The inspection harness now creates temporary Git repositories and a workspace
+parent when no paths are supplied. Earlier attempts failed on missing
+container-only fixture paths; the configured rerun passed. These runs do not
+establish native-window behavior, physical audio, or clean-image acceptance.
+
 ## Current native Model Host recheck
 
 A disposable native Studio server built from `5659090` passed buffered and

@@ -154,8 +154,9 @@ ID passed a browser check against the rebuilt server.
   non-finite sort values fail rather than producing an ambiguous tree. Sorting
   uses the same ICU locale as the backend renderer. As with other native
   paths, the production top-level work-item plan now reads typed Rust snapshot
-  records rather than extracting their fields from QuickJS values. The rest of
-  assembly and scoped chapter planning still use the QuickJS value container.
+  records rather than extracting their fields from QuickJS values. Scoped
+  chapter work forests also use typed records in production; assembly still
+  uses QuickJS objects and arrays as temporary containers.
   A 2,102-item comparison checks the typed plan and Docs/Book output against the
   existing path, including a deep parent chain; smaller comparisons cover three
   locales, size and time limits, duplicate IDs and mismatched snapshot lengths.
