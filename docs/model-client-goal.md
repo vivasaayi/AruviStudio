@@ -3,6 +3,20 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Native desktop window sample
+
+The Mac desktop became accessible. A separate copy of the previously prepared
+`bfff783` debug bundle was given a distinct bundle identity and a wrapper that
+selects a disposable application-data directory, SQLite database and loopback
+ephemeral bridge port. In the actual native window, a sample product and product
+area were created; the Product Book overview showed the product, its area as a
+chapter, and its edit, planning and export controls. The isolated database passed
+`quick_check` and contained both sample records. The app was closed afterward;
+the branch web service remained healthy. The isolated fixture remains under
+`/private/tmp/aruvi-desktop-parity-uAH5tt`. This is one desktop navigation sample
+on an older debug build, not a complete comparison against the latest browser
+or a physical microphone, speaker, or signed-release acceptance test.
+
 ## Local clean-image remote browser recheck
 
 The deployed `511ec373` image passed the disposable remote browser fixture on
