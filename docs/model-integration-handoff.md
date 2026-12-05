@@ -1,3 +1,7 @@
+## Standalone client migration checkpoint (2026-12-05)
+
+The canonical client now has a private repository at https://github.com/vivasaayi/aruvi-model-client. Its hosted macOS and Linux checks passed on draft PR #1. Studio is being migrated to commit `6c6efc2ac224542133b71ca0ee5123b0bdd20b00` with a Cargo-vendored snapshot so builds do not need private Git credentials; see `docs/model-client-vendor.md`. The independent consumer passed 33 tests offline and a fresh Cargo home without a Git cache resolved the selectively vendored client and regenerated vendoring configuration. Pin and checksum guards passed. The current branch migration is not yet validated by a clean Studio build or deployed; the running branch deployment remains the earlier `4dd43ca4` image. Full UI, MCP and deployment checks must be repeated against the new image before claiming migration completion. Mac host free space remains approximately 2.8 GiB despite the increased Docker disk allocation; use hosted builds for large artifacts and preserve existing data and backups.
+
 # Model integration handoff
 
 This is a historical handoff. Work has resumed since it was written; use the

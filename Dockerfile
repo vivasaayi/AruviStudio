@@ -13,7 +13,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     build-essential pkg-config libssl-dev libclang-dev clang cmake \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
-COPY crates ./crates
+COPY .cargo ./.cargo
 COPY vendor ./vendor
 COPY src-tauri ./src-tauri
 COPY docs ./docs

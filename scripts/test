@@ -70,14 +70,15 @@ case "${1:-}" in
   scoped-model-quickstart) python3 scripts/test-scoped-model-quickstart.py ;;
   host-coding-workflow) shift; python3 scripts/test-host-coding-workflow "$@" ;;
   shared-client-package)
-    manifest="$root/crates/aruvi-model-client/Cargo.toml"
+    export CARGO_TARGET_DIR="$root/validation/model-client-consumer/target/shared-package"
+    manifest="$root/vendor/private-client/aruvi-model-client/Cargo.toml"
     metadata=$(cargo metadata --manifest-path "$manifest" --offline --no-deps --format-version 1)
     target_dir=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])' <<<"$metadata")
     version=$(python3 -c 'import json,sys; print(next(p["version"] for p in json.load(sys.stdin)["packages"] if p["name"] == "aruvi-model-client"))' <<<"$metadata")
     cargo package --manifest-path "$manifest" --offline --allow-dirty
     cargo test --manifest-path "$target_dir/package/aruvi-model-client-$version/Cargo.toml" --offline --locked ;;
   shared-client-pin) python3 scripts/test-model-client-pin.py && python3 scripts/check-model-client-pin.py ;;
-  shared-client-consumer) python3 scripts/test-model-client-pin.py && python3 scripts/check-model-client-pin.py && docker build --no-cache --target test --output=type=cacheonly validation/model-client-consumer ;;
+  shared-client-consumer) python3 scripts/test-model-client-pin.py && python3 scripts/check-model-client-pin.py && docker build --no-cache --target test --output=type=cacheonly -f validation/model-client-consumer/Dockerfile . ;;
   host-shared-client) shift; python3 scripts/test-shared-client-host "$@" ;;
   scoped-real-host) shift; python3 scripts/test-scoped-real-host "$@" ;;
   ui|integration-ui|staging)

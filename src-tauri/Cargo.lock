@@ -67,6 +67,7 @@ checksum = "2a4385e2e34eb35d6b3efe798b9eb88096925d87726c0798709bf56d9ed84af3"
 [[package]]
 name = "aruvi-model-client"
 version = "0.1.0"
+source = "git+https://github.com/vivasaayi/aruvi-model-client.git?rev=6c6efc2ac224542133b71ca0ee5123b0bdd20b00#6c6efc2ac224542133b71ca0ee5123b0bdd20b00"
 dependencies = [
  "async-trait",
  "reqwest 0.12.28",

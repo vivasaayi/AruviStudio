@@ -19,7 +19,7 @@ path = "src/main.rs"
 required-features = ["desktop"]
 
 [dependencies]
-aruvi-model-client = { path = "../crates/aruvi-model-client" }
+aruvi-model-client = { git = "https://github.com/vivasaayi/aruvi-model-client.git", rev = "6c6efc2ac224542133b71ca0ee5123b0bdd20b00" }
 tauri = { version = "2", features = ["test"], optional = true }
 tauri-plugin-shell = { version = "2", optional = true }
 tauri-plugin-fs = { version = "2", optional = true }

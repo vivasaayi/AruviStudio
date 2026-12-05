@@ -1,7 +1,8 @@
 # Aruvi Model Client
 
-This provisional Rust crate contains reusable model transports without depending on
-Studio or Tauri. Applications own provider settings, credentials, telemetry and
+This standalone candidate contains reusable model transports without depending on
+Studio or Tauri. It was extracted from AruviStudio with its client history and is
+not yet the canonical source for other projects. Applications own provider settings, credentials, telemetry and
 workflow policy. The repository's PolyForm Noncommercial license applies.
 
 The fallible OpenAI-compatible constructor and gateway factory reject invalid
@@ -236,8 +237,9 @@ advertised capability. Studio exposes the same read-only operation as
 `aruvi_models` action `discover_provider_models` and in its model setup forms;
 discovery never registers a model automatically.
 
-The separate Git-pinned consumer can also be exercised against an already-running
-native Model Host from the Studio checkout:
+The existing Studio Git-pinned consumer (which does not yet use this standalone
+candidate) can be exercised against an already-running native Model Host from
+the Studio checkout:
 
 ```sh
 bash scripts/test host-shared-client /path/to/aruvi-model-host-worktree --model YOUR_INSTALLED_CODING_MODEL_ID
@@ -261,61 +263,36 @@ that deployment has the selected model installed and resources available.
 standard input (an empty input selects no authentication). It prints only chunk
 and character counts. Avoid putting keys in command arguments, logs, or Git.
 
-## Consuming from another project
+## Standalone candidate and consumption
 
-Until a separate repository and release process are established, use the public
-Studio Git repository as the shared source and pin an immutable, tested commit:
+This local repository is a candidate extracted from AruviStudio, not a published
+crate or a canonical remote. Its history comes from the Studio client subtree;
+see [PROVENANCE.md](PROVENANCE.md). The crate is marked `publish = false` until
+the owner selects its remote, ownership, compatibility policy and release process.
+Studio and existing consumers continue to use the Studio checkout and its pinned
+revision until the standalone source is integrated and validated.
+
+To evaluate the candidate in a local Rust project, use a path dependency pointing
+to the actual checkout and commit the consuming application's lockfile:
 
 ```toml
 [dependencies]
-aruvi-model-client = { git = "https://github.com/vivasaayi/AruviStudio.git", rev = "689d75ad2b4fb88c4b645f67891a06238ac3763a" }
+aruvi-model-client = { path = "../aruvi-model-client" }
 ```
 
-This revision is an integration checkpoint, not a release or a promise of API
-stability. Commit the consuming application's `Cargo.lock`. For an offline or
-network-isolated Docker build, prepare dependencies from that lockfile and include
-the resulting `vendor` directory and Cargo configuration in the build context:
+This relative path is only an example and depends on the consumer's location.
+A local path is not suitable for portable CI or deployments. Once a canonical
+Git remote exists, pin an immutable tested commit, verify it from an independent
+checkout, and retain the prior lockfile for rollback. The manifest's `0.1.0`
+version is provisional and does not by itself establish compatibility. Do not
+assume the transport capability flags establish that a remote model supports an
+operation. Applications remain responsible for credentials, model selection,
+telemetry and auditing dependencies.
 
-```sh
-mkdir -p .cargo
-cargo vendor --locked vendor > .cargo/config.toml
-cargo test --locked --offline
-```
+Run `cargo test --locked` and `cargo package --locked --list` locally; for an
+offline build, vendor the dependencies from the committed lockfile and use
+`cargo test --locked --offline`. Provider tests use isolated local fixtures;
+real endpoints and devices require separate validation.
 
-Run `bash scripts/test shared-client-package` to package the current crate offline,
-verify that the packaged crate builds, and run its tests from the unpacked package.
-This is a local packaging check; it neither publishes the crate nor establishes a
-release policy. It needs the locked dependencies already in the local Cargo cache.
-
-The `validation/model-client-consumer` fixture pins this revision and its own
-lockfile. `bash scripts/test shared-client-pin` checks the local manifest, license
-and source files against that revision, which must be available in the local Git
-object store. `bash scripts/test shared-client-consumer` also builds it in Docker, vendors
-dependencies and runs its tests with networking disabled. When promoting another
-client revision, first push it, update the fixture's Git revision and lockfile,
-then rerun the check before updating consumers. Do not use a mutable branch as a
-substitute for a commit pin. Vendored sources include their applicable licenses.
-
-For a migration, first inventory each application's existing provider protocols,
-request options, secret handling, streaming cancellation and telemetry. Replace
-transport calls while leaving application-owned configuration and credentials
-in place. Exercise each supported operation against isolated provider fixtures,
-then verify the selected real endpoint and model where available. Review enum
-matches and response struct literals when changing the pin, and rebuild and test
-with the consumer's locked dependencies before deploying. Do not assume that
-the adapter's capabilities prove the remote model supports an operation.
-
-Until a release policy is adopted, the Git commit is the version identifier:
-the `0.1.0` manifest version alone does not distinguish these checkpoints or
-promise API compatibility. Record the old and new commits and validation results
-with each consumer upgrade, and retain the old lockfile and vendored inputs for
-rollback. A future separately released crate needs an explicit compatibility
-and semantic-versioning policy before consumers rely on version ranges.
-
-This approach still couples client changes to Studio's Git history. A separately
-maintained repository, semver policy, release automation, and package publication
-remain future work; nothing has been published to a package registry. Cargo's
-package listing includes the repository's license file in the package, but the
-crate has not been published or independently released.
 The Anthropic adapter follows the [Messages API](https://platform.claude.com/docs/en/api/messages/create)
 and [streaming](https://platform.claude.com/docs/en/build-with-claude/streaming) contracts.

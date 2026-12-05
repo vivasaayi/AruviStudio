@@ -1,55 +1,45 @@
 #!/usr/bin/env python3
-"""Exercise client pin parity checks in an isolated Git repository."""
+"""Test the pin guard against changed pins and vendored source corruption."""
+import hashlib
+import json
 from pathlib import Path
 import shutil
 import subprocess
 import tempfile
 
-
-def git(root, *args):
-    return subprocess.check_output(["git", "-C", str(root), *args], stderr=subprocess.PIPE).decode().strip()
-
-
 with tempfile.TemporaryDirectory(prefix="aruvi-pin-check-") as directory:
     root = Path(directory)
-    git(root, "init", "-q")
-    git(root, "config", "user.name", "Pin Test")
-    git(root, "config", "user.email", "pin-test@example.invalid")
-    package = root / "crates/aruvi-model-client"
-    (package / "src").mkdir(parents=True)
-    (package / "Cargo.toml").write_text('[package]\nname = "aruvi-model-client"\nversion = "0.1.0"\n')
-    source = package / "src/lib.rs"
-    source.write_text("pub fn original() {}\n")
+    url = "https://github.com/vivasaayi/aruvi-model-client.git"
+    revision = "a" * 40
+    for path in (root / "src-tauri", root / "validation/model-client-consumer"):
+        path.mkdir(parents=True)
+        (path / "Cargo.toml").write_text(f'[dependencies]\naruvi-model-client = {{ git = "{url}", rev = "{revision}" }}\n')
+        (path / "Cargo.lock").write_text(f'[[package]]\nname = "aruvi-model-client"\nsource = "git+{url}?rev={revision}#{revision}"\n')
+    config = root / ".cargo/config.toml"
+    config.parent.mkdir()
+    config.write_text(f'[source."git+{url}?rev={revision}"]\ngit = "{url}"\nrev = "{revision}"\nreplace-with = "vendored-private-client"\n[source.vendored-private-client]\ndirectory = "vendor/private-client"\n')
+    package = root / "vendor/private-client/aruvi-model-client"
+    package.mkdir(parents=True)
     (root / "LICENSE").write_text("Fixture license\n")
-    git(root, "add", "crates", "LICENSE")
-    git(root, "commit", "-qm", "fixture")
-    revision = git(root, "rev-parse", "HEAD")
-    url = "https://github.com/vivasaayi/AruviStudio.git"
-    dependency = f'aruvi-model-client = {{ git = "{url}", rev = "{revision}" }}\n'
-    (package / "README.md").write_text(dependency)
-    consumer = root / "validation/model-client-consumer"
-    consumer.mkdir(parents=True)
-    (consumer / "Cargo.toml").write_text(dependency)
-    (consumer / "Cargo.lock").write_text(
-        f'[[package]]\nname = "aruvi-model-client"\nsource = "git+{url}?rev={revision}#{revision}"\n'
-    )
+    (package / "LICENSE").write_text("Fixture license\n")
+    source = package / "lib.rs"
+    source.write_text("original\n")
+    checksums = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in package.iterdir()}
+    (package / ".cargo-checksum.json").write_text(json.dumps({"files": checksums, "package": None}))
     scripts = root / "scripts"
     scripts.mkdir()
     shutil.copyfile(Path(__file__).with_name("check-model-client-pin.py"), scripts / "check-model-client-pin.py")
-
-    def check(expected, message):
+    def check(success, message):
         result = subprocess.run(["python3", str(scripts / "check-model-client-pin.py")], capture_output=True, text=True)
-        assert (result.returncode == 0) == expected, (result.stdout, result.stderr)
-        assert message in result.stdout + result.stderr
-
-    check(True, "sources match")
-    source.write_text("pub fn changed() {}\n")
-    check(False, "Client source differs")
-    source.write_text("pub fn original() {}\n")
-    extra = package / "src/new.rs"
-    extra.write_text("pub fn new() {}\n")
-    check(False, "Client source files differ")
+        assert (result.returncode == 0) == success and message in result.stdout + result.stderr, (result.stdout, result.stderr)
+    check(True, "agree")
+    source.write_text("changed\n")
+    check(False, "checksum mismatch")
+    source.write_text("original\n")
+    extra = package / "extra"
+    extra.write_text("extra")
+    check(False, "file list differs")
     extra.unlink()
     source.unlink()
-    check(False, "Client source files differ")
-    print("Client pin check accepts matching sources and rejects changed, added and removed files")
+    check(False, "file list differs")
+    print("Client pin guard rejects mismatched or missing vendored files")
