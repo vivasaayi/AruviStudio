@@ -22,7 +22,7 @@ to `whisper-tiny-metal` speech round trip. Both hosts used their existing
 management-capable credentials. This validates the independent client, not the
 updated Studio image, scoped host credentials or physical audio.
 
-## Standalone MCP workflow CI coverage (pending hosted validation)
+## Standalone MCP workflow CI coverage
 
 The native workflow fixture now selects Playwright's installed Chromium on
 Linux and keeps the existing macOS Chrome default. The hosted test workflow
@@ -30,8 +30,11 @@ builds both headless binaries and runs the official SDK's standalone stdio
 catalog lifecycle and product-to-delivery workflow, including the scripted
 duplicate-patch guard. Its SDK dependency is pinned in a separate lockfile.
 Locally, lockfile installation, SDK import, npm audit, JavaScript syntax and
-workflow YAML parsing passed. The new hosted workflow has not yet run, so this
-is test infrastructure, not evidence that Linux stdio integration has passed.
+workflow YAML parsing passed. Hosted run `47555955548` at `de2a04b6` completed
+both the headless binary check and official SDK stdio lifecycle/workflow step
+successfully on Linux AMD64. The overall job continued to its later suites at
+the time of this checkpoint. The run predates the model-client constructor
+change and does not establish real-provider or deployed-container behavior.
 
 ## Expanded Docker storage and SDK workflow validation
 
@@ -1522,7 +1525,7 @@ An individual passing scenario does not prove the whole row.
 | Reusable Rust model client | `crates/aruvi-model-client` supports the documented protocols and can be consumed by a Git-pinned independent project. The packaged client and independent consumer passed their recorded test suites. | Final ownership/versioning and dependency review; do not publish a release under this goal. |
 | Local Model Host text and speech | Real local coding, discovery, streaming and synthetic Piper/Whisper scenarios passed through the client and Studio, including MCP and browser checks. | Revalidate the accepted merged integration and VPS staging deployments; the current host credential has management capability. |
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
-| Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated HTTP product-to-delivery workflow. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the new duplicate-patch workflow has not been repeated through standalone stdio. |
+| Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks, additional interactions, and remaining runtime value-container migration are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
 | Builds, tests and security | Runtime `4f1a221e` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 434 tests (nine ignored), the headless suite passed 392 (eight ignored), and the independent client package and consumer passed 67 and 32 tests. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
