@@ -619,6 +619,14 @@
                     <button id="productEditSave" type="submit">Save product</button>
                   </form>
                 </details>
+                <details id="productArchiveSection"><summary>Archive product</summary>
+                  <form id="productArchiveForm" class="stack">
+                    <p class="empty">Archiving marks this product as archived; its data and existing work remain.</p>
+                    <label><span class="label">Type product name to archive</span><input name="confirmName" autocomplete="off" required /></label>
+                    <label><input name="confirmArchive" type="checkbox" /> I understand this product will be archived.</label>
+                    <button id="productArchiveSubmit" type="submit" disabled>Archive product</button>
+                  </form>
+                </details>
                 <div class="stack">
                   <label><span class="label">Product Book format</span><select id="productBookFormat"><option value="docs_html">Docs HTML</option><option value="book_html">Book HTML</option><option value="epub">EPUB</option><option value="pdf">PDF</option></select></label>
                   <label><span class="label">Book trim preset</span><select id="productBookTrim"><option value="trade-6x9">Trade Paperback (6×9)</option><option value="a5">A5 Book</option><option value="us-letter">US Letter Review</option></select></label>
@@ -3563,6 +3571,44 @@
     let productEditSnapshot = null, productEditBaseline = "";
     const productEditSection = document.getElementById("productEditSection");
     const productEditForm = document.getElementById("productEditForm");
+    const productArchiveSection = document.getElementById("productArchiveSection");
+    const productArchiveForm = document.getElementById("productArchiveForm");
+    const productArchiveSubmit = document.getElementById("productArchiveSubmit");
+    let productArchiveSnapshot = null, productArchiving = false;
+    function updateProductArchiveSubmit() {
+      const form = productArchiveForm.elements;
+      productArchiveSubmit.disabled = productArchiving || !productArchiveSnapshot || form.confirmName.value !== productArchiveSnapshot.name || !form.confirmArchive.checked;
+    }
+    productArchiveSection.querySelector(":scope > summary").addEventListener("click", (event) => {
+      if (productArchiveSection.open) { productArchiveSnapshot = null; productArchiveForm.reset(); updateProductArchiveSubmit(); return; }
+      const product = state.products.find((item) => item.id === state.selectedProductId);
+      if (!product || product.status === "archived") { event.preventDefault(); setStatus("Select an active product first", "error"); return; }
+      productArchiveSnapshot = structuredClone(product); productArchiveForm.reset(); updateProductArchiveSubmit();
+    });
+    for (const eventName of ["input", "change"]) productArchiveForm.addEventListener(eventName, updateProductArchiveSubmit);
+    productArchiveForm.addEventListener("submit", async (event) => {
+      event.preventDefault(); updateProductArchiveSubmit();
+      const expected = productArchiveSnapshot;
+      if (productArchiveSubmit.disabled || !expected || expected.id !== state.selectedProductId) return;
+      if (workEditDirty()) { setStatus("Save or discard the current work-item draft before archiving", "warn"); return; }
+      if (!confirmDiscardProductTree()) return;
+      const revision = productTreeInputRevision;
+      productArchiving = true; updateProductArchiveSubmit();
+      try {
+        const archived = await request(`/api/mobile/products/${encodeURIComponent(expected.id)}/archive`, {method:"POST", body:{expected}});
+        const index = state.products.findIndex((item) => item.id === archived.id);
+        if (index !== -1) state.products[index] = archived;
+        renderProducts();
+        if (state.selectedProductId !== expected.id || productArchiveSnapshot !== expected || revision !== productTreeInputRevision || workEditDirty()) {
+          setStatus("Product archived; newer changes were retained. Refresh after saving your drafts.", "warn"); return;
+        }
+        productArchiveSection.open = false; productArchiveSnapshot = null; productArchiveForm.reset();
+        productEditSection.open = false; productEditSnapshot = null; productEditBaseline = "";
+        if (await loadProducts(() => revision === productTreeInputRevision && state.selectedProductId === expected.id && !workEditDirty())) setStatus("Product archived", "ok");
+        else setStatus("Product archived; newer changes were retained. Refresh after saving your drafts.", "warn");
+      } catch (error) { setStatus(error.message || String(error), "error"); }
+      finally { productArchiving = false; updateProductArchiveSubmit(); }
+    });
     const productEditValues = () => JSON.stringify(Array.from(new FormData(productEditForm).entries()));
     const productEditDirty = () => !!productEditSnapshot && productEditValues() !== productEditBaseline;
     for (const eventName of ["input", "change"]) productEditForm.addEventListener(eventName, () => { productTreeInputRevision++; });
@@ -3608,7 +3654,7 @@
 
     async function loadProductSummary(productId) {
       clearProductBookPreview();
-      if (state.selectedProductId !== productId) { document.getElementById("productEditSection").open = false; productEditSnapshot = null; productEditBaseline = ""; }
+      if (state.selectedProductId !== productId) { document.getElementById("productEditSection").open = false; productEditSnapshot = null; productEditBaseline = ""; productArchiveSection.open = false; productArchiveSnapshot = null; productArchiveForm.reset(); updateProductArchiveSubmit(); }
       state.selectedProductId = productId;
       localStorage.setItem(storageKeys.selectedProduct, productId);
       renderProducts();
@@ -3761,6 +3807,7 @@
       if (!confirmDiscardProductTree()) return false;
       cancelWorkEdit();
       productEditSection.open = false; productEditSnapshot = null; productEditBaseline = "";
+      productArchiveSection.open = false; productArchiveSnapshot = null; productArchiveForm.reset(); updateProductArchiveSubmit();
       clearProductBookPreview();
       el.productTree.replaceChildren(); document.getElementById("productReferences").replaceChildren();
       productTreeDirty = false; productTreeDirtyForms.clear(); referenceDrafts.clear(); productTreeInputRevision++;

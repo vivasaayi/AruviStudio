@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Browser product archive (in validation)
+
+The browser now supports the desktop product archive action with a typed-name
+confirmation and acknowledgement. Its authenticated endpoint atomically
+rejects stale snapshots and concurrent archive attempts. Product data and
+already-running workflows remain intact; the browser preserves newer drafts
+made while the request is in flight. Existing desktop and MCP archive behavior
+is unchanged. The Rust library suite passed 429 tests with nine ignored, and
+three focused browser checks passed, including authorization, stale and
+concurrent requests, and draft preservation. Clean-image and deployment checks
+remain pending.
+
 ## Minimal production renderer context (in validation)
 
 The direct Book and Docs renderer now creates a base QuickJS context for its

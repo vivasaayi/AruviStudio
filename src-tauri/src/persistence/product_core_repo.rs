@@ -167,3 +167,20 @@ pub async fn archive_product(pool: &SqlitePool, id: &str) -> Result<Product, App
         .await?;
     get_product(pool, id).await
 }
+
+/// Archive only the product version the caller reviewed, under the same write lock.
+pub async fn archive_product_checked(pool: &SqlitePool, id: &str, expected: &Product) -> Result<Option<Product>, AppError> {
+    if expected.id != id { return Err(AppError::Validation("Product identity does not match".into())); }
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let current = match get_product_in_conn(&mut tx, id).await {
+        Ok(product) => product,
+        Err(AppError::NotFound(_)) => return Ok(None),
+        Err(error) => return Err(error),
+    };
+    if &current != expected || current.status == crate::domain::product::ProductStatus::Archived { return Ok(None); }
+    sqlx::query("UPDATE products SET status='archived', updated_at=datetime('now') WHERE id=?")
+        .bind(id).execute(&mut *tx).await?;
+    let product = get_product_in_conn(&mut tx, id).await?;
+    tx.commit().await?;
+    Ok(Some(product))
+}

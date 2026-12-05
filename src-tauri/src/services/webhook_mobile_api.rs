@@ -2152,6 +2152,18 @@ pub(crate) async fn mobile_update_product(State(state): State<WebhookState>, hea
 }
 
 #[derive(Debug, Deserialize)]
+pub(crate) struct MobileProductArchive { expected: crate::domain::product::Product }
+
+pub(crate) async fn mobile_archive_product(State(state): State<WebhookState>, headers: HeaderMap, Path(product_id): Path<String>, Json(body): Json<MobileProductArchive>) -> impl IntoResponse {
+    if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await { return response; }
+    match product_repo::archive_product_checked(&state.app_state.db, &product_id, &body.expected).await {
+        Ok(Some(product)) => Json(product).into_response(),
+        Ok(None) => (StatusCode::CONFLICT, "Product changed, was archived, or was removed. Refresh and review it.").into_response(),
+        Err(error) => (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
+    }
+}
+
+#[derive(Debug, Deserialize)]
 pub(crate) struct MobileCreateHierarchyNode {
     name: String,
     description: Option<String>,

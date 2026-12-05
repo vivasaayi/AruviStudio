@@ -4392,6 +4392,59 @@ test("browser edits product details and preserves a conflicting draft", async ({
   } finally { await call('archive_product',{id:product.id}); await call('archive_product',{id:other.id}); }
 });
 
+test("browser archives a reviewed product without losing newer drafts", async ({page,request}) => {
+  test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
+  async function call(action,args) {
+    const response = await request.post('/api/mcp',{headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'aruvi_catalog',arguments:{action,arguments:args}}}});
+    const data = await response.json(); expect(data.result?.isError).not.toBeTruthy(); return data.result.structuredContent.result;
+  }
+  const product = await call('create_product',{name:`Archive product ${Date.now()}`});
+  const other = await call('create_product',{name:`Archive other ${Date.now()}`});
+  const race = await call('create_product',{name:`Archive race ${Date.now()}`});
+  const headers = {Authorization:`Bearer ${token}`};
+  const endpoint = `/api/mobile/products/${product.id}/archive`;
+  try {
+    expect((await request.post(endpoint,{data:{expected:product}})).status()).toBe(401);
+    expect((await request.post(`/api/mobile/products/${other.id}/archive`,{headers,data:{expected:product}})).status()).toBe(400);
+    const racePath = `/api/mobile/products/${race.id}/archive`;
+    const attempts = await Promise.all([request.post(racePath,{headers,data:{expected:race}}), request.post(racePath,{headers,data:{expected:race}})]);
+    expect(attempts.map(response => response.status()).sort()).toEqual([200,409]);
+    await page.goto('/remote'); await page.locator('#tokenInput').fill(token); await page.locator('#saveButton').click();
+    await page.getByRole('button',{name:'Products',exact:true}).click();
+    await page.locator('#productList').getByRole('button',{name:new RegExp(product.name)}).click();
+    await page.locator('#productArchiveSection summary').click();
+    const form = page.locator('#productArchiveForm');
+    const submit = form.getByRole('button',{name:'Archive product'});
+    await expect(submit).toBeDisabled();
+    await form.getByLabel('Type product name to archive').fill('Wrong product name');
+    await expect(submit).toBeDisabled();
+    await form.getByLabel('I understand this product will be archived.').check();
+    await expect(submit).toBeDisabled();
+    await form.getByLabel('Type product name to archive').fill(product.name);
+    await expect(submit).toBeEnabled();
+    await call('update_product',{id:product.id,vision:'Concurrent update'});
+    await submit.click(); await expect(page.locator('#status')).toContainText('Product changed');
+    expect((await call('get_product',{id:product.id})).status).toBe('active');
+    await page.locator('#productArchiveSection summary').click();
+    await page.locator('#refreshProductsButton').click();
+    await page.locator('#productArchiveSection summary').click();
+    await form.getByLabel('Type product name to archive').fill(product.name);
+    await form.getByLabel('I understand this product will be archived.').check();
+    let release, notify;
+    const held = new Promise(resolve => { notify = resolve; });
+    await page.route(`**${endpoint}`, async route => { await new Promise(resolve => { release = resolve; notify(); }); await route.continue(); });
+    await submit.click(); await held;
+    await page.locator('#productEditSection summary').click();
+    await page.getByLabel('Edit product name').fill('Draft made during archive');
+    release(); await expect(page.locator('#status')).toContainText('newer changes were retained');
+    await expect(page.getByLabel('Edit product name')).toHaveValue('Draft made during archive');
+    await page.unroute(`**${endpoint}`);
+    const archived = await call('get_product',{id:product.id});
+    expect(archived.status).toBe('archived'); expect(archived.vision).toBe('Concurrent update');
+    expect((await request.post(endpoint,{headers,data:{expected:archived}})).status()).toBe(409);
+  } finally { await call('archive_product',{id:product.id}); await call('archive_product',{id:other.id}); await call('archive_product',{id:race.id}); }
+});
+
 test("browser displays product-scoped references on demand", async ({page,request}) => {
   test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
   async function call(action,args) {
