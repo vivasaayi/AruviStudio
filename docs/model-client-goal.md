@@ -3,6 +3,20 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Dependency audit refresh — 2026-12-05
+
+At branch revision `0c9ebc2`, npm reported zero vulnerabilities for both the
+full and production dependency sets. A fresh RustSec database at
+`7720381ba9643c278c87f0a39c94c5e129d1522d` reported RSA 0.9.10
+(`RUSTSEC-2023-0071`) in the Studio lockfile, plus 14 unmaintained and two
+unsoundness warnings. `cargo tree --all-features --target all -i rsa` found no
+selected path in the inspected graph. This does not prove safety for other
+consumers or future feature/lockfile changes. The independent model-client
+consumer lockfile had no findings or warnings. Cargo audit could not open the
+local crates.io index, so it could not supplement advisory results with
+registry metadata. The SQLx SQLite vendor-provenance check passed; it is not a
+security review of the local patch. Release review remains open.
+
 ## Typed chapter work grouping and planning (in validation)
 
 Book and Docs chapter assembly now groups work and plans scoped trees from the
