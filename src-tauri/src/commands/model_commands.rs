@@ -12,7 +12,6 @@ use tauri::State;
 use tracing::warn;
 
 pub(crate) mod local_runtime;
-pub(crate) use local_runtime::{upsert_local_runtime_registration, LocalRuntimeRegistrationInput};
 pub(crate) mod stream;
 mod telemetry;
 use telemetry::{char_count_i64, elapsed_ms, record_model_command_call, ModelCommandCallRecord};

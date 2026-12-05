@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Shared local model management (in validation)
+
+Local speech model registration and managed installation now live in a
+backend service used by MCP and desktop wrappers. The native file picker
+remains desktop-specific. The managed-download fixture passed path confinement,
+MCP registration, checksum and incomplete-download checks; the headless server
+built and the full Rust suite passed 430 tests with nine ignored. No model was
+downloaded from a live provider in this check. Clean-image and deployment
+validation remain pending; other Tauri dependencies remain.
+
 ## Shared model-call snapshot reads (in validation)
 
 Model-call snapshot retrieval now lives in a backend service used directly by

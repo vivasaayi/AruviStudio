@@ -30,6 +30,7 @@ pub mod external_cli_service;
 pub mod external_cli_task_packet;
 pub mod external_cli_workspace;
 pub mod finding_service;
+pub(crate) mod local_model_management;
 pub(crate) mod model_call_snapshots;
 pub mod model_service;
 pub mod planner_action_fields;

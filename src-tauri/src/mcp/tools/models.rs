@@ -1,7 +1,4 @@
-use crate::commands::model_commands::{
-    upsert_local_runtime_registration, LocalRuntimeRegistrationInput,
-    local_runtime::{install_managed_local_model, InstallManagedLocalModelCommand},
-};
+use crate::services::local_model_management::{install_managed_local_model, upsert_local_runtime_registration, InstallManagedLocalModelCommand, LocalRuntimeRegistrationInput};
 use crate::domain::model::ProviderType;
 use crate::error::AppError;
 use crate::persistence::{model_call_repo, model_repo};
