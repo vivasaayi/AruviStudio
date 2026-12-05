@@ -47,8 +47,10 @@ checksum check, not a complete advisory audit.
 
 This is not yet a canonical shared library: there is no remote, no published
 release and no migration of the live Studio dependency. Its manifest disables
-publication. Remote ownership/visibility, portable CI, compatibility policy,
-consumer migration and full integration testing remain open. The local candidate
+publication. A Linux/macOS GitHub Actions workflow is prepared in the local repository;
+equivalent offline tests and packaged tests passed on macOS, but hosted CI has
+not run. Remote ownership/visibility, hosted CI, compatibility policy, consumer
+migration and full integration testing remain open. The local candidate
 is based on Studio commit `c0b233ec`; the current source and copied license were
 checked against Studio at extraction.
 
