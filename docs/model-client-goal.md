@@ -39,6 +39,12 @@ run. Hosted test run `47556255579` for the image revision also passed in full,
 including the official SDK stdio workflow. The separate hosted test run
 `47556259696` was still in progress at this checkpoint.
 
+The deployed packaged UI also passed read-only navigation of all 13 sections at
+390×844 and 1280×900 without page errors, document-level horizontal overflow or
+oversized checkboxes. A browser request through its published port reached MCP
+with the token, while missing-token and cross-origin requests were rejected.
+This is a layout and origin smoke check, not an action-by-action parity audit.
+
 ## Model gateway base URL validation
 
 The fallible OpenAI-compatible constructor and shared gateway factory now
