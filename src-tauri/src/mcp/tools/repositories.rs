@@ -1,4 +1,5 @@
-use crate::commands::repository_commands::{create_local_workspace_for_scope, register_repository_for_state, update_repository_for_state};
+use crate::services::workspace_provision::create_local_workspace_for_scope;
+use crate::services::workspace_registry::{register_repository_for_state, update_repository_for_state};
 use crate::error::AppError;
 use crate::persistence::repository_repo;
 use crate::services::repo_service;

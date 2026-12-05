@@ -1451,7 +1451,7 @@ pub(crate) async fn mobile_register_repository(State(state): State<WebhookState>
         Ok(repository) if !repository.is_bare() => repository.head().ok().filter(|head| head.is_branch()).and_then(|head| head.shorthand().ok().map(str::to_owned)).unwrap_or_else(|| "main".into()),
         _ => return (StatusCode::BAD_REQUEST, "A name and absolute path to an accessible Git working repository are required").into_response(),
     };
-    match crate::commands::repository_commands::register_repository_for_state(
+    match crate::services::workspace_registry::register_repository_for_state(
         &state.app_state, body.name.trim().to_string(), body.local_path.trim().to_string(), String::new(), branch
     ).await {
         Ok(repository) => (StatusCode::CREATED, Json(repository)).into_response(),
@@ -1473,7 +1473,7 @@ pub(crate) async fn mobile_update_repository(State(state): State<WebhookState>, 
             return (StatusCode::BAD_REQUEST, "A changed path must be an accessible Git working repository on the server").into_response();
         }
     }
-    match crate::commands::repository_commands::update_repository_for_state(&state.app_state, id, fields.name, fields.local_path, fields.remote_url, fields.default_branch, Some(body.expected)).await {
+    match crate::services::workspace_registry::update_repository_for_state(&state.app_state, id, fields.name, fields.local_path, fields.remote_url, fields.default_branch, Some(body.expected)).await {
         Ok(Some(repository)) => Json(repository).into_response(),
         Ok(None) => (StatusCode::CONFLICT, "Workspace changed or was removed. Refresh before saving.").into_response(),
         Err(crate::error::AppError::Validation(message)) => (StatusCode::BAD_REQUEST, message).into_response(),
@@ -1495,7 +1495,7 @@ pub(crate) async fn mobile_create_workspace(State(state): State<WebhookState>, h
             return (StatusCode::BAD_REQUEST, "Requested scope must match the work item snapshot").into_response();
         }
     }
-    match crate::commands::repository_commands::create_local_workspace_for_scope(
+    match crate::services::workspace_provision::create_local_workspace_for_scope(
         &state.app_state, Some(body.product_id), body.product_area_id, body.work_item_id, Some(parent.to_string()), body.expected
     ).await {
         Ok(workspace) => (StatusCode::CREATED, Json(workspace)).into_response(),

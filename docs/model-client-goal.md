@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Workspace registration and provisioning extraction (in validation)
+
+Workspace registration, conflict-aware updates and scoped local provisioning
+now live in backend services. Desktop wrappers, web and MCP call the same
+operations; web and MCP no longer import the repository command module for
+these paths. The full Rust suite passed 429 tests with nine ignored. A rebuilt
+native server passed browser/MCP workspace editing, creation and competing
+attachment checks; nine desktop command tests passed. The first creation
+fixture run skipped because its inspection flag was absent; the configured
+retry passed. Clean-image and deployment checks remain pending.
+
 ## Shared repository-root guard (in validation)
 
 The SQLite workspace-root reservation and stale-path check now lives in the
