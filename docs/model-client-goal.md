@@ -3,6 +3,20 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Reduced headless container dependencies (in validation)
+
+The clean ARM64 image for `39197d6` passed its hosted tests. Its verified
+archive SHA-256 is `f5f0d5a054bcc7b6f4b2411a9e094ed60f98515a528d58f4af29aa260a454e55`;
+the extracted server binary SHA-256 is
+`50431fe54ed5add5bee176793278d8e3b0cf781f63586bad7e989a2b459f41c9`.
+A read-only Linux `ldd` inspection showed only the standard C/C++ runtime and
+zlib, with no GTK or WebKit library linked. The headless build graph excludes
+Tauri. The Dockerfile now omits the explicit Tauri desktop build/runtime
+packages; Chromium retains its own PDF-rendering dependencies. Clean builds
+and PDF/browser checks for this reduced package set are pending on both
+architectures, as are two-worktree isolation and deployment. The inspected
+artifact predates the stdio framing change and has not been deployed.
+
 ## Official HTTP MCP client recheck
 
 The official TypeScript MCP SDK 1.32.2 connected to a disposable Tauri-free

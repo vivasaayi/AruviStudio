@@ -10,9 +10,8 @@ RUN npm run build
 
 FROM rust:1-bookworm AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential pkg-config libssl-dev libgtk-3-dev \
-    libayatana-appindicator3-dev librsvg2-dev libwebkit2gtk-4.1-dev \
-    libclang-dev clang cmake && rm -rf /var/lib/apt/lists/*
+    build-essential pkg-config libssl-dev libclang-dev clang cmake \
+    && rm -rf /var/lib/apt/lists/*
 WORKDIR /build
 COPY crates ./crates
 COPY vendor ./vendor
@@ -27,8 +26,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    ca-certificates git libssl3 libgtk-3-0 libayatana-appindicator3-1 \
-    librsvg2-2 libwebkit2gtk-4.1-0 libgomp1 chromium fonts-liberation && \
+    ca-certificates git libssl3 libgomp1 chromium fonts-liberation && \
     rm -rf /var/lib/apt/lists/* && \
     useradd --create-home --uid 10001 aruvi && mkdir -p /data /repositories /pdf-socket && chown aruvi:aruvi /data /repositories /pdf-socket
 COPY --from=build /tmp/aruvi-studio-server /usr/local/bin/aruvi-studio-server
