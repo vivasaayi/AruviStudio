@@ -1,5 +1,26 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current native desktop startup recheck (2026-12-05)
+
+The current source built an unoptimized macOS Tauri binary. An ad-hoc-signed,
+separate bundle used a disposable database, private data directory, distinct
+keychain service, synthetic bridge credentials and loopback ephemeral port.
+The application process started and its isolated database applied 53 migrations
+and passed `quick_check`. Computer use reported `cgWindowNotFound` both when
+selecting the bundle and when selecting its running bundle identifier; no
+native-window controls were observed or tested. The fixture process and its
+Vite server were stopped, its temporary application bundle removed and its
+synthetic database retained at `/private/tmp/aruvi-current-desktop-vyadbgpo/data`.
+The existing worktree UI continued to return HTTP 200. This is startup evidence,
+not native-window parity or signed-release acceptance.
+
+## Audio-device availability recheck (2026-12-05)
+
+The Mac's audio inventory reported its built-in speakers but no input device.
+The synthetic Piper/Whisper and browser microphone fixtures recorded below do
+not validate capture from a physical microphone. Audible speaker behavior also
+requires a listener or another appropriate output-verification setup.
+
 ## Scoped Model Host credential recheck (2026-12-05)
 
 The separate Model Host candidate `ffb4cfb` was started with temporary data, a
@@ -34,7 +55,8 @@ neighbor, invalid direction, trigger-induced rollback and simultaneous MCP
 move checks, plus equal-order root capabilities and nested features. A
 headless Chrome test against an isolated native server imported 1,001 areas,
 moved one through the browser, verified its position and rejected a stale
-browser request after an MCP move. The complete macOS Rust library suite passed
+browser request after an MCP move. The scenario also passed at a 390-pixel
+phone viewport without document-level horizontal overflow. The complete macOS Rust library suite passed
 438 tests with nine ignored; the headless Rust library suite passed 396 tests
 with eight ignored. Formatting, terminology, tool-discovery and client-pin checks
 passed. Clean ARM64/AMD64 images and deployed-worktree acceptance are still

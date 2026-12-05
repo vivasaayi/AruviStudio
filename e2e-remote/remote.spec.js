@@ -3871,6 +3871,7 @@ test("browser builds a product hierarchy", async ({ page, request }) => {
 test("browser moves a large hierarchy group and rejects a stale MCP change", async ({page, request}) => {
   test.skip(process.env.ARUVI_TEST_INSPECT !== "1" || !token || !mcpToken, "Requires a disposable remote fixture");
   test.setTimeout(180000);
+  await page.setViewportSize({width:390,height:844});
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
     const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
     await page.route("**/remote", (route) => route.fulfill({contentType:"text/html", body:html}));
@@ -3901,6 +3902,7 @@ test("browser moves a large hierarchy group and rejects a stale MCP change", asy
     await page.getByRole("button",{name:"Load product tree"}).click();
     const tree = page.locator("#productTree > details");
     await expect(tree).toHaveCount(1001,{timeout:60000});
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBeTruthy();
     await tree.nth(500).locator(":scope > summary").click();
     const move = page.waitForResponse((r)=>r.url().endsWith("/hierarchy/move-adjacent") && r.request().method()==="POST",{timeout:60000});
     await page.getByRole("button",{name:`Move up ${areaName(500)}`}).click();
