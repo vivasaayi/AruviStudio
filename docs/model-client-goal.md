@@ -51,6 +51,13 @@ existing area was neither duplicated nor replaced, and the requested capability
 was saved beneath it. The model needed two format retries in three calls; this
 sample does not establish general Planner reliability.
 
+The same image and real 7B model passed a disposable browser repository-analysis
+flow followed by MCP confirmation; that sample needed one model call and no
+format or draft retries. A separate disposable file-aware Copilot fixture passed
+web and MCP follow-up questions and reviewed patch proposal/application. The
+browser also discussed an unsaved Monaco buffer without saving it. These are
+specific fixture scenarios, not comprehensive model or IDE parity validation.
+
 ## Model gateway base URL validation
 
 The fallible OpenAI-compatible constructor and shared gateway factory now
