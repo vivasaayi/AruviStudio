@@ -4,6 +4,11 @@ This provisional Rust crate contains reusable model transports without depending
 Studio or Tauri. Applications own provider settings, credentials, telemetry and
 workflow policy. The repository's PolyForm Noncommercial license applies.
 
+The fallible OpenAI-compatible constructor and gateway factory reject invalid
+base URLs, embedded credentials, queries and fragments before any request. The
+infallible `OpenAiCompatibleClient::new` retains its existing behavior and
+reports invalid URLs when an operation is attempted.
+
 The client requires `url` 2.5.9 or later within the 2.x series to include the
 fix for [RUSTSEC-2026-0592](https://rustsec.org/advisories/RUSTSEC-2026-0592.html).
 Existing consumers should update and audit their lockfiles, including other

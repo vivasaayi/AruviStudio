@@ -102,10 +102,12 @@ impl OpenAiCompatibleClient {
         Self { base_url, api_key, client, completion_options: CompletionOptions::default(), include_stream_usage: false, transcription_language_mode: TranscriptionLanguageMode::Auto }
     }
 
-    /// Construct a client with explicitly bounded connection and total request timeouts.
+    /// Construct a client with bounded timeouts and validate its base URL.
     pub fn with_options(base_url: String, api_key: Option<String>, options: crate::ClientOptions) -> Result<Self, ClientError> {
         let client = crate::http::build_client(options)?;
-        Ok(Self { base_url, api_key, client: Some(client), completion_options: CompletionOptions::default(), include_stream_usage: false, transcription_language_mode: TranscriptionLanguageMode::Auto })
+        let instance = Self { base_url, api_key, client: Some(client), completion_options: CompletionOptions::default(), include_stream_usage: false, transcription_language_mode: TranscriptionLanguageMode::Auto };
+        instance.endpoint_url("/models")?;
+        Ok(instance)
     }
 
     /// Select the request fields used for ordinary, JSON and streaming chat.

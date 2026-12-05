@@ -279,6 +279,17 @@ mod response_compatibility_tests {
             base_url: "https://user:secret@example.invalid".into(), api_key: "fixture".into(), options: ClientOptions::default(),
         });
         assert!(invalid.is_err());
+        for url in ["https://user:secret@example.invalid", "https://example.invalid/v1?token=secret", "file:///tmp/model", "not a URL"] {
+            let invalid = create_gateway(GatewayConfig::OpenAiCompatible {
+                base_url: url.into(), api_key: None, options: ClientOptions::default(),
+                completion: openai_compatible::CompletionOptions::default(), stream_usage: false,
+                transcription_language: openai_compatible::TranscriptionLanguageMode::Auto,
+            });
+            match invalid {
+                Err(ClientError::InvalidInput(message)) => assert!(!message.contains("secret")),
+                _ => panic!("invalid OpenAI-compatible URL was not rejected"),
+            }
+        }
     }
 
     #[test]

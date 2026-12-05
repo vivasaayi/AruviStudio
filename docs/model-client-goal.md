@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Model gateway base URL validation
+
+The fallible OpenAI-compatible constructor and shared gateway factory now
+reject invalid, credential-bearing or query-bearing base URLs before sending
+requests, consistent with the Anthropic and DeepSeek constructors. The legacy
+infallible constructor still checks at request time. The client suite and a
+separately packaged crate each passed 67 tests offline. Studio's running
+worktree image predates this change; its image and integration checks remain
+to be repeated. The independent Git consumer pin must be updated and tested
+against the new client source before the branch is ready.
+
 ## Standalone MCP workflow CI coverage (pending hosted validation)
 
 The native workflow fixture now selects Playwright's installed Chromium on
