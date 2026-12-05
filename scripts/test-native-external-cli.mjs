@@ -84,7 +84,7 @@ try {
   await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
   await page.getByRole("button",{name:"Work",exact:true}).click();
   await page.locator("#workProductSelect").selectOption(product.id);
-  await page.locator("#workList").getByRole("button",{name:/CLI fixture task/}).click();
+  await page.locator("#workList button.work-card").filter({hasText:"CLI fixture task"}).click();
   page.once("dialog", (dialog) => dialog.accept());
   await page.getByRole("button",{name:"Run CLI",exact:true}).click();
   await page.locator("#status").getByText("External CLI started",{exact:true}).waitFor();
@@ -117,7 +117,9 @@ try {
   assert.match(JSON.stringify(changed.result),/CLI run/);
   const workflow = await fetch(`${base}/api/mobile/work-items/${item.id}/workflow/start`, {method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:"{}"});
   assert.equal(workflow.status,409);
-  assert.match(await workflow.text(), /external CLI run is active/i);
+  assert.match(await workflow.text(), /external CLI run is active|work item is active/i);
+  const stillRunning = await call("aruvi_work_items", "list_external_cli_runs", {work_item_id:item.id});
+  assert.equal(stillRunning[0]?.status, "running", "The conflicting CLI must still be active");
   let runs;
   for (let attempt=0; attempt<300; attempt++) {
     runs = await call("aruvi_work_items", "list_external_cli_runs", {work_item_id:item.id});

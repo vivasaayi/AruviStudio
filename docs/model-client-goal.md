@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Native workflow and CLI recheck
+
+At `ae2e1bd`, disposable native browser/MCP fixtures passed workflow model-call
+review and isolation, workflow recovery, findings, external CLI coordination,
+and binary workspace download. The CLI fixture initially failed on a stale
+selector after reorder controls were added, then on a conflict message changed by
+the atomic workflow reservation. The updated fixture targets the work card and
+checks that the conflicting CLI remains running; the rerun passed with a fake
+CLI, not a live provider. The checks do not establish container or staging
+acceptance.
+
 ## Product Book renderer parity recheck
 
 At `e78740c`, the Product Book renderer comparison passed: one frontend fixture
