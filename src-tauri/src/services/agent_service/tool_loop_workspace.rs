@@ -87,6 +87,14 @@ impl AgentService {
                         normalized
                     )));
                 }
+                if changed_files.contains(&normalized)
+                    && base_sha256.is_none()
+                    && crate::services::repo_patch_service::starts_with_zero_origin_insertion(patch)?
+                {
+                    return Err(AppError::Validation(
+                        "This file was already changed in the current run. A zero-context insertion at the start could duplicate its contents; read the file and use matching context, or provide its current base_sha256 for an intentional insertion.".into(),
+                    ));
+                }
                 let new_hash = repo_service::apply_repository_patch(
                     &workspace.repo_path.to_string_lossy(),
                     &normalized,
@@ -260,6 +268,36 @@ mod tests {
     use super::*;
     use crate::services::model_service::ModelService;
     use std::sync::Arc;
+
+    #[tokio::test]
+    async fn changed_file_rejects_unguarded_creation_patch_but_allows_intentional_edits() {
+        let temp = tempfile::tempdir().unwrap();
+        let repo = temp.path().join("repo");
+        std::fs::create_dir(&repo).unwrap();
+        let workspace = WorkItemWorkspace { work_item_id:"test".into(), base_path:temp.path().to_owned(), repo_path:repo.clone() };
+        let db = Arc::new(sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap());
+        let service = AgentService::new(Arc::clone(&db), Arc::new(ModelService::new(Arc::clone(&db))), temp.path().join("artifacts"), temp.path().join("workspaces"));
+        let allowed = ["repo.write_file", "repo.read_file", "repo.apply_patch"].into_iter().map(str::to_string).collect();
+        let boundaries = AgentExecutionBoundaries::default();
+        let mut changed = HashSet::new();
+        let write = serde_json::json!({"path":"src/math.js","content":"function sumEven() {}\n"});
+        service.execute_tool_call_in_workspace(&workspace, "repo.write_file", &write, &allowed, &boundaries, &mut changed).await.unwrap();
+        let duplicate = serde_json::json!({"path":"src/math.js","patch":"@@ -0,0 +1,1 @@\n+function sumEven() {}"});
+        let error = service.execute_tool_call_in_workspace(&workspace, "repo.apply_patch", &duplicate, &allowed, &boundaries, &mut changed).await.unwrap_err();
+        assert!(error.to_string().contains("could duplicate"));
+        assert_eq!(std::fs::read_to_string(repo.join("src/math.js")).unwrap(), "function sumEven() {}\n");
+        let read = service.execute_tool_call_in_workspace(&workspace, "repo.read_file", &serde_json::json!({"path":"src/math.js","length_chars":1}), &allowed, &boundaries, &mut changed).await.unwrap();
+        let mut stale = duplicate.clone(); stale["base_sha256"] = "0".repeat(64).into();
+        assert!(service.execute_tool_call_in_workspace(&workspace, "repo.apply_patch", &stale, &allowed, &boundaries, &mut changed).await.is_err());
+        let mut guarded = duplicate.clone();
+        guarded["base_sha256"] = read["sha256"].clone();
+        service.execute_tool_call_in_workspace(&workspace, "repo.apply_patch", &guarded, &allowed, &boundaries, &mut changed).await.unwrap();
+        assert_eq!(std::fs::read_to_string(repo.join("src/math.js")).unwrap(), "function sumEven() {}\nfunction sumEven() {}\n");
+        let contextual = serde_json::json!({"path":"src/math.js","patch":"@@ -1,1 +1,2 @@\n function sumEven() {}\n+// intentional"});
+        service.execute_tool_call_in_workspace(&workspace, "repo.apply_patch", &contextual, &allowed, &boundaries, &mut changed).await.unwrap();
+        let new_file = serde_json::json!({"path":"src/new.js","patch":"@@ -0,0 +1,1 @@\n+new file"});
+        service.execute_tool_call_in_workspace(&workspace, "repo.apply_patch", &new_file, &allowed, &boundaries, &mut changed).await.unwrap();
+    }
 
     #[tokio::test]
     async fn tree_reports_missing_directory_without_creating_or_widening_access() {

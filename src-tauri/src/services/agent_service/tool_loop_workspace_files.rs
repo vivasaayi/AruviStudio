@@ -2,6 +2,7 @@ use crate::error::AppError;
 use crate::execution::workspace::WorkItemWorkspace;
 use crate::services::agent_execution_limits::{self, AgentExecutionBoundaries};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 
 pub(super) async fn read_workspace_file(
@@ -23,6 +24,7 @@ pub(super) async fn read_workspace_file(
     }
 
     let content = workspace.read_file(&normalized).await?;
+    let sha256 = format!("{:x}", Sha256::digest(content.as_bytes()));
     let total_chars = agent_execution_limits::char_count(&content);
     let max_chars_per_read = agent_execution_limits::max_read_file_chars(boundaries);
     let requested_offset = arguments
@@ -80,6 +82,7 @@ pub(super) async fn read_workspace_file(
         "max_chars_per_read": max_chars_per_read,
         "selection_total_chars": selected_total_chars,
         "file_total_chars": total_chars,
+        "sha256": sha256,
         "selection_start_line": selected_start_line,
         "selection_end_line": selected_end_line,
         "file_total_lines": total_lines,

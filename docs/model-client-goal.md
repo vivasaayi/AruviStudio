@@ -3,6 +3,23 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Agent creation-patch duplication guard
+
+The real-model rejection below showed a file write followed by a zero-origin,
+zero-context creation-style patch for the same path. In the same agent run,
+that unguarded sequence now fails with a request to read the file and use
+matching context or a current `base_sha256`. Agent file reads return the hash
+of the complete file even for a clipped selection. A focused test verified the
+observed duplicate is rejected without changing the file, new-file patches and
+contextual edits work, and intentional insertions require a matching hash. The
+full default-feature Rust library suite passed 434 tests with nine ignored; the
+headless server built and completed a real 7B workflow through the official MCP
+SDK. That sample passed syntax and isolated behavior checks; it does not prove
+the model took the rejected tool sequence or establish general code quality.
+The attempted headless-feature library test did not compile because existing
+test modules depend on desktop-only helpers; the supported default-feature test
+suite passed. Clean-image and deployment validation remain pending.
+
 ## Current-image real coding workflow: review rejection
 
 On the deployed `9f746e88` image, a disposable `qwen25-coder-7b-q4` workflow

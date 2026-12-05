@@ -4,6 +4,16 @@ fn invalid(message: &str) -> AppError {
     AppError::Validation(message.to_string())
 }
 
+/// A zero-origin insertion has no old-file context and is also the usual
+/// shape of a patch generated for a new file.
+pub(crate) fn starts_with_zero_origin_insertion(patch: &str) -> Result<bool, AppError> {
+    let cleaned = strip_patch_fences(patch);
+    let header = cleaned.lines().find(|line| line.starts_with("@@"))
+        .ok_or_else(|| invalid("Patch did not contain any unified diff hunks"))?;
+    let (old, _) = parse_hunk_header(header)?;
+    Ok(old == (0, 0))
+}
+
 pub(crate) fn apply_unified_patch_text(original: &str, patch: &str) -> Result<String, AppError> {
     let cleaned_patch = strip_patch_fences(patch);
     let mut patch_lines = cleaned_patch.lines().peekable();
