@@ -3,6 +3,22 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Tauri-free headless build (in validation)
+
+The desktop command layer and Tauri dependencies are now behind the default
+`desktop` feature. The headless server, Docker build and Linux release-server
+build use `--no-default-features`; the desktop executable retains the default
+feature. A CI guard checks that the headless normal/build dependency graph for
+all targets contains no Tauri packages. The native headless build and default
+desktop executable check passed, as did 431 desktop-feature Rust tests (nine
+ignored). The headless binary passed 56 browser scenarios (26 skipped), CI/MCP
+fixture checks, restart persistence and real 7B Model Host chat/Copilot. Synthetic
+speech missed its expected transcription on the first run and passed a retry;
+this does not establish physical audio reliability. The Dockerfile still
+installs the existing Linux desktop libraries; removing them needs separate
+image-level verification. Clean ARM64/AMD64 builds, two-worktree isolation,
+worktree deployment, integration and staging for this change remain pending.
+
 ## Independent client test recheck
 
 The reusable client passed 67 offline tests, and the Git-pinned independent

@@ -106,7 +106,6 @@ dependencies = [
  "sha2",
  "sqlx",
  "tauri",
- "tauri-build",
  "tauri-plugin-fs",
  "tauri-plugin-shell",
  "tempfile",

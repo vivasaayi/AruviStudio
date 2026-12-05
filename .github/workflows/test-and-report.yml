@@ -118,6 +118,9 @@ jobs:
           echo "status=$status" >> "$GITHUB_OUTPUT"
           exit 0
 
+      - name: Check Tauri-free headless server
+        run: npm run check:server
+
       - name: Run Rust unit tests
         id: rust_unit
         run: |

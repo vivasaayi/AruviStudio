@@ -22,7 +22,7 @@ COPY LICENSE NOTICE ./
 COPY --from=frontend /build/dist ./dist
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,id=aruvistudio-cargo-target,target=/build/src-tauri/target \
-    GGML_NATIVE=OFF cargo build --locked --release --manifest-path src-tauri/Cargo.toml --bin aruvi-studio-server && \
+    GGML_NATIVE=OFF cargo build --locked --release --manifest-path src-tauri/Cargo.toml --no-default-features --bin aruvi-studio-server && \
     cp src-tauri/target/release/aruvi-studio-server /tmp/aruvi-studio-server
 
 FROM debian:bookworm-slim AS runtime

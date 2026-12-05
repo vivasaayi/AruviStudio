@@ -255,7 +255,7 @@ jobs:
 
       - name: Build headless Linux server
         if: runner.os == 'Linux'
-        run: cargo build --release --manifest-path src-tauri/Cargo.toml --bin aruvi-studio-server
+        run: cargo build --locked --release --manifest-path src-tauri/Cargo.toml --no-default-features --bin aruvi-studio-server
 
       - name: Upload headless Linux server
         if: runner.os == 'Linux'

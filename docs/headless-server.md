@@ -659,10 +659,18 @@ sudo apt-get install -y \
 Then build the server:
 
 ```bash
-cargo build --release \
+cargo build --locked --release \
   --manifest-path src-tauri/Cargo.toml \
+  --no-default-features \
   --bin aruvi-studio-server
 ```
+
+The server build disables the default `desktop` feature, so the Tauri runtime,
+plugins and desktop command layer are not in its normal or build dependency
+graph. The desktop app continues to use the default feature. Run
+`npm run check:server` to check the headless build and dependency boundary. The
+container still installs the existing Linux desktop libraries pending a
+separate minimal-image verification.
 
 The binary is created at `src-tauri/target/release/aruvi-studio-server`.
 Tagged release-candidate builds also attach `aruvi-studio-server-linux-x86_64.tar.gz` to the draft

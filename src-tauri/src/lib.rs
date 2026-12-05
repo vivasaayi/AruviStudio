@@ -1,5 +1,6 @@
 mod app_paths;
 mod bootstrap;
+#[cfg(feature = "desktop")]
 mod commands;
 mod domain;
 mod error;
@@ -14,8 +15,10 @@ mod services;
 mod state;
 mod workflows;
 
+#[cfg(feature = "desktop")]
 use tauri::Manager;
 
+#[cfg(feature = "desktop")]
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     observability::logger::init_logging();

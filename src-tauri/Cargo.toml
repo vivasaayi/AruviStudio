@@ -9,14 +9,20 @@ default-run = "aruvi-studio"
 name = "aruvi_studio_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
-[build-dependencies]
-tauri-build = { version = "2", features = [] }
+[features]
+default = ["desktop"]
+desktop = ["dep:tauri", "dep:tauri-plugin-shell", "dep:tauri-plugin-fs"]
+
+[[bin]]
+name = "aruvi-studio"
+path = "src/main.rs"
+required-features = ["desktop"]
 
 [dependencies]
 aruvi-model-client = { path = "../crates/aruvi-model-client" }
-tauri = { version = "2", features = ["test"] }
-tauri-plugin-shell = "2"
-tauri-plugin-fs = "2"
+tauri = { version = "2", features = ["test"], optional = true }
+tauri-plugin-shell = { version = "2", optional = true }
+tauri-plugin-fs = { version = "2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "migrate"] }
