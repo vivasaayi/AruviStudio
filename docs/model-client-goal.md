@@ -3,6 +3,19 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Direct typed renderer request (in validation)
+
+Book and Docs production assembly now receives the typed source snapshot and
+format parameters directly, without serializing and reparsing a lean request.
+The complete source still receives the same input-size check. The prior request
+adapter remains test-only for differential comparisons across Docs and all Book
+modes and trims. The full Rust suite passed 429 tests with nine ignored; the
+desktop export comparison and rebuilt-server browser preview passed. The first
+non-test build found a comparison wrapper that still needed test-only gating;
+the corrected build and browser retry passed. QuickJS still supplies temporary
+assembly containers, so its runtime migration is not complete. Clean-image and
+deployment checks remain pending.
+
 ## Typed Book trim presets (in validation)
 
 The direct Book renderer now reads trim presets as typed Rust data for styles

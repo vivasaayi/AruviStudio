@@ -68,25 +68,6 @@ struct RenderRequest<'a> {
     trim_preset: ProductBookTrim,
 }
 
-#[derive(Serialize)]
-struct LeanTree<'a> {
-    product: Option<&'a crate::domain::product::Product>,
-    product_areas: &'a [crate::domain::product::ProductAreaTree],
-    roots: &'a [crate::domain::product::HierarchyTreeNode],
-}
-#[derive(Serialize)]
-struct LeanSource<'a> {
-    tree: LeanTree<'a>,
-    work_items: &'a [crate::domain::work_item::WorkItem],
-    references: &'a [crate::domain::product::ProductReference],
-}
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct LeanRenderRequest<'a> {
-    source: LeanSource<'a>, format: ProductBookFormat,
-    render_mode: ProductBookRenderMode, trim_preset: ProductBookTrim,
-}
-
 /// Limit concurrent snapshots and runtimes, and keep CPU work off async workers.
 pub async fn render_product_book_for_product(pool: &SqlitePool, product_id: &str, format: ProductBookFormat, render_mode: ProductBookRenderMode, trim_preset: ProductBookTrim) -> Result<Value, AppError> {
     render_product_book_for_product_with_locale(pool, product_id, format, render_mode, trim_preset, None).await
@@ -116,14 +97,10 @@ fn render_product_book_with_locale(source: &ProductBookSource, format: ProductBo
     if matches!(format, ProductBookFormat::Docs) && !matches!(render_mode, ProductBookRenderMode::Web) {
         return Err(AppError::Validation("Docs output supports web mode only".into()));
     }
-    // Preserve the original full-source JSON budget without materializing its
-    // work-item payload a second time in the QuickJS heap.
+    // Preserve the original full-source JSON budget without copying source data
+    // into the temporary value container.
     validate_input_size(&RenderRequest { source, format, render_mode, trim_preset }, MAX_INPUT_BYTES)?;
-    let request = serialize_bounded(&LeanRenderRequest {
-        source: LeanSource { tree: LeanTree { product: None, product_areas: &[], roots: &[] }, work_items: &[], references: &[] },
-        format, render_mode, trim_preset,
-    }, MAX_INPUT_BYTES)?;
-    render_request_direct_with_product(&request, locale, Some(&source.work_items), true, Some(&source.references), Some(&source.tree.roots), true, Some(&source.tree.product_areas), true, true, Some(&source.tree.product), true)
+    render_source_native(source, format, render_mode, trim_preset, locale)
 }
 
 struct InputCounter { count: usize, limit: usize, exceeded: bool }
@@ -199,10 +176,12 @@ fn book_collator(locale: Option<&str>) -> Result<CollatorBorrowed<'static>, AppE
         .map_err(|_| AppError::Validation("Product Book locale is not supported".into()))
 }
 
+#[cfg(test)]
 fn render_request_with_locale(request: &str, locale: Option<&str>) -> Result<Value, AppError> {
     render_request_with_locale_and_assembly(request, locale, true)
 }
 
+#[cfg(test)]
 fn render_request_with_locale_and_assembly(request: &str, locale: Option<&str>, native_assembly: bool) -> Result<Value, AppError> {
     if request.len() > MAX_INPUT_BYTES {
         return Err(AppError::Validation("Product Book source exceeds the renderer input limit".into()));
@@ -340,16 +319,74 @@ fn render_request_oracle(request: &str, locale: Option<&str>) -> Result<Value, A
     serde_json::from_str(&output).map_err(Into::into)
 }
 
+fn trim_presets() -> &'static [TrimPreset] {
+    static TRIMS: OnceLock<Vec<TrimPreset>> = OnceLock::new();
+    TRIMS.get_or_init(|| serde_json::from_str(include_str!("../../resources/product_book_trims.json")).expect("valid Product Book trim presets"))
+}
+
+fn render_source_native(source: &ProductBookSource, format: ProductBookFormat, mode: ProductBookRenderMode, trim: ProductBookTrim, locale: Option<&str>) -> Result<Value, AppError> {
+    let collator = book_collator(locale)?;
+    let runtime = Runtime::new().map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
+    runtime.set_memory_limit(MAX_RUNTIME_BYTES);
+    runtime.set_max_stack_size(1024 * 1024);
+    let deadline = Instant::now() + MAX_RENDER_TIME;
+    runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
+    let context = Context::full(&runtime).map_err(|e| AppError::Internal(format!("Product Book context unavailable: {e}")))?;
+    context.with(|ctx| -> rquickjs::Result<Value> {
+        let tree = Object::new(ctx.clone())?;
+        tree.set("roots", rquickjs::Array::new(ctx.clone())?)?;
+        tree.set("product_areas", rquickjs::Array::new(ctx.clone())?)?;
+        let input = Object::new(ctx.clone())?;
+        input.set("tree", tree)?;
+        input.set("workItems", rquickjs::Array::new(ctx.clone())?)?;
+        input.set("references", rquickjs::Array::new(ctx.clone())?)?;
+        input.set("workValuesOmitted", true)?;
+        input.set("referenceValuesOmitted", true)?;
+        input.set("areaValuesOmitted", true)?;
+        input.set("rootValuesOmitted", true)?;
+        input.set("generatedAt", format_generation_time(chrono::Local::now()))?;
+        let work = Some(source.work_items.as_slice());
+        let refs = Some(source.references.as_slice());
+        let roots = Some(source.tree.roots.as_slice());
+        let areas = Some(source.tree.product_areas.as_slice());
+        let product = Some(&source.tree.product);
+        match format {
+            ProductBookFormat::Docs => {
+                let html = super::product_docs_assembly::render_with_product(input, &collator, MAX_RUNTIME_BYTES, deadline, work, refs, roots, areas, product)?;
+                Ok(serde_json::json!({"html": html}))
+            }
+            ProductBookFormat::Book => {
+                let mode = match mode { ProductBookRenderMode::Web => "web", ProductBookRenderMode::Print => "print", ProductBookRenderMode::Epub => "epub" };
+                let trim_id = match trim { ProductBookTrim::Trade => "trade-6x9", ProductBookTrim::A5 => "a5", ProductBookTrim::UsLetter => "us-letter" };
+                let trim = trim_presets().iter().find(|item| item.id == trim_id)
+                    .or_else(|| trim_presets().first()).ok_or_else(|| rquickjs::Error::new_from_js_message("trims", "Product Book", "No trim presets"))?;
+                input.set("renderMode", mode)?;
+                input.set("includeFrontMatter", true)?;
+                input.set("includeBackMatter", true)?;
+                let rendered = super::product_book_assembly::render_with_product(input, &collator, MAX_RUNTIME_BYTES, deadline, work, refs, roots, areas, product, Some(trim))?;
+                let mut result = serde_json::Map::new();
+                result.insert("html".into(), Value::String(rendered.html));
+                result.insert("tocItems".into(), rendered.toc_items);
+                result.insert("trimPreset".into(), serde_json::to_value(trim).map_err(|_| rquickjs::Error::new_from_js_message("trim", "Product Book", "Invalid trim preset"))?);
+                Ok(Value::Object(result))
+            }
+        }
+    }).map_err(|e| AppError::Internal(format!("Product Book rendering failed: {e}")))
+}
+
 // Assemble directly in Rust. QuickJS remains as the bounded value container
 // used by the existing assembly code; the desktop renderer is test-only.
+#[cfg(test)]
 fn render_request_direct(request: &str, locale: Option<&str>, native_work: Option<&[crate::domain::work_item::WorkItem]>, work_values_omitted: bool, native_refs: Option<&[crate::domain::product::ProductReference]>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, refs_values_omitted: bool) -> Result<Value, AppError> {
     render_request_direct_with_areas(request, locale, native_work, work_values_omitted, native_refs, native_roots, refs_values_omitted, None, false, false)
 }
 
+#[cfg(test)]
 fn render_request_direct_with_areas(request: &str, locale: Option<&str>, native_work: Option<&[crate::domain::work_item::WorkItem]>, work_values_omitted: bool, native_refs: Option<&[crate::domain::product::ProductReference]>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, refs_values_omitted: bool, native_areas: Option<&[crate::domain::product::ProductAreaTree]>, area_values_omitted: bool, root_values_omitted: bool) -> Result<Value, AppError> {
     render_request_direct_with_product(request, locale, native_work, work_values_omitted, native_refs, native_roots, refs_values_omitted, native_areas, area_values_omitted, root_values_omitted, None, false)
 }
 
+#[cfg(test)]
 fn render_request_direct_with_product(request: &str, locale: Option<&str>, native_work: Option<&[crate::domain::work_item::WorkItem]>, work_values_omitted: bool, native_refs: Option<&[crate::domain::product::ProductReference]>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, refs_values_omitted: bool, native_areas: Option<&[crate::domain::product::ProductAreaTree]>, area_values_omitted: bool, root_values_omitted: bool, native_product: Option<&crate::domain::product::Product>, product_values_omitted: bool) -> Result<Value, AppError> {
     let collator = book_collator(locale)?;
     let runtime = Runtime::new().map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
@@ -358,8 +395,7 @@ fn render_request_direct_with_product(request: &str, locale: Option<&str>, nativ
     let deadline = Instant::now() + MAX_RENDER_TIME;
     runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
     let context = Context::full(&runtime).map_err(|e| AppError::Internal(format!("Product Book context unavailable: {e}")))?;
-    static TRIMS: OnceLock<Vec<TrimPreset>> = OnceLock::new();
-    let trims = TRIMS.get_or_init(|| serde_json::from_str(include_str!("../../resources/product_book_trims.json")).expect("valid Product Book trim presets"));
+    let trims = trim_presets();
     context.with(|ctx| -> rquickjs::Result<Value> {
         let request = ctx.json_parse(request.to_owned())?.into_object().ok_or_else(|| rquickjs::Error::new_from_js_message("request", "Product Book", "Expected an object"))?;
         let source: Object = request.get("source")?;
@@ -554,6 +590,10 @@ mod tests {
         let native_roots: Vec<crate::domain::product::HierarchyTreeNode> = serde_json::from_value(source["tree"]["roots"].clone()).unwrap();
         let native_areas: Vec<crate::domain::product::ProductAreaTree> = serde_json::from_value(source["tree"]["product_areas"].clone()).unwrap();
         let native_product: crate::domain::product::Product = serde_json::from_value(source["tree"]["product"].clone()).unwrap();
+        let snapshot = ProductBookSource {
+            tree: serde_json::from_value(source["tree"].clone()).unwrap(),
+            work_items: items.clone(), references: refs.clone(),
+        };
         assert!(!refs.is_empty());
         assert!(!native_roots.is_empty());
         assert!(!native_areas.is_empty());
@@ -573,6 +613,21 @@ mod tests {
             let lean_roots_request = serde_json::json!({"source":lean_roots,"format":format,"renderMode":mode}).to_string();
             let lean_product_request = serde_json::json!({"source":lean_product,"format":format,"renderMode":mode}).to_string();
             let expected = render_request_direct(&full_request, Some("en-US"), Some(&items), false, None, None, false).unwrap();
+            let native_format = if format == "docs" { ProductBookFormat::Docs } else { ProductBookFormat::Book };
+            let native_mode = match mode { "print" => ProductBookRenderMode::Print, "epub" => ProductBookRenderMode::Epub, _ => ProductBookRenderMode::Web };
+            let direct = render_product_book_with_locale(&snapshot, native_format, native_mode, ProductBookTrim::Trade, Some("en-US")).unwrap();
+            assert_eq!(remove_generation_time(direct["html"].as_str().unwrap(), format), remove_generation_time(expected["html"].as_str().unwrap(), format));
+            if format == "book" { assert_eq!(direct["tocItems"], expected["tocItems"]); assert_eq!(direct["trimPreset"], expected["trimPreset"]); }
+            if format == "book" {
+                for (preset, id) in [(ProductBookTrim::A5, "a5"), (ProductBookTrim::UsLetter, "us-letter")] {
+                    let request = serde_json::json!({"source":source,"format":format,"renderMode":mode,"trimPreset":id}).to_string();
+                    let expected_trim = render_request_direct(&request, Some("en-US"), Some(&items), false, None, None, false).unwrap();
+                    let actual_trim = render_product_book_with_locale(&snapshot, native_format, native_mode, preset, Some("en-US")).unwrap();
+                    assert_eq!(remove_generation_time(actual_trim["html"].as_str().unwrap(), format), remove_generation_time(expected_trim["html"].as_str().unwrap(), format));
+                    assert_eq!(actual_trim["tocItems"], expected_trim["tocItems"]);
+                    assert_eq!(actual_trim["trimPreset"], expected_trim["trimPreset"]);
+                }
+            }
             let actual = render_request_direct(&lean_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), false).unwrap();
             assert_eq!(remove_generation_time(actual["html"].as_str().unwrap(), format), remove_generation_time(expected["html"].as_str().unwrap(), format));
             let without_refs = render_request_direct(&lean_refs_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true).unwrap();
