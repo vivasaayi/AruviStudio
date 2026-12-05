@@ -61,6 +61,30 @@ impl Writer {
         }
         Ok(())
     }
+    fn item(&mut self, id: &str, title: &str, status: &str, description: Option<&str>, problem: Option<&str>, acceptance: Option<&str>) -> rquickjs::Result<()> {
+        let text = description.filter(|s| !s.is_empty())
+            .or_else(|| problem.filter(|s| !s.is_empty()))
+            .or_else(|| acceptance.filter(|s| !s.is_empty()))
+            .unwrap_or("No delivery notes captured yet.");
+        let excerpt = summarize(text, 280, self.deadline)?;
+        let (tone, label) = match status {
+            "done" => ("is-done", "Done"),
+            "in_progress" | "in_planning" | "in_validation" | "waiting_human_review" | "ready_for_review" => ("is-wip", "WIP"),
+            "blocked" | "failed" => ("is-blocked", "Blocked"),
+            _ => ("is-tbd", "TBD"),
+        };
+        self.raw("\n    <div class=\"work-item\" data-work-item-id=\"")?;
+        self.escape(id)?;
+        self.raw("\">\n      <div class=\"work-head\">\n        <div class=\"work-title\">")?;
+        self.escape(title)?;
+        self.raw("</div>\n        <div class=\"work-status ")?;
+        self.raw(tone)?;
+        self.raw("\">")?;
+        self.raw(label)?;
+        self.raw("</div>\n      </div>\n      <div class=\"work-copy\">")?;
+        self.escape(&excerpt)?;
+        self.raw("</div>\n      ")
+    }
 }
 
 pub(super) fn render<'js>(
@@ -110,35 +134,9 @@ pub(super) fn render<'js>(
         let description: Option<String> = item.get("description")?;
         let problem: Option<String> = item.get("problem_statement")?;
         let acceptance: Option<String> = item.get("acceptance_criteria")?;
-        let text = description
-            .as_deref()
-            .filter(|s| !s.is_empty())
-            .or_else(|| problem.as_deref().filter(|s| !s.is_empty()))
-            .or_else(|| acceptance.as_deref().filter(|s| !s.is_empty()))
-            .unwrap_or("No delivery notes captured yet.");
-        let excerpt = summarize(text, 280, deadline)?;
-        let (tone, label) = match status.as_str() {
-            "done" => ("is-done", "Done"),
-            "in_progress"
-            | "in_planning"
-            | "in_validation"
-            | "waiting_human_review"
-            | "ready_for_review" => ("is-wip", "WIP"),
-            "blocked" | "failed" => ("is-blocked", "Blocked"),
-            _ => ("is-tbd", "TBD"),
-        };
+        let id: String = item.get("id")?;
         let children: Array = node.get("children")?;
-        out.raw("\n    <div class=\"work-item\" data-work-item-id=\"")?;
-        out.escape(&item.get::<_, String>("id")?)?;
-        out.raw("\">\n      <div class=\"work-head\">\n        <div class=\"work-title\">")?;
-        out.escape(&title)?;
-        out.raw("</div>\n        <div class=\"work-status ")?;
-        out.raw(tone)?;
-        out.raw("\">")?;
-        out.raw(label)?;
-        out.raw("</div>\n      </div>\n      <div class=\"work-copy\">")?;
-        out.escape(&excerpt)?;
-        out.raw("</div>\n      ")?;
+        out.item(&id, &title, &status, description.as_deref(), problem.as_deref(), acceptance.as_deref())?;
         if children.is_empty() {
             out.raw("\n    </div>\n  ")?;
         } else {
@@ -148,6 +146,53 @@ pub(super) fn render<'js>(
                 index: 0,
                 closes_parent: true,
             });
+        }
+    }
+    Ok(out.output)
+}
+
+/// Render a selected work forest directly from the typed snapshot.
+pub(super) fn render_native(
+    native_work: &[crate::domain::work_item::WorkItem],
+    original_order: &[usize],
+    indices: &[usize],
+    collator: &icu_collator::CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut selected = Vec::with_capacity(indices.len());
+    for &index in indices {
+        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+        selected.push(*original_order.get(index).ok_or_else(|| failure("Product Book work tree does not match the source snapshot"))?);
+    }
+    let plan = super::product_book_work_tree::plan_native_selected(native_work, &selected, collator, limit, deadline).map_err(failure)?;
+    let mut children = vec![Vec::new(); plan.len()];
+    let mut roots = Vec::new();
+    for (i, (_, parent)) in plan.iter().enumerate() {
+        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+        if let Some(parent) = parent { children[*parent].push(i); } else { roots.push(i); }
+    }
+    struct NativeFrame { nodes: Vec<usize>, index: usize, closes_parent: bool }
+    let mut out = Writer { output: String::new(), limit, deadline, ticks: 0, legacy: false };
+    out.raw("<div class=\"work-list\">")?;
+    let mut stack = vec![NativeFrame { nodes: roots, index: 0, closes_parent: false }];
+    while let Some(frame) = stack.last_mut() {
+        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+        if frame.index == frame.nodes.len() {
+            let closes_parent = frame.closes_parent;
+            stack.pop();
+            out.raw("</div>")?;
+            if closes_parent { out.raw("</div>\n    </div>\n  ")?; }
+            continue;
+        }
+        let index = frame.nodes[frame.index];
+        frame.index += 1;
+        let item = native_work.get(selected[plan[index].0]).ok_or_else(|| failure("Product Book work tree does not match the source snapshot"))?;
+        out.item(&item.id, &item.title, &item.status.to_string(), Some(&item.description), Some(&item.problem_statement), Some(&item.acceptance_criteria))?;
+        if children[index].is_empty() { out.raw("\n    </div>\n  ")?; }
+        else {
+            out.raw("<div class=\"child-work\"><div class=\"work-list\">")?;
+            stack.push(NativeFrame { nodes: std::mem::take(&mut children[index]), index: 0, closes_parent: true });
         }
     }
     Ok(out.output)
@@ -221,6 +266,47 @@ pub(super) fn summarize(
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn typed_work_render_matches_value_forest_and_enforces_bounds() {
+        use icu_collator::{options::CollatorOptions, Collator};
+        use icu_locale_core::Locale;
+        let fixture: serde_json::Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
+        let mut row = fixture["work_items"][0].clone();
+        row["work_item_type"] = "story".into();
+        let base: crate::domain::work_item::WorkItem = serde_json::from_value(row).unwrap();
+        let mut items = Vec::new();
+        for (i, status) in ["done", "blocked", "in_progress", "cancelled"].into_iter().enumerate() {
+            let mut item = base.clone();
+            item.id = format!("work-{}<&", i);
+            item.title = format!("Title 😀 & <{}>", i);
+            item.status = serde_json::from_value(status.into()).unwrap();
+            item.description = if i == 2 { " \u{feff} \u{0} note & text".into() } else { String::new() };
+            item.problem_statement = format!("Fallback {}", i);
+            item.parent_work_item_id = if i == 1 || i == 2 { Some("work-0<&".into()) } else { None };
+            item.sort_order = (3 - i) as i32;
+            items.push(item);
+        }
+        let original_order = [2, 0, 3, 1];
+        let selected = vec![0, 1, 3];
+        let sorted = original_order.iter().map(|&i| items[i].clone()).collect::<Vec<_>>();
+        let locale: Locale = "en-US".parse().unwrap();
+        let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let values = ctx.json_parse(serde_json::to_string(&sorted).unwrap()).unwrap().into_array().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let roots = super::super::product_book_chapter::work_roots(&ctx, &values, Some(&selected), &collator, 1024 * 1024, deadline).unwrap();
+            let expected = render(roots, false, 1024 * 1024, deadline).unwrap();
+            let actual = render_native(&items, &original_order, &selected, &collator, 1024 * 1024, deadline).unwrap();
+            assert_eq!(actual, expected);
+            assert_eq!(render_native(&items, &original_order, &selected, &collator, actual.len(), deadline).unwrap(), expected);
+            assert!(render_native(&items, &original_order, &selected, &collator, actual.len() - 1, deadline).is_err());
+            assert!(render_native(&items, &original_order, &selected, &collator, 1024 * 1024, Instant::now()).is_err());
+            assert!(render_native(&items, &original_order, &[original_order.len()], &collator, 1024 * 1024, deadline).is_err());
+        });
+    }
 
     #[test]
     fn work_item_lists_match_both_desktop_variants() {

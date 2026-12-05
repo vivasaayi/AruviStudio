@@ -302,12 +302,11 @@ pub(super) fn render<'js>(
               <h2 class="chapter-title">Product Delivery Themes</h2>
               <div class="chapter-intro">Cross-cutting work attached directly to the book, presented as implementation themes rather than ticket-level execution details.</div>
               "####)?;
-        let html = super::product_book_work_items::render(
-            direct_roots.clone(),
-            false,
-            out.remaining(),
-            deadline,
-        )?;
+        let html = if let Some(items) = native_work {
+            super::product_book_work_items::render_native(items, &original_order, &direct, collator, out.remaining(), deadline)?
+        } else {
+            super::product_book_work_items::render(direct_roots.clone(), false, out.remaining(), deadline)?
+        };
         out.raw(&html)?;
         out.raw(
             r####"

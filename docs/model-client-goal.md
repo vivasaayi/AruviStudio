@@ -3,6 +3,19 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Book work-item HTML (in validation)
+
+Book work-item lists for product, chapter and capability scopes now render
+their fields and nested HTML directly from typed Rust records. Existing
+QuickJS trees are still built for document assembly and empty checks, and Docs
+work-item HTML remains on the value-container path. The new path replans the
+selected forest for rendering; it is not yet a complete removal of QuickJS.
+Differential tests cover ordering, nested work, escaping, deadlines and output
+limits; 41 focused Product Book tests passed with six ignored. The full Rust
+suite passed 424 tests with nine ignored, as did the desktop export comparison
+and a browser preview against the rebuilt native server. Clean-image and
+deployment checks remain pending.
+
 ## Real coding workflow and scoped-credential recheck — 2026-12-05
 
 A disposable Studio container using the deployed `c1d65ff` image completed a

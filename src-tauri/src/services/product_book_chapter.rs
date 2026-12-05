@@ -70,13 +70,12 @@ impl Writer {
         )?;
         self.raw(&html)
     }
-    fn work(&mut self, roots: Array<'_>) -> rquickjs::Result<()> {
-        let html = super::product_book_work_items::render(
-            roots,
-            false,
-            self.limit.saturating_sub(self.output.len()),
-            self.deadline,
-        )?;
+    fn work(&mut self, roots: Array<'_>, native: Option<(NativeWork<'_>, &Vec<usize>, &CollatorBorrowed<'_>)>) -> rquickjs::Result<()> {
+        let html = if let Some(((items, order), indices, collator)) = native {
+            super::product_book_work_items::render_native(items, order, indices, collator, self.limit.saturating_sub(self.output.len()), self.deadline)?
+        } else {
+            super::product_book_work_items::render(roots, false, self.limit.saturating_sub(self.output.len()), self.deadline)?
+        };
         self.raw(&html)
     }
 }
@@ -404,7 +403,7 @@ pub(super) fn render_with_native<'js>(
           <div class="section-kicker">Direct Delivery Notes</div>
           "####,
         )?;
-        out.work(direct_roots)?;
+        out.work(direct_roots, native_work.map(|native| (native, &direct, collator)))?;
         out.raw(
             r####"
         </div>
@@ -582,7 +581,7 @@ pub(super) fn render_with_native<'js>(
           <div class="section-kicker">Delivery Notes</div>
           "####,
                 )?;
-                out.work(cap_roots)?;
+                out.work(cap_roots, native_work.and_then(|native| by_cap.get(&id).map(|indices| (native, indices, collator))))?;
                 out.raw(
                     r####"
         </div>
