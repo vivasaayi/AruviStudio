@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Dependency check after SDK fixture addition
+
+On 2026-12-05, `npm audit --audit-level=high` reported zero vulnerabilities for
+both Studio's Node dependencies and the separately locked MCP SDK fixture. A
+fresh RustSec checkout at `7720381ba9643c278c87f0a39c94c5e129d1522d` reported
+the same Studio lockfile findings: RSA `RUSTSEC-2023-0071`, 14 unmaintained and
+two unsound warnings. The locked all-features, all-target dependency tree still
+selected no RSA path; that is not a binary audit. The independent consumer
+lockfile had no advisory findings. Cargo Audit could not open the local registry
+index, so neither Rust audit established yanked-package status. Release review
+of the remaining advisories and warning applicability remains open.
+
 ## Bulk-binding guidance and source-page fixture
 
 The Models page now describes bulk model binding as one atomic update and
