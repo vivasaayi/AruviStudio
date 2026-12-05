@@ -15,6 +15,10 @@ baseline is separate from the displayed tree snapshot, so completing a save
 does not silently change the target name used by other tree actions. The
 browser fixture also confirmed that a delete using the displayed stale name
 receives a conflict after the node is renamed, leaving the node intact.
+Read-only headless layout checks passed for 13 sections at 390×844 and
+1280×900 both on the deployed image and with the newer source HTML injected.
+They check page errors, document overflow and visible checkbox sizing; they do
+not establish full visual, native-window or physical-audio acceptance.
 
 ## Worktree deployment of cb964e1
 
