@@ -18,9 +18,11 @@ retained as `aruvi-studio-worktree-backup:pre-d3e55c71`.
 
 A disposable container using the exact image passed the 1,001-area browser/MCP
 move and stale-write scenario at phone width and verified PDF isolation and
-fail-closed behavior during renderer outage. The worktree passed product,
-MCP/mobile authentication, published-origin, PDF and restart persistence
-checks; Chrome checked all 13 sections at phone and desktop sizes. Real local
+fail-closed behavior during renderer outage. On the running worktree, a
+separate two-area fixture passed the first-class MCP adjacent move, verified the
+resulting order and rejected a stale repeat; the fixture product was archived.
+The worktree passed product, MCP/mobile authentication, published-origin, PDF
+and restart persistence checks; Chrome checked all 13 sections at phone and desktop sizes. Real local
 coding, Copilot, streaming browser chat and a synthetic Piper/Whisper round trip
 passed. A separate disposable exact-image workflow passed real-model coding,
 browser plan/test approval, skill selection, isolated behavioral checks and
