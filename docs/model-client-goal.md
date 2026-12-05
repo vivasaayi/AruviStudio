@@ -1,5 +1,35 @@
 # Shared model client and Aruvi Model Host integration
 
+## Standalone client worktree deployment (2026-12-05)
+
+Hosted clean-image run `47571932844` passed browser, MCP, workflow and CI
+fixtures for both Linux ARM64 and AMD64 at Studio revision
+`8a3ce17fe708de7bb0a1f26e51d674b3f79e288f`. The ARM64 archive SHA-256
+`2d449bde7ea630f987471770012f4fef50aca9ea65b82768e260a2b4a5c52c68`, config
+`sha256:1cac559757ebed232a16366dd89f9ab677aa5b85e27b7e8edf3295a39128777a`,
+revision and all 11 layers were checked, and the imported configuration and
+layer IDs matched. The worktree runs imported image
+`sha256:4a912e7ac26cafd72b1e5e7ce14bb36c41a856e76a303e92fa6886d283391a18`.
+The immediate pre-switch online SQLite backup at
+`/private/tmp/aruvi-deploy-8a3ce17f/final-predeploy.db` passed `quick_check`;
+its SHA-256 is `1d37327c60e7d673bf2255c3c381a4b4576d7b816c8079110d1061a8c2ee6a6d`.
+No active workflow, agent, external CLI or import was observed before the
+switch. The prior image is tagged `aruvi-studio-worktree-backup:pre-8a3ce17f`.
+
+The running image passed the product, MCP and mobile authorization, published
+origin and PDF acceptance checks across restart. Host Chrome checked 13 sections
+at phone and desktop widths. Real `qwen25-coder-7b-q4` coding, Copilot and
+limit handling passed through Studio MCP, as did a synthetic Piper/Whisper speech
+round trip. A separate disposable container using the same image passed a real
+model new-module workflow, enabled/disabled skill checks, workspace isolation,
+network-isolated generated-code checks and both browser approval gates through
+delivery. These are sampled scenarios and do not prove general model reliability,
+physical audio, native desktop parity or staging acceptance. The dynamic
+worktree URL after restart was `http://127.0.0.1:55042/remote`. Hosted full
+Studio checks for this revision were still running when recorded. The Docker
+consumer check passed on GitHub Actions. The branch remains unmerged; Mac
+integration and VPS staging must use and validate the eventual merged revision.
+
 ## Standalone client pinned in Studio (2026-12-05)
 
 Studio commit `cc5d0a53` consumes the private standalone repository's commit
@@ -18,8 +48,16 @@ Hosted Studio test run `47570158466` and the clean ARM64/AMD64 image run
 remains healthy in the isolated worktree; it does not contain this migration.
 Wait for the current runs and validate the exact new image before deploying it.
 A later scoped cleanup of rebuildable Studio compiler output increased Mac
-host free space from approximately 2.8 GiB to 5.6 GiB; running containers,
-databases and rollback images were retained. The Studio worktree UI returned
+host free space from approximately 2.8 GiB to 5.6 GiB. A later cleanup of
+Studio compiler object files older than seven days raised the measured available
+space to approximately 21 GiB. Running containers, databases and rollback
+images were retained; native builds may need to regenerate the removed cache.
+The current image is additionally tagged `aruvi-studio-worktree-backup:pre-8a3ce17f`.
+A preparatory online SQLite backup at `/private/tmp/aruvi-deploy-8a3ce17f/predeploy.db`
+passed `quick_check` (SHA-256 `1d37327c60e7d673bf2255c3c381a4b4576d7b816c8079110d1061a8c2ee6a6d`);
+there were no active or unknown workflow, agent, CLI or import statuses at its
+creation. Refresh the backup and active-work checks immediately before a switch.
+The Studio worktree UI returned
 HTTP 200 and app and PDF services remained healthy. The pinned standalone
 client subsequently passed real local coding-model discovery, completion,
 streaming, JSON-object mode and token-limit handling. A second live host passed
@@ -28,7 +66,9 @@ completion, streaming and token-limit handling; this is not physical audio
 validation. The Docker consumer probe was corrected to use the repository-root
 build context after the vendoring move; its isolated build and offline tests
 passed, and the exported Linux probe passed real coding discovery, completion,
-streaming, JSON mode and token-limit checks. CI now runs the Docker consumer
+streaming, JSON mode and token-limit checks. The exported Linux probe also
+passed synthetic Piper generation and Whisper transcription against the
+integration host, along with its text checks. CI now runs the Docker consumer
 check. Desktop/native audio, full feature parity, live external
 providers, merged integration and VPS staging remain open. No release has been
 published. See [client maintenance](model-client-vendor.md) for update steps.
