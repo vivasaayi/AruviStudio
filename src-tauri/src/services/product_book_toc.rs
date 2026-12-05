@@ -517,6 +517,71 @@ pub(super) fn tree_native(items: &[TocItem], limit: usize, deadline: Instant) ->
     Ok(out.output)
 }
 
+pub(super) struct TocForest { children: Vec<Vec<usize>>, roots: Vec<usize> }
+
+pub(super) fn forest_native(items: &[TocItem], limit: usize, deadline: Instant) -> rquickjs::Result<TocForest> {
+    // Preserve the existing serialized-tree budget before using a native forest.
+    let _ = tree_native(items, limit, deadline)?;
+    let mut children = vec![Vec::new(); items.len()];
+    let mut roots = Vec::new();
+    let mut open: Vec<usize> = Vec::new();
+    for (i, item) in items.iter().enumerate() {
+        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+        while open.last().is_some_and(|&parent| items[parent].level >= item.level) { open.pop(); }
+        if let Some(&parent) = open.last() { children[parent].push(i); } else { roots.push(i); }
+        open.push(i);
+    }
+    Ok(TocForest { children, roots })
+}
+
+fn render_nodes_native(out: &mut Writer, items: &[TocItem], forest: &TocForest, style: Style) -> rquickjs::Result<()> {
+    struct NativeFrame<'a> { nodes: &'a [usize], index: usize, closes_parent: bool }
+    let mut stack = vec![NativeFrame { nodes: &forest.roots, index: 0, closes_parent: false }];
+    while let Some(frame) = stack.last_mut() {
+        if Instant::now() >= out.deadline { return Err(failure("Product Book rendering timed out")); }
+        if frame.index == frame.nodes.len() {
+            let close = frame.closes_parent; stack.pop();
+            if close { out.raw("</div>")?; end_node(out, style)?; }
+            continue;
+        }
+        let index = frame.nodes[frame.index]; frame.index += 1;
+        let item = &items[index]; let children = &forest.children[index];
+        match style {
+            Style::Contents => {
+                out.raw("\n    <div class=\"toc-group\">\n      <div class=\"toc-")?;
+                out.raw(if item.level == 0 { "product_area" } else { "capability" })?;
+                out.raw("\">\n        <a class=\"inline-link\" href=\"#")?; out.escape(&item.id)?;
+                out.raw("\">")?; out.escape(&item.title)?; out.raw("</a>\n        <span>")?;
+                if !children.is_empty() { out.raw(&format!("{} sections", children.len()))?; }
+                out.raw("</span>\n      </div>\n      ")?;
+                if !children.is_empty() { out.raw("<div class=\"toc-children\">")?; }
+            }
+            Style::Sidebar => {
+                out.raw("\n    <div class=\"book-sidebar-node\">\n      <a class=\"book-sidebar-link\" href=\"#")?; out.escape(&item.id)?;
+                out.raw("\">")?; out.escape(&item.title)?; out.raw("</a>\n      ")?;
+                if !children.is_empty() { out.raw("<div class=\"book-sidebar-children\">")?; }
+            }
+        }
+        if children.is_empty() { end_node(out, style)?; }
+        else { stack.push(NativeFrame { nodes: children, index: 0, closes_parent: true }); }
+    }
+    Ok(())
+}
+
+pub(super) fn contents_native(items: &[TocItem], forest: &TocForest, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
+    let mut out = Writer { output: String::new(), limit, deadline, ticks: 0 };
+    render_nodes_native(&mut out, items, forest, Style::Contents)?; Ok(out.output)
+}
+
+pub(super) fn sidebar_native(name: &str, items: &[TocItem], forest: &TocForest, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
+    let mut out = Writer { output: String::new(), limit, deadline, ticks: 0 };
+    out.raw("\n    <aside class=\"book-sidebar\">\n      <div class=\"book-sidebar-inner\">\n        <div class=\"book-sidebar-kicker\">Book Navigation</div>\n        <div class=\"book-sidebar-title\">")?;
+    out.escape(name)?;
+    out.raw("</div>\n        <div class=\"book-sidebar-note\">Jump through front matter, chapters, and back matter from a persistent outline rather than a centered single-column preview.</div>\n        <nav class=\"book-sidebar-nav\">\n          ")?;
+    render_nodes_native(&mut out, items, forest, Style::Sidebar)?;
+    out.raw("\n        </nav>\n      </div>\n    </aside>\n  ")?; Ok(out.output)
+}
+
 pub(super) fn contents(
     nodes: Array<'_>,
     limit: usize,
@@ -852,6 +917,15 @@ mod tests {
             let expected_tree = tree(item_values, 1024 * 1024, deadline).unwrap();
             let typed_tree = tree_native(&items, 1024 * 1024, deadline).unwrap();
             assert_eq!(typed_tree, expected_tree);
+            let tree_values = ctx.json_parse(expected_tree.as_str()).unwrap().into_array().unwrap();
+            let forest = forest_native(&items, 1024 * 1024, deadline).unwrap();
+            let expected_contents = contents(tree_values.clone(), 1024 * 1024, deadline).unwrap();
+            let expected_sidebar = sidebar("Product & 😀", tree_values, 1024 * 1024, deadline).unwrap();
+            assert_eq!(contents_native(&items, &forest, 1024 * 1024, deadline).unwrap(), expected_contents);
+            assert_eq!(sidebar_native("Product & 😀", &items, &forest, 1024 * 1024, deadline).unwrap(), expected_sidebar);
+            assert_eq!(contents_native(&items, &forest, expected_contents.len(), deadline).unwrap(), expected_contents);
+            assert!(contents_native(&items, &forest, expected_contents.len()-1, deadline).is_err());
+            assert!(sidebar_native("Product", &items, &forest, 1024 * 1024, Instant::now()).is_err());
             assert_eq!(tree_native(&items, typed_tree.len(), deadline).unwrap(), expected_tree);
             assert!(tree_native(&items, typed_tree.len() - 1, deadline).is_err());
             assert!(tree_native(&items, 1024 * 1024, Instant::now()).is_err());

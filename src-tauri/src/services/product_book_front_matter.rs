@@ -73,12 +73,13 @@ impl Writer {
 pub(super) fn render(
     input: Object<'_>, limit: usize, deadline: Instant,
 ) -> rquickjs::Result<String> {
-    render_with_work_count(input, limit, deadline, None, None)
+    render_with_work_count(input, limit, deadline, None, None, None)
 }
 
 pub(super) fn render_with_work_count(
     input: Object<'_>, limit: usize, deadline: Instant, native_work_count: Option<usize>,
     native_refs: Option<super::product_book_chapter::NativeReferences<'_>>,
+    native_toc: Option<(&[super::product_book_toc::TocItem], &super::product_book_toc::TocForest)>,
 ) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
@@ -92,7 +93,7 @@ pub(super) fn render_with_work_count(
     let metrics: Object = input.get("metrics")?;
     let references: Array = input.get("references")?;
     let work_count = if let Some(count) = native_work_count { count } else { input.get::<_, Array>("productLevelWorkItems")?.len() };
-    let toc: Array = input.get("tocTree")?;
+    let toc: Option<Array> = if native_toc.is_some() { None } else { Some(input.get("tocTree")?) };
     let goals: Array = product.get("goals")?;
     let mode: String = input.get("renderMode")?;
     let reference_count = native_refs.map_or(references.len(), |(_, selected)| selected.len());
@@ -262,7 +263,10 @@ pub(super) fn render_with_work_count(
       <div class="toc-list">
         "####,
     )?;
-    out.contents(toc)?;
+    if let Some((items, forest)) = native_toc {
+        let html = super::product_book_toc::contents_native(items, forest, out.limit.saturating_sub(out.output.len()), deadline)?;
+        out.raw(&html)?;
+    } else { out.contents(toc.ok_or_else(|| failure("Product Book contents tree is unavailable"))?)?; }
     out.raw(
         r####"
       </div>

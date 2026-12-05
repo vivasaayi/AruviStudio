@@ -241,21 +241,18 @@ pub(super) fn render<'js>(
         .json_parse(index_json)?
         .into_array()
         .ok_or_else(|| failure("Product Book node index is invalid"))?;
-    let (toc_json, toc_tree_json) = if let Some(nodes) = native_roots {
+    let (toc_json, toc_tree, native_toc) = if let Some(nodes) = native_roots {
         let items = super::product_book_toc::items_native_vec(nodes, !direct_roots.is_empty(), include_back, false, limit, deadline)?;
         let toc_json = super::product_book_renderer::serialize_bounded(&items, limit).map_err(|_| failure("Product Book contents exceed the renderer limit"))?;
-        let tree = super::product_book_toc::tree_native(&items, limit, deadline)?;
-        (toc_json, tree)
+        let forest = super::product_book_toc::forest_native(&items, limit, deadline)?;
+        (toc_json, None, Some((items, forest)))
     } else {
         let toc_json = super::product_book_toc::items(roots.clone(), !direct_roots.is_empty(), include_back, limit, deadline)?;
         let toc_items = context.json_parse(toc_json.as_str())?.into_array().ok_or_else(|| failure("Product Book contents are invalid"))?;
         let tree = super::product_book_toc::tree(toc_items, limit, deadline)?;
-        (toc_json, tree)
+        let tree = context.json_parse(tree)?.into_array().ok_or_else(|| failure("Product Book contents tree is invalid"))?;
+        (toc_json, Some(tree), None)
     };
-    let toc_tree = context
-        .json_parse(toc_tree_json)?
-        .into_array()
-        .ok_or_else(|| failure("Product Book contents tree is invalid"))?;
     out.raw(
         r####"<!DOCTYPE html>
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en">
@@ -280,8 +277,11 @@ pub(super) fn render<'js>(
       "####,
     )?;
     if mode == "web" {
-        let html =
-            super::product_book_toc::sidebar(&name, toc_tree.clone(), out.remaining(), deadline)?;
+        let html = if let Some((items, forest)) = native_toc.as_ref() {
+            super::product_book_toc::sidebar_native(&name, items, forest, out.remaining(), deadline)?
+        } else {
+            super::product_book_toc::sidebar(&name, toc_tree.as_ref().ok_or_else(|| failure("Product Book contents tree is unavailable"))?.clone(), out.remaining(), deadline)?
+        };
         out.raw(&html)?;
     }
     out.raw(
@@ -300,9 +300,9 @@ pub(super) fn render<'js>(
         let work_count = direct_roots.len();
         front.set("references", book_refs.clone())?;
         front.set("generatedAt", generated_at.clone())?;
-        front.set("tocTree", toc_tree.clone())?;
+        if let Some(tree) = toc_tree.as_ref() { front.set("tocTree", tree.clone())?; }
         front.set("renderMode", mode.clone())?;
-        let html = super::product_book_front_matter::render_with_work_count(front, out.remaining(), deadline, Some(work_count), native_refs.map(|items| (items, selected.as_slice())))?;
+        let html = super::product_book_front_matter::render_with_work_count(front, out.remaining(), deadline, Some(work_count), native_refs.map(|items| (items, selected.as_slice())), native_toc.as_ref().map(|(items, forest)| (items.as_slice(), forest)))?;
         out.raw(&html)?;
     }
     out.raw(

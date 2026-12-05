@@ -3,11 +3,23 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Book contents and sidebar HTML (in validation)
+
+Book contents and sidebar HTML now render from typed contents items and an
+iterative Rust forest, without loading the generated contents tree into QuickJS.
+The existing serialized-tree size check remains in place; the value-based path
+is retained for comparison. Focused checks compare HTML, escaping, deadlines
+and exact size boundaries. The full Rust suite passed 429 tests with nine
+ignored, and the desktop export comparison and rebuilt-server browser preview
+passed. Clean-image and deployment checks remain pending; other document values
+still use QuickJS.
+
 ## Typed table-of-contents preparation (in validation)
 
 Book and Docs now reuse typed table-of-contents items without round-tripping
 them through QuickJS; Book also builds the contents tree from those typed items.
-The final Book contents tree is still loaded into QuickJS for rendering.
+Book contents and sidebar rendering were subsequently moved off the value
+container as described above.
 Focused comparisons cover hierarchy numbering, JSON output, deadlines and exact
 size boundaries. The full Rust suite passed 429 tests with nine ignored; the
 desktop export comparison and rebuilt-server browser preview also passed.
