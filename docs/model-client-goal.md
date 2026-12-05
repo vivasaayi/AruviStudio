@@ -3,6 +3,14 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Product Book renderer parity recheck
+
+At `e78740c`, the Product Book renderer comparison passed: one frontend fixture
+test, three mocked-desktop browser export tests, and the Rust renderer comparison
+against a 2,102-item desktop fixture. The check covers Docs and Book web, print
+and EPUB HTML as defined by the fixture; it is not native-window visual or
+reader compatibility acceptance. Clean-image and staging checks remain open.
+
 ## Specialized native browser recheck
 
 Disposable server fixtures passed agent grouping and bulk model binding, two
