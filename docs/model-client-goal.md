@@ -1,4 +1,33 @@
-### Direct Chat microphone checkpoint (in validation)
+# Shared model client and Aruvi Model Host integration
+
+This is the active implementation checkpoint. Completed items require the
+evidence named below; simulated providers do not prove real-provider behavior.
+
+## Worktree deployment of c1d65ff
+
+Clean-image run `47449201189` passed on ARM64 and AMD64. The downloaded ARM64
+archive checksum was `6c9b71e14c370114d8f338fd57cd02bcd4839cdbcbbedde8520ae3b67a24c990`;
+its revision, 24 blobs, configuration and 11 layers were verified. Docker's
+imported manifest, configuration and root filesystem matched the archive, and
+both worktree services now run image
+`sha256:2e3f242be51cbdc2db7fe873aab3e85fe2c0c53fc330c52d5468ef3d875a867e`.
+Before deployment an online SQLite backup passed `quick_check`, and the prior
+image was retained as `aruvi-studio-worktree-backup:pre-c1d65ff`.
+
+On the Mac, the clean image passed 69 workflow browser tests, 77 remote browser
+tests (two skipped), the CI browser test, PDF renderer outage protection, and
+Docker-to-host fixture model discovery and MCP completion. Restart acceptance
+passed product, MCP credentials and origin, mobile authorization and PDF checks.
+A real local 7B model responded through MCP and streamed through browser Chat;
+real Piper and Whisper passed an MCP speech round trip, and synthetic Piper
+audio was transcribed by Whisper into the deployed Chat draft. Browser MCP
+origin protection and a disposable browser/MCP workspace edit also passed.
+Phone and desktop layout checks covered 13 sections at both sizes. The current
+loopback port is 55193 and can change on restart. These checks do not establish
+physical audio, full native-window parity, live cloud providers, Mac integration
+or VPS staging.
+
+## Direct Chat microphone checkpoint
 
 Browser Chat now records a message directly, using the saved Voice transcription
 provider, model and locale. The result is appended to the current unsent draft,
@@ -6,13 +35,7 @@ without sending it. Navigation cancels recording and ignores late permission or
 transcription responses. Simulated microphone tests cover those races and draft
 preservation. Synthetic Piper audio was also transcribed by the real Model Host
 Whisper service and inserted into Chat. Physical microphone capture and audible
-playback remain unverified; the updated clean image and staging deployment are
-still pending.
-
-# Shared model client and Aruvi Model Host integration
-
-This is the active implementation checkpoint. Completed items require the
-evidence named below; simulated providers do not prove real-provider behavior.
+playback remain unverified; staging deployment is still pending.
 
 ## Reviewed multi-file patch preflight
 
