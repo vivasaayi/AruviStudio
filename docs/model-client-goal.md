@@ -1,5 +1,25 @@
 # Shared model client and Aruvi Model Host integration
 
+## Standalone model-client candidate
+
+A local standalone Git repository now exists at
+`/Users/rajanthegoat/work/aruvi-model-client`, with extracted client history
+and the same license and source. It is on `codex/standalone-client` with
+validation recorded in its `VALIDATION.md`. Candidate `6c6efc2` passed 67
+offline crate tests and local package verification; an independent local Git-
+pinned consumer passed 33 offline tests and real Model Host coding, streaming,
+JSON and synthetic speech checks. A disposable copy of Studio compiled its
+headless server against that local Git pin, including a locked offline repeat.
+The candidate lockfile's 161 crates.io entries passed a sparse-index yanked and
+checksum check, not a complete advisory audit.
+
+This is not yet a canonical shared library: there is no remote, no published
+release and no migration of the live Studio dependency. Its manifest disables
+publication. Remote ownership/visibility, portable CI, compatibility policy,
+consumer migration and full integration testing remain open. The local candidate
+is based on Studio commit `c0b233ec`; the current source and copied license were
+checked against Studio at extraction.
+
 ## Packaged real-model delivery and browser gates
 
 The deployed worktree image `sha256:c9bfbcc780ee7fd1f11ae6a4bf1cab09dbc8c393aaf8fe4a8ca9f0fbf34ba611`
