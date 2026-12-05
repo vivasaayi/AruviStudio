@@ -1,5 +1,5 @@
 // Run selected remote browser tests against a disposable native Studio server.
-import { mkdtemp, rm } from 'node:fs/promises';
+import { access, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
@@ -12,6 +12,11 @@ try {
   const port = await new Promise(done => { const socket = net.createServer(); socket.listen(0, '127.0.0.1', () => { const value = socket.address().port; socket.close(() => done(value)); }); });
   const token = 'native-remote-fixture', base = `http://127.0.0.1:${port}`;
   const env = { ...process.env, ARUVI_APP_DATA_DIR:root, ARUVI_DB_PATH:join(root, 'db.sqlite'), ARUVI_WEBHOOK_HOST:'127.0.0.1', ARUVI_WEBHOOK_PORT:String(port), ARUVI_MOBILE_API_TOKEN:token, ARUVI_MCP_API_TOKEN:token, ARUVI_REMOTE_URL:base, ARUVI_CHROME_PATH:process.env.ARUVI_CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' };
+  // Match the packaged image's optional editor when its local assets exist.
+  if (!env.ARUVI_MONACO_ASSETS_DIR) {
+    const assets = resolve('node_modules/monaco-editor/min/vs');
+    try { await access(join(assets, 'loader.js')); env.ARUVI_MONACO_ASSETS_DIR = assets; } catch {}
+  }
   server = spawn(resolve('src-tauri/target/debug/aruvi-studio-server'), [], { stdio:'ignore', env });
   for (let i = 0;; i++) { if (server.exitCode !== null || i === 120) throw Error('Native fixture did not start'); try { if ((await fetch(base + '/health')).ok) break; } catch {} await new Promise(done => setTimeout(done, 250)); }
   const browser = spawn(resolve('node_modules/.bin/playwright'), ['test', '-c', 'playwright.remote.config.js', 'remote.spec.js', ...process.argv.slice(2), '--workers=1'], { stdio:'inherit', env });

@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Additional native workspace acceptance
+
+At revision `ffceae5`, five additional isolated browser/MCP scenarios passed:
+workspace edits and conflict protection, JSON/CSV import, workspace assignment,
+area workspace creation, and rejection of a concurrent default attachment. The
+optional code-editor scenario initially failed because the generic native
+fixture lacked Monaco's asset path. It passed with the dedicated fixture and
+again after the generic fixture was taught to use installed local assets when
+available. These tests used temporary repositories and a disposable database;
+they do not validate the deployed image or native desktop window.
+
 ## Native Studio and 7B coding model recheck
 
 At Studio revision `2354d41` (whose server source matches `c0cd297`), the
