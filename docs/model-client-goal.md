@@ -66,6 +66,16 @@ local coding model, and Chat inserted the transcript into an existing draft.
 These use Chrome's fake microphone and do not validate physical audio capture,
 audible playback, other accents or broader recognition quality.
 
+The independent consumer from hosted run `47556255579` at `d24df681` was also
+tested as a native x86-64 process on the VPS against the existing loopback
+Model Host staging service. The probe SHA-256 was
+`56c57f46d479fa96ac487598643074a244f07f85d0bda7eba87afa0ab81a29a4`;
+its checksum was verified on both machines. Running as `dockerapps`, it passed
+discovery, completion, streaming and token-limit handling with `smol-test`.
+The temporary VPS probe was removed. This used the existing management-capable
+credential and may have recorded normal inference telemetry. It is not Studio
+staging acceptance, a coding-model quality check or native AMD64 speech testing.
+
 ## Model gateway base URL validation
 
 The fallible OpenAI-compatible constructor and shared gateway factory now
