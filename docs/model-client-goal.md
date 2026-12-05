@@ -35,15 +35,21 @@ duplicate-definition guidance reached the model while the disabled skill did
 not, and checked syntax, behavior and duplicate declarations before delivery
 to a temporary Git origin. The generated file matched the verified file. This
 is one model sample; the model did not attempt the duplicate-patch case in this
-run. Hosted test run `47556255579` for the image revision also passed in full,
-including the official SDK stdio workflow. The separate hosted test run
-`47556259696` was still in progress at this checkpoint.
+run. Both hosted test runs `47556255579` and `47556259696` for the image
+revision passed in full, including the official SDK stdio workflow.
 
 The deployed packaged UI also passed read-only navigation of all 13 sections at
 390×844 and 1280×900 without page errors, document-level horizontal overflow or
 oversized checkboxes. A browser request through its published port reached MCP
 with the token, while missing-token and cross-origin requests were rejected.
 This is a layout and origin smoke check, not an action-by-action parity audit.
+
+An isolated fixture using the updated image and real 7B model also staged a
+browser Planner request under an existing product area and confirmed it through
+MCP. The fixture verified that nothing was saved before confirmation, the
+existing area was neither duplicated nor replaced, and the requested capability
+was saved beneath it. The model needed two format retries in three calls; this
+sample does not establish general Planner reliability.
 
 ## Model gateway base URL validation
 
