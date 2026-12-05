@@ -1,6 +1,6 @@
 //! Native Docs product-area and capability chapters.
 use super::product_book_chapter::{
-    first_nonempty, kind_label, scope_refs, work_roots_scoped, native_chapter_fields, NativeWork, Groups, RefGroups,
+    first_nonempty, kind_label, scope_refs, prepare_scoped_work, native_chapter_fields, NativeWork, ScopedWork, Groups, RefGroups,
 };
 use icu_collator::CollatorBorrowed;
 use rquickjs::{Array, Object};
@@ -200,6 +200,10 @@ impl Writer {
 
     fn work_native(&mut self, (items, order): NativeWork<'_>, indices: &[usize], collator: &CollatorBorrowed<'_>) -> rquickjs::Result<()> {
         let forest = super::product_book_work_items::native_forest(items, order, indices, collator, self.limit.saturating_sub(self.output.len()), self.deadline)?;
+        self.work_native_forest(items, forest)
+    }
+
+    fn work_native_forest(&mut self, items: &[crate::domain::work_item::WorkItem], forest: super::product_book_work_items::NativeForest) -> rquickjs::Result<()> {
         let super::product_book_work_items::NativeForest { selected, plan, mut children, roots } = forest;
         struct Frame { nodes: Vec<usize>, index: usize, closes_parent: bool }
         self.raw("<div class=\"work-item-list\">")?;
@@ -468,7 +472,7 @@ pub(super) fn render_with_native<'js>(
         let id: String = reference.get("scope_id")?;
         refs_by_scope.entry((scope, id)).or_default().push(i);
     }
-    let direct_roots = work_roots_scoped(
+    let direct_roots = prepare_scoped_work(
         &context,
         &all_work,
         Some(&direct),
@@ -584,8 +588,7 @@ pub(super) fn render_with_native<'js>(
             </div>
             "####,
         )?;
-        if let Some(native) = native_work { out.work_native(native, &direct, collator)?; }
-        else { out.work(direct_roots)?; }
+        match direct_roots { ScopedWork::Native(items, forest) => out.work_native_forest(items, forest)?, ScopedWork::Value(roots) => out.work(roots)? }
         out.raw(
             r####"
           "####,
@@ -628,7 +631,7 @@ pub(super) fn render_with_native<'js>(
             let id: String = capability.get("id")?;
             let kind: Option<String> = capability.get("node_kind")?;
             let kind = kind.unwrap_or_default();
-            let cap_roots = work_roots_scoped(
+            let cap_roots = prepare_scoped_work(
                 &context,
                 &all_work,
                 by_cap.get(&id),
@@ -770,8 +773,7 @@ pub(super) fn render_with_native<'js>(
             </div>
             "####,
                 )?;
-                if let (Some(native), Some(indices)) = (native_work, by_cap.get(&id)) { out.work_native(native, indices, collator)?; }
-                else { out.work(cap_roots)?; }
+                match cap_roots { ScopedWork::Native(items, forest) => out.work_native_forest(items, forest)?, ScopedWork::Value(roots) => out.work(roots)? }
                 out.raw(
                     r####"
           "####,

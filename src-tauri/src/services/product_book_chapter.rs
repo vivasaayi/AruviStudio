@@ -70,11 +70,11 @@ impl Writer {
         )?;
         self.raw(&html)
     }
-    fn work(&mut self, roots: Array<'_>, native: Option<(NativeWork<'_>, &Vec<usize>, &CollatorBorrowed<'_>)>) -> rquickjs::Result<()> {
-        let html = if let Some(((items, order), indices, collator)) = native {
-            super::product_book_work_items::render_native(items, order, indices, collator, self.limit.saturating_sub(self.output.len()), self.deadline)?
-        } else {
-            super::product_book_work_items::render(roots, false, self.limit.saturating_sub(self.output.len()), self.deadline)?
+    fn work(&mut self, roots: ScopedWork<'_, '_>) -> rquickjs::Result<()> {
+        let remaining = self.limit.saturating_sub(self.output.len());
+        let html = match roots {
+            ScopedWork::Native(items, forest) => super::product_book_work_items::render_native_forest(items, forest, remaining, self.deadline)?,
+            ScopedWork::Value(roots) => super::product_book_work_items::render(roots, false, remaining, self.deadline)?,
         };
         self.raw(&html)
     }
@@ -158,15 +158,27 @@ pub(super) fn work_roots_native<'js>(
 
 pub(super) type NativeWork<'a> = (&'a [crate::domain::work_item::WorkItem], &'a [usize]);
 
-pub(super) fn work_roots_scoped<'js>(
+pub(super) enum ScopedWork<'js, 'a> {
+    Native(&'a [crate::domain::work_item::WorkItem], super::product_book_work_items::NativeForest),
+    Value(Array<'js>),
+}
+impl ScopedWork<'_, '_> {
+    pub(super) fn is_empty(&self) -> bool {
+        match self { Self::Native(_, forest) => forest.roots.is_empty(), Self::Value(roots) => roots.is_empty() }
+    }
+}
+
+pub(super) fn prepare_scoped_work<'js, 'a>(
     context: &Ctx<'js>, values: &Array<'js>, indices: Option<&Vec<usize>>,
-    native_work: Option<NativeWork<'_>>, collator: &CollatorBorrowed<'_>,
+    native_work: Option<NativeWork<'a>>, collator: &CollatorBorrowed<'_>,
     limit: usize, deadline: Instant,
-) -> rquickjs::Result<Array<'js>> {
-    match (native_work, indices) {
-        (Some((items, order)), Some(indices)) =>
-            work_roots_native(context, values, indices, items, order, collator, limit, deadline),
-        _ => work_roots(context, values, indices, collator, limit, deadline),
+) -> rquickjs::Result<ScopedWork<'js, 'a>> {
+    if let Some((items, order)) = native_work {
+        let indices = indices.map(Vec::as_slice).unwrap_or(&[]);
+        let forest = super::product_book_work_items::native_forest(items, order, indices, collator, limit, deadline)?;
+        Ok(ScopedWork::Native(items, forest))
+    } else {
+        Ok(ScopedWork::Value(work_roots(context, values, indices, collator, limit, deadline)?))
     }
 }
 
@@ -286,7 +298,7 @@ pub(super) fn render_with_native<'js>(
         let id: String = reference.get("scope_id")?;
         refs_by_scope.entry((scope, id)).or_default().push(i);
     }
-    let direct_roots = work_roots_scoped(
+    let direct_roots = prepare_scoped_work(
         &context,
         &all_work,
         Some(&direct),
@@ -403,7 +415,7 @@ pub(super) fn render_with_native<'js>(
           <div class="section-kicker">Direct Delivery Notes</div>
           "####,
         )?;
-        out.work(direct_roots, native_work.map(|native| (native, &direct, collator)))?;
+        out.work(direct_roots)?;
         out.raw(
             r####"
         </div>
@@ -454,7 +466,7 @@ pub(super) fn render_with_native<'js>(
             let id: String = capability.get("id")?;
             let kind: Option<String> = capability.get("node_kind")?;
             let kind = kind.unwrap_or_default();
-            let cap_roots = work_roots_scoped(
+            let cap_roots = prepare_scoped_work(
                 &context,
                 &all_work,
                 by_cap.get(&id),
@@ -581,7 +593,7 @@ pub(super) fn render_with_native<'js>(
           <div class="section-kicker">Delivery Notes</div>
           "####,
                 )?;
-                out.work(cap_roots, native_work.and_then(|native| by_cap.get(&id).map(|indices| (native, indices, collator))))?;
+                out.work(cap_roots)?;
                 out.raw(
                     r####"
         </div>

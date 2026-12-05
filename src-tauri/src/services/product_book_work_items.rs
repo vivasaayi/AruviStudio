@@ -186,8 +186,15 @@ pub(super) fn render_native(
     limit: usize,
     deadline: Instant,
 ) -> rquickjs::Result<String> {
-    let NativeForest { selected, plan, mut children, roots } =
-        native_forest(native_work, original_order, indices, collator, limit, deadline)?;
+    let forest = native_forest(native_work, original_order, indices, collator, limit, deadline)?;
+    render_native_forest(native_work, forest, limit, deadline)
+}
+
+pub(super) fn render_native_forest(
+    native_work: &[crate::domain::work_item::WorkItem], forest: NativeForest,
+    limit: usize, deadline: Instant,
+) -> rquickjs::Result<String> {
+    let NativeForest { selected, plan, mut children, roots } = forest;
     struct NativeFrame { nodes: Vec<usize>, index: usize, closes_parent: bool }
     let mut out = Writer { output: String::new(), limit, deadline, ticks: 0, legacy: false };
     out.raw("<div class=\"work-list\">")?;

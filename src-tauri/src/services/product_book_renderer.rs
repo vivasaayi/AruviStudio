@@ -417,6 +417,25 @@ mod tests {
             assert_eq!(remove_generation_time(typed["html"].as_str().unwrap(), format), remove_generation_time(legacy["html"].as_str().unwrap(), format));
             if format == "book" { assert_eq!(typed["tocItems"], legacy["tocItems"]); }
         }
+        // Existing data can contain parent cycles. Both paths must leave
+        // rootless chapter and capability forests out of the rendered page.
+        let mut cyclic = Vec::new();
+        for i in 0..4 {
+            let mut item = items[0].clone();
+            item.id = format!("cycle-{i}");
+            item.parent_work_item_id = Some(format!("cycle-{}", if i % 2 == 0 { i + 1 } else { i - 1 }));
+            item.product_area_id = Some("calc-core-math-engine".into());
+            item.capability_id = if i < 2 { None } else { Some("calc-expression-evaluation".into()) };
+            item.source_node_id = None; item.source_node_type = None;
+            cyclic.push(item);
+        }
+        source["work_items"] = serde_json::to_value(&cyclic).unwrap();
+        for format in ["docs", "book"] {
+            let request = serde_json::json!({"source":source,"format":format,"renderMode":"web"}).to_string();
+            let typed = render_request_direct(&request, Some("en-US"), Some(&cyclic)).unwrap();
+            let legacy = render_request_direct(&request, Some("en-US"), None).unwrap();
+            assert_eq!(remove_generation_time(typed["html"].as_str().unwrap(), format), remove_generation_time(legacy["html"].as_str().unwrap(), format));
+        }
         let mut large = Vec::new();
         for i in 0..2102 {
             let mut item = items[i % items.len()].clone();
