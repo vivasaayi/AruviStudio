@@ -43,9 +43,9 @@ case "${1:-}" in
   hierarchy-creation-multiprocess) python3 scripts/test-hierarchy-creation-multiprocess.py ;;
   docker-host-model) python3 scripts/test-docker-host-model.py ;;
   container-artifact-boundaries) python3 scripts/test-container-artifact-boundaries.py ;;
-  remote-host-fixture) bash scripts/test-host-browser-fixture.sh remote ;;
-  workflow-host-fixture) bash scripts/test-host-browser-fixture.sh workflow ;;
-  ci-host-fixture) bash scripts/test-host-browser-fixture.sh ci ;;
+  remote-host-fixture) shift; bash scripts/test-host-browser-fixture.sh remote "$@" ;;
+  workflow-host-fixture) shift; bash scripts/test-host-browser-fixture.sh workflow "$@" ;;
+  ci-host-fixture) shift; bash scripts/test-host-browser-fixture.sh ci "$@" ;;
   host-speech) node scripts/test-host-speech.mjs ;;
   host-speech-cycle) python3 scripts/test-host-speech-cycle ;;
   host-speech-defaults) python3 scripts/test-host-speech-defaults ;;

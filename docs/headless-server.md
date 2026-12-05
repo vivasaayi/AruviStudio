@@ -394,6 +394,10 @@ and Google Chrome to visit all 13 remote sections at phone and desktop viewport 
 It checks page errors and document-level horizontal overflow against the running
 worktree app; it does not replace the interactive or isolated workflow tests. Set
 `ARUVI_CHROME_PATH` if Chrome is installed elsewhere.
+The `remote-host-fixture`, `workflow-host-fixture`, and `ci-host-fixture` test
+commands also accept Playwright arguments; for example, append `-g 'browser
+previews Product Book HTML'` to run that remote browser case. Fixture setup and
+any post-test checks still run.
 `bash scripts/test host-planner-scope` exercises the working-tree planner product
 selector against simulated responses; it does not validate the server or provider.
 For `aruvi_planner` action `match_planner_actions`, callers may provide a node's
