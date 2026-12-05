@@ -3871,6 +3871,10 @@ test("browser builds a product hierarchy", async ({ page, request }) => {
 test("browser moves a large hierarchy group and rejects a stale MCP change", async ({page, request}) => {
   test.skip(process.env.ARUVI_TEST_INSPECT !== "1" || !token || !mcpToken, "Requires a disposable remote fixture");
   test.setTimeout(180000);
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({contentType:"text/html", body:html}));
+  }
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   const productId = `large-move-${suffix}`;
   const prefix = `large-area-${suffix}-`;
@@ -3919,6 +3923,10 @@ test("browser moves a large hierarchy group and rejects a stale MCP change", asy
 
 test("browser reorders product hierarchy with concurrent MCP protection", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Requires mobile and MCP tokens");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({contentType:"text/html", body:html}));
+  }
   async function catalog(action, arguments_) {
     const response = await request.post("/api/mcp", { headers:{Authorization:`Bearer ${mcpToken}`,Accept:"application/json, text/event-stream"}, data:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:"aruvi_catalog",arguments:{action,arguments:arguments_}}} });
     const result = (await response.json()).result;

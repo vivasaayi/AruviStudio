@@ -3888,7 +3888,7 @@
           el.productTree.textContent = "No product areas yet.";
           return true;
         }
-        const addNode = (parent, item, children, areaId, siblingIds, parentId, areaName) => {
+        const addNode = (parent, item, children, areaId, siblingIds, parentId, areaName, index) => {
           const details = document.createElement("details");
           details.dataset.hierarchyId = item.id;
           const title = document.createElement("summary");
@@ -3917,7 +3917,6 @@
             if (!area) appendPlannerAction(actions, "Plan stories for " + item.name, productId, `Add delivery stories and tasks under "${item.name}" in product "${product.name}". Make each story specific, testable, and scoped to this branch.`, item);
             details.appendChild(actions);
           }
-          const index = siblingIds.indexOf(item.id);
           if (siblingIds.length > 1) {
             const controls = document.createElement("div");
             for (const [label, delta] of [["Move up", -1], ["Move down", 1]]) {
@@ -3952,7 +3951,7 @@
             details.appendChild(controls);
           }
           const childIds = children.map((child) => child.capability.id);
-          children.forEach((child) => addNode(details, child.capability, child.children || [], areaId, childIds, item.node_kind === "product_area" ? null : item.id, areaName));
+          children.forEach((child, childIndex) => addNode(details, child.capability, child.children || [], areaId, childIds, item.node_kind === "product_area" ? null : item.id, areaName, childIndex));
           details.appendChild(referenceSection(productId, item.node_kind, item.id));
           const editSection = document.createElement("details");
           editSection.dataset.hierarchyEdit = "";
@@ -4072,7 +4071,7 @@
           parent.appendChild(details);
         };
         const areaIds = areas.map((area) => area.product_area.id);
-        areas.forEach((area) => addNode(el.productTree, area.product_area, area.features || [], area.product_area.id, areaIds, null, area.product_area.name));
+        areas.forEach((area, areaIndex) => addNode(el.productTree, area.product_area, area.features || [], area.product_area.id, areaIds, null, area.product_area.name, areaIndex));
         return true;
       } catch (error) {
         if (state.selectedProductId !== productId) return;

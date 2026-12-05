@@ -10,7 +10,10 @@ adjacent in the selected product/area/parent and renumbers the group atomically.
 Changes elsewhere do not invalidate the move if the pair remains adjacent; this
 is a narrower conflict check than the complete-order snapshot used for smaller
 groups. The transaction currently updates every sibling, so very large groups
-may take longer and hold the SQLite write lock for the duration.
+may take longer and hold the SQLite write lock for the duration. Browser
+rendering receives each sibling index from iteration rather than repeatedly
+searching the sibling list; this removes that quadratic lookup, but does not
+eliminate the cost of rendering a large tree.
 
 A Mac Rust fixture with 1,001 areas passed authorization, product scope, stale
 neighbor, invalid direction, trigger-induced rollback and simultaneous MCP
