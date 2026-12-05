@@ -88,6 +88,26 @@ pub fn validate_completion_profile(
     }
 }
 
+pub struct ProviderConfig<'a> {
+    pub name: &'a str,
+    pub provider_type: &'a str,
+    pub base_url: &'a str,
+    pub auth_secret_ref: Option<&'a str>,
+    pub protocol: &'a str,
+    pub completion_profile: &'a str,
+}
+
+#[derive(Default)]
+pub struct ProviderUpdate<'a> {
+    pub name: Option<&'a str>,
+    pub provider_type: Option<&'a str>,
+    pub protocol: Option<&'a str>,
+    pub completion_profile: Option<&'a str>,
+    pub base_url: Option<&'a str>,
+    pub auth_secret_ref: Option<&'a str>,
+    pub enabled: Option<bool>,
+}
+
 pub async fn create_provider_with_protocol(
     pool: &SqlitePool,
     id: &str,
@@ -100,12 +120,14 @@ pub async fn create_provider_with_protocol(
     create_provider_configured(
         pool,
         id,
-        name,
-        provider_type,
-        base_url,
-        auth_secret_ref,
-        protocol,
-        "standard",
+        ProviderConfig {
+            name,
+            provider_type,
+            base_url,
+            auth_secret_ref,
+            protocol,
+            completion_profile: "standard",
+        },
     )
     .await
 }
@@ -113,13 +135,16 @@ pub async fn create_provider_with_protocol(
 pub async fn create_provider_configured(
     pool: &SqlitePool,
     id: &str,
-    name: &str,
-    provider_type: &str,
-    base_url: &str,
-    auth_secret_ref: Option<&str>,
-    protocol: &str,
-    completion_profile: &str,
+    config: ProviderConfig<'_>,
 ) -> Result<ModelProvider, AppError> {
+    let ProviderConfig {
+        name,
+        provider_type,
+        base_url,
+        auth_secret_ref,
+        protocol,
+        completion_profile,
+    } = config;
     validate_provider_protocol(provider_type, protocol)?;
     validate_completion_profile(provider_type, protocol, completion_profile)?;
     validate_provider_base_url(provider_type, base_url)?;
@@ -142,14 +167,17 @@ pub async fn get_provider(pool: &SqlitePool, id: &str) -> Result<ModelProvider, 
 pub async fn update_provider(
     pool: &SqlitePool,
     id: &str,
-    name: Option<&str>,
-    provider_type: Option<&str>,
-    protocol: Option<&str>,
-    completion_profile: Option<&str>,
-    base_url: Option<&str>,
-    auth_secret_ref: Option<&str>,
-    enabled: Option<bool>,
+    patch: ProviderUpdate<'_>,
 ) -> Result<ModelProvider, AppError> {
+    let ProviderUpdate {
+        name,
+        provider_type,
+        protocol,
+        completion_profile,
+        base_url,
+        auth_secret_ref,
+        enabled,
+    } = patch;
     // Serialize the read and write across Studio processes sharing the database.
     // Otherwise simultaneous partial updates can restore each other's old fields.
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -330,13 +358,10 @@ mod provider_validation_tests {
             update_provider(
                 &other,
                 "provider",
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                Some(false),
+                ProviderUpdate {
+                    enabled: Some(false),
+                    ..Default::default()
+                },
             )
             .await
         });
@@ -379,12 +404,14 @@ mod provider_validation_tests {
         let reasoning = create_provider_configured(
             &db,
             "reasoning",
-            "Reasoning",
-            "openai_compatible",
-            "https://example.invalid/v1",
-            None,
-            "openai_compatible",
-            "openai_reasoning",
+            ProviderConfig {
+                name: "Reasoning",
+                provider_type: "openai_compatible",
+                base_url: "https://example.invalid/v1",
+                auth_secret_ref: None,
+                protocol: "openai_compatible",
+                completion_profile: "openai_reasoning",
+            },
         )
         .await
         .unwrap();
@@ -398,13 +425,10 @@ mod provider_validation_tests {
         assert!(update_provider(
             &db,
             &reasoning.id,
-            None,
-            None,
-            Some("anthropic"),
-            None,
-            None,
-            None,
-            None
+            ProviderUpdate {
+                protocol: Some("anthropic"),
+                ..Default::default()
+            }
         )
         .await
         .is_err());
@@ -415,13 +439,11 @@ mod provider_validation_tests {
         let changed = update_provider(
             &db,
             &reasoning.id,
-            None,
-            None,
-            Some("anthropic"),
-            Some("standard"),
-            None,
-            None,
-            None,
+            ProviderUpdate {
+                protocol: Some("anthropic"),
+                completion_profile: Some("standard"),
+                ..Default::default()
+            },
         )
         .await
         .unwrap();
@@ -430,12 +452,14 @@ mod provider_validation_tests {
         assert!(create_provider_configured(
             &db,
             "bad",
-            "Bad",
-            "local_runtime",
-            "/tmp/model",
-            None,
-            "openai_compatible",
-            "openai_reasoning"
+            ProviderConfig {
+                name: "Bad",
+                provider_type: "local_runtime",
+                base_url: "/tmp/model",
+                auth_secret_ref: None,
+                protocol: "openai_compatible",
+                completion_profile: "openai_reasoning"
+            }
         )
         .await
         .is_err());
@@ -478,13 +502,10 @@ mod provider_validation_tests {
         assert!(update_provider(
             &db,
             &provider.id,
-            None,
-            None,
-            None,
-            None,
-            Some("http://localhost/v1?key=secret"),
-            None,
-            None
+            ProviderUpdate {
+                base_url: Some("http://localhost/v1?key=secret"),
+                ..Default::default()
+            }
         )
         .await
         .is_err());
@@ -502,13 +523,11 @@ mod provider_validation_tests {
         let renamed = update_provider(
             &db,
             &provider.id,
-            Some("Renamed"),
-            None,
-            None,
-            None,
-            None,
-            None,
-            Some(false),
+            ProviderUpdate {
+                name: Some("Renamed"),
+                enabled: Some(false),
+                ..Default::default()
+            },
         )
         .await
         .unwrap();
@@ -518,13 +537,10 @@ mod provider_validation_tests {
         let corrected = update_provider(
             &db,
             &provider.id,
-            None,
-            None,
-            None,
-            None,
-            Some("https://example.invalid/v1"),
-            None,
-            None,
+            ProviderUpdate {
+                base_url: Some("https://example.invalid/v1"),
+                ..Default::default()
+            },
         )
         .await
         .unwrap();

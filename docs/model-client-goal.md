@@ -1,5 +1,18 @@
 # Shared model client and Aruvi Model Host integration
 
+## Provider repository interface cleanup (2026-12-05)
+
+Provider creation and partial updates now use named internal configuration and
+patch structures; the desktop and MCP request shapes and existing validation
+and transactional update behavior are unchanged. The full native Rust library
+suite passed, including provider protocol, URL and concurrent-update checks.
+A freshly built headless server passed the isolated browser/MCP stale-provider
+update fixture. Strict all-target Clippy still fails: the repository cleanup
+reduced its findings from 14 to 12 for the library and from 18 to 16 for the
+library test target. The headless build also emits 13 warnings. Formatting and
+the focused checks passed, but the modified Rust source has not yet passed a
+clean Linux image build or been deployed to the worktree.
+
 ## Native Model Host watcher recovery (2026-12-05)
 
 The opt-in foreground watcher now checks its configured Studio provider ID,

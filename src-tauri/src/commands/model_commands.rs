@@ -69,12 +69,14 @@ pub async fn create_provider(
     model_repo::create_provider_configured(
         &state.db,
         &id,
-        &name,
-        &provider_type,
-        &base_url,
-        stored_secret_ref.as_deref(),
-        protocol,
-        profile,
+        model_repo::ProviderConfig {
+            name: &name,
+            provider_type: &provider_type,
+            base_url: &base_url,
+            auth_secret_ref: stored_secret_ref.as_deref(),
+            protocol,
+            completion_profile: profile,
+        },
     )
     .await
 }
@@ -123,13 +125,15 @@ pub async fn update_provider(
     model_repo::update_provider(
         &state.db,
         &id,
-        name.as_deref(),
-        provider_type.as_deref(),
-        protocol.as_deref(),
-        completion_profile.as_deref(),
-        base_url.as_deref(),
-        stored_secret_ref.as_deref(),
-        enabled,
+        model_repo::ProviderUpdate {
+            name: name.as_deref(),
+            provider_type: provider_type.as_deref(),
+            protocol: protocol.as_deref(),
+            completion_profile: completion_profile.as_deref(),
+            base_url: base_url.as_deref(),
+            auth_secret_ref: stored_secret_ref.as_deref(),
+            enabled,
+        },
     )
     .await
 }
