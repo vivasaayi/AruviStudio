@@ -107,6 +107,16 @@ pub(super) fn render<'js>(
     native_refs: Option<&[crate::domain::product::ProductReference]>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
 ) -> rquickjs::Result<String> {
+    render_with_areas(input, collator, limit, deadline, native_work, native_refs, native_roots, None)
+}
+
+pub(super) fn render_with_areas<'js>(
+    input: Object<'js>, collator: &CollatorBorrowed<'static>, limit: usize, deadline: Instant,
+    native_work: Option<&[crate::domain::work_item::WorkItem]>,
+    native_refs: Option<&[crate::domain::product::ProductReference]>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
+    native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
+) -> rquickjs::Result<String> {
     static PARTS: OnceLock<Vec<String>> = OnceLock::new();
     let parts = PARTS.get_or_init(|| {
         serde_json::from_str(include_str!("../../resources/product_docs_template.json"))
@@ -147,6 +157,9 @@ pub(super) fn render<'js>(
         return Err(failure("Product hierarchy does not match the source snapshot"));
     }
     let areas: Array = tree.get("product_areas")?;
+    if native_areas.is_some_and(|items| items.len() != areas.len()) {
+        return Err(failure("Product Docs chapters do not match the source snapshot"));
+    }
     let omitted = input.get::<_, Option<bool>>("workValuesOmitted")?.unwrap_or(false);
     let work_count = match native_work {
         Some(items) if omitted && work.is_empty() => items.len(),
@@ -317,7 +330,7 @@ pub(super) fn render<'js>(
                     let args = Object::new(context.clone())?;
                     args.set("area", areas.get::<Object>(i)?)?; args.set("number", (i + 1) as u64)?;
                     args.set("work", sorted.clone())?; args.set("refs", book_refs.clone())?;
-                    let html = super::product_docs_chapter::render_with_native(args, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())), native_refs.map(|items| (items, chosen.as_slice())))?; out.raw(&html)?;
+                    let html = super::product_docs_chapter::render_with_area(args, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())), native_refs.map(|items| (items, chosen.as_slice())), native_areas.map(|items| &items[i]))?; out.raw(&html)?;
                 }
             } else { out.raw("\n            <section class=\"section\">\n              <div class=\"section-header\">\n                <div class=\"eyebrow\">Product</div>\n                <h3>No Product Areas Yet</h3>\n                <p>Create the first product area in Aruvi Studio to turn the product into a navigable system map.</p>\n              </div>\n            </section>\n          ")?; },
             30 => out.escape(&generated)?,

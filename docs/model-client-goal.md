@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Docs chapter reads (in validation)
+
+Docs chapters now share the Book chapter's typed product-area and capability
+reader, while preserving Docs-specific hierarchy and delivery metrics. The
+existing value-based path remains for comparison. A fixture compared Docs and
+all Book modes and rejected mismatched area counts; 44 focused Product Book
+tests passed with six ignored. The full Rust suite passed 429 tests with nine
+ignored, and the desktop export comparison and rebuilt-server browser preview
+passed. The source tree is still copied into the QuickJS value container for
+assembly; clean-image and deployment checks remain pending.
+
 ## Typed Book chapter reads (in validation)
 
 The production Book chapter renderer now reads product-area and capability

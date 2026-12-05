@@ -213,13 +213,14 @@ fn work_roots_from_plan<'js>(
     }
     Ok(roots)
 }
-enum Fields<'js, 'a> {
+#[derive(Clone)]
+pub(super) enum Fields<'js, 'a> {
     Value(Object<'js>),
     Area(&'a crate::domain::product::ProductArea),
     Capability(&'a crate::domain::product::Capability),
 }
 impl Fields<'_, '_> {
-    fn optional(&self, key: &str) -> rquickjs::Result<Option<String>> {
+    pub(super) fn optional(&self, key: &str) -> rquickjs::Result<Option<String>> {
         match self {
             Self::Value(value) => value.get(key),
             Self::Area(value) => Ok(Some(match key {
@@ -242,19 +243,19 @@ impl Fields<'_, '_> {
             })),
         }
     }
-    fn string(&self, key: &str) -> rquickjs::Result<String> {
+    pub(super) fn string(&self, key: &str) -> rquickjs::Result<String> {
         self.optional(key)?.ok_or_else(|| failure("Product Book chapter field is missing"))
     }
 }
 #[derive(Clone)]
-enum Children<'js, 'a> {
+pub(super) enum Children<'js, 'a> {
     Value(Array<'js>),
     Native(&'a [crate::domain::product::CapabilityTree]),
 }
 impl<'js, 'a> Children<'js, 'a> {
-    fn len(&self) -> usize { match self { Self::Value(items) => items.len(), Self::Native(items) => items.len() } }
-    fn is_empty(&self) -> bool { self.len() == 0 }
-    fn item(&self, index: usize) -> rquickjs::Result<(Fields<'js, 'a>, Self)> {
+    pub(super) fn len(&self) -> usize { match self { Self::Value(items) => items.len(), Self::Native(items) => items.len() } }
+    pub(super) fn is_empty(&self) -> bool { self.len() == 0 }
+    pub(super) fn item(&self, index: usize) -> rquickjs::Result<(Fields<'js, 'a>, Self)> {
         match self {
             Self::Value(items) => {
                 let tree: Object = items.get(index)?;

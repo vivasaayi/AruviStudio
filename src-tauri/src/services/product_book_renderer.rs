@@ -347,7 +347,7 @@ fn render_request_direct_with_areas(request: &str, locale: Option<&str>, native_
         input.set("generatedAt", format_generation_time(chrono::Local::now()))?;
         match format.as_str() {
             "docs" => {
-                let html = super::product_docs_assembly::render(input, &collator, MAX_RUNTIME_BYTES, deadline, native_work, native_refs, native_roots)?;
+                let html = super::product_docs_assembly::render_with_areas(input, &collator, MAX_RUNTIME_BYTES, deadline, native_work, native_refs, native_roots, native_areas)?;
                 Ok(serde_json::json!({"html": html}))
             }
             "book" => {
@@ -535,7 +535,7 @@ mod tests {
             assert_eq!(remove_generation_time(actual["html"].as_str().unwrap(), format), remove_generation_time(expected["html"].as_str().unwrap(), format));
             let without_refs = render_request_direct(&lean_refs_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true).unwrap();
             assert_eq!(remove_generation_time(without_refs["html"].as_str().unwrap(), format), remove_generation_time(expected["html"].as_str().unwrap(), format));
-            if format == "book" {
+            {
                 let typed = render_request_direct_with_areas(&lean_refs_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true, Some(&native_areas)).unwrap();
                 assert_eq!(remove_generation_time(typed["html"].as_str().unwrap(), format), remove_generation_time(expected["html"].as_str().unwrap(), format));
                 assert!(render_request_direct_with_areas(&lean_refs_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true, Some(&native_areas[..native_areas.len()-1])).is_err());
