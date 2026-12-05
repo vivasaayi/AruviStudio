@@ -12,7 +12,9 @@ attempt while another form remains dirty. The test and Product Book preview
 passed with the current HTML injected into the deployed `cb964e1` worktree;
 the new HTML has not yet been built into or deployed as an image. The save
 baseline is separate from the displayed tree snapshot, so completing a save
-does not silently change the target name used by other tree actions.
+does not silently change the target name used by other tree actions. The
+browser fixture also confirmed that a delete using the displayed stale name
+receives a conflict after the node is renamed, leaving the node intact.
 
 ## Worktree deployment of cb964e1
 

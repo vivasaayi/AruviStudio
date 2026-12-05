@@ -3645,6 +3645,16 @@ test("hierarchy mutations preserve other unsaved forms", async ({ page, request 
     await expect(page.getByLabel('Edit explanation for Draft area')).toHaveValue('Area newer explanation');
     await areaNode.locator(':scope > details[data-hierarchy-edit]').getByRole('button',{name:'Save details'}).click();
     await expect(page.locator('#status')).toContainText('Hierarchy details saved; preserve unsaved tree changes');
+    const staleDelete = areaNode.locator(':scope > details').filter({has:page.locator(':scope > summary',{hasText:'Delete node'})});
+    await staleDelete.locator(':scope > summary').click();
+    await staleDelete.getByLabel('Type name to delete Draft area').evaluate((input) => { input.value = 'Draft area'; });
+    await staleDelete.getByRole('checkbox').evaluate((input) => { input.checked = true; });
+    page.once('dialog', (dialog) => dialog.accept());
+    const deleteResponse = page.waitForResponse((response) => response.url().endsWith('/hierarchy/delete'));
+    await staleDelete.getByRole('button',{name:'Delete node',exact:true}).click();
+    const rejectedDelete = await deleteResponse;
+    expect(rejectedDelete.status()).toBe(409);
+    expect(rejectedDelete.request().postDataJSON().expected_name).toBe('Draft area');
     const response = await request.get(`/api/mobile/products/${product.id}/tree`,{headers:{Authorization:`Bearer ${token}`}});
     const savedArea = (await response.json()).product_areas.find((entry) => entry.product_area.id === area.id).product_area;
     expect(savedArea).toMatchObject({name:'Saved area',explanation:'Area newer explanation',examples:'Area examples',implementation_notes:'Area implementation notes',test_guidance:'Area test guidance'});
