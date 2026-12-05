@@ -256,6 +256,11 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
       await expect(page.locator('#deliveryDetails')).toContainText('Preview work item');
       if (format === 'docs_html') {
         await expect(page.getByLabel('Edit title')).toHaveValue('Preview work item');
+        await page.getByLabel('Edit outcome and context').fill('Saved from Product Book preview');
+        await page.locator('#saveWorkEditButton').click();
+        await expect(page.locator('#editWorkForm')).toBeHidden();
+        const savedWork = await request.get(`/api/mobile/work-items/${work.id}`, {headers:{Authorization:`Bearer ${token}`}});
+        expect((await savedWork.json()).description).toBe('Saved from Product Book preview');
         await page.getByRole('button',{name:'Edit task',exact:true}).click();
         await page.getByLabel('Edit outcome and context').fill('Unsaved preview work edit');
         await page.getByRole('button',{name:'Products',exact:true}).click();

@@ -8,7 +8,7 @@ evidence named below; simulated providers do not prove real-provider behavior.
 The browser Product Book preview now offers a direct work-item edit action. It
 uses the existing product-scope check, unsaved-edit confirmation and guarded Work
 editor. A disposable native-server browser fixture verified the editor opens
-for the selected item, rejects a foreign product's item and does not open after
+for the selected item, saves and reads back an edit, rejects a foreign product's item and does not open after
 the user navigates away during loading. Editing remains in the Work view, not
 inline in the preview. Clean-image and deployed-image checks remain pending.
 
