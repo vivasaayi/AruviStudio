@@ -171,26 +171,39 @@ pub async fn update_strategy_node(
     update_strategy_node_guarded(
         pool,
         id,
-        parent_node_id,
-        node_kind,
-        name,
-        description,
-        owner_label,
+        StrategyNodePatch {
+            parent_node_id,
+            node_kind,
+            name,
+            description,
+            owner_label,
+        },
         None,
     )
     .await
 }
 
+pub struct StrategyNodePatch<'a> {
+    pub parent_node_id: Option<Option<&'a str>>,
+    pub node_kind: Option<&'a str>,
+    pub name: Option<&'a str>,
+    pub description: Option<&'a str>,
+    pub owner_label: Option<&'a str>,
+}
+
 pub async fn update_strategy_node_guarded(
     pool: &SqlitePool,
     id: &str,
-    parent_node_id: Option<Option<&str>>,
-    node_kind: Option<&str>,
-    name: Option<&str>,
-    description: Option<&str>,
-    owner_label: Option<&str>,
+    patch: StrategyNodePatch<'_>,
     expected: Option<&StrategyNode>,
 ) -> Result<StrategyNode, AppError> {
+    let StrategyNodePatch {
+        parent_node_id,
+        node_kind,
+        name,
+        description,
+        owner_label,
+    } = patch;
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
     let existing = strategy_node_on(&mut transaction, id).await?;
     if let Some(expected) = expected {

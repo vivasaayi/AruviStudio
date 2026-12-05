@@ -63,11 +63,13 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
                 strategy_repo::update_strategy_node_guarded(
                     &state.db,
                     &id,
-                    next_parent,
-                    kind.as_deref(),
-                    name.as_deref(),
-                    description.as_deref(),
-                    owner.as_deref(),
+                    strategy_repo::StrategyNodePatch {
+                        parent_node_id: next_parent,
+                        node_kind: kind.as_deref(),
+                        name: name.as_deref(),
+                        description: description.as_deref(),
+                        owner_label: owner.as_deref(),
+                    },
                     expected.as_ref(),
                 )
                 .await?,

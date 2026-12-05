@@ -1,5 +1,14 @@
 # Shared model client and Aruvi Model Host integration
 
+## Strategy update interface cleanup
+
+The internal strategy-node update now groups optional fields in a named patch
+while preserving the desktop and MCP request shapes and the existing guarded
+transaction. The focused MCP portfolio/strategy lifecycle test and the full
+headless Rust suite passed (394 passed, eight ignored). Strict Clippy was rerun:
+it still fails with 14 library and 18 library-test diagnostics. Formatting and
+terminology checks passed; clean-image/deployment checks remain open.
+
 ## Hierarchy parity evidence and native-window recheck
 
 Hosted clean-image run `47565288976` passed the hierarchy-draft browser/MCP
