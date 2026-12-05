@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## Story-detail parity recheck (2026-12-05)
+
+The Product Management story-detail controls were compared with the browser
+Work view and MCP; see `web-parity-audit.md` for field and action mapping and
+the on-demand pagination distinction. On the currently deployed ARM64 image,
+two isolated Chrome fixtures passed nested parent/child operations, task edit
+and guarded deletion, stale responses and pagination over 101 child items. A
+mocked-Tauri desktop test displayed both fixture tasks. A first browser attempt
+could not launch Playwright's absent bundled Chromium; the successful run used
+the installed Chrome executable. These are not native-window acceptance.
+
 ## Provider cleanup worktree deployment (2026-12-05)
 
 Hosted ARM64 job `47581902018` built and validated source

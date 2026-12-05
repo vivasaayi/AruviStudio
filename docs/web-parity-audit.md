@@ -468,6 +468,25 @@ The desktop and web layouts and navigation differ. This inventory does not
 replace the detailed workflow, CLI and artifact evidence below or establish a
 live Aruvici deployment.
 
+#### Product Management story detail comparison — 2026-12-05
+
+The desktop `ProductManagementStoryDetailPane` displays the selected story's
+status, type, priority, complexity, title, problem, description, acceptance
+criteria and constraints; it can edit or open the story, create a task, and
+edit or delete each displayed task. The browser Work detail displays those
+fields and offers edit, navigation and parent selection for new work. Its child
+list is loaded on demand in pages rather than displayed immediately, and offers
+child navigation, editing and guarded deletion. MCP supplies work-item and child
+operations. These controls are in Work rather than the desktop Product
+Management pane; empty-field presentation and pagination differ.
+
+On the current `692cd78e` ARM64 image, isolated browser/MCP fixtures covered
+scoped parent and child creation, nested navigation, task edit, cancelled and
+confirmed deletion, stale responses, and a 101-child paginated story. A separate
+mocked-Tauri desktop test displayed both fixture tasks. The desktop test does
+not exercise real IPC, native-window interaction or every story action, and
+the browser tests are representative cases, not proof of complete parity.
+
 #### Product Book action comparison — 2026-12-04
 
 This maps the desktop Product Overview document and export controls to browser
