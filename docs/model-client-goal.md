@@ -18,7 +18,10 @@ The prior image remains tagged `aruvi-studio-worktree-backup:pre-4dd43ca4`.
 The shared worktree `up` command started a local rebuild, which was interrupted
 before service changes; the verified imported image was then started using
 Compose `--no-build`. Product, MCP/mobile authorization, origin, PDF export
-and persistence checks passed across restart. Headless Chrome checked all 13
+and persistence checks passed across restart. A separate disposable container
+using the exact deployed image passed the headless Chrome/MCP provider stale-edit
+fixture, including draft retention and HTTP 409. The fixture also passed against
+the native server. Headless Chrome checked all 13
 sections at phone and desktop sizes, and a real local coding model passed
 MCP coding, Copilot and token-limit checks. The endpoint after restart was
 `http://127.0.0.1:55038/remote`; it is dynamically assigned. This is an

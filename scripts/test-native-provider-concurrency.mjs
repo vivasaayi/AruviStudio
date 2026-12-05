@@ -1,6 +1,6 @@
 // Exercise a stale browser provider draft against an MCP edit on an isolated server.
 import { chromium } from "@playwright/test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFileSync, spawn } from "node:child_process";
@@ -8,24 +8,41 @@ import { randomBytes } from "node:crypto";
 import net from "node:net";
 
 const root = await mkdtemp(join(tmpdir(), "aruvi-provider-browser-"));
-const port = await new Promise((yes, no) => {
-  const server = net.createServer();
-  server.once("error", no);
-  server.listen(0, "127.0.0.1", () => { const port = server.address().port; server.close(() => yes(port)); });
-});
-const token = randomBytes(32).toString("hex"), base = `http://127.0.0.1:${port}`;
+const token = randomBytes(32).toString("hex");
 const cleanEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("ARUVI_")));
-const env = { ...cleanEnv, ARUVI_APP_DATA_DIR: root, ARUVI_DB_PATH: join(root, "db.sqlite"),
-  ARUVI_WEBHOOK_HOST: "127.0.0.1", ARUVI_WEBHOOK_PORT: String(port), ARUVI_MOBILE_API_TOKEN: token, ARUVI_MCP_API_TOKEN: token };
-const server = spawn(resolve("src-tauri/target/debug/aruvi-studio-server"), [], { stdio: "ignore", env });
-let browser;
+const image = process.env.ARUVI_TEST_PROVIDER_IMAGE;
+let server, container, browser, base;
 try {
+  if (image) {
+    const envFile = join(root, "container.env");
+    await writeFile(envFile, `ARUVI_MOBILE_API_TOKEN=${token}\nARUVI_MCP_API_TOKEN=${token}\n`, { mode: 0o600 });
+    container = execFileSync("docker", ["run", "--rm", "-d", "--tmpfs", "/data:mode=1777", "--tmpfs", "/repositories:mode=1777",
+      "-p", "127.0.0.1::8787", "--env-file", envFile, image], { encoding: "utf8" }).trim();
+    const address = execFileSync("docker", ["port", container, "8787/tcp"], { encoding: "utf8" }).trim();
+    if (!/^127\.0\.0\.1:\d+$/.test(address)) throw new Error("Fixture container is not loopback-only");
+    base = `http://${address}`;
+  } else {
+    const port = await new Promise((yes, no) => {
+      const listener = net.createServer();
+      listener.once("error", no);
+      listener.listen(0, "127.0.0.1", () => { const value = listener.address().port; listener.close(() => yes(value)); });
+    });
+    base = `http://127.0.0.1:${port}`;
+    const env = { ...cleanEnv, ARUVI_APP_DATA_DIR: root, ARUVI_DB_PATH: join(root, "db.sqlite"),
+      ARUVI_WEBHOOK_HOST: "127.0.0.1", ARUVI_WEBHOOK_PORT: String(port), ARUVI_MOBILE_API_TOKEN: token, ARUVI_MCP_API_TOKEN: token };
+    server = spawn(resolve("src-tauri/target/debug/aruvi-studio-server"), [], { stdio: "ignore", env });
+  }
   let ready = false;
   for (let i = 0; i < 120; i++) {
-    if (server.exitCode !== null || server.signalCode !== null) throw new Error("Fixture server exited");
+    if (server && (server.exitCode !== null || server.signalCode !== null)) throw new Error("Fixture server exited");
     try {
-      const owners = execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], { encoding: "utf8" }).trim().split(/\s+/);
-      if (owners.includes(String(server.pid)) && (await fetch(base + "/health", { signal: AbortSignal.timeout(1000) })).ok) { ready = true; break; }
+      let owned = Boolean(container);
+      if (server) {
+        const port = new URL(base).port;
+        const owners = execFileSync("lsof", ["-nP", `-iTCP:${port}`, "-sTCP:LISTEN", "-t"], { encoding: "utf8" }).trim().split(/\s+/);
+        owned = owners.includes(String(server.pid));
+      }
+      if (owned && (await fetch(base + "/health", { signal: AbortSignal.timeout(1000) })).ok) { ready = true; break; }
     } catch {}
     await new Promise(done => setTimeout(done, 250));
   }
@@ -61,8 +78,11 @@ try {
   console.log("Browser retained stale provider draft and displayed conflict; MCP changes persisted.");
 } finally {
   if (browser) await browser.close();
-  if (server.exitCode === null && server.signalCode === null) {
+  if (server && server.exitCode === null && server.signalCode === null) {
     await new Promise(done => { server.once("exit", done); server.kill(); });
+  }
+  if (container) {
+    try { execFileSync("docker", ["rm", "-f", container], { stdio: "ignore" }); } catch {}
   }
   await rm(root, { recursive: true, force: true });
 }
