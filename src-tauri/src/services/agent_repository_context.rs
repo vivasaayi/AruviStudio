@@ -3,23 +3,47 @@ use crate::services::agent_execution_limits::{self, AgentExecutionBoundaries};
 use std::{fs::File, io::Read, path::Path};
 
 #[cfg(unix)]
-pub(crate) fn open_context_file(root: &Option<File>, _canonical_root: &Path, relative: &Path) -> std::io::Result<File> {
-    use std::os::{fd::{AsRawFd, FromRawFd}, unix::{ffi::OsStrExt, fs::MetadataExt}};
+pub(crate) fn open_context_file(
+    root: &Option<File>,
+    _canonical_root: &Path,
+    relative: &Path,
+) -> std::io::Result<File> {
+    use std::os::{
+        fd::{AsRawFd, FromRawFd},
+        unix::{ffi::OsStrExt, fs::MetadataExt},
+    };
     use std::path::Component;
     let components: Vec<_> = relative.components().collect();
-    let mut directory = root.as_ref().ok_or(std::io::ErrorKind::InvalidInput)?.try_clone()?;
+    let mut directory = root
+        .as_ref()
+        .ok_or(std::io::ErrorKind::InvalidInput)?
+        .try_clone()?;
     for (index, component) in components.iter().enumerate() {
-        let Component::Normal(name) = component else { return Err(std::io::ErrorKind::InvalidInput.into()); };
-        let name = std::ffi::CString::new(name.as_bytes()).map_err(|_| std::io::ErrorKind::InvalidInput)?;
+        let Component::Normal(name) = component else {
+            return Err(std::io::ErrorKind::InvalidInput.into());
+        };
+        let name = std::ffi::CString::new(name.as_bytes())
+            .map_err(|_| std::io::ErrorKind::InvalidInput)?;
         let last = index + 1 == components.len();
-        let flags = libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | if last { libc::O_NONBLOCK } else { libc::O_DIRECTORY };
+        let flags = libc::O_RDONLY
+            | libc::O_CLOEXEC
+            | libc::O_NOFOLLOW
+            | if last {
+                libc::O_NONBLOCK
+            } else {
+                libc::O_DIRECTORY
+            };
         // SAFETY: directory and name remain valid during openat; the returned fd is owned once.
         let fd = unsafe { libc::openat(directory.as_raw_fd(), name.as_ptr(), flags) };
-        if fd < 0 { return Err(std::io::Error::last_os_error()); }
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
         let opened = unsafe { File::from_raw_fd(fd) };
         if last {
             let metadata = opened.metadata()?;
-            if !metadata.is_file() || metadata.nlink() != 1 { return Err(std::io::ErrorKind::PermissionDenied.into()); }
+            if !metadata.is_file() || metadata.nlink() != 1 {
+                return Err(std::io::ErrorKind::PermissionDenied.into());
+            }
             return Ok(opened);
         }
         directory = opened;
@@ -28,9 +52,15 @@ pub(crate) fn open_context_file(root: &Option<File>, _canonical_root: &Path, rel
 }
 
 #[cfg(not(unix))]
-pub(crate) fn open_context_file(_root: &Option<File>, canonical_root: &Path, relative: &Path) -> std::io::Result<File> {
+pub(crate) fn open_context_file(
+    _root: &Option<File>,
+    canonical_root: &Path,
+    relative: &Path,
+) -> std::io::Result<File> {
     let path = canonical_root.join(relative);
-    if !std::fs::symlink_metadata(&path)?.file_type().is_file() || !std::fs::canonicalize(&path)?.starts_with(canonical_root) {
+    if !std::fs::symlink_metadata(&path)?.file_type().is_file()
+        || !std::fs::canonicalize(&path)?.starts_with(canonical_root)
+    {
         return Err(std::io::ErrorKind::PermissionDenied.into());
     }
     File::open(path)
@@ -73,7 +103,9 @@ pub(crate) fn build_repository_context(
                 Ok(value) => value,
                 Err(_) => continue,
             };
-            if file_type.is_symlink() { continue; }
+            if file_type.is_symlink() {
+                continue;
+            }
             if file_type.is_dir() {
                 if agent_execution_limits::ignored_repository_dir(file_name.as_str()) {
                     continue;
@@ -140,8 +172,13 @@ pub(crate) fn build_repository_context(
             Err(_) => continue,
         };
         let mut bytes = Vec::new();
-        if file.take(300_001).read_to_end(&mut bytes).is_err() || bytes.len() > 300_000 { continue; }
-        let content = match String::from_utf8(bytes) { Ok(value) => value, Err(_) => continue };
+        if file.take(300_001).read_to_end(&mut bytes).is_err() || bytes.len() > 300_000 {
+            continue;
+        }
+        let content = match String::from_utf8(bytes) {
+            Ok(value) => value,
+            Err(_) => continue,
+        };
         if content.trim().is_empty() {
             continue;
         }
@@ -183,7 +220,12 @@ mod tests {
         std::os::unix::fs::symlink(outside.join("private.rs"), repo.join("linked.rs")).unwrap();
         std::os::unix::fs::symlink(&outside, repo.join("linked-dir")).unwrap();
         std::fs::hard_link(outside.join("private.rs"), repo.join("hardlinked.rs")).unwrap();
-        let context = build_repository_context(repo.to_str().unwrap(), &AgentExecutionBoundaries::default(), 12000).unwrap();
+        let context = build_repository_context(
+            repo.to_str().unwrap(),
+            &AgentExecutionBoundaries::default(),
+            12000,
+        )
+        .unwrap();
         assert!(context.contains("main.rs"));
         assert!(!context.contains("linked.rs"));
         assert!(!context.contains("linked-dir"));

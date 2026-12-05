@@ -53,10 +53,20 @@ fn discovery_exposes_node_kind_constraints_in_catalog_tool_schemas() {
     assert!(capability_create_tool
         .description
         .contains("Feature is the product-management leaf"));
-    let conversion = definitions.iter().find(|tool| tool.name == "catalog.capabilities.convert_kind").unwrap();
-    assert!(conversion.description.contains("cannot switch kinds in place"));
-    assert!(conversion.description.contains("aruvi://catalog/node-kind-constraints"));
-    let legacy = definitions.iter().find(|tool| tool.name == "aruvi_catalog").unwrap();
+    let conversion = definitions
+        .iter()
+        .find(|tool| tool.name == "catalog.capabilities.convert_kind")
+        .unwrap();
+    assert!(conversion
+        .description
+        .contains("cannot switch kinds in place"));
+    assert!(conversion
+        .description
+        .contains("aruvi://catalog/node-kind-constraints"));
+    let legacy = definitions
+        .iter()
+        .find(|tool| tool.name == "aruvi_catalog")
+        .unwrap();
     assert!(legacy.description.contains("cannot change kind in place"));
 }
 
@@ -95,30 +105,55 @@ fn discovery_exposes_catalog_read_parity_tools() {
         ("catalog.capabilities.list_for_product", "productId"),
         ("catalog.products.summarize_tree", "productId"),
     ] {
-        let tool = definitions.iter().find(|tool| tool.name == name).expect(name);
-        assert!(tool.input_schema["required"].as_array().unwrap().contains(&json!(argument)));
+        let tool = definitions
+            .iter()
+            .find(|tool| tool.name == name)
+            .expect(name);
+        assert!(tool.input_schema["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(argument)));
     }
 }
 
 #[test]
 fn discovery_exposes_scope_and_attachment_read_tools() {
     let definitions = definitions();
-    let scope = definitions.iter().find(|tool| tool.name == "work_items.summarize_by_scope").unwrap();
+    let scope = definitions
+        .iter()
+        .find(|tool| tool.name == "work_items.summarize_by_scope")
+        .unwrap();
     assert!(scope.input_schema["properties"]["productId"].is_object());
-    assert!(!scope.input_schema["required"].as_array().is_some_and(|required| required.contains(&json!("productId"))));
-    assert!(definitions.iter().any(|tool| tool.name == "repositories.attachments.list_all"));
+    assert!(!scope.input_schema["required"]
+        .as_array()
+        .is_some_and(|required| required.contains(&json!("productId"))));
+    assert!(definitions
+        .iter()
+        .any(|tool| tool.name == "repositories.attachments.list_all"));
 }
 
 #[test]
 fn discovery_requires_workspace_root_for_reviewed_patch_tools() {
     let definitions = definitions();
-    for name in ["repositories.files.preview_patch", "repositories.files.apply_reviewed_patch"] {
+    for name in [
+        "repositories.files.preview_patch",
+        "repositories.files.apply_reviewed_patch",
+    ] {
         let tool = definitions.iter().find(|tool| tool.name == name).unwrap();
-        assert!(tool.input_schema["required"].as_array().unwrap().contains(&json!("expectedRoot")));
+        assert!(tool.input_schema["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!("expectedRoot")));
     }
-    let digest = definitions.iter().find(|tool| tool.name == "repositories.files.get_sha256").unwrap();
+    let digest = definitions
+        .iter()
+        .find(|tool| tool.name == "repositories.files.get_sha256")
+        .unwrap();
     assert!(digest.input_schema["properties"]["expectedRoot"].is_object());
-    assert!(!digest.input_schema["required"].as_array().unwrap().contains(&json!("expectedRoot")));
+    assert!(!digest.input_schema["required"]
+        .as_array()
+        .unwrap()
+        .contains(&json!("expectedRoot")));
 }
 
 #[test]
@@ -207,11 +242,27 @@ fn discovery_exposes_work_item_pagination_metadata_option() {
 #[test]
 fn workspace_creation_discloses_optional_conflict_snapshot() {
     let tools = definitions();
-    let tool = tools.iter().find(|tool| tool.name == "repositories.workspaces.create_for_scope").unwrap();
+    let tool = tools
+        .iter()
+        .find(|tool| tool.name == "repositories.workspaces.create_for_scope")
+        .unwrap();
     let expected = &tool.input_schema["properties"]["expected"];
-    for field in ["product_id", "product_area_id", "resolved_repository_id", "repo_override_id", "active_repo_id", "branch_name"] {
-        assert!(expected["required"].as_array().unwrap().contains(&json!(field)));
-        assert_eq!(expected["properties"][field]["type"], json!(["string", "null"]));
+    for field in [
+        "product_id",
+        "product_area_id",
+        "resolved_repository_id",
+        "repo_override_id",
+        "active_repo_id",
+        "branch_name",
+    ] {
+        assert!(expected["required"]
+            .as_array()
+            .unwrap()
+            .contains(&json!(field)));
+        assert_eq!(
+            expected["properties"][field]["type"],
+            json!(["string", "null"])
+        );
     }
     assert_eq!(expected["additionalProperties"], false);
 }

@@ -24,7 +24,9 @@ impl WorkItemWorkspace {
     ) -> Result<Self, AppError> {
         info!(work_item_id = %work_item.id, workflow_run_id = %workflow_run_id, repo_path = %repo.local_path, "Creating work item workspace");
         let workspace_id = Uuid::new_v4().to_string();
-        let (base_path, repo_path) = Self::create_workspace_copy(&repo.local_path, workspace_base_path, &workspace_id).await?;
+        let (base_path, repo_path) =
+            Self::create_workspace_copy(&repo.local_path, workspace_base_path, &workspace_id)
+                .await?;
 
         info!(work_item_id = %work_item.id, workflow_run_id = %workflow_run_id, workspace_path = ?base_path, "Successfully created work item workspace");
         Ok(Self {
@@ -34,15 +36,23 @@ impl WorkItemWorkspace {
         })
     }
 
-    async fn create_workspace_copy(source: &str, workspace_base_path: &Path, workspace_id: &str) -> Result<(PathBuf, PathBuf), AppError> {
+    async fn create_workspace_copy(
+        source: &str,
+        workspace_base_path: &Path,
+        workspace_id: &str,
+    ) -> Result<(PathBuf, PathBuf), AppError> {
         let source_path = fs::canonicalize(source).await?;
         if !fs::metadata(&source_path).await?.is_dir() {
-            return Err(AppError::Validation("Repository path must be a directory".into()));
+            return Err(AppError::Validation(
+                "Repository path must be a directory".into(),
+            ));
         }
         fs::create_dir_all(workspace_base_path).await?;
         let workspace_root = fs::canonicalize(workspace_base_path).await?;
         if workspace_root.starts_with(&source_path) {
-            return Err(AppError::Validation("Workflow workspace directory must not be inside the source repository".into()));
+            return Err(AppError::Validation(
+                "Workflow workspace directory must not be inside the source repository".into(),
+            ));
         }
         let base_path = workspace_base_path.join(workspace_id);
         // Exclusive creation ensures a collision is never mistaken for a directory we own.
@@ -112,7 +122,9 @@ impl WorkItemWorkspace {
                 })? {
                     let entry_path = entry.path();
                     // Never follow repository symlinks into files outside the copied workspace.
-                    if entry.file_type().await?.is_symlink() { continue; }
+                    if entry.file_type().await?.is_symlink() {
+                        continue;
+                    }
                     let file_name = entry_path.file_name().unwrap();
                     let dst_entry = dst_path.join(file_name);
 
@@ -151,11 +163,19 @@ impl WorkItemWorkspace {
     pub async fn read_file(&self, relative_path: &str) -> Result<String, AppError> {
         debug!(work_item_id = %self.work_item_id, relative_path = %relative_path, "Reading file from workspace");
         let relative = safe_relative_path(relative_path)?;
-        let missing = || AppError::NotFound(format!("Repository file does not exist: {}", relative.display()));
-        let path = confined_file_path(&self.repo_path, &relative, false).map_err(|error| match error {
-            AppError::Io(ref source) if source.kind() == std::io::ErrorKind::NotFound => missing(),
-            other => other,
-        })?;
+        let missing = || {
+            AppError::NotFound(format!(
+                "Repository file does not exist: {}",
+                relative.display()
+            ))
+        };
+        let path =
+            confined_file_path(&self.repo_path, &relative, false).map_err(|error| match error {
+                AppError::Io(ref source) if source.kind() == std::io::ErrorKind::NotFound => {
+                    missing()
+                }
+                other => other,
+            })?;
         fs::read_to_string(&path).await.map_err(|error| {
             if error.kind() == std::io::ErrorKind::NotFound { return missing(); }
             error!(work_item_id = %self.work_item_id, path = ?path, error = %error, "Failed to read file");
@@ -168,8 +188,11 @@ impl WorkItemWorkspace {
         let relative = safe_relative_path(relative_path)?;
         let root = self.repo_path.clone();
         let content = content.to_owned();
-        tokio::task::spawn_blocking(move || write_confined_file(&root, &relative, content.as_bytes()))
-            .await.map_err(|error| AppError::Internal(format!("Workspace write task failed: {error}")))?
+        tokio::task::spawn_blocking(move || {
+            write_confined_file(&root, &relative, content.as_bytes())
+        })
+        .await
+        .map_err(|error| AppError::Internal(format!("Workspace write task failed: {error}")))?
     }
 
     pub async fn sync_files_back(
@@ -179,7 +202,11 @@ impl WorkItemWorkspace {
         previous_files: &std::collections::BTreeMap<String, String>,
     ) -> Result<(), AppError> {
         let target_root = Path::new(target_repo_path);
-        if !target_root.is_dir() { return Err(AppError::Validation("Target repository path is unavailable".to_string())); }
+        if !target_root.is_dir() {
+            return Err(AppError::Validation(
+                "Target repository path is unavailable".to_string(),
+            ));
+        }
         let git = git2::Repository::open(target_root).ok();
         let mut files = Vec::new();
         // Preflight every destination before writing anything, including existing dirty files.
@@ -189,27 +216,64 @@ impl WorkItemWorkspace {
             let destination = confined_file_path(target_root, &relative, true)?;
             if let Some(repo) = &git {
                 match repo.status_file(&relative) {
-                    Ok(status) if status.is_empty() => {},
-                    Err(error) if error.code() == git2::ErrorCode::NotFound && !destination.exists() => {},
-                    Ok(status) if status.intersects(git2::Status::INDEX_NEW | git2::Status::INDEX_MODIFIED | git2::Status::INDEX_DELETED | git2::Status::INDEX_RENAMED | git2::Status::INDEX_TYPECHANGE | git2::Status::CONFLICTED) => return Err(AppError::Validation(format!("Cannot overwrite a staged repository file: {}", relative.display()))),
+                    Ok(status) if status.is_empty() => {}
+                    Err(error)
+                        if error.code() == git2::ErrorCode::NotFound && !destination.exists() => {}
+                    Ok(status)
+                        if status.intersects(
+                            git2::Status::INDEX_NEW
+                                | git2::Status::INDEX_MODIFIED
+                                | git2::Status::INDEX_DELETED
+                                | git2::Status::INDEX_RENAMED
+                                | git2::Status::INDEX_TYPECHANGE
+                                | git2::Status::CONFLICTED,
+                        ) =>
+                    {
+                        return Err(AppError::Validation(format!(
+                            "Cannot overwrite a staged repository file: {}",
+                            relative.display()
+                        )))
+                    }
                     _ => {
-                        let name = relative.to_str().ok_or_else(|| AppError::Validation("Repository path must be UTF-8".to_string()))?;
+                        let name = relative.to_str().ok_or_else(|| {
+                            AppError::Validation("Repository path must be UTF-8".to_string())
+                        })?;
                         let matches_previous = previous_files.get(name).is_some_and(|expected| {
-                            crate::services::workflow_delivery_manifest::file_digest(target_root, &relative).is_ok_and(|actual| &actual == expected)
+                            crate::services::workflow_delivery_manifest::file_digest(
+                                target_root,
+                                &relative,
+                            )
+                            .is_ok_and(|actual| &actual == expected)
                         });
-                        if !matches_previous { return Err(AppError::Validation(format!("Cannot overwrite a changed or untracked repository file: {}", relative.display()))); }
-                    },
+                        if !matches_previous {
+                            return Err(AppError::Validation(format!(
+                                "Cannot overwrite a changed or untracked repository file: {}",
+                                relative.display()
+                            )));
+                        }
+                    }
                 }
             } else if destination.exists() {
-                return Err(AppError::Validation(format!("Cannot safely overwrite an existing file outside a Git repository: {}", relative.display())));
+                return Err(AppError::Validation(format!(
+                    "Cannot safely overwrite an existing file outside a Git repository: {}",
+                    relative.display()
+                )));
             }
             files.push((relative, source, destination));
         }
         for (relative, source, destination) in files {
-            if let Some(parent) = destination.parent() { fs::create_dir_all(parent).await?; }
+            if let Some(parent) = destination.parent() {
+                fs::create_dir_all(parent).await?;
+            }
             // Recheck after creating directories. Non-cooperating filesystem writers may still race.
             confined_file_path(target_root, &relative, true)?;
-            fs::copy(&source, &destination).await.map_err(|error| AppError::Internal(format!("Failed to sync file {} back to repository: {}", relative.display(), error)))?;
+            fs::copy(&source, &destination).await.map_err(|error| {
+                AppError::Internal(format!(
+                    "Failed to sync file {} back to repository: {}",
+                    relative.display(),
+                    error
+                ))
+            })?;
         }
 
         Ok(())
@@ -235,47 +299,80 @@ fn write_confined_file(root: &Path, relative: &Path, content: &[u8]) -> Result<(
     use std::os::unix::ffi::OsStrExt;
     use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 
-    let mut directory = std::fs::OpenOptions::new().read(true)
+    let mut directory = std::fs::OpenOptions::new()
+        .read(true)
         .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC)
         .open(root)?;
     let mut parts = relative.components().peekable();
     while let Some(component) = parts.next() {
         let std::path::Component::Normal(part) = component else {
-            return Err(AppError::Validation("Invalid repository file path".to_string()));
+            return Err(AppError::Validation(
+                "Invalid repository file path".to_string(),
+            ));
         };
-        let name = CString::new(part.as_bytes()).map_err(|_| AppError::Validation("Invalid repository file path".to_string()))?;
+        let name = CString::new(part.as_bytes())
+            .map_err(|_| AppError::Validation("Invalid repository file path".to_string()))?;
         if parts.peek().is_some() {
             // SAFETY: the directory descriptor and name are valid for this call.
             let result = unsafe { libc::mkdirat(directory.as_raw_fd(), name.as_ptr(), 0o777) };
             if result != 0 {
                 let error = std::io::Error::last_os_error();
-                if error.kind() != std::io::ErrorKind::AlreadyExists { return Err(error.into()); }
+                if error.kind() != std::io::ErrorKind::AlreadyExists {
+                    return Err(error.into());
+                }
             }
             // SAFETY: openat returns a new descriptor owned by the File below.
-            let fd = unsafe { libc::openat(directory.as_raw_fd(), name.as_ptr(), libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC) };
-            if fd < 0 { return Err(std::io::Error::last_os_error().into()); }
+            let fd = unsafe {
+                libc::openat(
+                    directory.as_raw_fd(),
+                    name.as_ptr(),
+                    libc::O_RDONLY | libc::O_DIRECTORY | libc::O_NOFOLLOW | libc::O_CLOEXEC,
+                )
+            };
+            if fd < 0 {
+                return Err(std::io::Error::last_os_error().into());
+            }
             directory = unsafe { std::fs::File::from_raw_fd(fd) };
         } else {
             // SAFETY: openat returns a new descriptor owned by the File below.
-            let fd = unsafe { libc::openat(directory.as_raw_fd(), name.as_ptr(), libc::O_WRONLY | libc::O_CREAT | libc::O_NOFOLLOW | libc::O_CLOEXEC | libc::O_NONBLOCK, 0o666) };
-            if fd < 0 { return Err(std::io::Error::last_os_error().into()); }
+            let fd = unsafe {
+                libc::openat(
+                    directory.as_raw_fd(),
+                    name.as_ptr(),
+                    libc::O_WRONLY
+                        | libc::O_CREAT
+                        | libc::O_NOFOLLOW
+                        | libc::O_CLOEXEC
+                        | libc::O_NONBLOCK,
+                    0o666,
+                )
+            };
+            if fd < 0 {
+                return Err(std::io::Error::last_os_error().into());
+            }
             let mut file = unsafe { std::fs::File::from_raw_fd(fd) };
             let metadata = file.metadata()?;
             if !metadata.is_file() || metadata.nlink() != 1 {
-                return Err(AppError::Validation("Workspace destination must be a regular file without hard links".to_string()));
+                return Err(AppError::Validation(
+                    "Workspace destination must be a regular file without hard links".to_string(),
+                ));
             }
             file.set_len(0)?;
             file.write_all(content)?;
             return Ok(());
         }
     }
-    Err(AppError::Validation("Empty repository file path".to_string()))
+    Err(AppError::Validation(
+        "Empty repository file path".to_string(),
+    ))
 }
 
 #[cfg(not(unix))]
 fn write_confined_file(root: &Path, relative: &Path, content: &[u8]) -> Result<(), AppError> {
     let path = confined_file_path(root, relative, true)?;
-    if let Some(parent) = path.parent() { std::fs::create_dir_all(parent)?; }
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
     let path = confined_file_path(root, relative, true)?;
     std::fs::write(path, content)?;
     Ok(())
@@ -283,41 +380,86 @@ fn write_confined_file(root: &Path, relative: &Path, content: &[u8]) -> Result<(
 
 /// Validate an agent-supplied path before using it in the workspace or repository.
 pub(crate) fn safe_relative_path(value: &str) -> Result<PathBuf, AppError> {
-    if value.contains('\n') || value.contains('\r') || value.contains('\0') { return Err(AppError::Validation("Invalid repository file path".to_string())); }
+    if value.contains('\n') || value.contains('\r') || value.contains('\0') {
+        return Err(AppError::Validation(
+            "Invalid repository file path".to_string(),
+        ));
+    }
     let normalized = value.replace('\\', "/");
     let path = Path::new(&normalized);
-    if path.is_absolute() { return Err(AppError::Validation("Absolute repository paths are not allowed".to_string())); }
+    if path.is_absolute() {
+        return Err(AppError::Validation(
+            "Absolute repository paths are not allowed".to_string(),
+        ));
+    }
     let mut clean = PathBuf::new();
     for component in path.components() {
         match component {
             std::path::Component::Normal(part) if part != ".git" => clean.push(part),
-            std::path::Component::CurDir => {},
-            _ => return Err(AppError::Validation("Invalid repository file path".to_string())),
+            std::path::Component::CurDir => {}
+            _ => {
+                return Err(AppError::Validation(
+                    "Invalid repository file path".to_string(),
+                ))
+            }
         }
     }
-    if clean.as_os_str().is_empty() { return Err(AppError::Validation("Empty repository file path".to_string())); }
+    if clean.as_os_str().is_empty() {
+        return Err(AppError::Validation(
+            "Empty repository file path".to_string(),
+        ));
+    }
     Ok(clean)
 }
 
 /// Reject symlinked components and non-regular files. Existing parents are checked even when
 /// the final file does not exist. This does not lock out unrelated processes changing the tree.
-pub(crate) fn confined_file_path(root: &Path, relative: &Path, allow_missing: bool) -> Result<PathBuf, AppError> {
+pub(crate) fn confined_file_path(
+    root: &Path,
+    relative: &Path,
+    allow_missing: bool,
+) -> Result<PathBuf, AppError> {
     let root = std::fs::canonicalize(root)?;
     let mut current = root;
     let count = relative.components().count();
     for (index, component) in relative.components().enumerate() {
-        let std::path::Component::Normal(part) = component else { return Err(AppError::Validation("Invalid repository file path".to_string())); };
+        let std::path::Component::Normal(part) = component else {
+            return Err(AppError::Validation(
+                "Invalid repository file path".to_string(),
+            ));
+        };
         current.push(part);
         match std::fs::symlink_metadata(&current) {
             Ok(metadata) => {
-                if metadata.file_type().is_symlink() { return Err(AppError::Validation(format!("Symlinked repository path is not allowed: {}", relative.display()))); }
-                if index + 1 < count && !metadata.is_dir() { return Err(AppError::Validation("Repository path parent is not a directory".to_string())); }
-                if index + 1 == count {
-                    if !metadata.is_file() { return Err(AppError::Validation("Repository path is not a regular file".to_string())); }
-                    #[cfg(unix)] { use std::os::unix::fs::MetadataExt; if metadata.nlink() > 1 { return Err(AppError::Validation("Hard-linked repository files are not supported".to_string())); } }
+                if metadata.file_type().is_symlink() {
+                    return Err(AppError::Validation(format!(
+                        "Symlinked repository path is not allowed: {}",
+                        relative.display()
+                    )));
                 }
-            },
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound && allow_missing => {},
+                if index + 1 < count && !metadata.is_dir() {
+                    return Err(AppError::Validation(
+                        "Repository path parent is not a directory".to_string(),
+                    ));
+                }
+                if index + 1 == count {
+                    if !metadata.is_file() {
+                        return Err(AppError::Validation(
+                            "Repository path is not a regular file".to_string(),
+                        ));
+                    }
+                    #[cfg(unix)]
+                    {
+                        use std::os::unix::fs::MetadataExt;
+                        if metadata.nlink() > 1 {
+                            return Err(AppError::Validation(
+                                "Hard-linked repository files are not supported".to_string(),
+                            ));
+                        }
+                    }
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound && allow_missing => {}
             Err(error) => return Err(error.into()),
         }
     }
@@ -336,18 +478,30 @@ mod delivery_tests {
         std::fs::create_dir(&source).unwrap();
         std::fs::write(source.join("sentinel"), "original").unwrap();
         let nested = source.join("workspaces");
-        let error = WorkItemWorkspace::create_workspace_copy(source.to_str().unwrap(), &nested, "run")
-            .await.unwrap_err().to_string();
+        let error =
+            WorkItemWorkspace::create_workspace_copy(source.to_str().unwrap(), &nested, "run")
+                .await
+                .unwrap_err()
+                .to_string();
         assert!(error.contains("must not be inside the source repository"));
         assert!(!nested.join("run").exists());
-        assert_eq!(std::fs::read_to_string(source.join("sentinel")).unwrap(), "original");
+        assert_eq!(
+            std::fs::read_to_string(source.join("sentinel")).unwrap(),
+            "original"
+        );
 
         #[cfg(unix)]
         {
             let alias = root.path().join("alias");
             std::os::unix::fs::symlink(&source, &alias).unwrap();
-            let error = WorkItemWorkspace::create_workspace_copy(source.to_str().unwrap(), &alias.join("workspaces"), "run")
-                .await.unwrap_err().to_string();
+            let error = WorkItemWorkspace::create_workspace_copy(
+                source.to_str().unwrap(),
+                &alias.join("workspaces"),
+                "run",
+            )
+            .await
+            .unwrap_err()
+            .to_string();
             assert!(error.contains("must not be inside the source repository"));
             assert!(!nested.join("run").exists());
         }
@@ -361,33 +515,70 @@ mod delivery_tests {
         std::fs::create_dir_all(&existing).unwrap();
         std::fs::write(existing.join("sentinel"), "untouched").unwrap();
         let missing = root.path().join("missing");
-        assert!(WorkItemWorkspace::create_workspace_copy(missing.to_str().unwrap(), &base, "new").await.is_err());
+        assert!(
+            WorkItemWorkspace::create_workspace_copy(missing.to_str().unwrap(), &base, "new")
+                .await
+                .is_err()
+        );
         assert!(!base.join("new").exists());
-        assert_eq!(std::fs::read_to_string(existing.join("sentinel")).unwrap(), "untouched");
-        assert!(WorkItemWorkspace::create_workspace_copy(missing.to_str().unwrap(), &base, "existing").await.is_err());
-        assert_eq!(std::fs::read_to_string(existing.join("sentinel")).unwrap(), "untouched");
+        assert_eq!(
+            std::fs::read_to_string(existing.join("sentinel")).unwrap(),
+            "untouched"
+        );
+        assert!(WorkItemWorkspace::create_workspace_copy(
+            missing.to_str().unwrap(),
+            &base,
+            "existing"
+        )
+        .await
+        .is_err());
+        assert_eq!(
+            std::fs::read_to_string(existing.join("sentinel")).unwrap(),
+            "untouched"
+        );
         let source = root.path().join("source");
         std::fs::create_dir(&source).unwrap();
         std::fs::write(source.join("fixture"), "copied").unwrap();
-        let (workspace, repo) = WorkItemWorkspace::create_workspace_copy(source.to_str().unwrap(), &base, "success").await.unwrap();
+        let (workspace, repo) =
+            WorkItemWorkspace::create_workspace_copy(source.to_str().unwrap(), &base, "success")
+                .await
+                .unwrap();
         assert_eq!(workspace, base.join("success"));
-        assert_eq!(std::fs::read_to_string(repo.join("fixture")).unwrap(), "copied");
+        assert_eq!(
+            std::fs::read_to_string(repo.join("fixture")).unwrap(),
+            "copied"
+        );
     }
 
     #[tokio::test]
     async fn sync_rejects_existing_untracked_and_preflights_all_files() {
         let root = std::env::temp_dir().join(format!("aruvi-sync-{}", uuid::Uuid::new_v4()));
-        let target = root.join("target"); let source = root.join("workspace");
-        std::fs::create_dir_all(&target).unwrap(); std::fs::create_dir_all(&source).unwrap();
+        let target = root.join("target");
+        let source = root.join("workspace");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::create_dir_all(&source).unwrap();
         git2::Repository::init(&target).unwrap();
         std::fs::write(target.join("existing.txt"), "user content").unwrap();
         std::fs::write(source.join("existing.txt"), "agent content").unwrap();
         std::fs::write(source.join("new.txt"), "new content").unwrap();
-        let workspace = WorkItemWorkspace { work_item_id: "fixture".into(), base_path: root.clone(), repo_path: source };
-        let result = workspace.sync_files_back(target.to_str().unwrap(), &["new.txt".into(), "existing.txt".into()], &BTreeMap::new()).await;
+        let workspace = WorkItemWorkspace {
+            work_item_id: "fixture".into(),
+            base_path: root.clone(),
+            repo_path: source,
+        };
+        let result = workspace
+            .sync_files_back(
+                target.to_str().unwrap(),
+                &["new.txt".into(), "existing.txt".into()],
+                &BTreeMap::new(),
+            )
+            .await;
         assert!(result.is_err());
         assert!(!target.join("new.txt").exists());
-        assert_eq!(std::fs::read_to_string(target.join("existing.txt")).unwrap(), "user content");
+        assert_eq!(
+            std::fs::read_to_string(target.join("existing.txt")).unwrap(),
+            "user content"
+        );
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -396,9 +587,17 @@ mod delivery_tests {
         let root = std::env::temp_dir().join(format!("aruvi-read-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(root.join("visible.txt"), "content").unwrap();
-        let workspace = WorkItemWorkspace { work_item_id: "fixture".into(), base_path: root.clone(), repo_path: root.clone() };
+        let workspace = WorkItemWorkspace {
+            work_item_id: "fixture".into(),
+            base_path: root.clone(),
+            repo_path: root.clone(),
+        };
         assert_eq!(workspace.read_file("visible.txt").await.unwrap(), "content");
-        let error = workspace.read_file("new/file.txt").await.unwrap_err().to_string();
+        let error = workspace
+            .read_file("new/file.txt")
+            .await
+            .unwrap_err()
+            .to_string();
         assert!(error.contains("Repository file does not exist: new/file.txt"));
         assert!(!error.contains(root.to_str().unwrap()));
         assert!(workspace.read_file("../outside").await.is_err());
@@ -410,10 +609,15 @@ mod delivery_tests {
     async fn workspace_read_rejects_symlink_escape() {
         use std::os::unix::fs::symlink;
         let root = std::env::temp_dir().join(format!("aruvi-read-link-{}", uuid::Uuid::new_v4()));
-        let repo = root.join("repo"); std::fs::create_dir_all(&repo).unwrap();
+        let repo = root.join("repo");
+        std::fs::create_dir_all(&repo).unwrap();
         std::fs::write(root.join("secret.txt"), "private").unwrap();
         symlink(root.join("secret.txt"), repo.join("link.txt")).unwrap();
-        let workspace = WorkItemWorkspace { work_item_id: "fixture".into(), base_path: root.clone(), repo_path: repo };
+        let workspace = WorkItemWorkspace {
+            work_item_id: "fixture".into(),
+            base_path: root.clone(),
+            repo_path: repo,
+        };
         assert!(workspace.read_file("link.txt").await.is_err());
         std::fs::remove_dir_all(root).unwrap();
     }
@@ -431,15 +635,40 @@ mod delivery_tests {
         symlink(&outside, repo.join("linked-dir")).unwrap();
         symlink(outside.join("target"), repo.join("linked-file")).unwrap();
         std::fs::hard_link(outside.join("target"), repo.join("hard-link")).unwrap();
-        let workspace = WorkItemWorkspace { work_item_id: "fixture".into(), base_path: root.path().to_owned(), repo_path: repo.clone() };
+        let workspace = WorkItemWorkspace {
+            work_item_id: "fixture".into(),
+            base_path: root.path().to_owned(),
+            repo_path: repo.clone(),
+        };
 
-        for path in ["linked-dir/target", "linked-file", "hard-link", "../outside/target", ".git/config"] {
-            assert!(workspace.write_file(path, "changed").await.is_err(), "write should reject {path}");
-            assert_eq!(std::fs::read_to_string(outside.join("target")).unwrap(), "original");
+        for path in [
+            "linked-dir/target",
+            "linked-file",
+            "hard-link",
+            "../outside/target",
+            ".git/config",
+        ] {
+            assert!(
+                workspace.write_file(path, "changed").await.is_err(),
+                "write should reject {path}"
+            );
+            assert_eq!(
+                std::fs::read_to_string(outside.join("target")).unwrap(),
+                "original"
+            );
         }
-        workspace.write_file("new/nested/file.txt", "created").await.unwrap();
-        workspace.write_file("new/nested/file.txt", "updated").await.unwrap();
-        assert_eq!(std::fs::read_to_string(repo.join("new/nested/file.txt")).unwrap(), "updated");
+        workspace
+            .write_file("new/nested/file.txt", "created")
+            .await
+            .unwrap();
+        workspace
+            .write_file("new/nested/file.txt", "updated")
+            .await
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(repo.join("new/nested/file.txt")).unwrap(),
+            "updated"
+        );
     }
 
     #[cfg(unix)]
@@ -447,15 +676,33 @@ mod delivery_tests {
     async fn sync_and_copy_do_not_follow_symlinks() {
         use std::os::unix::fs::symlink;
         let root = std::env::temp_dir().join(format!("aruvi-sync-link-{}", uuid::Uuid::new_v4()));
-        let target = root.join("target"); let source = root.join("workspace"); let outside = root.join("outside");
-        std::fs::create_dir_all(&target).unwrap(); std::fs::create_dir_all(source.join("dir")).unwrap(); std::fs::create_dir_all(&outside).unwrap();
+        let target = root.join("target");
+        let source = root.join("workspace");
+        let outside = root.join("outside");
+        std::fs::create_dir_all(&target).unwrap();
+        std::fs::create_dir_all(source.join("dir")).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
         std::fs::write(source.join("dir/file.txt"), "agent content").unwrap();
         symlink(&outside, target.join("dir")).unwrap();
-        let workspace = WorkItemWorkspace { work_item_id: "fixture".into(), base_path: root.clone(), repo_path: source.clone() };
-        assert!(workspace.sync_files_back(target.to_str().unwrap(), &["dir/file.txt".into()], &BTreeMap::new()).await.is_err());
+        let workspace = WorkItemWorkspace {
+            work_item_id: "fixture".into(),
+            base_path: root.clone(),
+            repo_path: source.clone(),
+        };
+        assert!(workspace
+            .sync_files_back(
+                target.to_str().unwrap(),
+                &["dir/file.txt".into()],
+                &BTreeMap::new()
+            )
+            .await
+            .is_err());
         assert!(!outside.join("file.txt").exists());
         symlink(&outside, source.join("outside-link")).unwrap();
-        let copy = root.join("copy"); WorkItemWorkspace::copy_repository(source.to_str().unwrap(), &copy).await.unwrap();
+        let copy = root.join("copy");
+        WorkItemWorkspace::copy_repository(source.to_str().unwrap(), &copy)
+            .await
+            .unwrap();
         assert!(!copy.join("outside-link").exists());
         std::fs::remove_dir_all(root).unwrap();
     }

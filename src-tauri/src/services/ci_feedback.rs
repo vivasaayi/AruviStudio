@@ -18,7 +18,15 @@ pub struct CiFeedback {
     pub created_at: String,
 }
 
-pub(crate) async fn insert_ci_feedback(state: &AppState, ci_run_id: i64, commit_sha: String, product_id: Option<String>, work_item_id: Option<String>, verdict: String, notes: String) -> Result<CiFeedback, String> {
+pub(crate) async fn insert_ci_feedback(
+    state: &AppState,
+    ci_run_id: i64,
+    commit_sha: String,
+    product_id: Option<String>,
+    work_item_id: Option<String>,
+    verdict: String,
+    notes: String,
+) -> Result<CiFeedback, String> {
     if !["works", "needs_changes", "blocked"].contains(&verdict.as_str()) {
         return Err("invalid feedback verdict".into());
     }
@@ -30,17 +38,35 @@ pub(crate) async fn insert_ci_feedback(state: &AppState, ci_run_id: i64, commit_
         .fetch_one(&state.db).await.map_err(|e| e.to_string())
 }
 
-pub(crate) async fn list_feedback(state: &AppState, ci_run_id: i64) -> Result<Vec<CiFeedback>, String> {
+pub(crate) async fn list_feedback(
+    state: &AppState,
+    ci_run_id: i64,
+) -> Result<Vec<CiFeedback>, String> {
     sqlx::query_as("SELECT id,ci_run_id,commit_sha,product_id,work_item_id,verdict,notes,created_at FROM ci_feedback WHERE ci_run_id=? ORDER BY created_at DESC")
         .bind(ci_run_id).fetch_all(&state.db).await.map_err(|e| e.to_string())
 }
 
-pub(crate) async fn record_verified_feedback(state: &AppState, id: i64, verdict: String, notes: String) -> Result<CiFeedback, String> {
-    if id <= 0 { return Err("invalid CI run ID".into()); }
-    let run = tokio::task::spawn_blocking(move || request(json!({"method":"run","id":id}))).await.map_err(|e| e.to_string())??;
-    if run.get("id").and_then(Value::as_i64) != Some(id) || run.get("status").and_then(Value::as_str) != Some("passed") {
+pub(crate) async fn record_verified_feedback(
+    state: &AppState,
+    id: i64,
+    verdict: String,
+    notes: String,
+) -> Result<CiFeedback, String> {
+    if id <= 0 {
+        return Err("invalid CI run ID".into());
+    }
+    let run = tokio::task::spawn_blocking(move || request(json!({"method":"run","id":id})))
+        .await
+        .map_err(|e| e.to_string())??;
+    if run.get("id").and_then(Value::as_i64) != Some(id)
+        || run.get("status").and_then(Value::as_str) != Some("passed")
+    {
         return Err("feedback requires a passed CI run".into());
     }
-    let commit = run.get("commit").and_then(Value::as_str).filter(|s| matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit())).ok_or("CI run has no valid commit SHA")?;
+    let commit = run
+        .get("commit")
+        .and_then(Value::as_str)
+        .filter(|s| matches!(s.len(), 40 | 64) && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        .ok_or("CI run has no valid commit SHA")?;
     insert_ci_feedback(state, id, commit.to_owned(), None, None, verdict, notes).await
 }

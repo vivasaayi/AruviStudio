@@ -1,8 +1,8 @@
 use crate::domain::product::{ProductTree, ProductTreeSummary};
 use crate::error::AppError;
 pub use crate::persistence::product_core_repo::{
-    archive_product, archive_product_checked, create_product, get_product, list_products, update_product, update_product_checked,
-    CreateProductInput, UpdateProductPatch,
+    archive_product, archive_product_checked, create_product, get_product, list_products,
+    update_product, update_product_checked, CreateProductInput, UpdateProductPatch,
 };
 pub use crate::persistence::product_hierarchy_repo::{
     convert_capability_node_kind, create_capability, create_product_area, delete_capability,
@@ -11,7 +11,9 @@ pub use crate::persistence::product_hierarchy_repo::{
     update_capability, update_product_area, CreateCapabilityInput, CreateProductAreaInput,
     UpdateCapabilityPatch, UpdateProductAreaPatch,
 };
-pub use crate::persistence::product_plan_reset_repo::{reset_product_plan, reset_product_plan_checked};
+pub use crate::persistence::product_plan_reset_repo::{
+    reset_product_plan, reset_product_plan_checked,
+};
 pub use crate::persistence::product_reference_repo::{
     create_product_reference, delete_product_reference, list_product_references,
     CreateProductReferenceInput,

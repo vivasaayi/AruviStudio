@@ -118,12 +118,17 @@ pub(crate) async fn create_local_workspace_for_scope(
         .unwrap_or_else(|| slugify(&product_name));
     std::fs::create_dir_all(&workspace_root)?;
     let workspace_path = std::fs::canonicalize(&workspace_root)?.join(folder_name);
-    let normalized = crate::services::workspace_registry::normalize_repository_path(&workspace_path.to_string_lossy())?;
+    let normalized = crate::services::workspace_registry::normalize_repository_path(
+        &workspace_path.to_string_lossy(),
+    )?;
     let registered: Vec<String> = sqlx::query_scalar("SELECT local_path FROM repositories")
         .fetch_all(&mut *tx)
         .await?;
     if registered.iter().any(|path| {
-        crate::services::workspace_registry::normalize_repository_path(path).ok().as_deref() == Some(normalized.as_str())
+        crate::services::workspace_registry::normalize_repository_path(path)
+            .ok()
+            .as_deref()
+            == Some(normalized.as_str())
     }) {
         return Err(AppError::Validation(
             "Workspace path is already registered; choose another location".into(),

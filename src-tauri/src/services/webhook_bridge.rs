@@ -1,6 +1,8 @@
 use crate::app_paths;
 use crate::persistence::settings_repo;
-use crate::services::webhook_bridge_auth::{configured_token, external_mcp_origin_configured, resolve_mcp_api_token};
+use crate::services::webhook_bridge_auth::{
+    configured_token, external_mcp_origin_configured, resolve_mcp_api_token,
+};
 use crate::state::AppState;
 use serde::Serialize;
 use std::net::{IpAddr, UdpSocket};
@@ -228,7 +230,8 @@ pub async fn resolve_mcp_bridge_status(state: &AppState) -> Result<McpBridgeStat
     let bind_scope = classify_bind_scope(&bind_config.host).to_string();
     let token_configured = configured_token(resolve_mcp_api_token(state).await?).is_some();
     let external_origins = external_mcp_origin_configured();
-    let requests_allowed = token_configured || (bind_scope == "localhost-only" && !external_origins);
+    let requests_allowed =
+        token_configured || (bind_scope == "localhost-only" && !external_origins);
     let auth_mode = if token_configured {
         "bearer_token"
     } else if bind_scope == "localhost-only" && !external_origins {

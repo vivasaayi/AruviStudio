@@ -104,11 +104,21 @@ fn is_allowed_origin_host(candidate: &str, bind_host: &str, detected_lan_ip: Opt
 }
 
 pub(crate) fn external_mcp_origin_configured() -> bool {
-    std::env::var("ARUVI_MCP_ALLOWED_ORIGINS").ok().is_some_and(|value| !value.trim().is_empty())
+    std::env::var("ARUVI_MCP_ALLOWED_ORIGINS")
+        .ok()
+        .is_some_and(|value| !value.trim().is_empty())
 }
 
-fn origin_matches_request(origin: &str, host: &str, bind_host: &str, lan_ip: Option<&str>, allowed_origins: &str) -> bool {
-    let Ok(origin_url) = Url::parse(origin) else { return false; };
+fn origin_matches_request(
+    origin: &str,
+    host: &str,
+    bind_host: &str,
+    lan_ip: Option<&str>,
+    allowed_origins: &str,
+) -> bool {
+    let Ok(origin_url) = Url::parse(origin) else {
+        return false;
+    };
     if !matches!(origin_url.scheme(), "http" | "https")
         || origin_url.origin().ascii_serialization() != origin
         || host.is_empty()
@@ -116,11 +126,17 @@ fn origin_matches_request(origin: &str, host: &str, bind_host: &str, lan_ip: Opt
     {
         return false;
     }
-    let Ok(request_url) = Url::parse(&format!("{}://{}", origin_url.scheme(), host)) else { return false; };
-    let Some(origin_host) = origin_url.host_str() else { return false; };
+    let Ok(request_url) = Url::parse(&format!("{}://{}", origin_url.scheme(), host)) else {
+        return false;
+    };
+    let Some(origin_host) = origin_url.host_str() else {
+        return false;
+    };
     origin_url.origin() == request_url.origin()
         && (is_allowed_origin_host(origin_host, bind_host, lan_ip)
-            || allowed_origins.split(',').any(|allowed| !allowed.trim().is_empty() && allowed.trim() == origin))
+            || allowed_origins
+                .split(',')
+                .any(|allowed| !allowed.trim().is_empty() && allowed.trim() == origin))
 }
 
 pub(crate) async fn ensure_mcp_origin_allowed(
@@ -134,7 +150,9 @@ pub(crate) async fn ensure_mcp_origin_allowed(
     if origins.next().is_some() {
         return Err(forbidden("MCP origin validation failed."));
     }
-    let origin = origin_header.to_str().map_err(|_| forbidden("MCP origin validation failed."))?;
+    let origin = origin_header
+        .to_str()
+        .map_err(|_| forbidden("MCP origin validation failed."))?;
     if origin.trim().is_empty() || origin.eq_ignore_ascii_case("null") {
         return Err(forbidden("MCP origin validation failed."));
     }
@@ -144,12 +162,21 @@ pub(crate) async fn ensure_mcp_origin_allowed(
         .map_err(unavailable)?;
     let detected_lan_ip = detect_primary_lan_ip();
     let mut hosts = headers.get_all(axum::http::header::HOST).iter();
-    let host = hosts.next().and_then(|value| value.to_str().ok()).unwrap_or("");
+    let host = hosts
+        .next()
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or("");
     if hosts.next().is_some() {
         return Err(forbidden("MCP origin validation failed."));
     }
     let allowed_origins = std::env::var("ARUVI_MCP_ALLOWED_ORIGINS").unwrap_or_default();
-    if !origin_matches_request(origin, host, &bind_config.host, detected_lan_ip.as_deref(), &allowed_origins) {
+    if !origin_matches_request(
+        origin,
+        host,
+        &bind_config.host,
+        detected_lan_ip.as_deref(),
+        &allowed_origins,
+    ) {
         return Err(forbidden("MCP origin validation failed."));
     }
 
@@ -169,7 +196,10 @@ mod origin_tests {
         assert!(!check("http://evil.example:55002", "evil.example:55002"));
         assert!(!check("http://127.0.0.1:55002/path", "127.0.0.1:55002"));
         assert!(!check("http://127.0.0.1:55002", ""));
-        assert!(!check("http://127.0.0.1:55002", "evil.example@127.0.0.1:55002"));
+        assert!(!check(
+            "http://127.0.0.1:55002",
+            "evil.example@127.0.0.1:55002"
+        ));
         let nested_blob = format!("{}https://example.com/", "blob:".repeat(10_000));
         assert!(!check(&nested_blob, "example.com"));
     }
@@ -179,7 +209,10 @@ mod origin_tests {
         let allowed = "https://studio.example, https://staging.example:8443";
         let check = |origin, host| origin_matches_request(origin, host, "127.0.0.1", None, allowed);
         assert!(check("https://studio.example", "studio.example"));
-        assert!(check("https://staging.example:8443", "staging.example:8443"));
+        assert!(check(
+            "https://staging.example:8443",
+            "staging.example:8443"
+        ));
         assert!(!check("http://studio.example", "studio.example"));
         assert!(!check("https://studio.example", "localhost:8787"));
         assert!(!check("https://other.example", "other.example"));
@@ -206,7 +239,9 @@ pub(crate) async fn ensure_mcp_api_authorized(
         };
     }
 
-    if classify_bind_scope(&bind_config.host) == "localhost-only" && !external_mcp_origin_configured() {
+    if classify_bind_scope(&bind_config.host) == "localhost-only"
+        && !external_mcp_origin_configured()
+    {
         Ok(())
     } else {
         Err(unavailable(

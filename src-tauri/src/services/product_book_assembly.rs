@@ -10,7 +10,10 @@ fn failure(message: &'static str) -> rquickjs::Error {
     rquickjs::Error::new_from_js_message("Product Book assembly", "HTML", message)
 }
 pub(super) struct BookMetrics {
-    pub done: u64, pub wip: u64, pub tbd: u64, pub blocked: u64,
+    pub done: u64,
+    pub wip: u64,
+    pub tbd: u64,
+    pub blocked: u64,
 }
 pub(super) enum MetricValues<'js, 'a> {
     Value(Object<'js>),
@@ -21,26 +24,43 @@ pub(super) enum TrimValues<'js, 'a> {
     Native(&'a super::product_book_renderer::TrimPreset),
 }
 impl<'js, 'a> TrimValues<'js, 'a> {
-    pub(super) fn from_input(input: &Object<'js>, native: Option<&'a super::product_book_renderer::TrimPreset>) -> rquickjs::Result<Self> {
-        match native { Some(trim) => Ok(Self::Native(trim)), None => Ok(Self::Value(input.get("trimPreset")?)) }
+    pub(super) fn from_input(
+        input: &Object<'js>,
+        native: Option<&'a super::product_book_renderer::TrimPreset>,
+    ) -> rquickjs::Result<Self> {
+        match native {
+            Some(trim) => Ok(Self::Native(trim)),
+            None => Ok(Self::Value(input.get("trimPreset")?)),
+        }
     }
     pub(super) fn string(&self, key: &str) -> rquickjs::Result<String> {
         match self {
             Self::Value(trim) => trim.get(key),
-            Self::Native(trim) => trim.field(key).map(str::to_owned).ok_or_else(|| failure("Unknown Product Book trim field")),
+            Self::Native(trim) => trim
+                .field(key)
+                .map(str::to_owned)
+                .ok_or_else(|| failure("Unknown Product Book trim field")),
         }
     }
 }
 impl<'js, 'a> MetricValues<'js, 'a> {
-    pub(super) fn from_input(input: &Object<'js>, native: Option<&'a BookMetrics>) -> rquickjs::Result<Self> {
-        match native { Some(metrics) => Ok(Self::Native(metrics)), None => Ok(Self::Value(input.get("metrics")?)) }
+    pub(super) fn from_input(
+        input: &Object<'js>,
+        native: Option<&'a BookMetrics>,
+    ) -> rquickjs::Result<Self> {
+        match native {
+            Some(metrics) => Ok(Self::Native(metrics)),
+            None => Ok(Self::Value(input.get("metrics")?)),
+        }
     }
     pub(super) fn get(&self, key: &str) -> rquickjs::Result<u64> {
         match self {
             Self::Value(metrics) => metrics.get(key),
             Self::Native(metrics) => match key {
-                "done" => Ok(metrics.done), "wip" => Ok(metrics.wip),
-                "tbd" => Ok(metrics.tbd), "blocked" => Ok(metrics.blocked),
+                "done" => Ok(metrics.done),
+                "wip" => Ok(metrics.wip),
+                "tbd" => Ok(metrics.tbd),
+                "blocked" => Ok(metrics.blocked),
                 _ => Err(failure("Unknown Product Book metric")),
             },
         }
@@ -135,23 +155,51 @@ pub(super) fn render<'js>(
     native_refs: Option<&[crate::domain::product::ProductReference]>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
 ) -> rquickjs::Result<ResultData> {
-    render_with_areas(input, collator, limit, deadline, native_work, native_refs, native_roots, None)
+    render_with_areas(
+        input,
+        collator,
+        limit,
+        deadline,
+        native_work,
+        native_refs,
+        native_roots,
+        None,
+    )
 }
 
 pub(super) fn render_with_areas<'js>(
-    input: Object<'js>, collator: &CollatorBorrowed<'static>, limit: usize, deadline: Instant,
+    input: Object<'js>,
+    collator: &CollatorBorrowed<'static>,
+    limit: usize,
+    deadline: Instant,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
     native_refs: Option<&[crate::domain::product::ProductReference]>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
     native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
 ) -> rquickjs::Result<ResultData> {
-    render_with_product(input, collator, limit, deadline, native_work, native_refs, native_roots, native_areas, None, None)
+    render_with_product(
+        input,
+        collator,
+        limit,
+        deadline,
+        native_work,
+        native_refs,
+        native_roots,
+        native_areas,
+        None,
+        None,
+    )
 }
 
 pub(super) fn render_with_product<'js>(
-    input: Object<'js>, collator: &CollatorBorrowed<'static>, limit: usize, deadline: Instant,
-    native_work: Option<&[crate::domain::work_item::WorkItem]>, native_refs: Option<&[crate::domain::product::ProductReference]>,
-    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
+    input: Object<'js>,
+    collator: &CollatorBorrowed<'static>,
+    limit: usize,
+    deadline: Instant,
+    native_work: Option<&[crate::domain::work_item::WorkItem]>,
+    native_refs: Option<&[crate::domain::product::ProductReference]>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
+    native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
     native_product: Option<&crate::domain::product::Product>,
     native_trim: Option<&super::product_book_renderer::TrimPreset>,
 ) -> rquickjs::Result<ResultData> {
@@ -188,20 +236,32 @@ pub(super) fn render_with_product<'js>(
     let name = product.string("name")?;
     let product_id = product.string("id")?;
     let roots: Array = tree.get("roots")?;
-    let roots_omitted = input.get::<_, Option<bool>>("rootValuesOmitted")?.unwrap_or(false);
+    let roots_omitted = input
+        .get::<_, Option<bool>>("rootValuesOmitted")?
+        .unwrap_or(false);
     let root_count = match native_roots {
         Some(items) if roots_omitted && roots.is_empty() && native_refs.is_some() => items.len(),
         Some(items) if !roots_omitted && items.len() == roots.len() => items.len(),
         None if !roots_omitted => roots.len(),
-        _ => return Err(failure("Product hierarchy does not match the source snapshot")),
+        _ => {
+            return Err(failure(
+                "Product hierarchy does not match the source snapshot",
+            ))
+        }
     };
     let areas: Array = tree.get("product_areas")?;
-    let areas_omitted = input.get::<_, Option<bool>>("areaValuesOmitted")?.unwrap_or(false);
+    let areas_omitted = input
+        .get::<_, Option<bool>>("areaValuesOmitted")?
+        .unwrap_or(false);
     let area_count = match native_areas {
         Some(items) if areas_omitted && areas.is_empty() => items.len(),
         Some(items) if !areas_omitted && items.len() == areas.len() => items.len(),
         None if !areas_omitted => areas.len(),
-        _ => return Err(failure("Product Book chapters do not match the source snapshot")),
+        _ => {
+            return Err(failure(
+                "Product Book chapters do not match the source snapshot",
+            ))
+        }
     };
     let omitted = input
         .get::<_, Option<bool>>("workValuesOmitted")?
@@ -267,7 +327,12 @@ pub(super) fn render_with_product<'js>(
             _ => tbd += 1,
         }
     }
-    let metrics = BookMetrics { done, wip, tbd, blocked };
+    let metrics = BookMetrics {
+        done,
+        wip,
+        tbd,
+        blocked,
+    };
     let direct_roots = super::product_book_chapter::prepare_scoped_work(
         &context,
         &sorted,
@@ -333,19 +398,36 @@ pub(super) fn render_with_product<'js>(
     let native_back = native_refs.is_some() && native_roots.is_some();
     let (atlas, typed_atlas) = if native_back {
         let rows = super::product_book_references::atlas_native_vec(
-            &product_id, &name, roots.clone(), native_roots,
+            &product_id,
+            &name,
+            roots.clone(),
+            native_roots,
             native_refs.ok_or_else(|| failure("Product Book references are unavailable"))?,
-            &selected, limit, deadline,
+            &selected,
+            limit,
+            deadline,
         )?;
         (None, Some(rows))
     } else {
         let atlas_json = if let Some(items) = native_refs {
             super::product_book_references::atlas_native(
-                &product_id, &name, roots.clone(), native_roots, items, &selected, limit, deadline,
+                &product_id,
+                &name,
+                roots.clone(),
+                native_roots,
+                items,
+                &selected,
+                limit,
+                deadline,
             )?
         } else {
             super::product_book_references::atlas(
-                &product_id, &name, roots.clone(), book_refs.clone(), limit, deadline,
+                &product_id,
+                &name,
+                roots.clone(),
+                book_refs.clone(),
+                limit,
+                deadline,
             )?
         };
         let values = context
@@ -456,7 +538,9 @@ pub(super) fn render_with_product<'js>(
 
     if include_front {
         let front = Object::new(context.clone())?;
-        if let super::product_book_chapter::ProductFields::Value(value) = &product { front.set("product", value.clone())?; }
+        if let super::product_book_chapter::ProductFields::Value(value) = &product {
+            front.set("product", value.clone())?;
+        }
         front.set("rootSectionCount", root_count as u64)?;
         front.set("totalNodeCount", total_nodes)?;
         let work_count = direct_roots.len();
@@ -533,7 +617,9 @@ pub(super) fn render_with_product<'js>(
         for i in 0..area_count {
             out.check()?;
             let chapter = Object::new(context.clone())?;
-            if native_areas.is_none() { chapter.set("area", areas.get::<Object>(i)?)?; }
+            if native_areas.is_none() {
+                chapter.set("area", areas.get::<Object>(i)?)?;
+            }
             chapter.set("number", (i + 1) as u64)?;
             chapter.set("work", sorted.clone())?;
             chapter.set("refs", book_refs.clone())?;
@@ -557,9 +643,13 @@ pub(super) fn render_with_product<'js>(
 
     if include_back {
         let back = Object::new(context.clone())?;
-        if let super::product_book_chapter::ProductFields::Value(value) = &product { back.set("product", value.clone())?; }
+        if let super::product_book_chapter::ProductFields::Value(value) = &product {
+            back.set("product", value.clone())?;
+        }
         back.set("generatedAt", generated_at.clone())?;
-        if let TrimValues::Value(value) = &trim { back.set("trimPreset", value.clone())?; }
+        if let TrimValues::Value(value) = &trim {
+            back.set("trimPreset", value.clone())?;
+        }
         back.set("totalNodeCount", total_nodes)?;
         if let Some(values) = atlas {
             back.set("referenceAtlas", values)?;

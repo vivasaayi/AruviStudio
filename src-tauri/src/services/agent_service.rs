@@ -153,8 +153,12 @@ impl AgentService {
                 )
                 .await?;
             if let Some(template) = crate::persistence::prompt_template_repo::resolve(
-                &self.db, &execution_context.stage_agent.prompt_template_ref, &execution_context.stage_agent.role,
-            ).await? {
+                &self.db,
+                &execution_context.stage_agent.prompt_template_ref,
+                &execution_context.stage_agent.role,
+            )
+            .await?
+            {
                 context.insert("prompt_template_instructions".into(), template);
             }
             let prompt = agent_prompt::build_agent_prompt(
@@ -190,7 +194,13 @@ impl AgentService {
             .await
         } else {
             match self
-                .execute_agent_run(&agent_run, &model_def, &prompt, response_token_budget, false)
+                .execute_agent_run(
+                    &agent_run,
+                    &model_def,
+                    &prompt,
+                    response_token_budget,
+                    false,
+                )
                 .await
             {
                 Ok(output) => {
@@ -207,8 +217,12 @@ impl AgentService {
                     .store_agent_output(&agent_run, &prompt, &processed_output)
                     .await
                 {
-                    agent_repo::update_agent_run_failure(&self.db, &agent_run_id, &error.to_string())
-                        .await?;
+                    agent_repo::update_agent_run_failure(
+                        &self.db,
+                        &agent_run_id,
+                        &error.to_string(),
+                    )
+                    .await?;
                     return Err(error);
                 }
 

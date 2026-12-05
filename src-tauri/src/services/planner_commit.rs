@@ -1,12 +1,17 @@
 use crate::error::AppError;
-use crate::persistence::{product_area_repo, product_capability_repo, product_core_repo, product_repo, work_item_repo, work_item_write_repo};
-use sqlx::SqliteConnection;
+use crate::persistence::{
+    product_area_repo, product_capability_repo, product_core_repo, product_repo, work_item_repo,
+    work_item_write_repo,
+};
 use crate::services::planner_action_fields::{format_joined, string_array_field, string_field};
-use crate::services::planner_catalog_binding::{apply_bound_area, apply_bound_capability, apply_bound_work_item, check_bound_product};
+use crate::services::planner_catalog_binding::{
+    apply_bound_area, apply_bound_capability, apply_bound_work_item, check_bound_product,
+};
 use crate::services::planner_draft::{build_draft_node_path, find_draft_ancestor_node_by_type};
 use crate::services::planner_service::PlannerDraftPlan;
 #[cfg(test)]
 use crate::state::AppState;
+use sqlx::SqliteConnection;
 use std::collections::{HashMap, HashSet};
 
 #[cfg(test)]
@@ -28,10 +33,21 @@ pub(crate) async fn commit_draft_plan_in_conn(
     let mut product_ids: HashMap<String, String> = HashMap::new();
     let mut product_area_ids: HashMap<String, String> = HashMap::new();
     let mut capability_ids: HashMap<String, String> = HashMap::new();
-    if draft_plan.nodes.iter().any(|node| node.details.get("_catalog_binding").is_some() && !matches!(node.node_type.as_str(), "product" | "product_area" | "capability" | "work_item")) {
-        return Err(AppError::Validation("Staged catalog binding has an unsupported node kind.".into()));
+    if draft_plan.nodes.iter().any(|node| {
+        node.details.get("_catalog_binding").is_some()
+            && !matches!(
+                node.node_type.as_str(),
+                "product" | "product_area" | "capability" | "work_item"
+            )
+    }) {
+        return Err(AppError::Validation(
+            "Staged catalog binding has an unsupported node kind.".into(),
+        ));
     }
-    let has_bound_nodes = draft_plan.nodes.iter().any(|node| node.node_type != "product" && node.details.get("_catalog_binding").is_some());
+    let has_bound_nodes = draft_plan
+        .nodes
+        .iter()
+        .any(|node| node.node_type != "product" && node.details.get("_catalog_binding").is_some());
 
     let mut products = draft_plan
         .nodes
@@ -55,7 +71,9 @@ pub(crate) async fn commit_draft_plan_in_conn(
             .or_else(|| string_field(details, "investment_status"));
         let product_roadmap = string_field(details, "roadmap");
         let product_evidence = string_field(details, "evidence");
-        let existing_product = match product_core_repo::get_product_in_conn(conn, &product_node.id).await {
+        let existing_product = match product_core_repo::get_product_in_conn(conn, &product_node.id)
+            .await
+        {
             Ok(product) => Some(product),
             Err(AppError::NotFound(_)) => {
                 if string_field(details, "type").as_deref() == Some("update_product") {
@@ -151,25 +169,31 @@ pub(crate) async fn commit_draft_plan_in_conn(
                 .unwrap_or_default();
             let bound = apply_bound_area(conn, &product_area_node, &product.id).await?;
             let was_bound = bound.is_some();
-            let product_area = if let Some(area) = bound { area } else { product_area_repo::create_product_area_in_conn(
-                conn,
-                product_repo::CreateProductAreaInput {
-                    id: &id,
-                    product_id: &product.id,
-                    name: &product_area_node.name,
-                    description: &description,
-                    purpose: &purpose,
-                    node_kind: node_kind.as_deref(),
-                    explanation: &explanation,
-                    examples: &examples,
-                    implementation_notes: &implementation_notes,
-                    test_guidance: &test_guidance,
-                },
-            )
-            .await? };
+            let product_area = if let Some(area) = bound {
+                area
+            } else {
+                product_area_repo::create_product_area_in_conn(
+                    conn,
+                    product_repo::CreateProductAreaInput {
+                        id: &id,
+                        product_id: &product.id,
+                        name: &product_area_node.name,
+                        description: &description,
+                        purpose: &purpose,
+                        node_kind: node_kind.as_deref(),
+                        explanation: &explanation,
+                        examples: &examples,
+                        implementation_notes: &implementation_notes,
+                        test_guidance: &test_guidance,
+                    },
+                )
+                .await?
+            };
             lines.push(format!(
                 "{} product area \"{}\" in \"{}\".",
-                if was_bound { "Updated" } else { "Created" }, product_area.name, product.name
+                if was_bound { "Updated" } else { "Created" },
+                product_area.name,
+                product.name
             ));
             product_area_ids.insert(product_area_node.id.clone(), product_area.id.clone());
         }
@@ -249,29 +273,43 @@ pub(crate) async fn commit_draft_plan_in_conn(
             let test_guidance = string_field(&capability_node.details, "testGuidance")
                 .or_else(|| string_field(&capability_node.details, "test_guidance"))
                 .unwrap_or_default();
-            let bound = apply_bound_capability(conn, &capability_node, &product_area_id, parent_capability_id.as_deref()).await?;
-            let was_bound = bound.is_some();
-            let capability = if let Some(capability) = bound { capability } else { product_capability_repo::create_capability_in_conn(
+            let bound = apply_bound_capability(
                 conn,
-                product_repo::CreateCapabilityInput {
-                    id: &id,
-                    product_area_id: &product_area_id,
-                    parent_capability_id: parent_capability_id.as_deref(),
-                    name: &capability_node.name,
-                    description: &description,
-                    acceptance_criteria: &acceptance_criteria,
-                    priority: &priority,
-                    risk: &risk,
-                    technical_notes: &technical_notes,
-                    node_kind: node_kind.as_deref(),
-                    explanation: &explanation,
-                    examples: &examples,
-                    implementation_notes: &implementation_notes,
-                    test_guidance: &test_guidance,
-                },
+                &capability_node,
+                &product_area_id,
+                parent_capability_id.as_deref(),
             )
-            .await? };
-            lines.push(format!("{} capability \"{}\".", if was_bound { "Updated" } else { "Created" }, capability.name));
+            .await?;
+            let was_bound = bound.is_some();
+            let capability = if let Some(capability) = bound {
+                capability
+            } else {
+                product_capability_repo::create_capability_in_conn(
+                    conn,
+                    product_repo::CreateCapabilityInput {
+                        id: &id,
+                        product_area_id: &product_area_id,
+                        parent_capability_id: parent_capability_id.as_deref(),
+                        name: &capability_node.name,
+                        description: &description,
+                        acceptance_criteria: &acceptance_criteria,
+                        priority: &priority,
+                        risk: &risk,
+                        technical_notes: &technical_notes,
+                        node_kind: node_kind.as_deref(),
+                        explanation: &explanation,
+                        examples: &examples,
+                        implementation_notes: &implementation_notes,
+                        test_guidance: &test_guidance,
+                    },
+                )
+                .await?
+            };
+            lines.push(format!(
+                "{} capability \"{}\".",
+                if was_bound { "Updated" } else { "Created" },
+                capability.name
+            ));
             capability_ids.insert(capability_node.id.clone(), capability.id.clone());
             progressed = true;
         }
@@ -315,74 +353,115 @@ pub(crate) async fn commit_draft_plan_in_conn(
             let mut waiting = false;
             while let Some(parent_id) = parent {
                 if !seen.insert(parent_id) {
-                    return Err(AppError::Validation("Draft work item ancestry is cyclic.".into()));
+                    return Err(AppError::Validation(
+                        "Draft work item ancestry is cyclic.".into(),
+                    ));
                 }
-                let node = draft_plan.nodes.iter().find(|candidate| candidate.id == parent_id)
-                    .ok_or_else(|| AppError::Validation("Draft work item parent is missing.".into()))?;
+                let node = draft_plan
+                    .nodes
+                    .iter()
+                    .find(|candidate| candidate.id == parent_id)
+                    .ok_or_else(|| {
+                        AppError::Validation("Draft work item parent is missing.".into())
+                    })?;
                 match node.node_type.as_str() {
                     "work_item" => {
                         if parent_work_item_id.is_none() {
-                            if let Some(id) = work_item_ids.get(&node.id) { parent_work_item_id = Some(id.clone()); }
-                            else { waiting = true; }
+                            if let Some(id) = work_item_ids.get(&node.id) {
+                                parent_work_item_id = Some(id.clone());
+                            } else {
+                                waiting = true;
+                            }
                         }
                     }
-                    "capability" => { if capability_id.is_none() { capability_id = capability_ids.get(&node.id).cloned(); } }
-                    "product_area" => { product_area_id = product_area_ids.get(&node.id).cloned(); }
-                    "product" => { product_id = product_ids.get(&node.id).cloned(); }
-                    _ => return Err(AppError::Validation("Draft work item has an unsupported parent.".into())),
+                    "capability" => {
+                        if capability_id.is_none() {
+                            capability_id = capability_ids.get(&node.id).cloned();
+                        }
+                    }
+                    "product_area" => {
+                        product_area_id = product_area_ids.get(&node.id).cloned();
+                    }
+                    "product" => {
+                        product_id = product_ids.get(&node.id).cloned();
+                    }
+                    _ => {
+                        return Err(AppError::Validation(
+                            "Draft work item has an unsupported parent.".into(),
+                        ))
+                    }
                 }
                 parent = node.parent_id.as_deref();
             }
-            if waiting { remaining.push(work_item_node); continue; }
-            let product_id = product_id.ok_or_else(|| AppError::Validation("Draft work item is missing a product".into()))?;
-            if let Some(item) = apply_bound_work_item(conn, &work_item_node, &product_id, product_area_id.as_deref(), capability_id.as_deref(), parent_work_item_id.as_deref()).await? {
+            if waiting {
+                remaining.push(work_item_node);
+                continue;
+            }
+            let product_id = product_id.ok_or_else(|| {
+                AppError::Validation("Draft work item is missing a product".into())
+            })?;
+            if let Some(item) = apply_bound_work_item(
+                conn,
+                &work_item_node,
+                &product_id,
+                product_area_id.as_deref(),
+                capability_id.as_deref(),
+                parent_work_item_id.as_deref(),
+            )
+            .await?
+            {
                 lines.push(format!("Updated work item \"{}\".", item.title));
                 work_item_ids.insert(work_item_node.id.clone(), item.id);
                 progressed = true;
                 continue;
             }
-        let id = uuid::Uuid::new_v4().to_string();
-        let problem_statement = string_field(&work_item_node.details, "problemStatement")
-            .or_else(|| work_item_node.summary.clone())
-            .unwrap_or_default();
-        let description = string_field(&work_item_node.details, "description")
-            .or_else(|| work_item_node.summary.clone())
-            .unwrap_or_default();
-        let acceptance_criteria =
-            string_field(&work_item_node.details, "acceptanceCriteria").unwrap_or_default();
-        let constraints = string_field(&work_item_node.details, "constraints").unwrap_or_default();
-        let work_item_type =
-            string_field(&work_item_node.details, "workItemType").unwrap_or_else(|| "story".into());
-        let priority =
-            string_field(&work_item_node.details, "priority").unwrap_or_else(|| "medium".into());
-        let complexity =
-            string_field(&work_item_node.details, "complexity").unwrap_or_else(|| "medium".into());
-        let work_item = work_item_write_repo::create_work_item_in_conn(
-            conn,
-            work_item_repo::CreateWorkItemInput {
-                id: &id,
-                product_id: &product_id,
-                product_area_id: product_area_id.as_deref(),
-                capability_id: capability_id.as_deref(),
-                source_node_id: None,
-                source_node_type: None,
-                parent_work_item_id: parent_work_item_id.as_deref(),
-                title: &work_item_node.name,
-                problem_statement: &problem_statement,
-                description: &description,
-                acceptance_criteria: &acceptance_criteria,
-                constraints: &constraints,
-                work_item_type: &work_item_type,
-                priority: &priority,
-                complexity: &complexity,
-            },
-        )
-        .await?;
-        lines.push(format!("Created work item \"{}\".", work_item.title));
+            let id = uuid::Uuid::new_v4().to_string();
+            let problem_statement = string_field(&work_item_node.details, "problemStatement")
+                .or_else(|| work_item_node.summary.clone())
+                .unwrap_or_default();
+            let description = string_field(&work_item_node.details, "description")
+                .or_else(|| work_item_node.summary.clone())
+                .unwrap_or_default();
+            let acceptance_criteria =
+                string_field(&work_item_node.details, "acceptanceCriteria").unwrap_or_default();
+            let constraints =
+                string_field(&work_item_node.details, "constraints").unwrap_or_default();
+            let work_item_type = string_field(&work_item_node.details, "workItemType")
+                .unwrap_or_else(|| "story".into());
+            let priority = string_field(&work_item_node.details, "priority")
+                .unwrap_or_else(|| "medium".into());
+            let complexity = string_field(&work_item_node.details, "complexity")
+                .unwrap_or_else(|| "medium".into());
+            let work_item = work_item_write_repo::create_work_item_in_conn(
+                conn,
+                work_item_repo::CreateWorkItemInput {
+                    id: &id,
+                    product_id: &product_id,
+                    product_area_id: product_area_id.as_deref(),
+                    capability_id: capability_id.as_deref(),
+                    source_node_id: None,
+                    source_node_type: None,
+                    parent_work_item_id: parent_work_item_id.as_deref(),
+                    title: &work_item_node.name,
+                    problem_statement: &problem_statement,
+                    description: &description,
+                    acceptance_criteria: &acceptance_criteria,
+                    constraints: &constraints,
+                    work_item_type: &work_item_type,
+                    priority: &priority,
+                    complexity: &complexity,
+                },
+            )
+            .await?;
+            lines.push(format!("Created work item \"{}\".", work_item.title));
             work_item_ids.insert(work_item_node.id.clone(), work_item.id);
             progressed = true;
         }
-        if !progressed { return Err(AppError::Validation("Draft work items could not resolve their parents.".into())); }
+        if !progressed {
+            return Err(AppError::Validation(
+                "Draft work items could not resolve their parents.".into(),
+            ));
+        }
         pending = remaining;
     }
 

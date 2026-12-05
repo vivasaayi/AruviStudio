@@ -17,13 +17,20 @@ pub(crate) async fn ensure_draft_product_scope(
     draft: Option<&PlannerDraftPlan>,
     product: &Product,
 ) -> Result<(), AppError> {
-    for root in draft.into_iter().flat_map(|draft| &draft.nodes)
-        .filter(|node| node.node_type == "product" && node.parent_id.is_none()) {
-        if root.id == product.id { continue; }
+    for root in draft
+        .into_iter()
+        .flat_map(|draft| &draft.nodes)
+        .filter(|node| node.node_type == "product" && node.parent_id.is_none())
+    {
+        if root.id == product.id {
+            continue;
+        }
         let same_legacy_product = match product_repo::get_product(db, &root.id).await {
             Ok(_) => false,
-            Err(AppError::NotFound(_)) => root.details.get("type").and_then(Value::as_str) != Some("update_product")
-                && normalize(Some(&root.name)) == normalize(Some(&product.name)),
+            Err(AppError::NotFound(_)) => {
+                root.details.get("type").and_then(Value::as_str) != Some("update_product")
+                    && normalize(Some(&root.name)) == normalize(Some(&product.name))
+            }
             Err(error) => return Err(error),
         };
         if !same_legacy_product {
@@ -79,7 +86,10 @@ pub(crate) fn seed_draft_with_product(
     draft_plan
 }
 
-pub(crate) fn scope_plan_to_selected_product(plan: &mut PlannerPlan, product: &Product) -> Result<(), AppError> {
+pub(crate) fn scope_plan_to_selected_product(
+    plan: &mut PlannerPlan,
+    product: &Product,
+) -> Result<(), AppError> {
     plan.actions.retain(|action| {
         !matches!(
             action.get("type").and_then(Value::as_str),
@@ -87,9 +97,23 @@ pub(crate) fn scope_plan_to_selected_product(plan: &mut PlannerPlan, product: &P
         )
     });
     for action in &mut plan.actions {
-        for value in [action.get("productName"), action.get("target").and_then(|target| target.get("productName"))].into_iter().flatten() {
-            if !value.is_null() && value.as_str().is_none_or(|name| normalize(Some(name)) != normalize(Some(&product.name))) {
-                return Err(AppError::Validation("Planner action is outside the selected product.".into()));
+        for value in [
+            action.get("productName"),
+            action
+                .get("target")
+                .and_then(|target| target.get("productName")),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if !value.is_null()
+                && value
+                    .as_str()
+                    .is_none_or(|name| normalize(Some(name)) != normalize(Some(&product.name)))
+            {
+                return Err(AppError::Validation(
+                    "Planner action is outside the selected product.".into(),
+                ));
             }
         }
         let Some(action_object) = action.as_object_mut() else {
@@ -102,7 +126,10 @@ pub(crate) fn scope_plan_to_selected_product(plan: &mut PlannerPlan, product: &P
             *target = json!({});
         }
         if let Some(target_object) = target.as_object_mut() {
-            target_object.insert("productName".to_string(), Value::String(product.name.clone()));
+            target_object.insert(
+                "productName".to_string(),
+                Value::String(product.name.clone()),
+            );
         }
     }
     Ok(())

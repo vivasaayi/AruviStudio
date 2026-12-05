@@ -204,7 +204,9 @@ pub async fn analyze_repository_for_planner(
                 scope_plan_to_selected_product(&mut plan, &selected_product)?;
                 if !plan.actions.is_empty() {
                     if let Err(error) = apply_actions_to_draft(
-                        session.draft_plan.clone(), session.selected_draft_node_id.as_deref(), &plan.actions,
+                        session.draft_plan.clone(),
+                        session.selected_draft_node_id.as_deref(),
+                        &plan.actions,
                     ) {
                         draft_failure = matches!(error, AppError::Validation(_));
                         return Err(error);
@@ -221,8 +223,16 @@ pub async fn analyze_repository_for_planner(
             Err(error) if attempt < 2 && matches!(error, AppError::Validation(_)) => {
                 push_trace(
                     &mut trace,
-                    if draft_failure { "draft_retry" } else { "format_retry" },
-                    if draft_failure { "Invalid repository analysis draft actions" } else { "Invalid repository analysis response" },
+                    if draft_failure {
+                        "draft_retry"
+                    } else {
+                        "format_retry"
+                    },
+                    if draft_failure {
+                        "Invalid repository analysis draft actions"
+                    } else {
+                        "Invalid repository analysis response"
+                    },
                     error.to_string(),
                 );
                 messages.push(ChatMessage {
@@ -234,7 +244,10 @@ pub async fn analyze_repository_for_planner(
                 } else {
                     "Correct the previous response. Return the required final JSON envelope. Every action must have top-level type, name, and target fields; do not return draft nodes or put type inside details. Example action: {\"type\":\"create_product_area\",\"name\":\"Inventory\",\"target\":{\"productName\":\"Selected product name\"}}. If evidence is insufficient, return an empty actions array and a nonempty clarification_question."
                 };
-                messages.push(ChatMessage { role: "user".to_string(), content: format!("Validation error: {}. {}", error, guidance) });
+                messages.push(ChatMessage {
+                    role: "user".to_string(),
+                    content: format!("Validation error: {}. {}", error, guidance),
+                });
             }
             Err(error) => return Err(error),
         }
@@ -278,11 +291,20 @@ pub async fn analyze_repository_for_planner(
     )?;
     session.draft_plan = Some(updated_draft.clone());
     session.pending_plan = Some(plan.clone());
-    let user_message = format!("Analyze repository {} into a design packet.", repository.name);
+    let user_message = format!(
+        "Analyze repository {} into a design packet.",
+        repository.name
+    );
     persist_proposal(
-        db, &session_id, &plan, Some(&updated_draft), session.selected_draft_node_id.as_deref(),
-        &user_message, &plan.assistant_response,
-    ).await?;
+        db,
+        &session_id,
+        &plan,
+        Some(&updated_draft),
+        session.selected_draft_node_id.as_deref(),
+        &user_message,
+        &plan.assistant_response,
+    )
+    .await?;
     session.conversation.push(PlannerConversationEntry {
         role: "user".to_string(),
         content: user_message,

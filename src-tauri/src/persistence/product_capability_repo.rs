@@ -110,14 +110,20 @@ async fn update_capability_subtree_levels(
     Ok(())
 }
 
-pub async fn create_capability(pool: &SqlitePool, input: CreateCapabilityInput<'_>) -> Result<Capability, AppError> {
+pub async fn create_capability(
+    pool: &SqlitePool,
+    input: CreateCapabilityInput<'_>,
+) -> Result<Capability, AppError> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let result = create_capability_in_conn(&mut tx, input).await?;
     tx.commit().await?;
     Ok(result)
 }
 
-pub(crate) async fn create_capability_in_conn(conn: &mut SqliteConnection, input: CreateCapabilityInput<'_>) -> Result<Capability, AppError> {
+pub(crate) async fn create_capability_in_conn(
+    conn: &mut SqliteConnection,
+    input: CreateCapabilityInput<'_>,
+) -> Result<Capability, AppError> {
     debug!(capability_id = %input.id, product_area_id = %input.product_area_id, parent_capability_id = ?input.parent_capability_id, capability_name = %input.name, "persist create_capability");
     let (level, parent_kind) = if let Some(parent_id) = input.parent_capability_id {
         let parent =
@@ -136,15 +142,20 @@ pub(crate) async fn create_capability_in_conn(conn: &mut SqliteConnection, input
             parse_capability_node_kind(parent.get::<String, _>("node_kind").as_str())?;
         (parent.get::<i64, _>("level") + 1, parent_kind)
     } else {
-        (
-            0,
-            {
-                let value: String = sqlx::query_scalar("SELECT node_kind FROM product_areas WHERE id = ?")
-                    .bind(input.product_area_id).fetch_optional(&mut *conn).await?
-                    .ok_or_else(|| AppError::NotFound(format!("Product Area {} not found", input.product_area_id)))?;
-                parse_root_node_kind(&value)?
-            },
-        )
+        (0, {
+            let value: String =
+                sqlx::query_scalar("SELECT node_kind FROM product_areas WHERE id = ?")
+                    .bind(input.product_area_id)
+                    .fetch_optional(&mut *conn)
+                    .await?
+                    .ok_or_else(|| {
+                        AppError::NotFound(format!(
+                            "Product Area {} not found",
+                            input.product_area_id
+                        ))
+                    })?;
+            parse_root_node_kind(&value)?
+        })
     };
     let node_kind = resolve_child_node_kind(parent_kind, input.node_kind)?;
     trace!(capability_id = %input.id, level = level, "resolved capability level");
@@ -256,17 +267,27 @@ pub async fn convert_capability_node_kind(
     child_strategy: Option<&str>,
 ) -> Result<NodeKindConversionResult, AppError> {
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
-    let existing = sqlx::query_as::<_, Capability>(&format!("SELECT {CAPABILITY_SELECT_COLUMNS} FROM capabilities WHERE id=?"))
-        .bind(id).fetch_optional(&mut *transaction).await?
-        .ok_or_else(|| AppError::NotFound(format!("Capability {id} not found")))?;
+    let existing = sqlx::query_as::<_, Capability>(&format!(
+        "SELECT {CAPABILITY_SELECT_COLUMNS} FROM capabilities WHERE id=?"
+    ))
+    .bind(id)
+    .fetch_optional(&mut *transaction)
+    .await?
+    .ok_or_else(|| AppError::NotFound(format!("Capability {id} not found")))?;
     let previous_node_kind = existing.node_kind;
     let parent_kind = if let Some(parent_capability_id) = existing.parent_capability_id.as_deref() {
-        let kind: String = sqlx::query_scalar("SELECT node_kind FROM capabilities WHERE id=?").bind(parent_capability_id)
-            .fetch_optional(&mut *transaction).await?.ok_or_else(|| AppError::NotFound("Parent capability not found".into()))?;
+        let kind: String = sqlx::query_scalar("SELECT node_kind FROM capabilities WHERE id=?")
+            .bind(parent_capability_id)
+            .fetch_optional(&mut *transaction)
+            .await?
+            .ok_or_else(|| AppError::NotFound("Parent capability not found".into()))?;
         parse_capability_node_kind(&kind)?
     } else {
-        let kind: String = sqlx::query_scalar("SELECT node_kind FROM product_areas WHERE id=?").bind(&existing.product_area_id)
-            .fetch_optional(&mut *transaction).await?.ok_or_else(|| AppError::NotFound("Product area not found".into()))?;
+        let kind: String = sqlx::query_scalar("SELECT node_kind FROM product_areas WHERE id=?")
+            .bind(&existing.product_area_id)
+            .fetch_optional(&mut *transaction)
+            .await?
+            .ok_or_else(|| AppError::NotFound("Product area not found".into()))?;
         parse_root_node_kind(&kind)?
     };
     let next_node_kind = resolve_child_node_kind(parent_kind, Some(target_node_kind))?;
@@ -313,13 +334,17 @@ pub async fn convert_capability_node_kind(
             .bind(&child.id)
             .execute(&mut *transaction)
             .await?;
-            update_capability_subtree_levels(&mut transaction, &child.id, next_parent_level).await?;
+            update_capability_subtree_levels(&mut transaction, &child.id, next_parent_level)
+                .await?;
         }
         direct_children
     } else {
         for child in &direct_children {
             if !next_node_kind.supports_child_kind(&child.node_kind) {
-                return Err(AppError::Validation(format!("{} cannot contain existing {} children.", next_node_kind, child.node_kind)));
+                return Err(AppError::Validation(format!(
+                    "{} cannot contain existing {} children.",
+                    next_node_kind, child.node_kind
+                )));
             }
         }
         vec![]
@@ -369,6 +394,7 @@ pub async fn reorder_capabilities(
 }
 
 pub async fn delete_capability(pool: &SqlitePool, id: &str) -> Result<(), AppError> {
-    crate::persistence::hierarchy_delete_repo::delete_hierarchy_node(pool, "capability", id, None).await?;
+    crate::persistence::hierarchy_delete_repo::delete_hierarchy_node(pool, "capability", id, None)
+        .await?;
     Ok(())
 }

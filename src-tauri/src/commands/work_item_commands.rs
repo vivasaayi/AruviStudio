@@ -7,7 +7,10 @@ use tauri::State;
 use tracing::{debug, error, info, warn};
 
 #[tauri::command]
-pub async fn list_product_export_work_items(state: State<'_, AppState>, product_id: String) -> Result<Vec<WorkItem>, AppError> {
+pub async fn list_product_export_work_items(
+    state: State<'_, AppState>,
+    product_id: String,
+) -> Result<Vec<WorkItem>, AppError> {
     work_item_repo::list_product_export_work_items(&state.db, &product_id).await
 }
 
@@ -262,8 +265,13 @@ pub async fn assign_work_item_workspace(
 ) -> Result<WorkItem, AppError> {
     info!(work_item_id = %id, repository_id = ?repository_id, "assign_work_item_workspace requested");
     let result = crate::services::work_item_service::assign_workspace(
-        &state, &id, repository_id.as_deref(), branch_name.as_deref(), None,
-    ).await;
+        &state,
+        &id,
+        repository_id.as_deref(),
+        branch_name.as_deref(),
+        None,
+    )
+    .await;
     match &result {
         Ok(_) => info!(work_item_id = %id, "assign_work_item_workspace succeeded"),
         Err(err) => error!(work_item_id = %id, error = %err, "assign_work_item_workspace failed"),
@@ -324,6 +332,9 @@ pub async fn reorder_work_items(
 mod tests;
 
 #[tauri::command]
-pub async fn inspect_workflow_readiness(state: State<'_, AppState>, work_item_id: String) -> Result<crate::services::workflow_readiness::WorkflowReadiness, AppError> {
+pub async fn inspect_workflow_readiness(
+    state: State<'_, AppState>,
+    work_item_id: String,
+) -> Result<crate::services::workflow_readiness::WorkflowReadiness, AppError> {
     crate::services::workflow_readiness::inspect(&state.db, &work_item_id).await
 }

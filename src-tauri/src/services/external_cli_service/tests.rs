@@ -149,8 +149,12 @@ async fn appends_external_cli_session_log_file() {
     assert!(content.contains("#2 STDERR: network disconnected"));
     // Each completed append must be visible to an immediate independent read.
     for sequence in 3..43 {
-        append_external_cli_session_log(&path_string, sequence, "stdout", "visible now").await.expect("append should succeed");
-        let content = tokio::fs::read_to_string(&path).await.expect("session log should be readable");
+        append_external_cli_session_log(&path_string, sequence, "stdout", "visible now")
+            .await
+            .expect("append should succeed");
+        let content = tokio::fs::read_to_string(&path)
+            .await
+            .expect("session log should be readable");
         assert!(content.contains(&format!("#{sequence} STDOUT: visible now")));
     }
 
@@ -164,7 +168,10 @@ fn remote_cli_requires_explicit_opt_in_and_existing_absolute_home() {
     assert!(super::remote_cli_home(Some("true".into()), Some(path.clone())).is_err());
     assert!(super::remote_cli_home(Some("1".into()), None).is_err());
     assert!(super::remote_cli_home(Some("1".into()), Some("relative".into())).is_err());
-    assert_eq!(super::remote_cli_home(Some("1".into()), Some(path)).unwrap(), home.path());
+    assert_eq!(
+        super::remote_cli_home(Some("1".into()), Some(path)).unwrap(),
+        home.path()
+    );
 }
 
 #[tokio::test]
@@ -175,7 +182,12 @@ async fn remote_cli_command_does_not_inherit_server_environment() {
     let output = command.output().await.unwrap();
     assert!(output.status.success());
     let output = String::from_utf8(output.stdout).unwrap();
-    let names: std::collections::HashSet<_> = output.lines().map(|line| line.split_once('=').unwrap().0).collect();
+    let names: std::collections::HashSet<_> = output
+        .lines()
+        .map(|line| line.split_once('=').unwrap().0)
+        .collect();
     assert_eq!(names, ["HOME", "PATH", "TMPDIR"].into_iter().collect());
-    assert!(output.lines().any(|line| line == format!("HOME={}", home.path().display())));
+    assert!(output
+        .lines()
+        .any(|line| line == format!("HOME={}", home.path().display())));
 }

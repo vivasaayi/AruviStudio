@@ -54,11 +54,24 @@ impl Writer {
         .map_err(failure)?;
         self.raw(&html)
     }
-    fn references(&mut self, refs: Array<'_>, mode: &str, native: Option<(&[crate::domain::product::ProductReference], &[usize])>) -> rquickjs::Result<()> {
+    fn references(
+        &mut self,
+        refs: Array<'_>,
+        mode: &str,
+        native: Option<(&[crate::domain::product::ProductReference], &[usize])>,
+    ) -> rquickjs::Result<()> {
         let remaining = self.limit.saturating_sub(self.output.len());
         let html = if let Some((items, indices)) = native {
-            super::product_book_references::render_native(items, indices, mode, remaining, self.deadline)?
-        } else { super::product_book_references::render(refs, mode, remaining, self.deadline)? };
+            super::product_book_references::render_native(
+                items,
+                indices,
+                mode,
+                remaining,
+                self.deadline,
+            )?
+        } else {
+            super::product_book_references::render(refs, mode, remaining, self.deadline)?
+        };
         self.raw(&html)
     }
     fn contents(&mut self, nodes: Array<'_>) -> rquickjs::Result<()> {
@@ -71,23 +84,46 @@ impl Writer {
     }
 }
 pub(super) fn render(
-    input: Object<'_>, limit: usize, deadline: Instant,
+    input: Object<'_>,
+    limit: usize,
+    deadline: Instant,
 ) -> rquickjs::Result<String> {
     render_with_work_count(input, limit, deadline, None, None, None)
 }
 
 pub(super) fn render_with_work_count(
-    input: Object<'_>, limit: usize, deadline: Instant, native_work_count: Option<usize>,
+    input: Object<'_>,
+    limit: usize,
+    deadline: Instant,
+    native_work_count: Option<usize>,
     native_refs: Option<super::product_book_chapter::NativeReferences<'_>>,
-    native_toc: Option<(&[super::product_book_toc::TocItem], &super::product_book_toc::TocForest)>,
+    native_toc: Option<(
+        &[super::product_book_toc::TocItem],
+        &super::product_book_toc::TocForest,
+    )>,
 ) -> rquickjs::Result<String> {
-    render_with_product(input, limit, deadline, native_work_count, native_refs, native_toc, None, None)
+    render_with_product(
+        input,
+        limit,
+        deadline,
+        native_work_count,
+        native_refs,
+        native_toc,
+        None,
+        None,
+    )
 }
 
 pub(super) fn render_with_product(
-    input: Object<'_>, limit: usize, deadline: Instant, native_work_count: Option<usize>,
+    input: Object<'_>,
+    limit: usize,
+    deadline: Instant,
+    native_work_count: Option<usize>,
     native_refs: Option<super::product_book_chapter::NativeReferences<'_>>,
-    native_toc: Option<(&[super::product_book_toc::TocItem], &super::product_book_toc::TocForest)>,
+    native_toc: Option<(
+        &[super::product_book_toc::TocItem],
+        &super::product_book_toc::TocForest,
+    )>,
     native_product: Option<&crate::domain::product::Product>,
     native_metrics: Option<&super::product_book_assembly::BookMetrics>,
 ) -> rquickjs::Result<String> {
@@ -102,8 +138,16 @@ pub(super) fn render_with_product(
     let product_id = product.string("id")?;
     let metrics = super::product_book_assembly::MetricValues::from_input(&input, native_metrics)?;
     let references: Array = input.get("references")?;
-    let work_count = if let Some(count) = native_work_count { count } else { input.get::<_, Array>("productLevelWorkItems")?.len() };
-    let toc: Option<Array> = if native_toc.is_some() { None } else { Some(input.get("tocTree")?) };
+    let work_count = if let Some(count) = native_work_count {
+        count
+    } else {
+        input.get::<_, Array>("productLevelWorkItems")?.len()
+    };
+    let toc: Option<Array> = if native_toc.is_some() {
+        None
+    } else {
+        Some(input.get("tocTree")?)
+    };
     let goals = product.list("goals")?;
     let mode: String = input.get("renderMode")?;
     let reference_count = native_refs.map_or(references.len(), |(_, selected)| selected.len());
@@ -117,14 +161,22 @@ pub(super) fn render_with_product(
     for i in 0..reference_count {
         out.check()?;
         if let Some((items, selected)) = native_refs {
-            let index = *selected.get(i).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
-            let reference = items.get(index).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
-            if reference.scope_type == "product" && reference.scope_id == product_id { scoped_indices.push(index); }
+            let index = *selected.get(i).ok_or_else(|| {
+                failure("Product Book references do not match the source snapshot")
+            })?;
+            let reference = items.get(index).ok_or_else(|| {
+                failure("Product Book references do not match the source snapshot")
+            })?;
+            if reference.scope_type == "product" && reference.scope_id == product_id {
+                scoped_indices.push(index);
+            }
         } else {
             let reference: Object = references.get(i)?;
             let scope_type: String = reference.get("scope_type")?;
             let scope_id: String = reference.get("scope_id")?;
-            if scope_type == "product" && scope_id == product_id { scoped.set(scoped.len(), reference)?; }
+            if scope_type == "product" && scope_id == product_id {
+                scoped.set(scoped.len(), reference)?;
+            }
         }
     }
     out.raw(
@@ -267,16 +319,27 @@ pub(super) fn render_with_product(
       </div>
       "####,
     )?;
-    out.references(scoped, &mode, native_refs.map(|(items, _)| (items, scoped_indices.as_slice())))?;
+    out.references(
+        scoped,
+        &mode,
+        native_refs.map(|(items, _)| (items, scoped_indices.as_slice())),
+    )?;
     out.raw(
         r####"
       <div class="toc-list">
         "####,
     )?;
     if let Some((items, forest)) = native_toc {
-        let html = super::product_book_toc::contents_native(items, forest, out.limit.saturating_sub(out.output.len()), deadline)?;
+        let html = super::product_book_toc::contents_native(
+            items,
+            forest,
+            out.limit.saturating_sub(out.output.len()),
+            deadline,
+        )?;
         out.raw(&html)?;
-    } else { out.contents(toc.ok_or_else(|| failure("Product Book contents tree is unavailable"))?)?; }
+    } else {
+        out.contents(toc.ok_or_else(|| failure("Product Book contents tree is unavailable"))?)?;
+    }
     out.raw(
         r####"
       </div>

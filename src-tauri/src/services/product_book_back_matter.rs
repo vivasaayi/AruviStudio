@@ -70,14 +70,22 @@ pub(super) fn render_with_native(
     input: Object<'_>,
     limit: usize,
     deadline: Instant,
-    native: Option<(&[super::product_book_references::AtlasEntry], &[super::product_book_toc::IndexEntry])>,
+    native: Option<(
+        &[super::product_book_references::AtlasEntry],
+        &[super::product_book_toc::IndexEntry],
+    )>,
 ) -> rquickjs::Result<String> {
     render_with_product(input, limit, deadline, native, None, None, None)
 }
 
 pub(super) fn render_with_product(
-    input: Object<'_>, limit: usize, deadline: Instant,
-    native: Option<(&[super::product_book_references::AtlasEntry], &[super::product_book_toc::IndexEntry])>,
+    input: Object<'_>,
+    limit: usize,
+    deadline: Instant,
+    native: Option<(
+        &[super::product_book_references::AtlasEntry],
+        &[super::product_book_toc::IndexEntry],
+    )>,
     native_product: Option<&crate::domain::product::Product>,
     native_metrics: Option<&super::product_book_assembly::BookMetrics>,
     native_trim: Option<&super::product_book_renderer::TrimPreset>,

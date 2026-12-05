@@ -59,12 +59,18 @@ fn row_to_product(row: sqlx::sqlite::SqliteRow) -> Product {
     }
 }
 
-pub async fn create_product(pool: &SqlitePool, input: CreateProductInput<'_>) -> Result<Product, AppError> {
+pub async fn create_product(
+    pool: &SqlitePool,
+    input: CreateProductInput<'_>,
+) -> Result<Product, AppError> {
     let mut conn = pool.acquire().await?;
     create_product_in_conn(&mut conn, input).await
 }
 
-pub(crate) async fn create_product_in_conn(conn: &mut SqliteConnection, input: CreateProductInput<'_>) -> Result<Product, AppError> {
+pub(crate) async fn create_product_in_conn(
+    conn: &mut SqliteConnection,
+    input: CreateProductInput<'_>,
+) -> Result<Product, AppError> {
     debug!(product_id = %input.id, product_name = %input.name, "persist create_product");
     let result = sqlx::query(&format!(
         "INSERT INTO products (id, name, description, vision, goals, tags, lifecycle, health, owner_label, investment_status, roadmap, evidence)
@@ -90,7 +96,10 @@ pub async fn get_product(pool: &SqlitePool, id: &str) -> Result<Product, AppErro
     get_product_in_conn(&mut conn, id).await
 }
 
-pub(crate) async fn get_product_in_conn(conn: &mut SqliteConnection, id: &str) -> Result<Product, AppError> {
+pub(crate) async fn get_product_in_conn(
+    conn: &mut SqliteConnection,
+    id: &str,
+) -> Result<Product, AppError> {
     sqlx::query(&format!(
         "SELECT {PRODUCT_SELECT_COLUMNS} FROM products WHERE id = ?"
     ))
@@ -106,7 +115,9 @@ pub async fn list_products(pool: &SqlitePool) -> Result<Vec<Product>, AppError> 
     list_products_in_conn(&mut conn).await
 }
 
-pub(crate) async fn list_products_in_conn(conn: &mut SqliteConnection) -> Result<Vec<Product>, AppError> {
+pub(crate) async fn list_products_in_conn(
+    conn: &mut SqliteConnection,
+) -> Result<Vec<Product>, AppError> {
     sqlx::query(&format!(
         "SELECT {PRODUCT_SELECT_COLUMNS} FROM products ORDER BY created_at DESC"
     ))
@@ -116,12 +127,18 @@ pub(crate) async fn list_products_in_conn(conn: &mut SqliteConnection) -> Result
     .map_err(|e| e.into())
 }
 
-pub async fn update_product(pool: &SqlitePool, patch: UpdateProductPatch<'_>) -> Result<Product, AppError> {
+pub async fn update_product(
+    pool: &SqlitePool,
+    patch: UpdateProductPatch<'_>,
+) -> Result<Product, AppError> {
     let mut conn = pool.acquire().await?;
     update_product_in_conn(&mut conn, patch).await
 }
 
-pub(crate) async fn update_product_in_conn(conn: &mut SqliteConnection, patch: UpdateProductPatch<'_>) -> Result<Product, AppError> {
+pub(crate) async fn update_product_in_conn(
+    conn: &mut SqliteConnection,
+    patch: UpdateProductPatch<'_>,
+) -> Result<Product, AppError> {
     debug!(product_id = %patch.id, "persist update_product");
     let result = sqlx::query(
         "UPDATE products SET name=COALESCE(?,name), description=COALESCE(?,description),
@@ -133,17 +150,31 @@ pub(crate) async fn update_product_in_conn(conn: &mut SqliteConnection, patch: U
         .bind(patch.name).bind(patch.description).bind(patch.vision).bind(patch.goals).bind(patch.tags)
         .bind(patch.lifecycle).bind(patch.health).bind(patch.owner_label).bind(patch.investment_status)
         .bind(patch.roadmap).bind(patch.evidence).bind(patch.id).execute(&mut *conn).await?;
-    if result.rows_affected() == 0 { return Err(AppError::NotFound(format!("Product {} not found", patch.id))); }
+    if result.rows_affected() == 0 {
+        return Err(AppError::NotFound(format!(
+            "Product {} not found",
+            patch.id
+        )));
+    }
     get_product_in_conn(conn, patch.id).await
 }
 
 /// Compare and update the entire editable product in one write transaction.
-pub async fn update_product_checked(pool: &SqlitePool, id: &str, expected: &Product, fields: &Product) -> Result<Option<Product>, AppError> {
+pub async fn update_product_checked(
+    pool: &SqlitePool,
+    id: &str,
+    expected: &Product,
+    fields: &Product,
+) -> Result<Option<Product>, AppError> {
     if expected.id != id || fields.id != id || fields.status != expected.status {
-        return Err(AppError::Validation("Product identity and status cannot be changed here".into()));
+        return Err(AppError::Validation(
+            "Product identity and status cannot be changed here".into(),
+        ));
     }
     if fields.name.trim().is_empty() || fields.name.len() > 200 {
-        return Err(AppError::Validation("Name must contain 1 to 200 characters".into()));
+        return Err(AppError::Validation(
+            "Name must contain 1 to 200 characters".into(),
+        ));
     }
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let current = match get_product_in_conn(&mut tx, id).await {
@@ -151,11 +182,32 @@ pub async fn update_product_checked(pool: &SqlitePool, id: &str, expected: &Prod
         Err(AppError::NotFound(_)) => return Ok(None),
         Err(error) => return Err(error),
     };
-    if &current != expected { return Ok(None); }
+    if &current != expected {
+        return Ok(None);
+    }
     let goals = serde_json::to_string(&fields.goals)?;
     let tags = serde_json::to_string(&fields.tags)?;
-    let lifecycle = fields.lifecycle.to_string(); let health = fields.health.to_string(); let investment = fields.investment_status.to_string();
-    let product = update_product_in_conn(&mut tx, UpdateProductPatch {id, name:Some(fields.name.trim()), description:Some(&fields.description), vision:Some(&fields.vision), goals:Some(&goals), tags:Some(&tags), lifecycle:Some(&lifecycle), health:Some(&health), owner_label:Some(&fields.owner_label), investment_status:Some(&investment), roadmap:Some(&fields.roadmap), evidence:Some(&fields.evidence)}).await?;
+    let lifecycle = fields.lifecycle.to_string();
+    let health = fields.health.to_string();
+    let investment = fields.investment_status.to_string();
+    let product = update_product_in_conn(
+        &mut tx,
+        UpdateProductPatch {
+            id,
+            name: Some(fields.name.trim()),
+            description: Some(&fields.description),
+            vision: Some(&fields.vision),
+            goals: Some(&goals),
+            tags: Some(&tags),
+            lifecycle: Some(&lifecycle),
+            health: Some(&health),
+            owner_label: Some(&fields.owner_label),
+            investment_status: Some(&investment),
+            roadmap: Some(&fields.roadmap),
+            evidence: Some(&fields.evidence),
+        },
+    )
+    .await?;
     tx.commit().await?;
     Ok(Some(product))
 }
@@ -169,17 +221,29 @@ pub async fn archive_product(pool: &SqlitePool, id: &str) -> Result<Product, App
 }
 
 /// Archive only the product version the caller reviewed, under the same write lock.
-pub async fn archive_product_checked(pool: &SqlitePool, id: &str, expected: &Product) -> Result<Option<Product>, AppError> {
-    if expected.id != id { return Err(AppError::Validation("Product identity does not match".into())); }
+pub async fn archive_product_checked(
+    pool: &SqlitePool,
+    id: &str,
+    expected: &Product,
+) -> Result<Option<Product>, AppError> {
+    if expected.id != id {
+        return Err(AppError::Validation(
+            "Product identity does not match".into(),
+        ));
+    }
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let current = match get_product_in_conn(&mut tx, id).await {
         Ok(product) => product,
         Err(AppError::NotFound(_)) => return Ok(None),
         Err(error) => return Err(error),
     };
-    if &current != expected || current.status == crate::domain::product::ProductStatus::Archived { return Ok(None); }
+    if &current != expected || current.status == crate::domain::product::ProductStatus::Archived {
+        return Ok(None);
+    }
     sqlx::query("UPDATE products SET status='archived', updated_at=datetime('now') WHERE id=?")
-        .bind(id).execute(&mut *tx).await?;
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
     let product = get_product_in_conn(&mut tx, id).await?;
     tx.commit().await?;
     Ok(Some(product))

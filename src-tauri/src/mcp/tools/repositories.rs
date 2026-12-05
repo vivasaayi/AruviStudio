@@ -1,9 +1,11 @@
-use crate::services::workspace_provision::create_local_workspace_for_scope;
-use crate::services::workspace_registry::{register_repository_for_state, update_repository_for_state};
 use crate::error::AppError;
 use crate::persistence::repository_repo;
 use crate::services::repo_service;
 use crate::services::repo_service::lock_repository_root;
+use crate::services::workspace_provision::create_local_workspace_for_scope;
+use crate::services::workspace_registry::{
+    register_repository_for_state, update_repository_for_state,
+};
 use crate::state::AppState;
 use serde_json::{json, Value};
 
@@ -38,7 +40,9 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
                 args.required_string(&["remote_url", "remoteUrl"], "remote_url")?,
                 args.required_string(&["default_branch", "defaultBranch"], "default_branch")?,
                 Some(args.required_deserialize(&["expected"], "expected")?),
-            ).await?.ok_or_else(|| AppError::Validation("Workspace changed or was removed".into()))?;
+            )
+            .await?
+            .ok_or_else(|| AppError::Validation("Workspace changed or was removed".into()))?;
             action_result("update_repository", repository)
         }
         "list_repositories" => action_result(
@@ -73,22 +77,43 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             }))
         }
         "list_repository_attachments" => {
-            let scope_type = normalize_repository_scope_type(&args.required_string(&["scope_type", "scopeType"], "scope_type")?)?;
+            let scope_type = normalize_repository_scope_type(
+                &args.required_string(&["scope_type", "scopeType"], "scope_type")?,
+            )?;
             let scope_id = args.required_string(&["scope_id", "scopeId"], "scope_id")?;
-            action_result("list_repository_attachments", repository_repo::list_repository_attachments(&state.db, &scope_type, &scope_id).await?)
+            action_result(
+                "list_repository_attachments",
+                repository_repo::list_repository_attachments(&state.db, &scope_type, &scope_id)
+                    .await?,
+            )
         }
         "list_all_repository_attachments" => action_result(
             "list_all_repository_attachments",
             repository_repo::list_all_repository_attachments(&state.db).await?,
         ),
         "set_default_repository" | "detach_repository" => {
-            let scope_type = normalize_repository_scope_type(&args.required_string(&["scope_type", "scopeType"], "scope_type")?)?;
+            let scope_type = normalize_repository_scope_type(
+                &args.required_string(&["scope_type", "scopeType"], "scope_type")?,
+            )?;
             let scope_id = args.required_string(&["scope_id", "scopeId"], "scope_id")?;
-            let repository_id = args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
+            let repository_id =
+                args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
             if tool_action.action == "set_default_repository" {
-                repository_repo::set_default_repository(&state.db, &scope_type, &scope_id, &repository_id).await?;
+                repository_repo::set_default_repository(
+                    &state.db,
+                    &scope_type,
+                    &scope_id,
+                    &repository_id,
+                )
+                .await?;
             } else {
-                repository_repo::detach_repository(&state.db, &scope_type, &scope_id, &repository_id).await?;
+                repository_repo::detach_repository(
+                    &state.db,
+                    &scope_type,
+                    &scope_id,
+                    &repository_id,
+                )
+                .await?;
             }
             Ok(action_ok(&tool_action.action))
         }
@@ -139,19 +164,25 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             let repository_id =
                 args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
             let expected = args.optional_string(&["expected_root", "expectedRoot"])?;
-            let (transaction, root) = lock_repository_root(state, &repository_id, expected.as_deref()).await?;
+            let (transaction, root) =
+                lock_repository_root(state, &repository_id, expected.as_deref()).await?;
             let content = repo_service::read_repository_file(
                 &root,
                 &args.required_string(&["relative_path", "relativePath"], "relative_path")?,
             )?;
             transaction.commit().await?;
-            action_result("read_repository_file", json!({ "content": content, "workspace_root": root }))
+            action_result(
+                "read_repository_file",
+                json!({ "content": content, "workspace_root": root }),
+            )
         }
         "read_repository_binary" => {
             use base64::Engine as _;
-            let repository_id = args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
+            let repository_id =
+                args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
             let expected = args.optional_string(&["expected_root", "expectedRoot"])?;
-            let (transaction, root) = lock_repository_root(state, &repository_id, expected.as_deref()).await?;
+            let (transaction, root) =
+                lock_repository_root(state, &repository_id, expected.as_deref()).await?;
             let path = args.required_string(&["relative_path", "relativePath"], "relative_path")?;
             let bytes = crate::services::repo_file_service::read_repository_binary(&root, &path)?;
             let result = json!({"content_base64":base64::engine::general_purpose::STANDARD.encode(&bytes), "size":bytes.len(), "workspace_root":root});
@@ -162,7 +193,8 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             let repository_id =
                 args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
             let expected = args.optional_string(&["expected_root", "expectedRoot"])?;
-            let (transaction, root) = lock_repository_root(state, &repository_id, expected.as_deref()).await?;
+            let (transaction, root) =
+                lock_repository_root(state, &repository_id, expected.as_deref()).await?;
             repo_service::write_repository_file(
                 &root,
                 &args.required_string(&["relative_path", "relativePath"], "relative_path")?,
@@ -175,47 +207,68 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             let repository_id =
                 args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
             let expected = args.optional_string(&["expected_root", "expectedRoot"])?;
-            let (transaction, root) = lock_repository_root(state, &repository_id, expected.as_deref()).await?;
+            let (transaction, root) =
+                lock_repository_root(state, &repository_id, expected.as_deref()).await?;
             let sha = repo_service::get_repository_file_sha256(
                 &root,
                 &args.required_string(&["relative_path", "relativePath"], "relative_path")?,
             )?;
             transaction.commit().await?;
-            action_result("get_repository_file_sha256", json!({ "sha256": sha, "workspace_root": root }))
+            action_result(
+                "get_repository_file_sha256",
+                json!({ "sha256": sha, "workspace_root": root }),
+            )
         }
         "apply_reviewed_repository_patch" => {
-            let repository_id = args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
+            let repository_id =
+                args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
             let expected = args.optional_string(&["expected_root", "expectedRoot"])?;
-            let (transaction, root) = lock_repository_root(state, &repository_id, expected.as_deref()).await?;
-            let expected_exists = args.optional_bool(&["expected_exists", "expectedExists"])?.ok_or_else(|| AppError::Validation("missing expected_exists".into()))?;
-            let sha = repo_service::apply_reviewed_repository_patch(&root,
+            let (transaction, root) =
+                lock_repository_root(state, &repository_id, expected.as_deref()).await?;
+            let expected_exists = args
+                .optional_bool(&["expected_exists", "expectedExists"])?
+                .ok_or_else(|| AppError::Validation("missing expected_exists".into()))?;
+            let sha = repo_service::apply_reviewed_repository_patch(
+                &root,
                 &args.required_string(&["relative_path", "relativePath"], "relative_path")?,
                 &args.required_string(&["patch"], "patch")?,
-                &args.required_string(&["base_sha256", "baseSha256"], "base_sha256")?, expected_exists)?;
+                &args.required_string(&["base_sha256", "baseSha256"], "base_sha256")?,
+                expected_exists,
+            )?;
             transaction.commit().await?;
             action_result("apply_reviewed_repository_patch", json!({ "sha256": sha }))
         }
         "apply_reviewed_repository_patches" => {
-            let repository_id = args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
-            let expected = args.required_string(&["expected_root", "expectedRoot"], "expected_root")?;
-            let patches: Vec<crate::services::repo_file_service::ReviewedRepositoryPatch> = args.required_deserialize(&["patches"], "patches")?;
-            let (transaction, root) = lock_repository_root(state, &repository_id, Some(&expected)).await?;
+            let repository_id =
+                args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
+            let expected =
+                args.required_string(&["expected_root", "expectedRoot"], "expected_root")?;
+            let patches: Vec<crate::services::repo_file_service::ReviewedRepositoryPatch> =
+                args.required_deserialize(&["patches"], "patches")?;
+            let (transaction, root) =
+                lock_repository_root(state, &repository_id, Some(&expected)).await?;
             let mut result = repo_service::apply_reviewed_repository_patches(&root, &patches)?;
             if transaction.commit().await.is_err() {
                 let message = "Workspace lock could not be released cleanly; inspect all targets";
-                result.error = Some(match result.error { Some(error) => format!("{error}; {message}"), None => message.into() });
+                result.error = Some(match result.error {
+                    Some(error) => format!("{error}; {message}"),
+                    None => message.into(),
+                });
             }
             action_result("apply_reviewed_repository_patches", result)
         }
         "preview_repository_patch" => {
-            let repository_id = args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
+            let repository_id =
+                args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
             let expected = args.optional_string(&["expected_root", "expectedRoot"])?;
-            let (transaction, root) = lock_repository_root(state, &repository_id, expected.as_deref()).await?;
+            let (transaction, root) =
+                lock_repository_root(state, &repository_id, expected.as_deref()).await?;
             let preview = repo_service::preview_repository_patch(
                 &root,
                 &args.required_string(&["relative_path", "relativePath"], "relative_path")?,
                 &args.required_string(&["patch"], "patch")?,
-                args.optional_string(&["base_sha256", "baseSha256"])?.as_deref(),
+                args.optional_string(&["base_sha256", "baseSha256"])?
+                    .as_deref(),
             )?;
             let mut result = serde_json::to_value(preview)?;
             result["workspace_root"] = json!(root);
@@ -226,7 +279,8 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             let repository_id =
                 args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
             let expected = args.optional_string(&["expected_root", "expectedRoot"])?;
-            let (transaction, root) = lock_repository_root(state, &repository_id, expected.as_deref()).await?;
+            let (transaction, root) =
+                lock_repository_root(state, &repository_id, expected.as_deref()).await?;
             let sha = repo_service::apply_repository_patch(
                 &root,
                 &args.required_string(&["relative_path", "relativePath"], "relative_path")?,

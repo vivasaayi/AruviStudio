@@ -3,12 +3,17 @@ const WORKFLOW_TOPOLOGY: &str = include_str!("../../resources/workflow-topology.
 
 pub fn render_remote_app() -> &'static str {
     static RENDERED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
-    RENDERED.get_or_init(|| insert_topology(REMOTE_APP_HTML, WORKFLOW_TOPOLOGY)).as_str()
+    RENDERED
+        .get_or_init(|| insert_topology(REMOTE_APP_HTML, WORKFLOW_TOPOLOGY))
+        .as_str()
 }
 
 fn insert_topology(html: &str, topology: &str) -> String {
     // Escape '<' so a future label cannot terminate the JSON script element.
-    html.replace("__ARUVI_WORKFLOW_TOPOLOGY__", &topology.replace('<', "\\u003c"))
+    html.replace(
+        "__ARUVI_WORKFLOW_TOPOLOGY__",
+        &topology.replace('<', "\\u003c"),
+    )
 }
 
 #[cfg(test)]
@@ -23,9 +28,21 @@ mod tests {
         assert!(!rendered.contains("__ARUVI_WORKFLOW_TOPOLOGY__"));
         assert!(rendered.contains("id=\"workflowTopology\""));
         assert!(rendered.contains("\"planning_split\""));
-        let embedded = rendered.split("id=\"workflowTopology\">").nth(1).unwrap().split("</script>").next().unwrap();
-        assert_eq!(serde_json::from_str::<serde_json::Value>(embedded).unwrap(), topology);
-        let hostile = insert_topology("<script>__ARUVI_WORKFLOW_TOPOLOGY__</script>", r#"{"label":"</script>"}"#);
+        let embedded = rendered
+            .split("id=\"workflowTopology\">")
+            .nth(1)
+            .unwrap()
+            .split("</script>")
+            .next()
+            .unwrap();
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(embedded).unwrap(),
+            topology
+        );
+        let hostile = insert_topology(
+            "<script>__ARUVI_WORKFLOW_TOPOLOGY__</script>",
+            r#"{"label":"</script>"}"#,
+        );
         assert_eq!(hostile.matches("</script>").count(), 1);
         assert!(hostile.contains(r"\u003c/script>"));
     }

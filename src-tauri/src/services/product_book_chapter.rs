@@ -64,16 +64,35 @@ impl Writer {
     fn refs(&mut self, refs: ScopedReferences<'_, '_>, mode: &str) -> rquickjs::Result<()> {
         let remaining = self.limit.saturating_sub(self.output.len());
         let html = match refs {
-            ScopedReferences::Native(items, indices) => super::product_book_references::render_native(items, &indices, mode, remaining, self.deadline)?,
-            ScopedReferences::Value(refs) => super::product_book_references::render(refs, mode, remaining, self.deadline)?,
+            ScopedReferences::Native(items, indices) => {
+                super::product_book_references::render_native(
+                    items,
+                    &indices,
+                    mode,
+                    remaining,
+                    self.deadline,
+                )?
+            }
+            ScopedReferences::Value(refs) => {
+                super::product_book_references::render(refs, mode, remaining, self.deadline)?
+            }
         };
         self.raw(&html)
     }
     fn work(&mut self, roots: ScopedWork<'_, '_>) -> rquickjs::Result<()> {
         let remaining = self.limit.saturating_sub(self.output.len());
         let html = match roots {
-            ScopedWork::Native(items, forest) => super::product_book_work_items::render_native_forest(items, forest, remaining, self.deadline)?,
-            ScopedWork::Value(roots) => super::product_book_work_items::render(roots, false, remaining, self.deadline)?,
+            ScopedWork::Native(items, forest) => {
+                super::product_book_work_items::render_native_forest(
+                    items,
+                    forest,
+                    remaining,
+                    self.deadline,
+                )?
+            }
+            ScopedWork::Value(roots) => {
+                super::product_book_work_items::render(roots, false, remaining, self.deadline)?
+            }
         };
         self.raw(&html)
     }
@@ -120,18 +139,35 @@ pub(super) fn scope_refs<'js>(
         groups.get(&(scope.to_owned(), id.to_owned())),
     )
 }
-pub(super) type NativeReferences<'a> = (&'a [crate::domain::product::ProductReference], &'a [usize]);
-pub(super) enum ScopedReferences<'js, 'a> { Native(&'a [crate::domain::product::ProductReference], Vec<usize>), Value(Array<'js>) }
+pub(super) type NativeReferences<'a> =
+    (&'a [crate::domain::product::ProductReference], &'a [usize]);
+pub(super) enum ScopedReferences<'js, 'a> {
+    Native(&'a [crate::domain::product::ProductReference], Vec<usize>),
+    Value(Array<'js>),
+}
 pub(super) fn scoped_references<'js, 'a>(
-    context: &Ctx<'js>, values: &Array<'js>, groups: &RefGroups, scope: &str, id: &str, native: Option<NativeReferences<'a>>,
+    context: &Ctx<'js>,
+    values: &Array<'js>,
+    groups: &RefGroups,
+    scope: &str,
+    id: &str,
+    native: Option<NativeReferences<'a>>,
 ) -> rquickjs::Result<ScopedReferences<'js, 'a>> {
     if let Some((items, selected)) = native {
         let mut indices = Vec::new();
         if let Some(group) = groups.get(&(scope.to_owned(), id.to_owned())) {
-            for &position in group { indices.push(*selected.get(position).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?); }
+            for &position in group {
+                indices.push(*selected.get(position).ok_or_else(|| {
+                    failure("Product Book references do not match the source snapshot")
+                })?);
+            }
         }
         Ok(ScopedReferences::Native(items, indices))
-    } else { Ok(ScopedReferences::Value(scope_refs(context, values, groups, scope, id)?)) }
+    } else {
+        Ok(ScopedReferences::Value(scope_refs(
+            context, values, groups, scope, id,
+        )?))
+    }
 }
 
 pub(super) fn work_roots<'js>(
@@ -150,36 +186,61 @@ pub(super) fn work_roots<'js>(
 pub(super) type NativeWork<'a> = (&'a [crate::domain::work_item::WorkItem], &'a [usize]);
 
 pub(super) enum ScopedWork<'js, 'a> {
-    Native(&'a [crate::domain::work_item::WorkItem], super::product_book_work_items::NativeForest),
+    Native(
+        &'a [crate::domain::work_item::WorkItem],
+        super::product_book_work_items::NativeForest,
+    ),
     Value(Array<'js>),
 }
 impl ScopedWork<'_, '_> {
     pub(super) fn len(&self) -> usize {
-        match self { Self::Native(_, forest) => forest.roots.len(), Self::Value(roots) => roots.len() }
+        match self {
+            Self::Native(_, forest) => forest.roots.len(),
+            Self::Value(roots) => roots.len(),
+        }
     }
-    pub(super) fn is_empty(&self) -> bool { self.len() == 0 }
+    pub(super) fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
 }
 
 pub(super) fn prepare_scoped_work<'js, 'a>(
-    context: &Ctx<'js>, values: &Array<'js>, indices: Option<&Vec<usize>>,
-    native_work: Option<NativeWork<'a>>, collator: &CollatorBorrowed<'_>,
-    limit: usize, deadline: Instant,
+    context: &Ctx<'js>,
+    values: &Array<'js>,
+    indices: Option<&Vec<usize>>,
+    native_work: Option<NativeWork<'a>>,
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
 ) -> rquickjs::Result<ScopedWork<'js, 'a>> {
     if let Some((items, order)) = native_work {
         let indices = indices.map(Vec::as_slice).unwrap_or(&[]);
-        let forest = super::product_book_work_items::native_forest(items, order, indices, collator, limit, deadline)?;
+        let forest = super::product_book_work_items::native_forest(
+            items, order, indices, collator, limit, deadline,
+        )?;
         Ok(ScopedWork::Native(items, forest))
     } else {
-        Ok(ScopedWork::Value(work_roots(context, values, indices, collator, limit, deadline)?))
+        Ok(ScopedWork::Value(work_roots(
+            context, values, indices, collator, limit, deadline,
+        )?))
     }
 }
 
 pub(super) fn native_chapter_fields(
-    (items, order): NativeWork<'_>, index: usize,
+    (items, order): NativeWork<'_>,
+    index: usize,
 ) -> rquickjs::Result<(Option<String>, Option<String>, String)> {
-    let original = *order.get(index).ok_or_else(|| failure("Product Book work tree does not match the source snapshot"))?;
-    let item = items.get(original).ok_or_else(|| failure("Product Book work tree does not match the source snapshot"))?;
-    Ok((item.capability_id.clone(), item.product_area_id.clone(), item.status.to_string()))
+    let original = *order
+        .get(index)
+        .ok_or_else(|| failure("Product Book work tree does not match the source snapshot"))?;
+    let item = items
+        .get(original)
+        .ok_or_else(|| failure("Product Book work tree does not match the source snapshot"))?;
+    Ok((
+        item.capability_id.clone(),
+        item.product_area_id.clone(),
+        item.status.to_string(),
+    ))
 }
 
 fn work_roots_from_plan<'js>(
@@ -222,38 +283,58 @@ pub(super) enum ProductList<'js, 'a> {
     Native(&'a [String]),
 }
 impl ProductList<'_, '_> {
-    pub(super) fn len(&self) -> usize { match self { Self::Value(values) => values.len(), Self::Native(values) => values.len() } }
-    pub(super) fn is_empty(&self) -> bool { self.len() == 0 }
+    pub(super) fn len(&self) -> usize {
+        match self {
+            Self::Value(values) => values.len(),
+            Self::Native(values) => values.len(),
+        }
+    }
+    pub(super) fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
     pub(super) fn get(&self, index: usize) -> rquickjs::Result<String> {
         match self {
             Self::Value(values) => values.get(index),
-            Self::Native(values) => values.get(index).cloned().ok_or_else(|| failure("Product Book product list is invalid")),
+            Self::Native(values) => values
+                .get(index)
+                .cloned()
+                .ok_or_else(|| failure("Product Book product list is invalid")),
         }
     }
 }
 impl<'js, 'a> ProductFields<'js, 'a> {
-    pub(super) fn from_input(input: &Object<'js>, native: Option<&'a crate::domain::product::Product>) -> rquickjs::Result<Self> {
-        match native { Some(product) => Ok(Self::Native(product)), None => Ok(Self::Value(input.get("product")?)) }
+    pub(super) fn from_input(
+        input: &Object<'js>,
+        native: Option<&'a crate::domain::product::Product>,
+    ) -> rquickjs::Result<Self> {
+        match native {
+            Some(product) => Ok(Self::Native(product)),
+            None => Ok(Self::Value(input.get("product")?)),
+        }
     }
     pub(super) fn optional(&self, key: &str) -> rquickjs::Result<Option<String>> {
         match self {
             Self::Value(product) => product.get(key),
             Self::Native(product) => Ok(Some(match key {
-                "id" => product.id.clone(), "name" => product.name.clone(),
-                "description" => product.description.clone(), "vision" => product.vision.clone(),
+                "id" => product.id.clone(),
+                "name" => product.name.clone(),
+                "description" => product.description.clone(),
+                "vision" => product.vision.clone(),
                 "status" => product.status.to_string(),
                 _ => return Err(failure("Unknown typed product field")),
             })),
         }
     }
     pub(super) fn string(&self, key: &str) -> rquickjs::Result<String> {
-        self.optional(key)?.ok_or_else(|| failure("Product Book product field is missing"))
+        self.optional(key)?
+            .ok_or_else(|| failure("Product Book product field is missing"))
     }
     pub(super) fn list(&self, key: &str) -> rquickjs::Result<ProductList<'js, 'a>> {
         match self {
             Self::Value(product) => Ok(ProductList::Value(product.get(key)?)),
             Self::Native(product) => Ok(ProductList::Native(match key {
-                "goals" => &product.goals, "tags" => &product.tags,
+                "goals" => &product.goals,
+                "tags" => &product.tags,
                 _ => return Err(failure("Unknown typed product list")),
             })),
         }
@@ -271,27 +352,38 @@ impl Fields<'_, '_> {
         match self {
             Self::Value(value) => value.get(key),
             Self::Area(value) => Ok(Some(match key {
-                "id" => value.id.clone(), "node_kind" => value.node_kind.to_string(),
-                "name" => value.name.clone(), "description" => value.description.clone(),
-                "purpose" => value.purpose.clone(), "explanation" => value.explanation.clone(),
-                "examples" => value.examples.clone(), "implementation_notes" => value.implementation_notes.clone(),
+                "id" => value.id.clone(),
+                "node_kind" => value.node_kind.to_string(),
+                "name" => value.name.clone(),
+                "description" => value.description.clone(),
+                "purpose" => value.purpose.clone(),
+                "explanation" => value.explanation.clone(),
+                "examples" => value.examples.clone(),
+                "implementation_notes" => value.implementation_notes.clone(),
                 "test_guidance" => value.test_guidance.clone(),
                 _ => return Err(failure("Unknown typed product area field")),
             })),
             Self::Capability(value) => Ok(Some(match key {
-                "id" => value.id.clone(), "node_kind" => value.node_kind.to_string(),
-                "name" => value.name.clone(), "description" => value.description.clone(),
-                "status" => value.status.to_string(), "priority" => value.priority.to_string(),
-                "risk" => value.risk.to_string(), "acceptance_criteria" => value.acceptance_criteria.clone(),
-                "explanation" => value.explanation.clone(), "examples" => value.examples.clone(),
-                "technical_notes" => value.technical_notes.clone(), "implementation_notes" => value.implementation_notes.clone(),
+                "id" => value.id.clone(),
+                "node_kind" => value.node_kind.to_string(),
+                "name" => value.name.clone(),
+                "description" => value.description.clone(),
+                "status" => value.status.to_string(),
+                "priority" => value.priority.to_string(),
+                "risk" => value.risk.to_string(),
+                "acceptance_criteria" => value.acceptance_criteria.clone(),
+                "explanation" => value.explanation.clone(),
+                "examples" => value.examples.clone(),
+                "technical_notes" => value.technical_notes.clone(),
+                "implementation_notes" => value.implementation_notes.clone(),
                 "test_guidance" => value.test_guidance.clone(),
                 _ => return Err(failure("Unknown typed capability field")),
             })),
         }
     }
     pub(super) fn string(&self, key: &str) -> rquickjs::Result<String> {
-        self.optional(key)?.ok_or_else(|| failure("Product Book chapter field is missing"))
+        self.optional(key)?
+            .ok_or_else(|| failure("Product Book chapter field is missing"))
     }
 }
 #[derive(Clone)]
@@ -300,17 +392,32 @@ pub(super) enum Children<'js, 'a> {
     Native(&'a [crate::domain::product::CapabilityTree]),
 }
 impl<'js, 'a> Children<'js, 'a> {
-    pub(super) fn len(&self) -> usize { match self { Self::Value(items) => items.len(), Self::Native(items) => items.len() } }
-    pub(super) fn is_empty(&self) -> bool { self.len() == 0 }
+    pub(super) fn len(&self) -> usize {
+        match self {
+            Self::Value(items) => items.len(),
+            Self::Native(items) => items.len(),
+        }
+    }
+    pub(super) fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
     pub(super) fn item(&self, index: usize) -> rquickjs::Result<(Fields<'js, 'a>, Self)> {
         match self {
             Self::Value(items) => {
                 let tree: Object = items.get(index)?;
-                Ok((Fields::Value(tree.get("capability")?), Self::Value(tree.get("children")?)))
+                Ok((
+                    Fields::Value(tree.get("capability")?),
+                    Self::Value(tree.get("children")?),
+                ))
             }
             Self::Native(items) => {
-                let item = items.get(index).ok_or_else(|| failure("Product Book chapter hierarchy is invalid"))?;
-                Ok((Fields::Capability(&item.capability), Self::Native(&item.children)))
+                let item = items
+                    .get(index)
+                    .ok_or_else(|| failure("Product Book chapter hierarchy is invalid"))?;
+                Ok((
+                    Fields::Capability(&item.capability),
+                    Self::Native(&item.children),
+                ))
             }
         }
     }
@@ -322,21 +429,40 @@ struct Frame<'js, 'a> {
 }
 
 pub(super) fn render<'js>(
-    input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
+    input: Object<'js>,
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
 ) -> rquickjs::Result<String> {
     render_with_native(input, collator, limit, deadline, None, None)
 }
 
 pub(super) fn render_with_native<'js>(
-    input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
-    native_work: Option<NativeWork<'_>>, native_refs: Option<NativeReferences<'_>>,
+    input: Object<'js>,
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+    native_work: Option<NativeWork<'_>>,
+    native_refs: Option<NativeReferences<'_>>,
 ) -> rquickjs::Result<String> {
-    render_with_area(input, collator, limit, deadline, native_work, native_refs, None)
+    render_with_area(
+        input,
+        collator,
+        limit,
+        deadline,
+        native_work,
+        native_refs,
+        None,
+    )
 }
 
 pub(super) fn render_with_area<'js>(
-    input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
-    native_work: Option<NativeWork<'_>>, native_refs: Option<NativeReferences<'_>>,
+    input: Object<'js>,
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+    native_work: Option<NativeWork<'_>>,
+    native_refs: Option<NativeReferences<'_>>,
     native_area: Option<&crate::domain::product::ProductAreaTree>,
 ) -> rquickjs::Result<String> {
     let context = input.ctx().clone();
@@ -352,10 +478,16 @@ pub(super) fn render_with_area<'js>(
     };
     out.check()?;
     let (area, features) = if let Some(value) = native_area {
-        (Fields::Area(&value.product_area), Children::Native(&value.features))
+        (
+            Fields::Area(&value.product_area),
+            Children::Native(&value.features),
+        )
     } else {
         let area_tree: Object<'js> = input.get("area")?;
-        (Fields::Value(area_tree.get("product_area")?), Children::Value(area_tree.get("features")?))
+        (
+            Fields::Value(area_tree.get("product_area")?),
+            Children::Value(area_tree.get("features")?),
+        )
     };
     let area_id = area.string("id")?;
     let kind = area.optional("node_kind")?;
@@ -376,7 +508,11 @@ pub(super) fn render_with_area<'js>(
             native_chapter_fields(native, i)?
         } else {
             let item: Object = all_work.get(i)?;
-            (item.get::<_, Option<String>>("capability_id")?, item.get::<_, Option<String>>("product_area_id")?, item.get::<_, String>("status")?)
+            (
+                item.get::<_, Option<String>>("capability_id")?,
+                item.get::<_, Option<String>>("product_area_id")?,
+                item.get::<_, String>("status")?,
+            )
         };
         if area.as_deref() == Some(area_id.as_str()) {
             match status.as_str() {
@@ -401,12 +537,19 @@ pub(super) fn render_with_area<'js>(
     for i in 0..reference_count {
         out.check()?;
         let (scope, id) = if let Some((items, selected)) = native_refs {
-            let index = *selected.get(i).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
-            let reference = items.get(index).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
+            let index = *selected.get(i).ok_or_else(|| {
+                failure("Product Book references do not match the source snapshot")
+            })?;
+            let reference = items.get(index).ok_or_else(|| {
+                failure("Product Book references do not match the source snapshot")
+            })?;
             (reference.scope_type.clone(), reference.scope_id.clone())
         } else {
             let reference: Object = references.get(i)?;
-            (reference.get::<_, String>("scope_type")?, reference.get::<_, String>("scope_id")?)
+            (
+                reference.get::<_, String>("scope_type")?,
+                reference.get::<_, String>("scope_id")?,
+            )
         };
         refs_by_scope.entry((scope, id)).or_default().push(i);
     }
@@ -506,7 +649,14 @@ pub(super) fn render_with_area<'js>(
       "####,
     )?;
     out.refs(
-        scoped_references(&context, &references, &refs_by_scope, "product_area", &area_id, native_refs)?,
+        scoped_references(
+            &context,
+            &references,
+            &refs_by_scope,
+            "product_area",
+            &area_id,
+            native_refs,
+        )?,
         &mode,
     )?;
     out.raw(
@@ -629,10 +779,7 @@ pub(super) fn render_with_area<'js>(
       </div>
       "####,
             )?;
-            out.note(
-                "Acceptance",
-                &capability.string("acceptance_criteria")?,
-            )?;
+            out.note("Acceptance", &capability.string("acceptance_criteria")?)?;
             out.raw(
                 r####"
       "####,
@@ -647,10 +794,7 @@ pub(super) fn render_with_area<'js>(
                 r####"
       "####,
             )?;
-            out.note(
-                "Technical Notes",
-                &capability.string("technical_notes")?,
-            )?;
+            out.note("Technical Notes", &capability.string("technical_notes")?)?;
             out.raw(
                 r####"
       "####,
@@ -663,16 +807,24 @@ pub(super) fn render_with_area<'js>(
                 r####"
       "####,
             )?;
-            out.note(
-                "Test Guidance",
-                &capability.string("test_guidance")?,
-            )?;
+            out.note("Test Guidance", &capability.string("test_guidance")?)?;
             out.raw(
                 r####"
       "####,
             )?;
             out.refs(
-                scoped_references(&context, &references, &refs_by_scope, if kind == "feature" { "feature" } else { "capability" }, &id, native_refs)?,
+                scoped_references(
+                    &context,
+                    &references,
+                    &refs_by_scope,
+                    if kind == "feature" {
+                        "feature"
+                    } else {
+                        "capability"
+                    },
+                    &id,
+                    native_refs,
+                )?,
                 &mode,
             )?;
             out.raw(

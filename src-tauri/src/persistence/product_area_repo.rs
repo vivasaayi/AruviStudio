@@ -33,14 +33,20 @@ pub struct UpdateProductAreaPatch<'a> {
     pub test_guidance: Option<&'a str>,
 }
 
-pub async fn create_product_area(pool: &SqlitePool, input: CreateProductAreaInput<'_>) -> Result<ProductArea, AppError> {
+pub async fn create_product_area(
+    pool: &SqlitePool,
+    input: CreateProductAreaInput<'_>,
+) -> Result<ProductArea, AppError> {
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let result = create_product_area_in_conn(&mut tx, input).await?;
     tx.commit().await?;
     Ok(result)
 }
 
-pub(crate) async fn create_product_area_in_conn(conn: &mut SqliteConnection, input: CreateProductAreaInput<'_>) -> Result<ProductArea, AppError> {
+pub(crate) async fn create_product_area_in_conn(
+    conn: &mut SqliteConnection,
+    input: CreateProductAreaInput<'_>,
+) -> Result<ProductArea, AppError> {
     debug!(product_area_id = %input.id, product_id = %input.product_id, product_area_name = %input.name, "persist create_product_area");
     let node_kind = resolve_root_node_kind(input.node_kind)?;
     let next_sort_order: i64 = sqlx::query_scalar(
@@ -121,7 +127,13 @@ pub async fn update_product_area(
 }
 
 pub async fn delete_product_area(pool: &SqlitePool, id: &str) -> Result<(), AppError> {
-    crate::persistence::hierarchy_delete_repo::delete_hierarchy_node(pool, "product_area", id, None).await?;
+    crate::persistence::hierarchy_delete_repo::delete_hierarchy_node(
+        pool,
+        "product_area",
+        id,
+        None,
+    )
+    .await?;
     Ok(())
 }
 

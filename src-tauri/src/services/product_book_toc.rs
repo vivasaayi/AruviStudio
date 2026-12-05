@@ -123,11 +123,15 @@ fn items_inner<'js>(
         result.push(item);
         Ok(())
     }
-    let initial: &[(&str, &str)] = if docs { &[("product-overview-top", "Overview")] } else { &[
-        ("product-overview-top", "Title Page"),
-        ("book-publishing-details", "Publishing Details"),
-        ("book-contents", "Contents"),
-    ] };
+    let initial: &[(&str, &str)] = if docs {
+        &[("product-overview-top", "Overview")]
+    } else {
+        &[
+            ("product-overview-top", "Title Page"),
+            ("book-publishing-details", "Publishing Details"),
+            ("book-contents", "Contents"),
+        ]
+    };
     for &(id, title) in initial {
         add(
             &mut result,
@@ -146,7 +150,12 @@ fn items_inner<'js>(
             &mut total_bytes,
             TocItem {
                 id: "product-delivery".into(),
-                title: if docs { "Product Delivery" } else { "Product Delivery Themes" }.into(),
+                title: if docs {
+                    "Product Delivery"
+                } else {
+                    "Product Delivery Themes"
+                }
+                .into(),
                 level: 0,
             },
             limit,
@@ -185,8 +194,11 @@ fn items_inner<'js>(
         let node_type: String = node.get("node_type")?;
         let node_id: String = node.get("id")?;
         let id = if docs {
-            if node_type == "product_area" { format!("product-area-{node_id}") }
-            else { format!("{node_type}-{node_id}") }
+            if node_type == "product_area" {
+                format!("product-area-{node_id}")
+            } else {
+                format!("{node_type}-{node_id}")
+            }
         } else if node_type == "product_area" {
             format!("product-area-{node_id}")
         } else {
@@ -247,13 +259,19 @@ fn items_inner<'js>(
 }
 
 pub(super) fn items_native(
-    nodes: &[crate::domain::product::HierarchyTreeNode], has_work: bool, back_matter: bool,
-    docs: bool, limit: usize, deadline: Instant,
+    nodes: &[crate::domain::product::HierarchyTreeNode],
+    has_work: bool,
+    back_matter: bool,
+    docs: bool,
+    limit: usize,
+    deadline: Instant,
 ) -> rquickjs::Result<String> {
     let items = items_native_vec(nodes, has_work, back_matter, docs, limit, deadline)?;
     let output = super::product_book_renderer::serialize_bounded(&items, limit)
         .map_err(|_| failure("Product Book contents exceeds the renderer limit"))?;
-    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
     Ok(output)
 }
 
@@ -288,11 +306,15 @@ pub(super) fn items_native_vec(
         result.push(item);
         Ok(())
     }
-    let initial: &[(&str, &str)] = if docs { &[("product-overview-top", "Overview")] } else { &[
-        ("product-overview-top", "Title Page"),
-        ("book-publishing-details", "Publishing Details"),
-        ("book-contents", "Contents"),
-    ] };
+    let initial: &[(&str, &str)] = if docs {
+        &[("product-overview-top", "Overview")]
+    } else {
+        &[
+            ("product-overview-top", "Title Page"),
+            ("book-publishing-details", "Publishing Details"),
+            ("book-contents", "Contents"),
+        ]
+    };
     for &(id, title) in initial {
         add(
             &mut result,
@@ -311,14 +333,27 @@ pub(super) fn items_native_vec(
             &mut total_bytes,
             TocItem {
                 id: "product-delivery".into(),
-                title: if docs { "Product Delivery" } else { "Product Delivery Themes" }.into(),
+                title: if docs {
+                    "Product Delivery"
+                } else {
+                    "Product Delivery Themes"
+                }
+                .into(),
                 level: 0,
             },
             limit,
         )?;
     }
-    struct NativeFrame<'a> { nodes: &'a [crate::domain::product::HierarchyTreeNode], index: usize, prefix: String }
-    let mut stack = vec![NativeFrame { nodes, index: 0, prefix: String::new() }];
+    struct NativeFrame<'a> {
+        nodes: &'a [crate::domain::product::HierarchyTreeNode],
+        index: usize,
+        prefix: String,
+    }
+    let mut stack = vec![NativeFrame {
+        nodes,
+        index: 0,
+        prefix: String::new(),
+    }];
     while let Some(frame) = stack.last_mut() {
         if Instant::now() >= deadline {
             return Err(failure("Product Book rendering timed out"));
@@ -347,12 +382,18 @@ pub(super) fn items_native_vec(
         let node_type = node.node_type.to_string();
         let node_id = &node.id;
         let id = if docs {
-            if node_type == "product_area" { format!("product-area-{node_id}") }
-            else { format!("{node_type}-{node_id}") }
+            if node_type == "product_area" {
+                format!("product-area-{node_id}")
+            } else {
+                format!("{node_type}-{node_id}")
+            }
         } else if node_type == "product_area" {
             format!("product-area-{node_id}")
         } else {
-            format!("capability-{}", node.capability_id.as_deref().unwrap_or(node_id))
+            format!(
+                "capability-{}",
+                node.capability_id.as_deref().unwrap_or(node_id)
+            )
         };
         let name = &node.name;
         if numbering.len().saturating_add(name.len()).saturating_add(2) > limit {
@@ -398,21 +439,37 @@ pub(super) fn items_native_vec(
     }
     super::product_book_renderer::check_serialized_size(&result, limit)
         .map_err(|_| failure("Product Book contents exceeds the renderer limit"))?;
-    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
     Ok(result)
 }
 
 pub(super) fn count_native(
-    roots: &[crate::domain::product::HierarchyTreeNode], deadline: Instant,
+    roots: &[crate::domain::product::HierarchyTreeNode],
+    deadline: Instant,
 ) -> rquickjs::Result<(u64, u64)> {
     let mut stack = vec![(roots, 0_usize)];
     let (mut count, mut leaves) = (0_u64, 0_u64);
     while let Some((nodes, index)) = stack.last_mut() {
-        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-        if *index == nodes.len() { stack.pop(); continue; }
-        if count >= 100_000 { return Err(failure("Product Book nodes exceed the source row limit")); }
-        let node = &nodes[*index]; *index += 1; count += 1;
-        if node.children.is_empty() { leaves += 1; } else { stack.push((&node.children, 0)); }
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        if *index == nodes.len() {
+            stack.pop();
+            continue;
+        }
+        if count >= 100_000 {
+            return Err(failure("Product Book nodes exceed the source row limit"));
+        }
+        let node = &nodes[*index];
+        *index += 1;
+        count += 1;
+        if node.children.is_empty() {
+            leaves += 1;
+        } else {
+            stack.push((&node.children, 0));
+        }
     }
     Ok((count, leaves))
 }
@@ -467,7 +524,11 @@ pub(super) fn tree(items: Array<'_>, limit: usize, deadline: Instant) -> rquickj
     Ok(out.output)
 }
 
-pub(super) fn tree_native(items: &[TocItem], limit: usize, deadline: Instant) -> rquickjs::Result<String> {
+pub(super) fn tree_native(
+    items: &[TocItem],
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
     if items.len() > 100_007 {
         return Err(failure(
             "Product Book contents exceeds the source row limit",
@@ -517,69 +578,154 @@ pub(super) fn tree_native(items: &[TocItem], limit: usize, deadline: Instant) ->
     Ok(out.output)
 }
 
-pub(super) struct TocForest { children: Vec<Vec<usize>>, roots: Vec<usize> }
+pub(super) struct TocForest {
+    children: Vec<Vec<usize>>,
+    roots: Vec<usize>,
+}
 
-pub(super) fn forest_native(items: &[TocItem], limit: usize, deadline: Instant) -> rquickjs::Result<TocForest> {
+pub(super) fn forest_native(
+    items: &[TocItem],
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<TocForest> {
     // Preserve the existing serialized-tree budget before using a native forest.
     let _ = tree_native(items, limit, deadline)?;
     let mut children = vec![Vec::new(); items.len()];
     let mut roots = Vec::new();
     let mut open: Vec<usize> = Vec::new();
     for (i, item) in items.iter().enumerate() {
-        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-        while open.last().is_some_and(|&parent| items[parent].level >= item.level) { open.pop(); }
-        if let Some(&parent) = open.last() { children[parent].push(i); } else { roots.push(i); }
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        while open
+            .last()
+            .is_some_and(|&parent| items[parent].level >= item.level)
+        {
+            open.pop();
+        }
+        if let Some(&parent) = open.last() {
+            children[parent].push(i);
+        } else {
+            roots.push(i);
+        }
         open.push(i);
     }
     Ok(TocForest { children, roots })
 }
 
-fn render_nodes_native(out: &mut Writer, items: &[TocItem], forest: &TocForest, style: Style) -> rquickjs::Result<()> {
-    struct NativeFrame<'a> { nodes: &'a [usize], index: usize, closes_parent: bool }
-    let mut stack = vec![NativeFrame { nodes: &forest.roots, index: 0, closes_parent: false }];
+fn render_nodes_native(
+    out: &mut Writer,
+    items: &[TocItem],
+    forest: &TocForest,
+    style: Style,
+) -> rquickjs::Result<()> {
+    struct NativeFrame<'a> {
+        nodes: &'a [usize],
+        index: usize,
+        closes_parent: bool,
+    }
+    let mut stack = vec![NativeFrame {
+        nodes: &forest.roots,
+        index: 0,
+        closes_parent: false,
+    }];
     while let Some(frame) = stack.last_mut() {
-        if Instant::now() >= out.deadline { return Err(failure("Product Book rendering timed out")); }
+        if Instant::now() >= out.deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
         if frame.index == frame.nodes.len() {
-            let close = frame.closes_parent; stack.pop();
-            if close { out.raw("</div>")?; end_node(out, style)?; }
+            let close = frame.closes_parent;
+            stack.pop();
+            if close {
+                out.raw("</div>")?;
+                end_node(out, style)?;
+            }
             continue;
         }
-        let index = frame.nodes[frame.index]; frame.index += 1;
-        let item = &items[index]; let children = &forest.children[index];
+        let index = frame.nodes[frame.index];
+        frame.index += 1;
+        let item = &items[index];
+        let children = &forest.children[index];
         match style {
             Style::Contents => {
                 out.raw("\n    <div class=\"toc-group\">\n      <div class=\"toc-")?;
-                out.raw(if item.level == 0 { "product_area" } else { "capability" })?;
-                out.raw("\">\n        <a class=\"inline-link\" href=\"#")?; out.escape(&item.id)?;
-                out.raw("\">")?; out.escape(&item.title)?; out.raw("</a>\n        <span>")?;
-                if !children.is_empty() { out.raw(&format!("{} sections", children.len()))?; }
+                out.raw(if item.level == 0 {
+                    "product_area"
+                } else {
+                    "capability"
+                })?;
+                out.raw("\">\n        <a class=\"inline-link\" href=\"#")?;
+                out.escape(&item.id)?;
+                out.raw("\">")?;
+                out.escape(&item.title)?;
+                out.raw("</a>\n        <span>")?;
+                if !children.is_empty() {
+                    out.raw(&format!("{} sections", children.len()))?;
+                }
                 out.raw("</span>\n      </div>\n      ")?;
-                if !children.is_empty() { out.raw("<div class=\"toc-children\">")?; }
+                if !children.is_empty() {
+                    out.raw("<div class=\"toc-children\">")?;
+                }
             }
             Style::Sidebar => {
-                out.raw("\n    <div class=\"book-sidebar-node\">\n      <a class=\"book-sidebar-link\" href=\"#")?; out.escape(&item.id)?;
-                out.raw("\">")?; out.escape(&item.title)?; out.raw("</a>\n      ")?;
-                if !children.is_empty() { out.raw("<div class=\"book-sidebar-children\">")?; }
+                out.raw("\n    <div class=\"book-sidebar-node\">\n      <a class=\"book-sidebar-link\" href=\"#")?;
+                out.escape(&item.id)?;
+                out.raw("\">")?;
+                out.escape(&item.title)?;
+                out.raw("</a>\n      ")?;
+                if !children.is_empty() {
+                    out.raw("<div class=\"book-sidebar-children\">")?;
+                }
             }
         }
-        if children.is_empty() { end_node(out, style)?; }
-        else { stack.push(NativeFrame { nodes: children, index: 0, closes_parent: true }); }
+        if children.is_empty() {
+            end_node(out, style)?;
+        } else {
+            stack.push(NativeFrame {
+                nodes: children,
+                index: 0,
+                closes_parent: true,
+            });
+        }
     }
     Ok(())
 }
 
-pub(super) fn contents_native(items: &[TocItem], forest: &TocForest, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
-    let mut out = Writer { output: String::new(), limit, deadline, ticks: 0 };
-    render_nodes_native(&mut out, items, forest, Style::Contents)?; Ok(out.output)
+pub(super) fn contents_native(
+    items: &[TocItem],
+    forest: &TocForest,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut out = Writer {
+        output: String::new(),
+        limit,
+        deadline,
+        ticks: 0,
+    };
+    render_nodes_native(&mut out, items, forest, Style::Contents)?;
+    Ok(out.output)
 }
 
-pub(super) fn sidebar_native(name: &str, items: &[TocItem], forest: &TocForest, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
-    let mut out = Writer { output: String::new(), limit, deadline, ticks: 0 };
+pub(super) fn sidebar_native(
+    name: &str,
+    items: &[TocItem],
+    forest: &TocForest,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let mut out = Writer {
+        output: String::new(),
+        limit,
+        deadline,
+        ticks: 0,
+    };
     out.raw("\n    <aside class=\"book-sidebar\">\n      <div class=\"book-sidebar-inner\">\n        <div class=\"book-sidebar-kicker\">Book Navigation</div>\n        <div class=\"book-sidebar-title\">")?;
     out.escape(name)?;
     out.raw("</div>\n        <div class=\"book-sidebar-note\">Jump through front matter, chapters, and back matter from a persistent outline rather than a centered single-column preview.</div>\n        <nav class=\"book-sidebar-nav\">\n          ")?;
     render_nodes_native(&mut out, items, forest, Style::Sidebar)?;
-    out.raw("\n        </nav>\n      </div>\n    </aside>\n  ")?; Ok(out.output)
+    out.raw("\n        </nav>\n      </div>\n    </aside>\n  ")?;
+    Ok(out.output)
 }
 
 pub(super) fn contents(
@@ -712,31 +858,51 @@ pub(super) fn index<'js>(
 
 /// Build the Book index directly from the typed hierarchy snapshot.
 pub(super) fn index_native(
-    nodes: &[crate::domain::product::HierarchyTreeNode], collator: &CollatorBorrowed<'static>,
-    limit: usize, deadline: Instant,
+    nodes: &[crate::domain::product::HierarchyTreeNode],
+    collator: &CollatorBorrowed<'static>,
+    limit: usize,
+    deadline: Instant,
 ) -> rquickjs::Result<String> {
     let entries = index_native_vec(nodes, collator, limit, deadline)?;
     let output = super::product_book_renderer::serialize_bounded(&entries, limit)
         .map_err(|_| failure("Product Book index exceeds the renderer limit"))?;
-    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
     Ok(output)
 }
 
 pub(super) fn index_native_vec(
-    nodes: &[crate::domain::product::HierarchyTreeNode], collator: &CollatorBorrowed<'static>,
-    limit: usize, deadline: Instant,
+    nodes: &[crate::domain::product::HierarchyTreeNode],
+    collator: &CollatorBorrowed<'static>,
+    limit: usize,
+    deadline: Instant,
 ) -> rquickjs::Result<Vec<IndexEntry>> {
     use crate::domain::product::{HierarchyNodeKind, HierarchyNodeType};
     let mut stack = vec![(nodes, 0_usize)];
     let mut entries = Vec::<IndexEntry>::new();
     let mut total_bytes = 0_usize;
     while let Some((nodes, index)) = stack.last_mut() {
-        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-        if *index == nodes.len() { stack.pop(); continue; }
-        if entries.len() >= 100_000 { return Err(failure("Product Book index exceeds the source row limit")); }
-        let node = &nodes[*index]; *index += 1;
-        let id = if node.node_type == HierarchyNodeType::ProductArea { format!("product-area-{}", node.id) }
-            else { format!("capability-{}", node.capability_id.as_deref().unwrap_or(&node.id)) };
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        if *index == nodes.len() {
+            stack.pop();
+            continue;
+        }
+        if entries.len() >= 100_000 {
+            return Err(failure("Product Book index exceeds the source row limit"));
+        }
+        let node = &nodes[*index];
+        *index += 1;
+        let id = if node.node_type == HierarchyNodeType::ProductArea {
+            format!("product-area-{}", node.id)
+        } else {
+            format!(
+                "capability-{}",
+                node.capability_id.as_deref().unwrap_or(&node.id)
+            )
+        };
         let title = node.name.clone();
         let kind_label = match node.node_kind {
             HierarchyNodeKind::ProductArea => "Product Area",
@@ -745,27 +911,51 @@ pub(super) fn index_native_vec(
         };
         let mut path_label = String::new();
         for (i, part) in node.path.iter().enumerate() {
-            if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-            if i > 0 { super::product_book_inline::push(&mut path_label, " / ", limit).map_err(failure)?; }
+            if Instant::now() >= deadline {
+                return Err(failure("Product Book rendering timed out"));
+            }
+            if i > 0 {
+                super::product_book_inline::push(&mut path_label, " / ", limit).map_err(failure)?;
+            }
             super::product_book_inline::push(&mut path_label, part, limit).map_err(failure)?;
         }
-        total_bytes = total_bytes.checked_add(id.len()).and_then(|n| n.checked_add(title.len()))
-            .and_then(|n| n.checked_add(path_label.len())).and_then(|n| n.checked_add(kind_label.len()))
+        total_bytes = total_bytes
+            .checked_add(id.len())
+            .and_then(|n| n.checked_add(title.len()))
+            .and_then(|n| n.checked_add(path_label.len()))
+            .and_then(|n| n.checked_add(kind_label.len()))
             .ok_or_else(|| failure("Product Book index exceeds the renderer limit"))?;
-        if total_bytes > limit { return Err(failure("Product Book index exceeds the renderer limit")); }
-        entries.push(IndexEntry { id, title, path_label, kind_label });
-        if !node.children.is_empty() { stack.push((&node.children, 0)); }
+        if total_bytes > limit {
+            return Err(failure("Product Book index exceeds the renderer limit"));
+        }
+        entries.push(IndexEntry {
+            id,
+            title,
+            path_label,
+            kind_label,
+        });
+        if !node.children.is_empty() {
+            stack.push((&node.children, 0));
+        }
     }
     let order = stable_order(&entries, collator, deadline)?;
     let ordered: Vec<&IndexEntry> = order.iter().map(|&i| &entries[i]).collect();
     super::product_book_renderer::check_serialized_size(&ordered, limit)
         .map_err(|_| failure("Product Book index exceeds the renderer limit"))?;
-    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
     let mut entries: Vec<Option<IndexEntry>> = entries.into_iter().map(Some).collect();
     let mut result = Vec::with_capacity(order.len());
     for index in order {
-        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-        result.push(entries[index].take().ok_or_else(|| failure("Product Book index ordering is invalid"))?);
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        result.push(
+            entries[index]
+                .take()
+                .ok_or_else(|| failure("Product Book index ordering is invalid"))?,
+        );
     }
     Ok(result)
 }
@@ -905,66 +1095,134 @@ mod tests {
     #[test]
     fn typed_toc_matches_value_hierarchy_and_bounds() {
         use crate::domain::product::{HierarchyNodeKind, HierarchyNodeType, HierarchyTreeNode};
-        let source: serde_json::Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
-        let roots: Vec<HierarchyTreeNode> = serde_json::from_value(source["tree"]["roots"].clone()).unwrap();
+        let source: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/product_book_source.json"
+        ))
+        .unwrap();
+        let roots: Vec<HierarchyTreeNode> =
+            serde_json::from_value(source["tree"]["roots"].clone()).unwrap();
         let mut generated = Vec::new();
         for i in 0..24 {
-            let mut node = roots[0].clone(); node.id = format!("node-{i}"); node.name = ["Ångström", "Zebra", "İstanbul", "😀 & <" ][i % 4].into();
+            let mut node = roots[0].clone();
+            node.id = format!("node-{i}");
+            node.name = ["Ångström", "Zebra", "İstanbul", "😀 & <"][i % 4].into();
             node.path = vec!["Root &".into(), format!("Path {i} 😀")];
-            node.node_type = if i % 3 == 0 { HierarchyNodeType::ProductArea } else { HierarchyNodeType::Capability };
-            node.node_kind = if i % 2 == 0 { HierarchyNodeKind::Feature } else { HierarchyNodeKind::Capability };
-            node.capability_id = if i % 4 == 0 { None } else { Some(format!("cap-{i}")) };
-            node.children.clear(); generated.push(node);
+            node.node_type = if i % 3 == 0 {
+                HierarchyNodeType::ProductArea
+            } else {
+                HierarchyNodeType::Capability
+            };
+            node.node_kind = if i % 2 == 0 {
+                HierarchyNodeKind::Feature
+            } else {
+                HierarchyNodeKind::Capability
+            };
+            node.capability_id = if i % 4 == 0 {
+                None
+            } else {
+                Some(format!("cap-{i}"))
+            };
+            node.children.clear();
+            generated.push(node);
         }
-        let children = generated.split_off(12); generated[0].children = children;
-        let runtime = rquickjs::Runtime::new().unwrap(); let context = rquickjs::Context::full(&runtime).unwrap();
+        let children = generated.split_off(12);
+        generated[0].children = children;
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
         context.with(|ctx| {
-            let values = ctx.json_parse(serde_json::to_string(&generated).unwrap()).unwrap().into_array().unwrap();
+            let values = ctx
+                .json_parse(serde_json::to_string(&generated).unwrap())
+                .unwrap()
+                .into_array()
+                .unwrap();
             let deadline = Instant::now() + Duration::from_secs(5);
             for has_work in [false, true] {
                 for back in [false, true] {
-                    let expected = items(values.clone(), has_work, back, 1024 * 1024, deadline).unwrap();
-                    assert_eq!(items_native(&generated, has_work, back, false, 1024 * 1024, deadline).unwrap(), expected);
+                    let expected =
+                        items(values.clone(), has_work, back, 1024 * 1024, deadline).unwrap();
+                    assert_eq!(
+                        items_native(&generated, has_work, back, false, 1024 * 1024, deadline)
+                            .unwrap(),
+                        expected
+                    );
                 }
                 let expected = docs_items(values.clone(), has_work, 1024 * 1024, deadline).unwrap();
-                assert_eq!(items_native(&generated, has_work, false, true, 1024 * 1024, deadline).unwrap(), expected);
+                assert_eq!(
+                    items_native(&generated, has_work, false, true, 1024 * 1024, deadline).unwrap(),
+                    expected
+                );
             }
-            let items = items_native_vec(&generated, true, true, false, 1024 * 1024, deadline).unwrap();
-            let item_values = ctx.json_parse(serde_json::to_string(&items).unwrap()).unwrap().into_array().unwrap();
+            let items =
+                items_native_vec(&generated, true, true, false, 1024 * 1024, deadline).unwrap();
+            let item_values = ctx
+                .json_parse(serde_json::to_string(&items).unwrap())
+                .unwrap()
+                .into_array()
+                .unwrap();
             let expected_tree = tree(item_values, 1024 * 1024, deadline).unwrap();
             let typed_tree = tree_native(&items, 1024 * 1024, deadline).unwrap();
             assert_eq!(typed_tree, expected_tree);
-            let tree_values = ctx.json_parse(expected_tree.as_str()).unwrap().into_array().unwrap();
+            let tree_values = ctx
+                .json_parse(expected_tree.as_str())
+                .unwrap()
+                .into_array()
+                .unwrap();
             let forest = forest_native(&items, 1024 * 1024, deadline).unwrap();
             let expected_contents = contents(tree_values.clone(), 1024 * 1024, deadline).unwrap();
-            let expected_sidebar = sidebar("Product & 😀", tree_values, 1024 * 1024, deadline).unwrap();
-            assert_eq!(contents_native(&items, &forest, 1024 * 1024, deadline).unwrap(), expected_contents);
-            assert_eq!(sidebar_native("Product & 😀", &items, &forest, 1024 * 1024, deadline).unwrap(), expected_sidebar);
-            assert_eq!(contents_native(&items, &forest, expected_contents.len(), deadline).unwrap(), expected_contents);
-            assert!(contents_native(&items, &forest, expected_contents.len()-1, deadline).is_err());
-            assert!(sidebar_native("Product", &items, &forest, 1024 * 1024, Instant::now()).is_err());
-            assert_eq!(tree_native(&items, typed_tree.len(), deadline).unwrap(), expected_tree);
+            let expected_sidebar =
+                sidebar("Product & 😀", tree_values, 1024 * 1024, deadline).unwrap();
+            assert_eq!(
+                contents_native(&items, &forest, 1024 * 1024, deadline).unwrap(),
+                expected_contents
+            );
+            assert_eq!(
+                sidebar_native("Product & 😀", &items, &forest, 1024 * 1024, deadline).unwrap(),
+                expected_sidebar
+            );
+            assert_eq!(
+                contents_native(&items, &forest, expected_contents.len(), deadline).unwrap(),
+                expected_contents
+            );
+            assert!(
+                contents_native(&items, &forest, expected_contents.len() - 1, deadline).is_err()
+            );
+            assert!(
+                sidebar_native("Product", &items, &forest, 1024 * 1024, Instant::now()).is_err()
+            );
+            assert_eq!(
+                tree_native(&items, typed_tree.len(), deadline).unwrap(),
+                expected_tree
+            );
             assert!(tree_native(&items, typed_tree.len() - 1, deadline).is_err());
             assert!(tree_native(&items, 1024 * 1024, Instant::now()).is_err());
             use icu_collator::{options::CollatorOptions, Collator};
             use icu_locale_core::Locale;
             for locale in ["en-US", "sv-SE", "tr-TR"] {
                 let locale: Locale = locale.parse().unwrap();
-                let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+                let collator =
+                    Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
                 let expected = index(values.clone(), &collator, 1024 * 1024, deadline).unwrap();
                 let actual = index_native(&generated, &collator, 1024 * 1024, deadline).unwrap();
                 assert_eq!(actual, expected);
-                let typed = index_native_vec(&generated, &collator, actual.len(), deadline).unwrap();
+                let typed =
+                    index_native_vec(&generated, &collator, actual.len(), deadline).unwrap();
                 assert_eq!(serde_json::to_string(&typed).unwrap(), expected);
-                assert!(index_native_vec(&generated, &collator, actual.len() - 1, deadline).is_err());
-                assert_eq!(index_native(&generated, &collator, actual.len(), deadline).unwrap(), expected);
+                assert!(
+                    index_native_vec(&generated, &collator, actual.len() - 1, deadline).is_err()
+                );
+                assert_eq!(
+                    index_native(&generated, &collator, actual.len(), deadline).unwrap(),
+                    expected
+                );
                 assert!(index_native(&generated, &collator, actual.len() - 1, deadline).is_err());
                 assert!(index_native(&generated, &collator, 1024 * 1024, Instant::now()).is_err());
             }
             assert_eq!(count_native(&generated, deadline).unwrap(), (24, 23));
             assert!(count_native(&generated, Instant::now()).is_err());
             assert!(items_native(&generated, true, true, false, 10, deadline).is_err());
-            assert!(items_native(&generated, true, true, false, 1024 * 1024, Instant::now()).is_err());
+            assert!(
+                items_native(&generated, true, true, false, 1024 * 1024, Instant::now()).is_err()
+            );
         });
     }
 
@@ -989,7 +1247,9 @@ mod tests {
     #[test]
     fn docs_toc_matches_desktop_for_generated_hierarchies() {
         let source = include_str!("../../../src/features/products/lib/productOverviewModel.ts");
-        let reference = &source[source.find("export function buildProductOverviewToc").unwrap()..];
+        let reference = &source[source
+            .find("export function buildProductOverviewToc")
+            .unwrap()..];
         let js = format!("const PRODUCT_OVERVIEW_TOP_ID='product-overview-top', PRODUCT_DELIVERY_ID='product-delivery'; function getHierarchyNodeSectionId(node) {{ return node.node_type === 'product_area' ? `product-area-${{node.id}}` : `${{node.node_type}}-${{node.id}}`; }}\n{reference}\nglobalThis.refDocs=(nodes,work)=>JSON.stringify(buildProductOverviewToc({{roots:nodes}},work));")
             .lines().filter(|line| !line.contains("__aruvi_product_docs_toc_items") && !line.trim().starts_with("if (native)"))
             .collect::<Vec<_>>().join("\n")

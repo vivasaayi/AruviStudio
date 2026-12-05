@@ -27,45 +27,98 @@ pub async fn create_provider(
     base_url: &str,
     auth_secret_ref: Option<&str>,
 ) -> Result<ModelProvider, AppError> {
-    create_provider_with_protocol(pool, id, name, provider_type, base_url, auth_secret_ref, "openai_compatible").await
+    create_provider_with_protocol(
+        pool,
+        id,
+        name,
+        provider_type,
+        base_url,
+        auth_secret_ref,
+        "openai_compatible",
+    )
+    .await
 }
 
 pub fn validate_provider_protocol(provider_type: &str, protocol: &str) -> Result<(), AppError> {
     match (provider_type, protocol) {
-        ("openai_compatible", "openai_compatible" | "anthropic") | ("local_runtime", "openai_compatible") => Ok(()),
-        _ => Err(AppError::Validation("Unsupported provider type and protocol combination".into())),
+        ("openai_compatible", "openai_compatible" | "anthropic")
+        | ("local_runtime", "openai_compatible") => Ok(()),
+        _ => Err(AppError::Validation(
+            "Unsupported provider type and protocol combination".into(),
+        )),
     }
 }
 
 /// Remote provider URLs must be usable by the shared client and must not put
 /// credentials in URL user-info or query fields. Local runtimes use file paths.
 pub fn validate_provider_base_url(provider_type: &str, base_url: &str) -> Result<(), AppError> {
-    if provider_type == "local_runtime" { return Ok(()); }
+    if provider_type == "local_runtime" {
+        return Ok(());
+    }
     let valid = reqwest::Url::parse(base_url).is_ok_and(|url| {
-        matches!(url.scheme(), "http" | "https") && url.host_str().is_some()
-            && url.username().is_empty() && url.password().is_none()
-            && url.query().is_none() && url.fragment().is_none()
+        matches!(url.scheme(), "http" | "https")
+            && url.host_str().is_some()
+            && url.username().is_empty()
+            && url.password().is_none()
+            && url.query().is_none()
+            && url.fragment().is_none()
     });
-    if valid { Ok(()) } else { Err(AppError::Validation("Remote provider requires an HTTP(S) base URL without credentials, query, or fragment".into())) }
+    if valid {
+        Ok(())
+    } else {
+        Err(AppError::Validation(
+            "Remote provider requires an HTTP(S) base URL without credentials, query, or fragment"
+                .into(),
+        ))
+    }
 }
 
-pub fn validate_completion_profile(provider_type: &str, protocol: &str, profile: &str) -> Result<(), AppError> {
+pub fn validate_completion_profile(
+    provider_type: &str,
+    protocol: &str,
+    profile: &str,
+) -> Result<(), AppError> {
     match (provider_type, protocol, profile) {
-        (_, _, "standard") | ("openai_compatible", "openai_compatible", "openai_reasoning") => Ok(()),
-        _ => Err(AppError::Validation("Unsupported provider completion profile".into())),
+        (_, _, "standard") | ("openai_compatible", "openai_compatible", "openai_reasoning") => {
+            Ok(())
+        }
+        _ => Err(AppError::Validation(
+            "Unsupported provider completion profile".into(),
+        )),
     }
 }
 
 pub async fn create_provider_with_protocol(
-    pool: &SqlitePool, id: &str, name: &str, provider_type: &str, base_url: &str,
-    auth_secret_ref: Option<&str>, protocol: &str,
+    pool: &SqlitePool,
+    id: &str,
+    name: &str,
+    provider_type: &str,
+    base_url: &str,
+    auth_secret_ref: Option<&str>,
+    protocol: &str,
 ) -> Result<ModelProvider, AppError> {
-    create_provider_configured(pool, id, name, provider_type, base_url, auth_secret_ref, protocol, "standard").await
+    create_provider_configured(
+        pool,
+        id,
+        name,
+        provider_type,
+        base_url,
+        auth_secret_ref,
+        protocol,
+        "standard",
+    )
+    .await
 }
 
 pub async fn create_provider_configured(
-    pool: &SqlitePool, id: &str, name: &str, provider_type: &str, base_url: &str,
-    auth_secret_ref: Option<&str>, protocol: &str, completion_profile: &str,
+    pool: &SqlitePool,
+    id: &str,
+    name: &str,
+    provider_type: &str,
+    base_url: &str,
+    auth_secret_ref: Option<&str>,
+    protocol: &str,
+    completion_profile: &str,
 ) -> Result<ModelProvider, AppError> {
     validate_provider_protocol(provider_type, protocol)?;
     validate_completion_profile(provider_type, protocol, completion_profile)?;
@@ -137,10 +190,12 @@ pub async fn delete_provider(pool: &SqlitePool, id: &str) -> Result<(), AppError
     let mut tx = pool.begin().await?;
     sqlx::query("DELETE FROM settings WHERE key=?")
         .bind(crate::services::model_service::stream_usage_setting_key(id))
-        .execute(&mut *tx).await?;
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM settings WHERE key=?")
         .bind(crate::services::speech_service::transcription_language_mode_key(id))
-        .execute(&mut *tx).await?;
+        .execute(&mut *tx)
+        .await?;
     sqlx::query("DELETE FROM model_providers WHERE id=?")
         .bind(id)
         .execute(&mut *tx)
@@ -238,39 +293,186 @@ mod provider_validation_tests {
     #[tokio::test]
     async fn completion_profile_persists_and_rejects_incompatible_updates() {
         let directory = tempfile::tempdir().unwrap();
-        let db = crate::persistence::db::create_pool(&format!("sqlite:{}", directory.path().join("profile.db").display())).await.unwrap();
-        let standard = create_provider(&db, "standard", "Standard", "openai_compatible", "http://localhost:1234/v1", None).await.unwrap();
+        let db = crate::persistence::db::create_pool(&format!(
+            "sqlite:{}",
+            directory.path().join("profile.db").display()
+        ))
+        .await
+        .unwrap();
+        let standard = create_provider(
+            &db,
+            "standard",
+            "Standard",
+            "openai_compatible",
+            "http://localhost:1234/v1",
+            None,
+        )
+        .await
+        .unwrap();
         assert_eq!(standard.completion_profile, "standard");
-        let reasoning = create_provider_configured(&db, "reasoning", "Reasoning", "openai_compatible", "https://example.invalid/v1", None, "openai_compatible", "openai_reasoning").await.unwrap();
-        assert_eq!(get_provider(&db, &reasoning.id).await.unwrap().completion_profile, "openai_reasoning");
-        assert!(update_provider(&db, &reasoning.id, None, None, Some("anthropic"), None, None, None, None).await.is_err());
-        assert_eq!(get_provider(&db, &reasoning.id).await.unwrap().protocol, "openai_compatible");
-        let changed = update_provider(&db, &reasoning.id, None, None, Some("anthropic"), Some("standard"), None, None, None).await.unwrap();
+        let reasoning = create_provider_configured(
+            &db,
+            "reasoning",
+            "Reasoning",
+            "openai_compatible",
+            "https://example.invalid/v1",
+            None,
+            "openai_compatible",
+            "openai_reasoning",
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            get_provider(&db, &reasoning.id)
+                .await
+                .unwrap()
+                .completion_profile,
+            "openai_reasoning"
+        );
+        assert!(update_provider(
+            &db,
+            &reasoning.id,
+            None,
+            None,
+            Some("anthropic"),
+            None,
+            None,
+            None,
+            None
+        )
+        .await
+        .is_err());
+        assert_eq!(
+            get_provider(&db, &reasoning.id).await.unwrap().protocol,
+            "openai_compatible"
+        );
+        let changed = update_provider(
+            &db,
+            &reasoning.id,
+            None,
+            None,
+            Some("anthropic"),
+            Some("standard"),
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
         assert_eq!(changed.protocol, "anthropic");
         assert_eq!(changed.completion_profile, "standard");
-        assert!(create_provider_configured(&db, "bad", "Bad", "local_runtime", "/tmp/model", None, "openai_compatible", "openai_reasoning").await.is_err());
+        assert!(create_provider_configured(
+            &db,
+            "bad",
+            "Bad",
+            "local_runtime",
+            "/tmp/model",
+            None,
+            "openai_compatible",
+            "openai_reasoning"
+        )
+        .await
+        .is_err());
         db.close().await;
     }
 
     #[tokio::test]
     async fn remote_urls_are_validated_without_breaking_local_paths_or_legacy_edits() {
         let directory = tempfile::tempdir().unwrap();
-        let db = crate::persistence::db::create_pool(&format!("sqlite:{}", directory.path().join("provider.db").display())).await.unwrap();
-        for url in ["http://user:secret@example.invalid/v1", "https://example.invalid/v1?key=secret", "https://example.invalid/v1#secret", "file:///tmp/model", "not a url"] {
-            let result = create_provider(&db, "invalid", "Invalid", "openai_compatible", url, None).await;
-            assert!(matches!(result, Err(AppError::Validation(message)) if !message.contains("secret")), "{url}");
+        let db = crate::persistence::db::create_pool(&format!(
+            "sqlite:{}",
+            directory.path().join("provider.db").display()
+        ))
+        .await
+        .unwrap();
+        for url in [
+            "http://user:secret@example.invalid/v1",
+            "https://example.invalid/v1?key=secret",
+            "https://example.invalid/v1#secret",
+            "file:///tmp/model",
+            "not a url",
+        ] {
+            let result =
+                create_provider(&db, "invalid", "Invalid", "openai_compatible", url, None).await;
+            assert!(
+                matches!(result, Err(AppError::Validation(message)) if !message.contains("secret")),
+                "{url}"
+            );
         }
-        let provider = create_provider(&db, "remote", "Remote", "openai_compatible", "http://127.0.0.1:1234/v1", None).await.unwrap();
-        assert!(update_provider(&db, &provider.id, None, None, None, None, Some("http://localhost/v1?key=secret"), None, None).await.is_err());
-        assert_eq!(get_provider(&db, &provider.id).await.unwrap().base_url, provider.base_url);
-        sqlx::query("UPDATE model_providers SET base_url='http://localhost/v1?legacy=1' WHERE id=?").bind(&provider.id).execute(&db).await.unwrap();
-        let renamed = update_provider(&db, &provider.id, Some("Renamed"), None, None, None, None, None, Some(false)).await.unwrap();
+        let provider = create_provider(
+            &db,
+            "remote",
+            "Remote",
+            "openai_compatible",
+            "http://127.0.0.1:1234/v1",
+            None,
+        )
+        .await
+        .unwrap();
+        assert!(update_provider(
+            &db,
+            &provider.id,
+            None,
+            None,
+            None,
+            None,
+            Some("http://localhost/v1?key=secret"),
+            None,
+            None
+        )
+        .await
+        .is_err());
+        assert_eq!(
+            get_provider(&db, &provider.id).await.unwrap().base_url,
+            provider.base_url
+        );
+        sqlx::query(
+            "UPDATE model_providers SET base_url='http://localhost/v1?legacy=1' WHERE id=?",
+        )
+        .bind(&provider.id)
+        .execute(&db)
+        .await
+        .unwrap();
+        let renamed = update_provider(
+            &db,
+            &provider.id,
+            Some("Renamed"),
+            None,
+            None,
+            None,
+            None,
+            None,
+            Some(false),
+        )
+        .await
+        .unwrap();
         assert_eq!(renamed.name, "Renamed");
         assert!(!renamed.enabled);
         assert_eq!(renamed.base_url, "http://localhost/v1?legacy=1");
-        let corrected = update_provider(&db, &provider.id, None, None, None, None, Some("https://example.invalid/v1"), None, None).await.unwrap();
+        let corrected = update_provider(
+            &db,
+            &provider.id,
+            None,
+            None,
+            None,
+            None,
+            Some("https://example.invalid/v1"),
+            None,
+            None,
+        )
+        .await
+        .unwrap();
         assert_eq!(corrected.base_url, "https://example.invalid/v1");
-        let local = create_provider(&db, "local", "Local", "local_runtime", "/tmp/whisper-model.bin", None).await.unwrap();
+        let local = create_provider(
+            &db,
+            "local",
+            "Local",
+            "local_runtime",
+            "/tmp/whisper-model.bin",
+            None,
+        )
+        .await
+        .unwrap();
         assert_eq!(local.base_url, "/tmp/whisper-model.bin");
         db.close().await;
     }

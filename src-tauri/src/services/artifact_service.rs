@@ -1,7 +1,7 @@
 //! Shared, bounded text reads for desktop, browser and MCP artifacts.
 use crate::error::AppError;
-use std::path::Path;
 use sha2::{Digest, Sha256};
+use std::path::Path;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 
 pub(crate) const TEXT_LIMIT: u64 = 2 * 1024 * 1024;
@@ -28,17 +28,35 @@ fn open_beneath(base: &Path, relative: &Path) -> Result<std::fs::File, AppError>
     let base_name = CString::new(base.as_os_str().as_bytes()).map_err(|_| unavailable())?;
     // Anchor each lookup to the directory descriptor. A symlink swapped into
     // any component after canonicalization must not redirect the open.
-    let raw = unsafe { libc::open(base_name.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC | libc::O_DIRECTORY | libc::O_NOFOLLOW) };
-    if raw < 0 { return Err(unavailable()); }
+    let raw = unsafe {
+        libc::open(
+            base_name.as_ptr(),
+            libc::O_RDONLY | libc::O_CLOEXEC | libc::O_DIRECTORY | libc::O_NOFOLLOW,
+        )
+    };
+    if raw < 0 {
+        return Err(unavailable());
+    }
     let mut directory = unsafe { OwnedFd::from_raw_fd(raw) };
     let mut parts = relative.components().peekable();
     while let Some(part) = parts.next() {
-        let Component::Normal(name) = part else { return Err(unavailable()); };
+        let Component::Normal(name) = part else {
+            return Err(unavailable());
+        };
         let name = CString::new(name.as_bytes()).map_err(|_| unavailable())?;
-        let flags = libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK
-            | if parts.peek().is_some() { libc::O_DIRECTORY } else { 0 };
+        let flags = libc::O_RDONLY
+            | libc::O_CLOEXEC
+            | libc::O_NOFOLLOW
+            | libc::O_NONBLOCK
+            | if parts.peek().is_some() {
+                libc::O_DIRECTORY
+            } else {
+                0
+            };
         let raw = unsafe { libc::openat(directory.as_raw_fd(), name.as_ptr(), flags) };
-        if raw < 0 { return Err(unavailable()); }
+        if raw < 0 {
+            return Err(unavailable());
+        }
         directory = unsafe { OwnedFd::from_raw_fd(raw) };
     }
     Ok(directory.into())
@@ -46,13 +64,19 @@ fn open_beneath(base: &Path, relative: &Path) -> Result<std::fs::File, AppError>
 
 async fn open_confined(base: &Path, path: &Path) -> Result<tokio::fs::File, AppError> {
     let unavailable = || AppError::NotFound("Artifact not found".into());
-    let base = tokio::fs::canonicalize(base).await.map_err(|_| unavailable())?;
-    let resolved = tokio::fs::canonicalize(path).await.map_err(|_| unavailable())?;
+    let base = tokio::fs::canonicalize(base)
+        .await
+        .map_err(|_| unavailable())?;
+    let resolved = tokio::fs::canonicalize(path)
+        .await
+        .map_err(|_| unavailable())?;
     let relative = resolved.strip_prefix(&base).map_err(|_| unavailable())?;
     #[cfg(unix)]
     let file = tokio::fs::File::from_std(open_beneath(&base, relative)?);
     #[cfg(not(unix))]
-    let file = tokio::fs::File::open(resolved).await.map_err(|_| unavailable())?;
+    let file = tokio::fs::File::open(resolved)
+        .await
+        .map_err(|_| unavailable())?;
     Ok(file)
 }
 
@@ -60,19 +84,28 @@ pub(crate) async fn read_text(base: &Path, path: &Path, limit: u64) -> Result<St
     let file = open_confined(base, path).await?;
     match file.metadata().await {
         Ok(metadata) if metadata.is_file() && metadata.len() <= limit => (),
-        _ => return Err(AppError::Validation("Artifact is unavailable or exceeds the text limit".into())),
+        _ => {
+            return Err(AppError::Validation(
+                "Artifact is unavailable or exceeds the text limit".into(),
+            ))
+        }
     }
     let mut bytes = Vec::new();
     file.take(limit + 1).read_to_end(&mut bytes).await?;
     if bytes.len() as u64 > limit {
-        return Err(AppError::Validation("Artifact is unavailable or exceeds the text limit".into()));
+        return Err(AppError::Validation(
+            "Artifact is unavailable or exceeds the text limit".into(),
+        ));
     }
     String::from_utf8(bytes).map_err(|_| AppError::Validation("Artifact is not UTF-8 text".into()))
 }
 
 fn version(metadata: &std::fs::Metadata) -> Result<String, AppError> {
-    let modified = metadata.modified().map_err(|_| AppError::Validation("Artifact version is unavailable".into()))?
-        .duration_since(std::time::UNIX_EPOCH).map_err(|_| AppError::Validation("Artifact version is unavailable".into()))?;
+    let modified = metadata
+        .modified()
+        .map_err(|_| AppError::Validation("Artifact version is unavailable".into()))?
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|_| AppError::Validation("Artifact version is unavailable".into()))?;
     let mut hash = Sha256::new();
     hash.update(metadata.len().to_le_bytes());
     hash.update(modified.as_secs().to_le_bytes());
@@ -88,32 +121,65 @@ fn version(metadata: &std::fs::Metadata) -> Result<String, AppError> {
     Ok(format!("{:x}", hash.finalize()))
 }
 
-pub(crate) async fn read_page(base: &Path, path: &Path, offset: u64, expected: Option<&str>) -> Result<ArtifactPage, AppError> {
+pub(crate) async fn read_page(
+    base: &Path,
+    path: &Path,
+    offset: u64,
+    expected: Option<&str>,
+) -> Result<ArtifactPage, AppError> {
     if offset > 0 && expected.is_none() {
-        return Err(AppError::Validation("A version is required after the first artifact page".into()));
+        return Err(AppError::Validation(
+            "A version is required after the first artifact page".into(),
+        ));
     }
     let mut file = open_confined(base, path).await?;
     let metadata = file.metadata().await?;
-    if !metadata.is_file() { return Err(AppError::NotFound("Artifact not found".into())); }
+    if !metadata.is_file() {
+        return Err(AppError::NotFound("Artifact not found".into()));
+    }
     let current = version(&metadata)?;
     if expected.is_some_and(|expected| expected != current) {
-        return Err(AppError::Validation("Artifact changed; restart reading from the first page".into()));
+        return Err(AppError::Validation(
+            "Artifact changed; restart reading from the first page".into(),
+        ));
     }
-    if offset > metadata.len() { return Err(AppError::Validation("Artifact offset is beyond the file".into())); }
+    if offset > metadata.len() {
+        return Err(AppError::Validation(
+            "Artifact offset is beyond the file".into(),
+        ));
+    }
     file.seek(std::io::SeekFrom::Start(offset)).await?;
     let mut bytes = Vec::new();
     (&mut file).take(PAGE_LIMIT).read_to_end(&mut bytes).await?;
     if version(&file.metadata().await?)? != current {
-        return Err(AppError::Validation("Artifact changed while reading; restart from the first page".into()));
+        return Err(AppError::Validation(
+            "Artifact changed while reading; restart from the first page".into(),
+        ));
     }
     let end = match std::str::from_utf8(&bytes) {
         Ok(_) => bytes.len(),
-        Err(error) if error.error_len().is_none() && offset + (bytes.len() as u64) < metadata.len() && error.valid_up_to() > 0 => error.valid_up_to(),
-        Err(_) => return Err(AppError::Validation("Artifact is not UTF-8 text or offset is not a character boundary".into())),
+        Err(error)
+            if error.error_len().is_none()
+                && offset + (bytes.len() as u64) < metadata.len()
+                && error.valid_up_to() > 0 =>
+        {
+            error.valid_up_to()
+        }
+        Err(_) => {
+            return Err(AppError::Validation(
+                "Artifact is not UTF-8 text or offset is not a character boundary".into(),
+            ))
+        }
     };
     let content = String::from_utf8(bytes[..end].to_vec()).expect("UTF-8 validated above");
     let next = offset + end as u64;
-    Ok(ArtifactPage { content, offset, next_offset: (next < metadata.len()).then_some(next), total_bytes: metadata.len(), version: current })
+    Ok(ArtifactPage {
+        content,
+        offset,
+        next_offset: (next < metadata.len()).then_some(next),
+        total_bytes: metadata.len(),
+        version: current,
+    })
 }
 
 #[cfg(all(test, unix))]

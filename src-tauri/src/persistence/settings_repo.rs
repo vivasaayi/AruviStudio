@@ -16,7 +16,10 @@ pub async fn set_setting(pool: &SqlitePool, key: &str, value: &str) -> Result<()
 }
 
 pub async fn delete_setting(pool: &SqlitePool, key: &str) -> Result<(), AppError> {
-    sqlx::query("DELETE FROM settings WHERE key=?").bind(key).execute(pool).await?;
+    sqlx::query("DELETE FROM settings WHERE key=?")
+        .bind(key)
+        .execute(pool)
+        .await?;
     Ok(())
 }
 

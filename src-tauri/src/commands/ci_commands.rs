@@ -2,17 +2,20 @@
 //!
 //! The UI may inspect and queue approved build targets. Production approval,
 //! deployment, and arbitrary command execution deliberately remain unavailable.
-use crate::state::AppState;
-use crate::services::ci_repository::{list_repository_branches, list_repository_commits, resolve_ci_revision, CiGitBranch, CiGitCommit};
-use crate::services::ci_targets::{delete_target_binding, list_target_bindings, queue_target, queue_target_reference, save_target_binding, validate_target_binding, CiTargetBinding, SaveCiTargetBinding};
-use crate::services::ci_transport::request;
 use crate::services::ci_feedback::{insert_ci_feedback, list_feedback, CiFeedback};
+use crate::services::ci_repository::{
+    list_repository_branches, list_repository_commits, resolve_ci_revision, CiGitBranch,
+    CiGitCommit,
+};
+use crate::services::ci_targets::{
+    delete_target_binding, list_target_bindings, queue_target, queue_target_reference,
+    save_target_binding, validate_target_binding, CiTargetBinding, SaveCiTargetBinding,
+};
+use crate::services::ci_transport::request;
+use crate::state::AppState;
 use directories::BaseDirs;
 use serde_json::{json, Value};
-use std::{
-    fs,
-    process::Command,
-};
+use std::{fs, process::Command};
 use tauri::State;
 use uuid::Uuid;
 
@@ -236,7 +239,16 @@ pub async fn create_ci_feedback(
     verdict: String,
     notes: String,
 ) -> Result<CiFeedback, String> {
-    insert_ci_feedback(&state, ci_run_id, commit_sha, product_id, work_item_id, verdict, notes).await
+    insert_ci_feedback(
+        &state,
+        ci_run_id,
+        commit_sha,
+        product_id,
+        work_item_id,
+        verdict,
+        notes,
+    )
+    .await
 }
 
 #[tauri::command]

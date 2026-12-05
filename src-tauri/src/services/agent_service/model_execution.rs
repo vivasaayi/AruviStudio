@@ -20,14 +20,22 @@ impl AgentService {
     ) -> Result<AgentModelOutput, AppError> {
         let current = model_repo::get_model_definition(&self.db, &model_def.id).await?;
         if !current.enabled {
-            return Err(AppError::Validation("The selected agent model is disabled. Enable it before continuing.".into()));
+            return Err(AppError::Validation(
+                "The selected agent model is disabled. Enable it before continuing.".into(),
+            ));
         }
-        if current.provider_id != model_def.provider_id || current.name != model_def.name || current.context_window != model_def.context_window {
+        if current.provider_id != model_def.provider_id
+            || current.name != model_def.name
+            || current.context_window != model_def.context_window
+        {
             return Err(AppError::Validation("The selected agent model changed during the run. Restart the run with the updated model.".into()));
         }
         let provider = model_repo::get_provider(&self.db, &current.provider_id).await?;
         if !provider.enabled {
-            return Err(AppError::Validation("The selected agent model provider is disabled. Enable it before continuing.".into()));
+            return Err(AppError::Validation(
+                "The selected agent model provider is disabled. Enable it before continuing."
+                    .into(),
+            ));
         }
         #[cfg(test)]
         if let Some(queue_map) = super::TEST_MODEL_OUTPUTS.get() {
@@ -38,10 +46,7 @@ impl AgentService {
             let mut remove_keys: Vec<String> = Vec::new();
 
             let pool_key = super::test_pool_key(&self.db);
-            for key in [
-                agent_run.workflow_run_id.as_str(),
-                pool_key.as_str(),
-            ] {
+            for key in [agent_run.workflow_run_id.as_str(), pool_key.as_str()] {
                 if next.is_some() {
                     break;
                 }

@@ -192,7 +192,10 @@ async fn resolve_source_scope(
     ))
 }
 
-pub async fn create_work_item(pool: &SqlitePool, input: CreateWorkItemInput<'_>) -> Result<WorkItem, AppError> {
+pub async fn create_work_item(
+    pool: &SqlitePool,
+    input: CreateWorkItemInput<'_>,
+) -> Result<WorkItem, AppError> {
     // Scope, parent, and sibling ordering must be resolved under the same write
     // reservation as the insert, including across separate Studio processes.
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
@@ -201,15 +204,23 @@ pub async fn create_work_item(pool: &SqlitePool, input: CreateWorkItemInput<'_>)
     Ok(item)
 }
 
-pub(crate) async fn create_work_item_in_conn(conn: &mut SqliteConnection, input: CreateWorkItemInput<'_>) -> Result<WorkItem, AppError> {
+pub(crate) async fn create_work_item_in_conn(
+    conn: &mut SqliteConnection,
+    input: CreateWorkItemInput<'_>,
+) -> Result<WorkItem, AppError> {
     let work_item_type = normalize_work_item_type(input.work_item_type)?;
     let parent = if let Some(parent_id) = input.parent_work_item_id {
-        let parent = crate::persistence::work_item_read_repo::get_work_item_in_conn(conn, parent_id).await?;
+        let parent =
+            crate::persistence::work_item_read_repo::get_work_item_in_conn(conn, parent_id).await?;
         if parent.product_id.as_deref() != Some(input.product_id) {
-            return Err(AppError::Validation("Parent work item must belong to the selected product.".into()));
+            return Err(AppError::Validation(
+                "Parent work item must belong to the selected product.".into(),
+            ));
         }
         Some(parent)
-    } else { None };
+    } else {
+        None
+    };
     let (product_area_id, capability_id, source_node_id, source_node_type) = resolve_source_scope(
         conn,
         input.product_id,
@@ -220,12 +231,19 @@ pub(crate) async fn create_work_item_in_conn(conn: &mut SqliteConnection, input:
         input.parent_work_item_id,
     )
     .await?;
-    if input.product_area_id.is_some_and(|requested| Some(requested) != product_area_id.as_deref()) {
-        return Err(AppError::Validation("Requested product area does not match the selected hierarchy scope.".into()));
+    if input
+        .product_area_id
+        .is_some_and(|requested| Some(requested) != product_area_id.as_deref())
+    {
+        return Err(AppError::Validation(
+            "Requested product area does not match the selected hierarchy scope.".into(),
+        ));
     }
     if let Some(parent) = parent {
         if parent.source_node_id != source_node_id || parent.source_node_type != source_node_type {
-            return Err(AppError::Validation("Child work item must use its parent's hierarchy scope.".into()));
+            return Err(AppError::Validation(
+                "Child work item must use its parent's hierarchy scope.".into(),
+            ));
         }
     }
     debug!(work_item_id = %input.id, product_id = %input.product_id, product_area_id = ?product_area_id, capability_id = ?capability_id, source_node_id = ?source_node_id, source_node_type = ?source_node_type, parent_work_item_id = ?input.parent_work_item_id, title = %input.title, "persist create_work_item");
@@ -314,23 +332,42 @@ pub struct WorkOrderEntry {
 /// The product is normalized as one transaction so equal legacy sort values
 /// and items beyond the loaded page retain a deterministic relative order.
 pub async fn move_work_item(
-    pool: &SqlitePool, product_id: &str, offset: i64, items: &[WorkOrderEntry], source_id: &str,
+    pool: &SqlitePool,
+    product_id: &str,
+    offset: i64,
+    items: &[WorkOrderEntry],
+    source_id: &str,
 ) -> Result<(), AppError> {
-    if product_id.trim().is_empty() || offset < 0 || !(2..=1000).contains(&items.len())
-        || (source_id != items[0].id && source_id != items[items.len()-1].id)
+    if product_id.trim().is_empty()
+        || offset < 0
+        || !(2..=1000).contains(&items.len())
+        || (source_id != items[0].id && source_id != items[items.len() - 1].id)
         || offset.checked_add(items.len() as i64).is_none()
     {
-        return Err(AppError::Validation("Invalid work item ordering interval".into()));
+        return Err(AppError::Validation(
+            "Invalid work item ordering interval".into(),
+        ));
     }
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
     let current: Vec<(String, i64)> = sqlx::query_as("SELECT id, sort_order FROM work_items WHERE product_id=? ORDER BY sort_order, created_at DESC, id LIMIT ? OFFSET ?")
         .bind(product_id).bind(items.len() as i64).bind(offset).fetch_all(&mut *transaction).await?;
-    if current.len() != items.len() || current.iter().zip(items).any(|((id, order), expected)| id != &expected.id || *order != expected.sort_order) {
-        return Err(AppError::Validation("Work item order changed; refresh and review".into()));
+    if current.len() != items.len()
+        || current
+            .iter()
+            .zip(items)
+            .any(|((id, order), expected)| id != &expected.id || *order != expected.sort_order)
+    {
+        return Err(AppError::Validation(
+            "Work item order changed; refresh and review".into(),
+        ));
     }
     let first = offset;
     let last = offset + items.len() as i64 - 1;
-    let (source, target) = if source_id == items[0].id { (first, last) } else { (last, first) };
+    let (source, target) = if source_id == items[0].id {
+        (first, last)
+    } else {
+        (last, first)
+    };
     sqlx::query("WITH ranked AS MATERIALIZED (SELECT id, row_number() OVER (ORDER BY sort_order, created_at DESC, id)-1 AS pos FROM work_items WHERE product_id=?), desired AS MATERIALIZED (SELECT id, CASE WHEN pos=? THEN ? WHEN ? < ? AND pos>? AND pos<=? THEN pos-1 WHEN ? > ? AND pos>=? AND pos<? THEN pos+1 ELSE pos END AS new_sort FROM ranked) UPDATE work_items SET sort_order=desired.new_sort FROM desired WHERE work_items.id=desired.id AND work_items.product_id=?")
         .bind(product_id).bind(source).bind(target)
         .bind(source).bind(target).bind(source).bind(target)

@@ -86,12 +86,15 @@ async fn plan_rejection_restarts_analysis_and_returns_to_plan_gate() {
     .await
     .expect("failed to disable auto test review");
 
-    AgentService::set_test_model_outputs_for_any_workflow(&pool, vec![
-        "requirement analysis complete".to_string(),
-        "planning complete".to_string(),
-        "requirement analysis retry complete".to_string(),
-        "planning retry complete".to_string(),
-    ]);
+    AgentService::set_test_model_outputs_for_any_workflow(
+        &pool,
+        vec![
+            "requirement analysis complete".to_string(),
+            "planning complete".to_string(),
+            "requirement analysis retry complete".to_string(),
+            "planning retry complete".to_string(),
+        ],
+    );
 
     let workflow_run = workflow_service
         .start_work_item_workflow(&work_item.id)
@@ -113,8 +116,17 @@ async fn plan_rejection_restarts_analysis_and_returns_to_plan_gate() {
         .await
         .expect("failed to reject plan and restart workflow");
 
-    let approvals = crate::persistence::approval_repo::list_approvals(&pool, &work_item.id).await.unwrap();
-    assert!(approvals.iter().any(|approval| approval.workflow_run_id.as_deref() == Some(workflow_run.id.as_str()) && approval.approval_type.to_string() == "plan_approval" && approval.status.to_string() == "rejected" && approval.notes.contains("needs more detail")));
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, &work_item.id)
+        .await
+        .unwrap();
+    assert!(approvals
+        .iter()
+        .any(
+            |approval| approval.workflow_run_id.as_deref() == Some(workflow_run.id.as_str())
+                && approval.approval_type.to_string() == "plan_approval"
+                && approval.status.to_string() == "rejected"
+                && approval.notes.contains("needs more detail")
+        ));
 
     let after_rejection = workflow_service
         .get_workflow_run(&workflow_run.id)

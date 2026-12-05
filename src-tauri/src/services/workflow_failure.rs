@@ -15,16 +15,21 @@ pub async fn mark_workflow_failed_by_operator(
     if !matches!(expected_status, "running" | "paused")
         || matches!(expected_stage, "done" | "cancelled")
         || expected_stage.trim().is_empty()
-        || reason.trim().is_empty() || reason.len() > 4000
+        || reason.trim().is_empty()
+        || reason.len() > 4000
     {
-        return Err(AppError::Validation("A nonterminal workflow and a reason of at most 4000 bytes are required".into()));
+        return Err(AppError::Validation(
+            "A nonterminal workflow and a reason of at most 4000 bytes are required".into(),
+        ));
     }
     let mut tx = db.begin().await?;
     let updated = sqlx::query("UPDATE workflow_runs SET current_stage='failed',status='failed',error_message=?,ended_at=datetime('now'),updated_at=datetime('now') WHERE id=? AND current_stage=? AND status=?")
         .bind(reason).bind(workflow_run_id).bind(expected_stage).bind(expected_status)
         .execute(&mut *tx).await?;
     if updated.rows_affected() != 1 {
-        return Err(AppError::Validation("Workflow changed or is no longer active; refresh before continuing".into()));
+        return Err(AppError::Validation(
+            "Workflow changed or is no longer active; refresh before continuing".into(),
+        ));
     }
     // A legacy partially recorded failure may already have a failed stage.
     // Reconcile its active status without inventing a failed -> failed transition.
@@ -46,7 +51,9 @@ pub async fn mark_workflow_failed(
     let reason = format!("Stage {} failed: {}", stage.as_str(), cause);
     let current = workflow_repo::get_workflow_run(db, workflow_run_id).await?;
     if matches!(current.current_stage.as_str(), "done" | "cancelled") {
-        return Err(AppError::Validation("Workflow is already terminal; refresh before recording failure".into()));
+        return Err(AppError::Validation(
+            "Workflow is already terminal; refresh before recording failure".into(),
+        ));
     }
 
     // A delayed executor must not fail a stage that another actor has already
@@ -55,7 +62,9 @@ pub async fn mark_workflow_failed(
     if current.current_stage != WorkflowStage::Failed.as_str()
         && current.current_stage != stage.as_str()
     {
-        return Err(AppError::Validation("Workflow stage changed before failure was recorded; refresh before continuing".into()));
+        return Err(AppError::Validation(
+            "Workflow stage changed before failure was recorded; refresh before continuing".into(),
+        ));
     }
 
     if current.current_stage != WorkflowStage::Failed.as_str() {
@@ -77,7 +86,9 @@ pub async fn mark_workflow_failed(
         let result = sqlx::query("UPDATE workflow_runs SET status='failed',error_message=?,ended_at=datetime('now'),updated_at=datetime('now') WHERE id=? AND current_stage='failed' AND status='running'")
             .bind(&reason).bind(workflow_run_id).execute(db).await?;
         if result.rows_affected() != 1 {
-            return Err(AppError::Validation("Workflow changed while recording failure; refresh before continuing".into()));
+            return Err(AppError::Validation(
+                "Workflow changed while recording failure; refresh before continuing".into(),
+            ));
         }
     }
     Ok(())

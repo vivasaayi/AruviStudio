@@ -1,4 +1,6 @@
-use crate::domain::product::{HierarchyNodeKind, HierarchyNodeType, HierarchyTreeNode, ProductReference, ProductTree};
+use crate::domain::product::{
+    HierarchyNodeKind, HierarchyNodeType, HierarchyTreeNode, ProductReference, ProductTree,
+};
 use crate::domain::work_item::WorkItem;
 use crate::error::AppError;
 use crate::persistence::{product_tree_repo, work_item_read_repo};
@@ -19,7 +21,10 @@ pub struct ProductBookSource {
 }
 
 /// All reads share one SQLite snapshot. No result is returned if any read fails.
-pub async fn get_product_book_source(pool: &SqlitePool, product_id: &str) -> Result<ProductBookSource, AppError> {
+pub async fn get_product_book_source(
+    pool: &SqlitePool,
+    product_id: &str,
+) -> Result<ProductBookSource, AppError> {
     if product_id.trim().is_empty() {
         return Err(AppError::Validation("A product ID is required".into()));
     }
@@ -29,10 +34,14 @@ pub async fn get_product_book_source(pool: &SqlitePool, product_id: &str) -> Res
     Ok(result)
 }
 
-pub(crate) async fn read_product_book_source(conn: &mut SqliteConnection, product_id: &str) -> Result<ProductBookSource, AppError> {
+pub(crate) async fn read_product_book_source(
+    conn: &mut SqliteConnection,
+    product_id: &str,
+) -> Result<ProductBookSource, AppError> {
     check_snapshot_budget(conn, product_id, MAX_SOURCE_BYTES, MAX_SOURCE_ROWS).await?;
     let tree = product_tree_repo::get_product_tree_in_conn(conn, product_id).await?;
-    let work_items = work_item_read_repo::list_product_export_work_items_in_conn(conn, product_id).await?;
+    let work_items =
+        work_item_read_repo::list_product_export_work_items_in_conn(conn, product_id).await?;
     // Narrow the database read to this product before applying the same reachable
     // hierarchy and node-kind rules as the desktop renderer.
     let candidates = sqlx::query_as::<_, ProductReference>(
@@ -45,12 +54,26 @@ pub(crate) async fn read_product_book_source(conn: &mut SqliteConnection, produc
     ).bind(product_id).bind(product_id).bind(product_id).fetch_all(&mut *conn).await?;
     let mut scopes = HashSet::new();
     scopes.insert(("product", product_id.to_owned()));
-    for node in &tree.roots { collect_scopes(node, &mut scopes); }
-    let references = candidates.into_iter().filter(|r| scopes.contains(&(r.scope_type.as_str(), r.scope_id.clone()))).collect();
-    Ok(ProductBookSource { tree, work_items, references })
+    for node in &tree.roots {
+        collect_scopes(node, &mut scopes);
+    }
+    let references = candidates
+        .into_iter()
+        .filter(|r| scopes.contains(&(r.scope_type.as_str(), r.scope_id.clone())))
+        .collect();
+    Ok(ProductBookSource {
+        tree,
+        work_items,
+        references,
+    })
 }
 
-async fn check_snapshot_budget(conn: &mut SqliteConnection, product_id: &str, byte_limit: i64, row_limit: i64) -> Result<(), AppError> {
+async fn check_snapshot_budget(
+    conn: &mut SqliteConnection,
+    product_id: &str,
+    byte_limit: i64,
+    row_limit: i64,
+) -> Result<(), AppError> {
     // Include all columns, even those not currently rendered, so future columns
     // cannot silently bypass the bound. Reference candidates use the same scope
     // as the later query and can therefore conservatively include unreachable nodes.
@@ -64,19 +87,39 @@ async fn check_snapshot_budget(conn: &mut SqliteConnection, product_id: &str, by
     let mut total_bytes = 0_i64;
     let mut total_rows = 0_i64;
     for (table, filter, parameters) in tables {
-        let columns = sqlx::query(&format!("PRAGMA table_info(\"{table}\")")).fetch_all(&mut *conn).await?;
-        let lengths: Vec<String> = columns.iter().map(|row| {
-            let name: String = row.get("name");
-            format!("COALESCE(length(CAST(s.\"{}\" AS BLOB)), 0)", name.replace('"', "\"\""))
-        }).collect();
-        if lengths.is_empty() { return Err(AppError::Internal("Product Book source table unavailable".into())); }
+        let columns = sqlx::query(&format!("PRAGMA table_info(\"{table}\")"))
+            .fetch_all(&mut *conn)
+            .await?;
+        let lengths: Vec<String> = columns
+            .iter()
+            .map(|row| {
+                let name: String = row.get("name");
+                format!(
+                    "COALESCE(length(CAST(s.\"{}\" AS BLOB)), 0)",
+                    name.replace('"', "\"\"")
+                )
+            })
+            .collect();
+        if lengths.is_empty() {
+            return Err(AppError::Internal(
+                "Product Book source table unavailable".into(),
+            ));
+        }
         let sql = format!("SELECT count(*) AS rows, COALESCE(sum({}), 0) AS bytes FROM \"{table}\" s WHERE {filter}", lengths.join(" + "));
         let mut query = sqlx::query(&sql);
-        for _ in 0..parameters { query = query.bind(product_id); }
+        for _ in 0..parameters {
+            query = query.bind(product_id);
+        }
         let row = query.fetch_one(&mut *conn).await?;
-        total_rows = total_rows.checked_add(row.try_get::<i64, _>("rows")?).ok_or_else(snapshot_limit_error)?;
-        total_bytes = total_bytes.checked_add(row.try_get::<i64, _>("bytes")?).ok_or_else(snapshot_limit_error)?;
-        if total_rows > row_limit || total_bytes > byte_limit { return Err(snapshot_limit_error()); }
+        total_rows = total_rows
+            .checked_add(row.try_get::<i64, _>("rows")?)
+            .ok_or_else(snapshot_limit_error)?;
+        total_bytes = total_bytes
+            .checked_add(row.try_get::<i64, _>("bytes")?)
+            .ok_or_else(snapshot_limit_error)?;
+        if total_rows > row_limit || total_bytes > byte_limit {
+            return Err(snapshot_limit_error());
+        }
     }
     Ok(())
 }
@@ -86,7 +129,12 @@ fn snapshot_limit_error() -> AppError {
 }
 
 #[cfg(test)]
-pub(crate) async fn check_snapshot_budget_for_test(conn: &mut SqliteConnection, product_id: &str, bytes: i64, rows: i64) -> Result<(), AppError> {
+pub(crate) async fn check_snapshot_budget_for_test(
+    conn: &mut SqliteConnection,
+    product_id: &str,
+    bytes: i64,
+    rows: i64,
+) -> Result<(), AppError> {
     check_snapshot_budget(conn, product_id, bytes, rows).await
 }
 
@@ -94,7 +142,16 @@ fn collect_scopes(node: &HierarchyTreeNode, scopes: &mut HashSet<(&'static str, 
     if node.node_type == HierarchyNodeType::ProductArea {
         scopes.insert(("product_area", node.id.clone()));
     } else if let Some(id) = &node.capability_id {
-        scopes.insert((if node.node_kind == HierarchyNodeKind::Feature { "feature" } else { "capability" }, id.clone()));
+        scopes.insert((
+            if node.node_kind == HierarchyNodeKind::Feature {
+                "feature"
+            } else {
+                "capability"
+            },
+            id.clone(),
+        ));
     }
-    for child in &node.children { collect_scopes(child, scopes); }
+    for child in &node.children {
+        collect_scopes(child, scopes);
+    }
 }

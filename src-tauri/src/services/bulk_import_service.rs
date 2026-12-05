@@ -32,8 +32,13 @@ pub async fn submit_bulk_import(
     let format = resolve_format(&request.file_path, request.format.as_deref())?;
     let label = request.file_path.clone();
     submit_import(
-        state, label, format, request.product_id, ImportSource::File(request.file_path),
-    ).await
+        state,
+        label,
+        format,
+        request.product_id,
+        ImportSource::File(request.file_path),
+    )
+    .await
 }
 
 /// Submit bounded UTF-8 text from a remote client without writing a server file.
@@ -50,8 +55,13 @@ pub async fn submit_inline_bulk_import(
     }
     let format = resolve_format("", Some(&format))?;
     submit_import(
-        state, "<inline>".to_string(), format, product_id, ImportSource::Inline(content),
-    ).await
+        state,
+        "<inline>".to_string(),
+        format,
+        product_id,
+        ImportSource::Inline(content),
+    )
+    .await
 }
 
 async fn submit_import(
@@ -67,14 +77,28 @@ async fn submit_import(
     let worker_job_id = job.id.clone();
     tokio::spawn(async move {
         if let Err(error) = run_bulk_import_job(
-            worker_state.clone(), worker_job_id.clone(), source_label, format, product_id, source,
-        ).await {
+            worker_state.clone(),
+            worker_job_id.clone(),
+            source_label,
+            format,
+            product_id,
+            source,
+        )
+        .await
+        {
             let message = error.to_string();
             error!(job_id = %worker_job_id, error = %message, "bulk import job failed");
             let _ = bulk_import_repo::add_job_error(
-                &worker_state.db, &worker_job_id, None, "job", "", &message,
-            ).await;
-            let _ = bulk_import_repo::mark_job_failed(&worker_state.db, &worker_job_id, &message).await;
+                &worker_state.db,
+                &worker_job_id,
+                None,
+                "job",
+                "",
+                &message,
+            )
+            .await;
+            let _ =
+                bulk_import_repo::mark_job_failed(&worker_state.db, &worker_job_id, &message).await;
         }
     });
     Ok(job)

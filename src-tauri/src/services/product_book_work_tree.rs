@@ -23,7 +23,10 @@ fn failure(message: &'static str) -> rquickjs::Error {
 /// assembly is being retired. Empty scope IDs have the same meaning as absent
 /// IDs in the existing renderer.
 pub(super) fn native_scope_and_status(item: &crate::domain::work_item::WorkItem) -> (bool, String) {
-    let has_source = item.source_node_id.as_deref().is_some_and(|id| !id.is_empty())
+    let has_source = item
+        .source_node_id
+        .as_deref()
+        .is_some_and(|id| !id.is_empty())
         && item.source_node_type.is_some();
     let direct = !has_source
         && item.capability_id.as_deref().is_none_or(str::is_empty)
@@ -42,7 +45,13 @@ pub(super) fn plan_native(
     if items.len() > 100_000 {
         return Err("Product Book work tree exceeds the source row limit");
     }
-    plan_native_selected(items, &(0..items.len()).collect::<Vec<_>>(), collator, limit, deadline)
+    plan_native_selected(
+        items,
+        &(0..items.len()).collect::<Vec<_>>(),
+        collator,
+        limit,
+        deadline,
+    )
 }
 
 /// Plan a scoped subset while retaining indices into the selected sequence.
@@ -59,11 +68,14 @@ pub(super) fn plan_native_selected(
     let mut sorted = Vec::with_capacity(selected.len());
     let mut bytes = 0_usize;
     for (original_index, &source_index) in selected.iter().enumerate() {
-        let item = items.get(source_index).ok_or("Product Book work tree does not match the source snapshot")?;
+        let item = items
+            .get(source_index)
+            .ok_or("Product Book work tree does not match the source snapshot")?;
         if Instant::now() >= deadline {
             return Err("Product Book rendering timed out");
         }
-        bytes = bytes.checked_add(item.id.len())
+        bytes = bytes
+            .checked_add(item.id.len())
             .and_then(|n| n.checked_add(item.parent_work_item_id.as_ref().map_or(0, String::len)))
             .and_then(|n| n.checked_add(item.title.len()))
             .and_then(|n| n.checked_add(item.created_at.len()))
@@ -194,7 +206,10 @@ fn plan_items(
     Ok(plan)
 }
 
-struct BoundedCounter { count: usize, limit: usize }
+struct BoundedCounter {
+    count: usize,
+    limit: usize,
+}
 impl Write for BoundedCounter {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         if bytes.len() > self.limit.saturating_sub(self.count) {
@@ -203,7 +218,9 @@ impl Write for BoundedCounter {
         self.count += bytes.len();
         Ok(bytes.len())
     }
-    fn flush(&mut self) -> io::Result<()> { Ok(()) }
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
 }
 
 #[cfg(test)]
@@ -215,7 +232,10 @@ mod tests {
 
     #[test]
     fn typed_snapshot_plan_matches_value_plan_and_enforces_limits() {
-        let source: serde_json::Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
+        let source: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/product_book_source.json"
+        ))
+        .unwrap();
         let mut row = source["work_items"][0].clone();
         row["work_item_type"] = "story".into();
         let base: crate::domain::work_item::WorkItem = serde_json::from_value(row).unwrap();
@@ -223,7 +243,11 @@ mod tests {
         for i in 0..2102 {
             let mut item = base.clone();
             item.id = format!("work-{i}");
-            item.parent_work_item_id = if i == 0 { None } else { Some(format!("work-{}", i - 1)) };
+            item.parent_work_item_id = if i == 0 {
+                None
+            } else {
+                Some(format!("work-{}", i - 1))
+            };
             item.title = ["Ångström", "Zebra", "İstanbul"][i % 3].into();
             item.sort_order = (i % 7) as i32;
             rows.push(item);
@@ -233,16 +257,50 @@ mod tests {
         let runtime = rquickjs::Runtime::new().unwrap();
         let context = rquickjs::Context::full(&runtime).unwrap();
         context.with(|ctx| {
-            let array = ctx.json_parse(serde_json::to_string(&rows).unwrap()).unwrap().into_array().unwrap();
+            let array = ctx
+                .json_parse(serde_json::to_string(&rows).unwrap())
+                .unwrap()
+                .into_array()
+                .unwrap();
             let deadline = Instant::now() + Duration::from_secs(10);
-            assert_eq!(plan_native(&rows, &collator, 8 * 1024 * 1024, deadline).unwrap(), plan(array, &collator, 8 * 1024 * 1024, deadline).unwrap());
+            assert_eq!(
+                plan_native(&rows, &collator, 8 * 1024 * 1024, deadline).unwrap(),
+                plan(array, &collator, 8 * 1024 * 1024, deadline).unwrap()
+            );
             let selection = [7_usize, 0, 3, 2];
-            let values = selection.iter().map(|&i| rows[i].clone()).collect::<Vec<_>>();
-            let array = ctx.json_parse(serde_json::to_string(&values).unwrap()).unwrap().into_array().unwrap();
-            assert_eq!(plan_native_selected(&rows, &selection, &collator, 8 * 1024 * 1024, deadline).unwrap(), plan(array, &collator, 8 * 1024 * 1024, deadline).unwrap());
-            assert!(plan_native_selected(&rows, &[rows.len()], &collator, 8 * 1024 * 1024, deadline).is_err());
-            assert!(plan_native_selected(&rows, &[0, 0], &collator, 8 * 1024 * 1024, deadline).is_err());
-            assert!(plan_native_selected(&rows, &selection, &collator, 8 * 1024 * 1024, Instant::now()).is_err());
+            let values = selection
+                .iter()
+                .map(|&i| rows[i].clone())
+                .collect::<Vec<_>>();
+            let array = ctx
+                .json_parse(serde_json::to_string(&values).unwrap())
+                .unwrap()
+                .into_array()
+                .unwrap();
+            assert_eq!(
+                plan_native_selected(&rows, &selection, &collator, 8 * 1024 * 1024, deadline)
+                    .unwrap(),
+                plan(array, &collator, 8 * 1024 * 1024, deadline).unwrap()
+            );
+            assert!(plan_native_selected(
+                &rows,
+                &[rows.len()],
+                &collator,
+                8 * 1024 * 1024,
+                deadline
+            )
+            .is_err());
+            assert!(
+                plan_native_selected(&rows, &[0, 0], &collator, 8 * 1024 * 1024, deadline).is_err()
+            );
+            assert!(plan_native_selected(
+                &rows,
+                &selection,
+                &collator,
+                8 * 1024 * 1024,
+                Instant::now()
+            )
+            .is_err());
             assert!(plan_native(&rows, &collator, 10, deadline).is_err());
             assert!(plan_native(&rows, &collator, 8 * 1024 * 1024, Instant::now()).is_err());
             rows[1].id = rows[0].id.clone();
@@ -255,11 +313,27 @@ mod tests {
         let locale: Locale = "en-US".parse().unwrap();
         let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
         let item = |original_index, id: &str, parent: Option<&str>, sort_order| Item {
-            original_index, id: id.into(), parent: parent.map(str::to_owned), sort_order,
-            title: id.into(), created_at: "2024-01-01".into(),
+            original_index,
+            id: id.into(),
+            parent: parent.map(str::to_owned),
+            sort_order,
+            title: id.into(),
+            created_at: "2024-01-01".into(),
         };
-        let rows = vec![item(0, "child", Some("parent"), 1.0), item(1, "parent", None, 0.0)];
-        assert_eq!(plan_items(rows, &collator, 1024, Instant::now()+Duration::from_secs(2)).unwrap(), vec![(1, None), (0, Some(0))]);
+        let rows = vec![
+            item(0, "child", Some("parent"), 1.0),
+            item(1, "parent", None, 0.0),
+        ];
+        assert_eq!(
+            plan_items(
+                rows,
+                &collator,
+                1024,
+                Instant::now() + Duration::from_secs(2)
+            )
+            .unwrap(),
+            vec![(1, None), (0, Some(0))]
+        );
     }
 
     #[test]

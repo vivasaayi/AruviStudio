@@ -97,7 +97,12 @@ pub(crate) async fn run_completion(
 ) -> Result<String, AppError> {
     // A session may outlive its provider/model registration. Recheck the exact
     // binding before every network request, including subsequent tool-loop calls.
-    resolve_planner_model_binding(db, Some(provider_id.to_string()), Some(model_name.to_string())).await?;
+    resolve_planner_model_binding(
+        db,
+        Some(provider_id.to_string()),
+        Some(model_name.to_string()),
+    )
+    .await?;
     let provider = model_repo::get_provider(db, provider_id).await?;
     let gateway = create_gateway(&provider)?;
     let started = Instant::now();
@@ -186,8 +191,11 @@ pub(crate) async fn resolve_planner_model_binding(
     let enabled_models = model_repo::list_model_definitions(db)
         .await?
         .into_iter()
-        .filter(|model| model.enabled && enabled_provider_ids.contains(&model.provider_id)
-            && !crate::services::speech_service::is_voice_only_selector(&model.name))
+        .filter(|model| {
+            model.enabled
+                && enabled_provider_ids.contains(&model.provider_id)
+                && !crate::services::speech_service::is_voice_only_selector(&model.name)
+        })
         .collect::<Vec<_>>();
 
     // Never silently route an explicitly selected model to a different provider.
@@ -235,9 +243,11 @@ pub(crate) async fn resolve_planner_model_binding(
         ));
     }
 
-    resolve_planner_defaults(&enabled_models,
+    resolve_planner_defaults(
+        &enabled_models,
         env_provider_id.or(default_provider_id).as_deref(),
-        env_model_name.or(default_model_name).as_deref())
+        env_model_name.or(default_model_name).as_deref(),
+    )
 }
 
 fn resolve_planner_defaults(
@@ -245,11 +255,18 @@ fn resolve_planner_defaults(
     provider: Option<&str>,
     model: Option<&str>,
 ) -> Result<(Option<String>, Option<String>), AppError> {
-    let matches: Vec<_> = enabled_models.iter().filter(|candidate|
-        provider.is_none_or(|id| candidate.provider_id == id) && model.is_none_or(|name| candidate.name == name)
-    ).collect();
+    let matches: Vec<_> = enabled_models
+        .iter()
+        .filter(|candidate| {
+            provider.is_none_or(|id| candidate.provider_id == id)
+                && model.is_none_or(|name| candidate.name == name)
+        })
+        .collect();
     if matches.len() == 1 {
-        return Ok((Some(matches[0].provider_id.clone()), Some(matches[0].name.clone())));
+        return Ok((
+            Some(matches[0].provider_id.clone()),
+            Some(matches[0].name.clone()),
+        ));
     }
     if provider.is_some() || model.is_some() {
         return Err(AppError::Validation("The configured planner default does not identify one enabled provider and model. Update the planner defaults.".into()));
@@ -263,22 +280,40 @@ mod default_resolution_tests {
     use crate::domain::model::ModelDefinition;
 
     fn model(provider: &str, name: &str) -> ModelDefinition {
-        ModelDefinition { id: name.into(), provider_id: provider.into(), name: name.into(), context_window: None,
-            capability_tags: vec![], notes: "".into(), enabled: true, created_at: "".into(), updated_at: "".into() }
+        ModelDefinition {
+            id: name.into(),
+            provider_id: provider.into(),
+            name: name.into(),
+            context_window: None,
+            capability_tags: vec![],
+            notes: "".into(),
+            enabled: true,
+            created_at: "".into(),
+            updated_at: "".into(),
+        }
     }
 
     #[test]
     fn configured_planner_defaults_never_fall_through_to_another_model() {
         let one = vec![model("provider-a", "model-a")];
-        assert_eq!(resolve_planner_defaults(&one, None, None).unwrap(), (Some("provider-a".into()), Some("model-a".into())));
-        assert_eq!(resolve_planner_defaults(&one, Some("provider-a"), Some("model-a")).unwrap(), (Some("provider-a".into()), Some("model-a".into())));
+        assert_eq!(
+            resolve_planner_defaults(&one, None, None).unwrap(),
+            (Some("provider-a".into()), Some("model-a".into()))
+        );
+        assert_eq!(
+            resolve_planner_defaults(&one, Some("provider-a"), Some("model-a")).unwrap(),
+            (Some("provider-a".into()), Some("model-a".into()))
+        );
         assert!(resolve_planner_defaults(&one, Some("missing-provider"), Some("model-a")).is_err());
         assert!(resolve_planner_defaults(&one, Some("provider-a"), Some("missing-model")).is_err());
         assert!(resolve_planner_defaults(&one, Some("missing-provider"), None).is_err());
         assert!(resolve_planner_defaults(&one, None, Some("missing-model")).is_err());
         let two = vec![model("provider-a", "same"), model("provider-b", "same")];
         assert!(resolve_planner_defaults(&two, None, Some("same")).is_err());
-        assert_eq!(resolve_planner_defaults(&two, None, None).unwrap(), (None, None));
+        assert_eq!(
+            resolve_planner_defaults(&two, None, None).unwrap(),
+            (None, None)
+        );
     }
 }
 

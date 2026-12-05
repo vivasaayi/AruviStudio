@@ -1,9 +1,7 @@
 use crate::error::AppError;
 use crate::services::planner_commit::commit_draft_plan_in_conn;
 use crate::services::planner_response::push_trace;
-use crate::services::planner_session::{
-    PlannerConversationEntry, PlannerService, PlannerSession,
-};
+use crate::services::planner_session::{PlannerConversationEntry, PlannerService, PlannerSession};
 use crate::services::planner_text_turn_response::planner_error_response;
 use crate::services::planner_types::{PlannerTraceEvent, PlannerTurnResponse};
 use crate::state::AppState;
@@ -74,7 +72,9 @@ pub(crate) async fn commit_confirmed_draft_plan(
     .execute(&mut *tx)
     .await?;
     if updated.rows_affected() != 1 {
-        return Err(AppError::NotFound(format!("Planner session {session_id} not found")));
+        return Err(AppError::NotFound(format!(
+            "Planner session {session_id} not found"
+        )));
     }
     tx.commit().await?;
 

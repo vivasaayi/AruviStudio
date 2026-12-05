@@ -66,7 +66,10 @@ pub async fn create_external_cli_run(
 }
 
 pub async fn create_remote_external_cli_run(
-    pool: &SqlitePool, id: &str, invocation: &ExternalCliInvocation, repository_id: &str,
+    pool: &SqlitePool,
+    id: &str,
+    invocation: &ExternalCliInvocation,
+    repository_id: &str,
 ) -> Result<ExternalCliRun, AppError> {
     let result = sqlx::query("INSERT INTO external_cli_runs (id,work_item_id,provider,label,command,args_json,prompt,cwd,status,session_log_path,started_at) SELECT ?,?,?,?,?,?,?,?,'running',?,datetime('now') WHERE EXISTS (SELECT 1 FROM work_items w WHERE w.id=? AND COALESCE((SELECT id FROM repositories WHERE id=w.repo_override_id),(SELECT id FROM repositories WHERE id=w.active_repo_id),(SELECT r.id FROM repositories r JOIN repository_attachments a ON a.repository_id=r.id WHERE a.scope_type='product_area' AND a.scope_id=w.product_area_id AND a.is_default=1 LIMIT 1),(SELECT r.id FROM repositories r JOIN repository_attachments a ON a.repository_id=r.id WHERE a.scope_type='product' AND a.scope_id=w.product_id AND a.is_default=1 LIMIT 1))=? AND EXISTS (SELECT 1 FROM repositories r WHERE r.id=? AND r.local_path=?)) AND NOT EXISTS (SELECT 1 FROM external_cli_runs WHERE work_item_id=? AND status='running') AND NOT EXISTS (SELECT 1 FROM workflow_runs WHERE work_item_id=? AND status IN ('running','paused') AND current_stage NOT IN ('done','failed','cancelled'))")
         .bind(id).bind(&invocation.work_item_id).bind(&invocation.provider).bind(&invocation.label)
@@ -74,7 +77,9 @@ pub async fn create_remote_external_cli_run(
         .bind(&invocation.cwd).bind(&invocation.session_log_path).bind(&invocation.work_item_id).bind(repository_id)
         .bind(repository_id).bind(&invocation.cwd).bind(&invocation.work_item_id).bind(&invocation.work_item_id).execute(pool).await?;
     if result.rows_affected() != 1 {
-        return Err(AppError::Validation("Workspace changed or a CLI run or workflow is active; refresh and review".into()));
+        return Err(AppError::Validation(
+            "Workspace changed or a CLI run or workflow is active; refresh and review".into(),
+        ));
     }
     get_external_cli_run(pool, id).await
 }

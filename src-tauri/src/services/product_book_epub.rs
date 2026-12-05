@@ -47,23 +47,35 @@ pub(crate) fn render_epub_archive_with_images(
     // extra field. ZipWriter emits no extras for these simple file options.
     archive.start_file("mimetype", stored).map_err(zip_error)?;
     archive.write_all(b"application/epub+zip")?;
-    archive.start_file("META-INF/container.xml", compressed).map_err(zip_error)?;
+    archive
+        .start_file("META-INF/container.xml", compressed)
+        .map_err(zip_error)?;
     archive.write_all(br#"<?xml version="1.0" encoding="UTF-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
   <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
 </container>"#)?;
-    archive.start_file("OEBPS/book.xhtml", compressed).map_err(zip_error)?;
+    archive
+        .start_file("OEBPS/book.xhtml", compressed)
+        .map_err(zip_error)?;
     archive.write_all(html.as_bytes())?;
-    archive.start_file("OEBPS/nav.xhtml", compressed).map_err(zip_error)?;
+    archive
+        .start_file("OEBPS/nav.xhtml", compressed)
+        .map_err(zip_error)?;
     archive.write_all(build_epub_nav_document(title, toc_items, language).as_bytes())?;
     let mut image_manifest = String::new();
     for (index, image) in images.iter().enumerate() {
-        archive.start_file(format!("OEBPS/images/{}", image.filename), compressed).map_err(zip_error)?;
+        archive
+            .start_file(format!("OEBPS/images/{}", image.filename), compressed)
+            .map_err(zip_error)?;
         archive.write_all(&image.bytes)?;
-        image_manifest.push_str(&format!("    <item id=\"image-{index}\" href=\"images/{}\" media-type=\"{}\"/>\n", image.filename, image.media_type));
+        image_manifest.push_str(&format!(
+            "    <item id=\"image-{index}\" href=\"images/{}\" media-type=\"{}\"/>\n",
+            image.filename, image.media_type
+        ));
     }
     let identifier = format!("urn:uuid:{}", uuid::Uuid::new_v4());
-    let metadata = format!(r#"<?xml version="1.0" encoding="UTF-8"?>
+    let metadata = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid">
   <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
     <dc:identifier id="bookid">{}</dc:identifier>
@@ -79,9 +91,16 @@ pub(crate) fn render_epub_archive_with_images(
   </manifest>
   <spine><itemref idref="nav"/><itemref idref="book"/></spine>
 </package>"#,
-        escape_xml(&identifier), escape_xml(title), escape_xml(author),
-        escape_xml(language), Utc::now().format("%Y-%m-%dT%H:%M:%SZ"), image_manifest);
-    archive.start_file("OEBPS/content.opf", compressed).map_err(zip_error)?;
+        escape_xml(&identifier),
+        escape_xml(title),
+        escape_xml(author),
+        escape_xml(language),
+        Utc::now().format("%Y-%m-%dT%H:%M:%SZ"),
+        image_manifest
+    );
+    archive
+        .start_file("OEBPS/content.opf", compressed)
+        .map_err(zip_error)?;
     archive.write_all(metadata.as_bytes())?;
     Ok(archive.finish().map_err(zip_error)?.into_inner())
 }
@@ -242,9 +261,22 @@ mod tests {
         }
         let fixture_path = std::env::var("ARUVI_EPUB_FIXTURE_PATH").expect("fixture path required");
         let output_path = std::env::var("ARUVI_EPUB_TEST_OUTPUT").expect("output path required");
-        let fixture: Fixture = serde_json::from_slice(&std::fs::read(fixture_path).unwrap()).unwrap();
-        let (html, images) = crate::services::product_book_images::prepare_book_images(&fixture.html, crate::services::product_book_images::ImageTarget::Epub).unwrap();
-        let bytes = render_epub_archive_with_images(&fixture.title, &html, &fixture.toc_items, &fixture.author, &fixture.language, &images).unwrap();
+        let fixture: Fixture =
+            serde_json::from_slice(&std::fs::read(fixture_path).unwrap()).unwrap();
+        let (html, images) = crate::services::product_book_images::prepare_book_images(
+            &fixture.html,
+            crate::services::product_book_images::ImageTarget::Epub,
+        )
+        .unwrap();
+        let bytes = render_epub_archive_with_images(
+            &fixture.title,
+            &html,
+            &fixture.toc_items,
+            &fixture.author,
+            &fixture.language,
+            &images,
+        )
+        .unwrap();
         std::fs::write(output_path, bytes).unwrap();
     }
 
@@ -252,10 +284,19 @@ mod tests {
     fn epub_is_a_readable_archive_with_required_order_and_escaped_navigation() {
         let html = "<html xmlns=\"http://www.w3.org/1999/xhtml\"><body><h1 id=\"part\">Book</h1><h2 id=\"sub\">Story</h2></body></html>";
         let items = vec![
-            BookExportTocItem { id: "part".into(), title: "Part & <one>".into(), level: 0 },
-            BookExportTocItem { id: "sub".into(), title: "Story 'two'".into(), level: 1 },
+            BookExportTocItem {
+                id: "part".into(),
+                title: "Part & <one>".into(),
+                level: 0,
+            },
+            BookExportTocItem {
+                id: "sub".into(),
+                title: "Story 'two'".into(),
+                level: 1,
+            },
         ];
-        let bytes = render_epub_archive("Title & <book>\u{0}", html, &items, "Author & Co", "en").unwrap();
+        let bytes =
+            render_epub_archive("Title & <book>\u{0}", html, &items, "Author & Co", "en").unwrap();
         // The first local file header must name mimetype, use STORE, and have
         // no extra field, as required by EPUB's OCF container specification.
         assert_eq!(&bytes[0..4], b"PK\x03\x04");
@@ -265,19 +306,31 @@ mod tests {
         let mut zip = ZipArchive::new(Cursor::new(bytes)).unwrap();
         assert_eq!(zip.len(), 5);
         let mut mimetype = String::new();
-        zip.by_index(0).unwrap().read_to_string(&mut mimetype).unwrap();
+        zip.by_index(0)
+            .unwrap()
+            .read_to_string(&mut mimetype)
+            .unwrap();
         assert_eq!(mimetype, "application/epub+zip");
         let mut book = String::new();
-        zip.by_name("OEBPS/book.xhtml").unwrap().read_to_string(&mut book).unwrap();
+        zip.by_name("OEBPS/book.xhtml")
+            .unwrap()
+            .read_to_string(&mut book)
+            .unwrap();
         assert_eq!(book, html);
         let mut nav = String::new();
-        zip.by_name("OEBPS/nav.xhtml").unwrap().read_to_string(&mut nav).unwrap();
+        zip.by_name("OEBPS/nav.xhtml")
+            .unwrap()
+            .read_to_string(&mut nav)
+            .unwrap();
         assert!(nav.contains("Part &amp; &lt;one&gt;"));
         assert!(nav.contains("book.xhtml#part"));
         assert!(nav.contains("book.xhtml#sub"));
         assert!(nav.contains("Story &apos;two&apos;"));
         let mut metadata = String::new();
-        zip.by_name("OEBPS/content.opf").unwrap().read_to_string(&mut metadata).unwrap();
+        zip.by_name("OEBPS/content.opf")
+            .unwrap()
+            .read_to_string(&mut metadata)
+            .unwrap();
         assert!(metadata.contains("Title &amp; &lt;book&gt;"));
         assert!(!metadata.contains('\u{0}'));
         assert!(metadata.contains("Author &amp; Co"));

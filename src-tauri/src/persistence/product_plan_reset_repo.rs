@@ -11,11 +11,17 @@ pub async fn reset_product_plan(
 }
 
 pub async fn reset_product_plan_checked(
-    pool: &SqlitePool, product_id: &str, delete_delivery: bool, expected_name: Option<&str>,
+    pool: &SqlitePool,
+    product_id: &str,
+    delete_delivery: bool,
+    expected_name: Option<&str>,
 ) -> Result<ProductPlanResetResult, AppError> {
     let mut tx = pool.begin().await?;
     // Acquire a write lock before counting so the result describes the same snapshot that is reset.
-    sqlx::query("UPDATE products SET updated_at=updated_at WHERE id=?").bind(product_id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE products SET updated_at=updated_at WHERE id=?")
+        .bind(product_id)
+        .execute(&mut *tx)
+        .await?;
     let product_exists: Option<String> = sqlx::query_scalar("SELECT name FROM products WHERE id=?")
         .bind(product_id)
         .fetch_optional(&mut *tx)
@@ -27,7 +33,9 @@ pub async fn reset_product_plan_checked(
     }
 
     if expected_name.is_some_and(|expected| product_exists.as_deref() != Some(expected)) {
-        return Err(AppError::Validation("Product name changed. Refresh before resetting its plan.".into()));
+        return Err(AppError::Validation(
+            "Product name changed. Refresh before resetting its plan.".into(),
+        ));
     }
 
     let product_areas_deleted: i64 =
@@ -136,10 +144,19 @@ pub async fn reset_product_plan_checked(
             .execute(&mut *tx)
             .await?;
     }
-    let area_ids: Vec<String> = sqlx::query_scalar("SELECT id FROM product_areas WHERE product_id=?")
-        .bind(product_id).fetch_all(&mut *tx).await?;
+    let area_ids: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM product_areas WHERE product_id=?")
+            .bind(product_id)
+            .fetch_all(&mut *tx)
+            .await?;
     for area_id in area_ids {
-        crate::persistence::hierarchy_delete_repo::delete_hierarchy_node_in_transaction(&mut tx, "product_area", &area_id, None).await?;
+        crate::persistence::hierarchy_delete_repo::delete_hierarchy_node_in_transaction(
+            &mut tx,
+            "product_area",
+            &area_id,
+            None,
+        )
+        .await?;
     }
     sqlx::query("UPDATE products SET updated_at=datetime('now') WHERE id=?")
         .bind(product_id)

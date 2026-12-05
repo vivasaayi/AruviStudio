@@ -41,7 +41,12 @@ async fn concurrent_creation_resolves_parent_scope_under_write_lock() {
 async fn concurrent_sibling_creation_assigns_distinct_sort_orders() {
     let pool = create_test_pool("create_sibling_order_lock").await;
     create_test_product(&pool, "order-product").await;
-    create_work_item(&pool, test_work_item_input("order-parent", "order-product", "Parent")).await.unwrap();
+    create_work_item(
+        &pool,
+        test_work_item_input("order-parent", "order-product", "Parent"),
+    )
+    .await
+    .unwrap();
     let gate = std::sync::Arc::new(tokio::sync::Barrier::new(16));
     let mut tasks = Vec::new();
     for n in 0..16 {
@@ -56,7 +61,9 @@ async fn concurrent_sibling_creation_assigns_distinct_sort_orders() {
         }));
     }
     let mut orders = Vec::new();
-    for task in tasks { orders.push(task.await.unwrap()); }
+    for task in tasks {
+        orders.push(task.await.unwrap());
+    }
     orders.sort_unstable();
     assert_eq!(orders, (0..16).collect::<Vec<_>>());
 }
@@ -376,11 +383,40 @@ async fn child_rejects_cross_product_parent_and_conflicting_scope() {
     create_test_product(&pool, "product-b").await;
     create_test_product_area(&pool, "area-a", "product-a", "Area A").await;
     create_test_product_area(&pool, "area-other", "product-a", "Other area").await;
-    create_work_item(&pool, CreateWorkItemInput { product_area_id: Some("area-a"), ..test_work_item_input("parent-a", "product-a", "Parent") }).await.unwrap();
-    let cross_product = create_work_item(&pool, CreateWorkItemInput { parent_work_item_id: Some("parent-a"), work_item_type: "task", ..test_work_item_input("cross-product", "product-b", "Child") }).await;
-    assert!(matches!(cross_product, Err(AppError::Validation(message)) if message.contains("selected product")));
-    let conflicting_scope = create_work_item(&pool, CreateWorkItemInput { parent_work_item_id: Some("parent-a"), product_area_id: Some("area-other"), work_item_type: "task", ..test_work_item_input("conflicting-scope", "product-a", "Child") }).await;
-    assert!(matches!(conflicting_scope, Err(AppError::Validation(message)) if message.contains("parent's hierarchy scope")));
+    create_work_item(
+        &pool,
+        CreateWorkItemInput {
+            product_area_id: Some("area-a"),
+            ..test_work_item_input("parent-a", "product-a", "Parent")
+        },
+    )
+    .await
+    .unwrap();
+    let cross_product = create_work_item(
+        &pool,
+        CreateWorkItemInput {
+            parent_work_item_id: Some("parent-a"),
+            work_item_type: "task",
+            ..test_work_item_input("cross-product", "product-b", "Child")
+        },
+    )
+    .await;
+    assert!(
+        matches!(cross_product, Err(AppError::Validation(message)) if message.contains("selected product"))
+    );
+    let conflicting_scope = create_work_item(
+        &pool,
+        CreateWorkItemInput {
+            parent_work_item_id: Some("parent-a"),
+            product_area_id: Some("area-other"),
+            work_item_type: "task",
+            ..test_work_item_input("conflicting-scope", "product-a", "Child")
+        },
+    )
+    .await;
+    assert!(
+        matches!(conflicting_scope, Err(AppError::Validation(message)) if message.contains("parent's hierarchy scope"))
+    );
 }
 
 #[tokio::test]

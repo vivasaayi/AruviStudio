@@ -71,12 +71,19 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             let expected_stage = args.optional_string(&["expected_stage", "expectedStage"])?;
             let expected_status = args.optional_string(&["expected_status", "expectedStatus"])?;
             if expected_stage.is_some() != expected_status.is_some() {
-                return Err(AppError::Validation("Both expected_stage and expected_status are required together".into()));
+                return Err(AppError::Validation(
+                    "Both expected_stage and expected_status are required together".into(),
+                ));
             }
             let expected = expected_stage.as_deref().zip(expected_status.as_deref());
             let workflow_service = state.workflow_service.lock().await;
             workflow_service
-                .handle_user_action_checked(&workflow_run_id, action, args.optional_string(&["notes"])?, expected)
+                .handle_user_action_checked(
+                    &workflow_run_id,
+                    action,
+                    args.optional_string(&["notes"])?,
+                    expected,
+                )
                 .await?;
             Ok(action_ok("handle_workflow_user_action"))
         }
@@ -88,9 +95,12 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             Ok(action_ok("advance_workflow"))
         }
         "retry_git_delivery" => {
-            let workflow_run_id = args.required_string(&["workflow_run_id", "workflowRunId"], "workflow_run_id")?;
+            let workflow_run_id =
+                args.required_string(&["workflow_run_id", "workflowRunId"], "workflow_run_id")?;
             let workflow_service = state.workflow_service.lock().await;
-            workflow_service.retry_git_delivery(&workflow_run_id).await?;
+            workflow_service
+                .retry_git_delivery(&workflow_run_id)
+                .await?;
             Ok(action_ok("retry_git_delivery"))
         }
         "list_agent_runs_for_workflow" => {
@@ -102,8 +112,12 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             )
         }
         "list_agent_model_calls_for_workflow" => {
-            let workflow_run_id = args.required_string(&["workflow_run_id", "workflowRunId"], "workflow_run_id")?;
-            action_result("list_agent_model_calls_for_workflow", model_call_repo::list_model_calls_for_workflow(&state.db, &workflow_run_id).await?)
+            let workflow_run_id =
+                args.required_string(&["workflow_run_id", "workflowRunId"], "workflow_run_id")?;
+            action_result(
+                "list_agent_model_calls_for_workflow",
+                model_call_repo::list_model_calls_for_workflow(&state.db, &workflow_run_id).await?,
+            )
         }
         "mark_workflow_run_failed" => {
             let workflow_run_id =
@@ -112,7 +126,9 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             let expected_stage = args.optional_string(&["expected_stage", "expectedStage"])?;
             let expected_status = args.optional_string(&["expected_status", "expectedStatus"])?;
             if expected_stage.is_some() != expected_status.is_some() {
-                return Err(AppError::Validation("Both expected_stage and expected_status are required together".into()));
+                return Err(AppError::Validation(
+                    "Both expected_stage and expected_status are required together".into(),
+                ));
             }
             if expected_stage.is_none() && run.current_stage == "failed" && run.status == "failed" {
                 return Ok(action_ok("mark_workflow_run_failed"));
@@ -122,7 +138,9 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
                 &workflow_run_id,
                 expected_stage.as_deref().unwrap_or(&run.current_stage),
                 expected_status.as_deref().unwrap_or(&run.status),
-                args.optional_string(&["reason"])?.as_deref().unwrap_or("Marked failed by MCP operator"),
+                args.optional_string(&["reason"])?
+                    .as_deref()
+                    .unwrap_or("Marked failed by MCP operator"),
             )
             .await?;
             Ok(action_ok("mark_workflow_run_failed"))

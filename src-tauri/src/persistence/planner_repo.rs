@@ -311,7 +311,9 @@ pub async fn clear_staged_design(pool: &SqlitePool, id: &str) -> Result<(), AppE
     .execute(pool)
     .await?;
     if result.rows_affected() != 1 {
-        return Err(AppError::NotFound(format!("Planner session {id} not found")));
+        return Err(AppError::NotFound(format!(
+            "Planner session {id} not found"
+        )));
     }
     Ok(())
 }
@@ -331,7 +333,9 @@ pub async fn replace_draft_and_clear_pending(
     .execute(pool)
     .await?;
     if result.rows_affected() != 1 {
-        return Err(AppError::NotFound(format!("Planner session {id} not found")));
+        return Err(AppError::NotFound(format!(
+            "Planner session {id} not found"
+        )));
     }
     Ok(())
 }

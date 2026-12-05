@@ -20,7 +20,14 @@ pub async fn approve_work_item(
 ) -> Result<Approval, AppError> {
     let work_item_id = resolve_work_item_id(work_item_id)?;
     info!(work_item_id = %work_item_id, "approve_work_item requested");
-    let approval = crate::services::approval_service::record_task_decision(&state.db, &work_item_id, true, &notes.unwrap_or_default(), None).await?;
+    let approval = crate::services::approval_service::record_task_decision(
+        &state.db,
+        &work_item_id,
+        true,
+        &notes.unwrap_or_default(),
+        None,
+    )
+    .await?;
     let auto_start =
         settings_repo::get_bool_setting(&state.db, AUTO_START_AFTER_WORK_ITEM_APPROVAL_KEY, true)
             .await?;
@@ -53,7 +60,14 @@ pub async fn reject_work_item(
 ) -> Result<Approval, AppError> {
     let work_item_id = resolve_work_item_id(work_item_id)?;
     info!(work_item_id = %work_item_id, "reject_work_item requested");
-    let approval = crate::services::approval_service::record_task_decision(&state.db, &work_item_id, false, &notes, None).await?;
+    let approval = crate::services::approval_service::record_task_decision(
+        &state.db,
+        &work_item_id,
+        false,
+        &notes,
+        None,
+    )
+    .await?;
     info!(work_item_id = %work_item_id, "reject_work_item completed");
     Ok(approval)
 }

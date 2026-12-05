@@ -32,7 +32,12 @@ fn commit_details(repository: &GitRepository, oid: git2::Oid) -> Result<CiGitCom
         .map_err(|error| error.to_string())?;
     Ok(CiGitCommit {
         sha: commit.id().to_string(),
-        summary: commit.summary().ok().flatten().unwrap_or("(no commit message)").to_owned(),
+        summary: commit
+            .summary()
+            .ok()
+            .flatten()
+            .unwrap_or("(no commit message)")
+            .to_owned(),
         committed_at: commit.time().seconds(),
     })
 }
@@ -47,7 +52,10 @@ pub(crate) async fn registered_repository_path(
         .map_err(|error| format!("registered repository was not found: {error}"))
 }
 
-pub(crate) async fn list_repository_branches(state: &AppState, repository_id: &str) -> Result<Vec<CiGitBranch>, String> {
+pub(crate) async fn list_repository_branches(
+    state: &AppState,
+    repository_id: &str,
+) -> Result<Vec<CiGitBranch>, String> {
     let path = registered_repository_path(state, repository_id).await?;
     let repository = open_registered_git_repository(&path)?;
     let mut branches = Vec::new();
@@ -71,7 +79,10 @@ pub(crate) async fn list_repository_branches(state: &AppState, repository_id: &s
     Ok(branches)
 }
 
-pub(crate) async fn list_repository_commits(state: &AppState, repository_id: &str) -> Result<Vec<CiGitCommit>, String> {
+pub(crate) async fn list_repository_commits(
+    state: &AppState,
+    repository_id: &str,
+) -> Result<Vec<CiGitCommit>, String> {
     let path = registered_repository_path(state, repository_id).await?;
     let repository = open_registered_git_repository(&path)?;
     let mut walk = repository.revwalk().map_err(|error| error.to_string())?;
@@ -138,23 +149,78 @@ mod tests {
             let tree_id = repository.index().unwrap().write_tree().unwrap();
             let tree = repository.find_tree(tree_id).unwrap();
             let signature = git2::Signature::now("CI fixture", "ci@example.invalid").unwrap();
-            let oid = repository.commit(Some("HEAD"), &signature, &signature, "first commit", &tree, &[]).unwrap();
-            repository.branch("ci-fixture", &repository.find_commit(oid).unwrap(), false).unwrap();
+            let oid = repository
+                .commit(
+                    Some("HEAD"),
+                    &signature,
+                    &signature,
+                    "first commit",
+                    &tree,
+                    &[],
+                )
+                .unwrap();
+            repository
+                .branch("ci-fixture", &repository.find_commit(oid).unwrap(), false)
+                .unwrap();
             oid.to_string()
         };
-        let pool = crate::persistence::db::create_pool(&format!("sqlite:{}", dir.path().join("test.db").display())).await.unwrap();
+        let pool = crate::persistence::db::create_pool(&format!(
+            "sqlite:{}",
+            dir.path().join("test.db").display()
+        ))
+        .await
+        .unwrap();
         let state = AppState::new(pool, dir.path().to_path_buf()).await.unwrap();
-        repository_repo::create_repository(&state.db, "fixture", "Fixture", path.to_str().unwrap(), "", "main").await.unwrap();
+        repository_repo::create_repository(
+            &state.db,
+            "fixture",
+            "Fixture",
+            path.to_str().unwrap(),
+            "",
+            "main",
+        )
+        .await
+        .unwrap();
         let branches = list_repository_branches(&state, "fixture").await.unwrap();
-        assert!(branches.iter().any(|branch| branch.name == "ci-fixture" && branch.commit.sha == sha));
+        assert!(branches
+            .iter()
+            .any(|branch| branch.name == "ci-fixture" && branch.commit.sha == sha));
         let commits = list_repository_commits(&state, "fixture").await.unwrap();
-        assert!(commits.iter().any(|commit| commit.sha == sha && commit.summary == "first commit"));
-        assert_eq!(resolve_ci_revision(&state, "fixture", Some("ci-fixture".into()), None).await.unwrap(), sha);
-        assert_eq!(resolve_ci_revision(&state, "fixture", None, Some(sha.clone())).await.unwrap(), sha);
-        assert!(resolve_ci_revision(&state, "fixture", None, None).await.is_err());
-        assert!(resolve_ci_revision(&state, "fixture", Some("ci-fixture".into()), Some(sha)).await.is_err());
-        assert!(resolve_ci_revision(&state, "fixture", None, Some("bad".into())).await.is_err());
-        assert!(resolve_ci_revision(&state, "fixture", Some("missing".into()), None).await.is_err());
-        assert!(list_repository_branches(&state, "unregistered").await.is_err());
+        assert!(commits
+            .iter()
+            .any(|commit| commit.sha == sha && commit.summary == "first commit"));
+        assert_eq!(
+            resolve_ci_revision(&state, "fixture", Some("ci-fixture".into()), None)
+                .await
+                .unwrap(),
+            sha
+        );
+        assert_eq!(
+            resolve_ci_revision(&state, "fixture", None, Some(sha.clone()))
+                .await
+                .unwrap(),
+            sha
+        );
+        assert!(resolve_ci_revision(&state, "fixture", None, None)
+            .await
+            .is_err());
+        assert!(
+            resolve_ci_revision(&state, "fixture", Some("ci-fixture".into()), Some(sha))
+                .await
+                .is_err()
+        );
+        assert!(
+            resolve_ci_revision(&state, "fixture", None, Some("bad".into()))
+                .await
+                .is_err()
+        );
+        assert!(
+            resolve_ci_revision(&state, "fixture", Some("missing".into()), None)
+                .await
+                .is_err()
+        );
+        assert!(list_repository_branches(&state, "unregistered")
+            .await
+            .is_err());
     }
 }

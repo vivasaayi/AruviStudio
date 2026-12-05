@@ -41,7 +41,13 @@ impl AgentService {
                     .and_then(Value::as_u64)
                     .unwrap_or(3)
                     .clamp(1, 6) as usize;
-                self.list_tree_from_workspace(workspace, base_path, max_depth, boundaries, allowed_tools.contains("repo.write_file"))
+                self.list_tree_from_workspace(
+                    workspace,
+                    base_path,
+                    max_depth,
+                    boundaries,
+                    allowed_tools.contains("repo.write_file"),
+                )
             }
             "repo.search" => {
                 let query = arguments
@@ -89,7 +95,9 @@ impl AgentService {
                 }
                 if changed_files.contains(&normalized)
                     && base_sha256.is_none()
-                    && crate::services::repo_patch_service::starts_with_zero_origin_insertion(patch)?
+                    && crate::services::repo_patch_service::starts_with_zero_origin_insertion(
+                        patch,
+                    )?
                 {
                     return Err(AppError::Validation(
                         "This file was already changed in the current run. A zero-context insertion at the start could duplicate its contents; read the file and use matching context, or provide its current base_sha256 for an intentional insertion.".into(),
@@ -146,8 +154,12 @@ impl AgentService {
             workspace.repo_path.clone()
         };
         match std::fs::metadata(&root) {
-            Ok(metadata) if metadata.is_dir() => {},
-            Ok(_) => return Err(AppError::Validation("repo.list_tree target is not a directory".into())),
+            Ok(metadata) if metadata.is_dir() => {}
+            Ok(_) => {
+                return Err(AppError::Validation(
+                    "repo.list_tree target is not a directory".into(),
+                ))
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                 if let Some(path) = normalized {
                     let mut result = serde_json::json!({"path":path, "exists":false, "entries":[]});
@@ -156,8 +168,10 @@ impl AgentService {
                     }
                     return Ok(result);
                 }
-                return Err(AppError::Validation("The coding workspace is unavailable".into()));
-            },
+                return Err(AppError::Validation(
+                    "The coding workspace is unavailable".into(),
+                ));
+            }
             Err(error) => return Err(error.into()),
         }
 
@@ -195,7 +209,9 @@ impl AgentService {
                 "kind": if entry.file_type().is_dir() { "directory" } else { "file" },
             }));
         }
-        Ok(serde_json::json!({ "path": normalized.unwrap_or_default(), "exists":true, "entries": entries }))
+        Ok(
+            serde_json::json!({ "path": normalized.unwrap_or_default(), "exists":true, "entries": entries }),
+        )
     }
 
     fn search_workspace(
@@ -274,29 +290,119 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let repo = temp.path().join("repo");
         std::fs::create_dir(&repo).unwrap();
-        let workspace = WorkItemWorkspace { work_item_id:"test".into(), base_path:temp.path().to_owned(), repo_path:repo.clone() };
+        let workspace = WorkItemWorkspace {
+            work_item_id: "test".into(),
+            base_path: temp.path().to_owned(),
+            repo_path: repo.clone(),
+        };
         let db = Arc::new(sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap());
-        let service = AgentService::new(Arc::clone(&db), Arc::new(ModelService::new(Arc::clone(&db))), temp.path().join("artifacts"), temp.path().join("workspaces"));
-        let allowed = ["repo.write_file", "repo.read_file", "repo.apply_patch"].into_iter().map(str::to_string).collect();
+        let service = AgentService::new(
+            Arc::clone(&db),
+            Arc::new(ModelService::new(Arc::clone(&db))),
+            temp.path().join("artifacts"),
+            temp.path().join("workspaces"),
+        );
+        let allowed = ["repo.write_file", "repo.read_file", "repo.apply_patch"]
+            .into_iter()
+            .map(str::to_string)
+            .collect();
         let boundaries = AgentExecutionBoundaries::default();
         let mut changed = HashSet::new();
         let write = serde_json::json!({"path":"src/math.js","content":"function sumEven() {}\n"});
-        service.execute_tool_call_in_workspace(&workspace, "repo.write_file", &write, &allowed, &boundaries, &mut changed).await.unwrap();
+        service
+            .execute_tool_call_in_workspace(
+                &workspace,
+                "repo.write_file",
+                &write,
+                &allowed,
+                &boundaries,
+                &mut changed,
+            )
+            .await
+            .unwrap();
         let duplicate = serde_json::json!({"path":"src/math.js","patch":"@@ -0,0 +1,1 @@\n+function sumEven() {}"});
-        let error = service.execute_tool_call_in_workspace(&workspace, "repo.apply_patch", &duplicate, &allowed, &boundaries, &mut changed).await.unwrap_err();
+        let error = service
+            .execute_tool_call_in_workspace(
+                &workspace,
+                "repo.apply_patch",
+                &duplicate,
+                &allowed,
+                &boundaries,
+                &mut changed,
+            )
+            .await
+            .unwrap_err();
         assert!(error.to_string().contains("could duplicate"));
-        assert_eq!(std::fs::read_to_string(repo.join("src/math.js")).unwrap(), "function sumEven() {}\n");
-        let read = service.execute_tool_call_in_workspace(&workspace, "repo.read_file", &serde_json::json!({"path":"src/math.js","length_chars":1}), &allowed, &boundaries, &mut changed).await.unwrap();
-        let mut stale = duplicate.clone(); stale["base_sha256"] = "0".repeat(64).into();
-        assert!(service.execute_tool_call_in_workspace(&workspace, "repo.apply_patch", &stale, &allowed, &boundaries, &mut changed).await.is_err());
+        assert_eq!(
+            std::fs::read_to_string(repo.join("src/math.js")).unwrap(),
+            "function sumEven() {}\n"
+        );
+        let read = service
+            .execute_tool_call_in_workspace(
+                &workspace,
+                "repo.read_file",
+                &serde_json::json!({"path":"src/math.js","length_chars":1}),
+                &allowed,
+                &boundaries,
+                &mut changed,
+            )
+            .await
+            .unwrap();
+        let mut stale = duplicate.clone();
+        stale["base_sha256"] = "0".repeat(64).into();
+        assert!(service
+            .execute_tool_call_in_workspace(
+                &workspace,
+                "repo.apply_patch",
+                &stale,
+                &allowed,
+                &boundaries,
+                &mut changed
+            )
+            .await
+            .is_err());
         let mut guarded = duplicate.clone();
         guarded["base_sha256"] = read["sha256"].clone();
-        service.execute_tool_call_in_workspace(&workspace, "repo.apply_patch", &guarded, &allowed, &boundaries, &mut changed).await.unwrap();
-        assert_eq!(std::fs::read_to_string(repo.join("src/math.js")).unwrap(), "function sumEven() {}\nfunction sumEven() {}\n");
+        service
+            .execute_tool_call_in_workspace(
+                &workspace,
+                "repo.apply_patch",
+                &guarded,
+                &allowed,
+                &boundaries,
+                &mut changed,
+            )
+            .await
+            .unwrap();
+        assert_eq!(
+            std::fs::read_to_string(repo.join("src/math.js")).unwrap(),
+            "function sumEven() {}\nfunction sumEven() {}\n"
+        );
         let contextual = serde_json::json!({"path":"src/math.js","patch":"@@ -1,1 +1,2 @@\n function sumEven() {}\n+// intentional"});
-        service.execute_tool_call_in_workspace(&workspace, "repo.apply_patch", &contextual, &allowed, &boundaries, &mut changed).await.unwrap();
-        let new_file = serde_json::json!({"path":"src/new.js","patch":"@@ -0,0 +1,1 @@\n+new file"});
-        service.execute_tool_call_in_workspace(&workspace, "repo.apply_patch", &new_file, &allowed, &boundaries, &mut changed).await.unwrap();
+        service
+            .execute_tool_call_in_workspace(
+                &workspace,
+                "repo.apply_patch",
+                &contextual,
+                &allowed,
+                &boundaries,
+                &mut changed,
+            )
+            .await
+            .unwrap();
+        let new_file =
+            serde_json::json!({"path":"src/new.js","patch":"@@ -0,0 +1,1 @@\n+new file"});
+        service
+            .execute_tool_call_in_workspace(
+                &workspace,
+                "repo.apply_patch",
+                &new_file,
+                &allowed,
+                &boundaries,
+                &mut changed,
+            )
+            .await
+            .unwrap();
     }
 
     #[tokio::test]
@@ -305,26 +411,52 @@ mod tests {
         let repo = temp.path().join("repo");
         std::fs::create_dir(&repo).unwrap();
         std::fs::write(repo.join("file.txt"), "fixture").unwrap();
-        let workspace = WorkItemWorkspace { work_item_id:"test".into(), base_path:temp.path().to_owned(), repo_path:repo.clone() };
+        let workspace = WorkItemWorkspace {
+            work_item_id: "test".into(),
+            base_path: temp.path().to_owned(),
+            repo_path: repo.clone(),
+        };
         let db = Arc::new(sqlx::SqlitePool::connect("sqlite::memory:").await.unwrap());
-        let service = AgentService::new(Arc::clone(&db), Arc::new(ModelService::new(Arc::clone(&db))), temp.path().join("artifacts"), temp.path().join("workspaces"));
+        let service = AgentService::new(
+            Arc::clone(&db),
+            Arc::new(ModelService::new(Arc::clone(&db))),
+            temp.path().join("artifacts"),
+            temp.path().join("workspaces"),
+        );
         let boundaries = AgentExecutionBoundaries::default();
-        let absent = service.list_tree_from_workspace(&workspace, "src", 3, &boundaries, true).unwrap();
+        let absent = service
+            .list_tree_from_workspace(&workspace, "src", 3, &boundaries, true)
+            .unwrap();
         assert_eq!(absent["exists"], false);
         assert_eq!(absent["path"], "src");
         assert_eq!(absent["entries"], serde_json::json!([]));
         assert!(absent["hint"].as_str().unwrap().contains("repo.write_file"));
         assert!(!repo.join("src").exists());
-        let read_only = service.list_tree_from_workspace(&workspace, "src", 3, &boundaries, false).unwrap();
+        let read_only = service
+            .list_tree_from_workspace(&workspace, "src", 3, &boundaries, false)
+            .unwrap();
         assert!(read_only.get("hint").is_none());
-        assert!(service.list_tree_from_workspace(&workspace, "../outside", 3, &boundaries, true).is_err());
-        assert!(service.list_tree_from_workspace(&workspace, "file.txt", 3, &boundaries, true).is_err());
-        let blocked = AgentExecutionBoundaries { blocked_paths:Some(vec!["blocked".into()]), ..Default::default() };
-        assert!(service.list_tree_from_workspace(&workspace, "blocked/subdir", 3, &blocked, true).is_err());
-        let present = service.list_tree_from_workspace(&workspace, "", 3, &boundaries, true).unwrap();
+        assert!(service
+            .list_tree_from_workspace(&workspace, "../outside", 3, &boundaries, true)
+            .is_err());
+        assert!(service
+            .list_tree_from_workspace(&workspace, "file.txt", 3, &boundaries, true)
+            .is_err());
+        let blocked = AgentExecutionBoundaries {
+            blocked_paths: Some(vec!["blocked".into()]),
+            ..Default::default()
+        };
+        assert!(service
+            .list_tree_from_workspace(&workspace, "blocked/subdir", 3, &blocked, true)
+            .is_err());
+        let present = service
+            .list_tree_from_workspace(&workspace, "", 3, &boundaries, true)
+            .unwrap();
         assert_eq!(present["exists"], true);
         assert_eq!(present["entries"][0]["path"], "file.txt");
         std::fs::remove_dir_all(&repo).unwrap();
-        assert!(service.list_tree_from_workspace(&workspace, "", 3, &boundaries, true).is_err());
+        assert!(service
+            .list_tree_from_workspace(&workspace, "", 3, &boundaries, true)
+            .is_err());
     }
 }

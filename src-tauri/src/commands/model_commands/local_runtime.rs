@@ -1,6 +1,10 @@
 use crate::error::AppError;
+use crate::services::local_model_management::{
+    install_managed_local_model, upsert_local_runtime_registration,
+    InstallManagedLocalModelCommand, LocalModelRegistrationResult, LocalRuntimeRegistrationInput,
+    RegisterLocalRuntimeModelCommand,
+};
 use crate::state::AppState;
-use crate::services::local_model_management::{install_managed_local_model, upsert_local_runtime_registration, InstallManagedLocalModelCommand, LocalModelRegistrationResult, LocalRuntimeRegistrationInput, RegisterLocalRuntimeModelCommand};
 use tauri::State;
 
 #[tauri::command]

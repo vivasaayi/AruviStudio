@@ -94,7 +94,11 @@ pub(super) fn build_coding_tool_prompt(
         prompt.push_str("Coding task recap:\n");
         prompt.push_str(coding_recap);
         let remaining = 3_500usize.saturating_sub(coding_recap.chars().count());
-        prompt.extend(condense_tool_loop_base_prompt(base_prompt).chars().take(remaining));
+        prompt.extend(
+            condense_tool_loop_base_prompt(base_prompt)
+                .chars()
+                .take(remaining),
+        );
     }
     prompt.push_str("\n\nYou are in a tool execution loop for coding.");
     prompt.push_str("\nReturn exactly one JSON object.");
@@ -186,7 +190,9 @@ pub(super) fn parser_error_observation(
                     object = nested;
                 }
             }
-            let tool = object.remove("type").and_then(|value| value.as_str().map(str::to_owned));
+            let tool = object
+                .remove("type")
+                .and_then(|value| value.as_str().map(str::to_owned));
             if let Some(tool) = tool.filter(|name| allowed_tools.contains(name)) {
                 let reason = object.remove("reason").filter(Value::is_string);
                 let corrected = serde_json::json!({"type":"tool_call", "tool":tool, "arguments":object, "reason":reason});
@@ -272,7 +278,19 @@ pub(super) fn has_multiple_actions(output: &str) -> bool {
                             .and_then(|value| {
                                 value.get("type").and_then(Value::as_str).map(str::to_owned)
                             })
-                            .is_some_and(|kind| matches!(kind.as_str(), "tool_call" | "final" | "repo.read_file" | "repo.list_tree" | "repo.search" | "repo.write_file" | "repo.replace_range" | "repo.apply_patch"))
+                            .is_some_and(|kind| {
+                                matches!(
+                                    kind.as_str(),
+                                    "tool_call"
+                                        | "final"
+                                        | "repo.read_file"
+                                        | "repo.list_tree"
+                                        | "repo.search"
+                                        | "repo.write_file"
+                                        | "repo.replace_range"
+                                        | "repo.apply_patch"
+                                )
+                            })
                     {
                         objects += 1;
                         if objects > 1 {
@@ -402,13 +420,30 @@ mod configured_tool_tests {
     fn followup_prompt_keeps_requirements_when_original_prompt_is_large() {
         let mut context = std::collections::HashMap::new();
         context.insert("work_item_description".to_string(), "x".repeat(8_000));
-        context.insert("work_item_acceptance_criteria".to_string(), "ACCEPTANCE_MARKER\nsecond line".to_string());
-        context.insert("work_item_constraints".to_string(), "CONSTRAINT_MARKER".to_string());
+        context.insert(
+            "work_item_acceptance_criteria".to_string(),
+            "ACCEPTANCE_MARKER\nsecond line".to_string(),
+        );
+        context.insert(
+            "work_item_constraints".to_string(),
+            "CONSTRAINT_MARKER".to_string(),
+        );
         let recap = crate::services::agent_prompt::coding_task_recap(&context);
-        let prompt = build_coding_tool_prompt(&"large prompt ".repeat(2_000), &recap, &resolve_allowed_tools(&[]), &[], 2, 8, false);
+        let prompt = build_coding_tool_prompt(
+            &"large prompt ".repeat(2_000),
+            &recap,
+            &resolve_allowed_tools(&[]),
+            &[],
+            2,
+            8,
+            false,
+        );
         assert!(prompt.contains("ACCEPTANCE_MARKER\nsecond line"));
         assert!(prompt.contains("CONSTRAINT_MARKER"));
-        let task_part = prompt.split("\n\nYou are in a tool execution loop").next().unwrap();
+        let task_part = prompt
+            .split("\n\nYou are in a tool execution loop")
+            .next()
+            .unwrap();
         assert!(task_part.chars().count() <= 3_500 + "Coding task recap:\n".len());
     }
 
@@ -449,12 +484,16 @@ mod configured_tool_tests {
         assert!(guidance.contains(r#""tool":"repo.replace_range""#));
         assert!(guidance.contains(r#""start_line":2"#));
         assert!(!guidance.contains("complete content"));
-        let restricted = parser_error_observation(3, flat, false, &resolve_allowed_tools(&["read".into()]));
+        let restricted =
+            parser_error_observation(3, flat, false, &resolve_allowed_tools(&["read".into()]));
         assert!(!restricted.contains("To retry this attempted action"));
         let multiple = format!(r#"{{"type":"final","summary":"done"}} {flat}"#);
         assert!(has_multiple_actions(&multiple));
         assert!(parse_tool_loop_response(&multiple).is_none());
-        assert!(!parser_error_observation(3, &multiple, true, &resolve_allowed_tools(&[])).contains("To retry"));
+        assert!(
+            !parser_error_observation(3, &multiple, true, &resolve_allowed_tools(&[]))
+                .contains("To retry")
+        );
     }
 
     #[test]
@@ -467,7 +506,9 @@ mod configured_tool_tests {
         assert!(changed.contains("If the requested implementation is complete"));
         assert!(no_changes.contains("Allowed tools: repo.apply_patch, repo.list_tree, repo.read_file, repo.replace_range, repo.search, repo.write_file"));
         assert!(changed.contains("do not add a duplicate definition"));
-        assert!(changed.contains("Inspect the resulting file for unintended duplicate definitions and missing exports"));
+        assert!(changed.contains(
+            "Inspect the resulting file for unintended duplicate definitions and missing exports"
+        ));
         let write_only = resolve_allowed_tools(&["repo.write_file".to_string()]);
         let restricted = build_coding_tool_prompt("task", "", &write_only, &[], 2, 8, true);
         assert!(restricted.contains("do not add a duplicate definition"));
@@ -494,8 +535,23 @@ mod configured_tool_tests {
         let tools = resolve_allowed_tools(&[]);
         let args = serde_json::json!({"path":"src"});
         let result = serde_json::json!({"path":"src","exists":false,"entries":[],"hint":"The directory is absent. If a new file is required, repo.write_file creates parent directories."});
-        let observation = crate::services::agent_execution_limits::compact_tool_observation(1, "repo.list_tree", None, "tool_result", &serde_json::to_string(&result).unwrap(), &args);
-        let prompt = build_coding_tool_prompt("Create src/new.js", "Create src/new.js", &tools, &[observation], 2, 8, false);
+        let observation = crate::services::agent_execution_limits::compact_tool_observation(
+            1,
+            "repo.list_tree",
+            None,
+            "tool_result",
+            &serde_json::to_string(&result).unwrap(),
+            &args,
+        );
+        let prompt = build_coding_tool_prompt(
+            "Create src/new.js",
+            "Create src/new.js",
+            &tools,
+            &[observation],
+            2,
+            8,
+            false,
+        );
         assert!(prompt.contains("\"exists\":false"));
         assert!(prompt.contains("do not repeatedly list it"));
         assert!(prompt.contains("repo.write_file creates parent directories"));
@@ -542,6 +598,7 @@ mod configured_tool_tests {
         assert!(feedback.contains("To retry this attempted action"));
         assert!(feedback.contains("\"tool\":\"repo.replace_range\""));
         assert!(feedback.contains("\"content\":\"replacement\""));
-        assert!(!parser_error_observation(3, nested, false, &reader).contains("To retry this attempted action"));
+        assert!(!parser_error_observation(3, nested, false, &reader)
+            .contains("To retry this attempted action"));
     }
 }

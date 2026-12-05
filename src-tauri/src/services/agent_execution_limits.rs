@@ -23,10 +23,17 @@ pub(crate) struct AgentExecutionBoundaries {
     pub(crate) json_object_output: Option<bool>,
 }
 
-pub(crate) fn parse_boundaries(raw: &serde_json::Value) -> Result<AgentExecutionBoundaries, AppError> {
-    if !raw.is_object() { return Err(AppError::Validation("Agent execution boundaries must be a JSON object".to_string())); }
-    serde_json::from_value::<AgentExecutionBoundaries>(raw.clone())
-        .map_err(|error| AppError::Validation(format!("Invalid agent execution boundaries: {error}")))
+pub(crate) fn parse_boundaries(
+    raw: &serde_json::Value,
+) -> Result<AgentExecutionBoundaries, AppError> {
+    if !raw.is_object() {
+        return Err(AppError::Validation(
+            "Agent execution boundaries must be a JSON object".to_string(),
+        ));
+    }
+    serde_json::from_value::<AgentExecutionBoundaries>(raw.clone()).map_err(|error| {
+        AppError::Validation(format!("Invalid agent execution boundaries: {error}"))
+    })
 }
 
 pub(crate) fn resolve_context_char_budget(
@@ -146,7 +153,15 @@ pub(crate) fn compact_tool_observation(
         tool,
         truncate_for_model_context(&reason.unwrap_or_default(), 300),
         truncate_for_model_context(rendered, result_limit),
-        written.map(|value| format!(" submitted_edit={}", truncate_for_model_context(&serde_json::to_string(&value).unwrap_or_default(), 1_600))).unwrap_or_default(),
+        written
+            .map(|value| format!(
+                " submitted_edit={}",
+                truncate_for_model_context(
+                    &serde_json::to_string(&value).unwrap_or_default(),
+                    1_600
+                )
+            ))
+            .unwrap_or_default(),
     )
 }
 
@@ -351,7 +366,10 @@ mod tests {
             "dist/assets/app.js",
             &boundaries
         ));
-        assert!(is_repo_relative_path_allowed(concat!("node_", "product_areas/readme.md"), &boundaries));
+        assert!(is_repo_relative_path_allowed(
+            concat!("node_", "product_areas/readme.md"),
+            &boundaries
+        ));
         assert!(is_repo_relative_path_allowed(
             "src/features/chat/pages/ChatPage.tsx",
             &boundaries
@@ -376,7 +394,10 @@ mod tests {
         assert!(observation.contains("truncated for model context"));
 
         let written = compact_tool_observation(
-            4, "repo.write_file", Some("write".into()), "tool_result",
+            4,
+            "repo.write_file",
+            Some("write".into()),
+            "tool_result",
             r#"{"path":"src/file.js","bytes_written":10000}"#,
             &serde_json::json!({"content": format!("function useful() {{}}{}", "\n".repeat(10_000))}),
         );
@@ -384,7 +405,14 @@ mod tests {
         assert!(written.contains("truncated for model context"));
         assert!(written.len() < 4_300);
 
-        let search = compact_tool_observation(5, "repo.search", None, "tool_result", "{}", &serde_json::json!({"content":"not-an-edit"}));
+        let search = compact_tool_observation(
+            5,
+            "repo.search",
+            None,
+            "tool_result",
+            "{}",
+            &serde_json::json!({"content":"not-an-edit"}),
+        );
         assert!(!search.contains("not-an-edit"));
     }
 }

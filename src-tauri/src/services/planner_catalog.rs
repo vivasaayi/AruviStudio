@@ -22,7 +22,10 @@ pub(crate) async fn find_product(
             return Ok(exact.into_iter().next().expect("one exact match"));
         }
         if exact.len() > 1 {
-            return Err(AppError::Validation(format!("Multiple products match {}", name)));
+            return Err(AppError::Validation(format!(
+                "Multiple products match {}",
+                name
+            )));
         }
         let partial = products
             .into_iter()

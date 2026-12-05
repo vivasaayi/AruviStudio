@@ -49,8 +49,12 @@ async fn resolve_tool_product_id(
     selected_product: Option<&Product>,
 ) -> Result<Option<String>, AppError> {
     if let Some(product) = selected_product {
-        if product_name.is_some_and(|name| name.trim().to_lowercase() != product.name.trim().to_lowercase()) {
-            return Err(AppError::Validation("Planner tool request is outside the selected product.".into()));
+        if product_name
+            .is_some_and(|name| name.trim().to_lowercase() != product.name.trim().to_lowercase())
+        {
+            return Err(AppError::Validation(
+                "Planner tool request is outside the selected product.".into(),
+            ));
         }
         return Ok(Some(product.id.clone()));
     }
@@ -297,18 +301,36 @@ pub(crate) async fn run_tool_loop(
                 if input.draft_plan.is_some() {
                     let mut scoped = plan.clone();
                     if let Some(product) = input.selected_product {
-                        crate::services::planner_turn_policy::scope_plan_to_selected_product(&mut scoped, product)?;
+                        crate::services::planner_turn_policy::scope_plan_to_selected_product(
+                            &mut scoped,
+                            product,
+                        )?;
                     }
                     if crate::services::planner_turn_policy::has_draft_mutations(&scoped) {
-                        if let Err(error) = crate::services::planner_draft_apply::apply_actions_to_draft(
-                            input.draft_plan.cloned(), input.selected_draft_node_id, &scoped.actions,
-                        ) {
-                            if !matches!(error, AppError::Validation(_)) || draft_retries >= 2 || step == 5 {
+                        if let Err(error) =
+                            crate::services::planner_draft_apply::apply_actions_to_draft(
+                                input.draft_plan.cloned(),
+                                input.selected_draft_node_id,
+                                &scoped.actions,
+                            )
+                        {
+                            if !matches!(error, AppError::Validation(_))
+                                || draft_retries >= 2
+                                || step == 5
+                            {
                                 return Err(error);
                             }
                             draft_retries += 1;
-                            push_trace(trace, "draft_retry", "Invalid staged design actions", error.to_string());
-                            messages.push(ChatMessage { role: "assistant".into(), content: completion });
+                            push_trace(
+                                trace,
+                                "draft_retry",
+                                "Invalid staged design actions",
+                                error.to_string(),
+                            );
+                            messages.push(ChatMessage {
+                                role: "assistant".into(),
+                                content: completion,
+                            });
                             messages.push(ChatMessage {
                                 role: "user".into(),
                                 content: format!("The proposed actions cannot be applied to the current staged design: {}. No actions were applied. Return a complete corrected final JSON object. Product areas belong directly under the selected product and do not need a parent product area. Put each new product area or capability name in its action's top-level name field, not only inside details. For children, refer only to existing parents or include necessary requested parent creation actions before their children. If the user's intent is unclear, ask for clarification rather than inventing it.", error),
@@ -413,16 +435,40 @@ mod tests {
         create_test_work_item(&pool, "scope-b-item", "scope-b", "Second story").await;
         let selected = product_repo::get_product(&pool, "scope-b").await.unwrap();
         for name in [None, Some("same NAME")] {
-            let tree = get_product_tree_tool(&pool, name, Some(&selected)).await.unwrap();
+            let tree = get_product_tree_tool(&pool, name, Some(&selected))
+                .await
+                .unwrap();
             assert_eq!(tree["product"]["id"], "scope-b");
-            let work = list_work_items_tool(&pool, name, None, None, None, Some(&selected)).await.unwrap();
-            let ids: Vec<_> = work["workItems"].as_array().unwrap().iter().map(|item| item["id"].as_str().unwrap()).collect();
+            let work = list_work_items_tool(&pool, name, None, None, None, Some(&selected))
+                .await
+                .unwrap();
+            let ids: Vec<_> = work["workItems"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|item| item["id"].as_str().unwrap())
+                .collect();
             assert_eq!(ids, vec!["scope-b-item"]);
         }
-        assert!(get_product_tree_tool(&pool, Some("Other product"), Some(&selected)).await.is_err());
-        assert!(list_work_items_tool(&pool, Some("Other product"), None, None, None, Some(&selected)).await.is_err());
+        assert!(
+            get_product_tree_tool(&pool, Some("Other product"), Some(&selected))
+                .await
+                .is_err()
+        );
+        assert!(list_work_items_tool(
+            &pool,
+            Some("Other product"),
+            None,
+            None,
+            None,
+            Some(&selected)
+        )
+        .await
+        .is_err());
         assert!(find_product(&pool, Some("Same name")).await.is_err());
-        let unscoped = list_work_items_tool(&pool, None, None, None, None, None).await.unwrap();
+        let unscoped = list_work_items_tool(&pool, None, None, None, None, None)
+            .await
+            .unwrap();
         assert_eq!(unscoped["workItems"].as_array().unwrap().len(), 2);
     }
 
@@ -431,63 +477,160 @@ mod tests {
         let pool = create_test_pool("selected_product_plan_scope").await;
         create_test_product(&pool, "plan-a", "Selected product").await;
         let product = product_repo::get_product(&pool, "plan-a").await.unwrap();
-        let plan = |action| PlannerPlan { assistant_response:"Ready".into(), needs_confirmation:false, clarification_question:None, actions:vec![action] };
-        for action in [json!({"type":"report_tree","target":{"productName":"Other product"}}), json!({"type":"report_status","productName":"Other product"}), json!({"type":"report_tree","target":{"productName":5}})] {
+        let plan = |action| PlannerPlan {
+            assistant_response: "Ready".into(),
+            needs_confirmation: false,
+            clarification_question: None,
+            actions: vec![action],
+        };
+        for action in [
+            json!({"type":"report_tree","target":{"productName":"Other product"}}),
+            json!({"type":"report_status","productName":"Other product"}),
+            json!({"type":"report_tree","target":{"productName":5}}),
+        ] {
             let mut proposed = plan(action);
-            let error = crate::services::planner_turn_policy::scope_plan_to_selected_product(&mut proposed, &product).unwrap_err();
+            let error = crate::services::planner_turn_policy::scope_plan_to_selected_product(
+                &mut proposed,
+                &product,
+            )
+            .unwrap_err();
             assert!(error.to_string().contains("outside the selected product"));
         }
         let mut proposed = plan(json!({"type":"report_tree","target":{"productName":null}}));
-        crate::services::planner_turn_policy::scope_plan_to_selected_product(&mut proposed, &product).unwrap();
-        assert_eq!(proposed.actions[0]["target"]["productName"], "Selected product");
+        crate::services::planner_turn_policy::scope_plan_to_selected_product(
+            &mut proposed,
+            &product,
+        )
+        .unwrap();
+        assert_eq!(
+            proposed.actions[0]["target"]["productName"],
+            "Selected product"
+        );
     }
 
     #[tokio::test]
     async fn model_tool_loop_never_sends_other_product_work_to_scoped_provider() {
         use crate::persistence::model_repo;
         use axum::{extract::State, routing::post, Json, Router};
-        use std::sync::{atomic::{AtomicBool, AtomicUsize, Ordering}, Arc, Mutex};
+        use std::sync::{
+            atomic::{AtomicBool, AtomicUsize, Ordering},
+            Arc, Mutex,
+        };
         #[derive(Clone)]
-        struct Fixture { count: Arc<AtomicUsize>, requests: Arc<Mutex<Vec<Value>>>, wrong_action: Arc<AtomicBool> }
-        async fn complete(State(fixture): State<Fixture>, Json(request): Json<Value>) -> Json<Value> {
+        struct Fixture {
+            count: Arc<AtomicUsize>,
+            requests: Arc<Mutex<Vec<Value>>>,
+            wrong_action: Arc<AtomicBool>,
+        }
+        async fn complete(
+            State(fixture): State<Fixture>,
+            Json(request): Json<Value>,
+        ) -> Json<Value> {
             let count = fixture.count.fetch_add(1, Ordering::SeqCst);
             fixture.requests.lock().unwrap().push(request);
             let reply = if fixture.wrong_action.load(Ordering::SeqCst) {
                 json!({"type":"final","assistant_response":"Ready", "needs_confirmation":false,"clarification_question":null,"actions":[{"type":"report_tree","target":{"productName":"Other product"}}]})
-            } else { match count {
-                0 => json!({"type":"tool_call","tool":"list_work_items","arguments":{}}),
-                1 => json!({"type":"tool_call","tool":"get_product_tree","arguments":{"productName":"Other product"}}),
-                _ => json!({"type":"final","assistant_response":"Reviewed", "needs_confirmation":false,"clarification_question":null,"actions":[]}),
-            }};
-            Json(json!({"choices":[{"message":{"content":reply.to_string()},"finish_reason":"stop"}]}))
+            } else {
+                match count {
+                    0 => json!({"type":"tool_call","tool":"list_work_items","arguments":{}}),
+                    1 => {
+                        json!({"type":"tool_call","tool":"get_product_tree","arguments":{"productName":"Other product"}})
+                    }
+                    _ => {
+                        json!({"type":"final","assistant_response":"Reviewed", "needs_confirmation":false,"clarification_question":null,"actions":[]})
+                    }
+                }
+            };
+            Json(
+                json!({"choices":[{"message":{"content":reply.to_string()},"finish_reason":"stop"}]}),
+            )
         }
-        let fixture = Fixture { count: Arc::new(AtomicUsize::new(0)), requests: Arc::new(Mutex::new(Vec::new())), wrong_action: Arc::new(AtomicBool::new(false)) };
+        let fixture = Fixture {
+            count: Arc::new(AtomicUsize::new(0)),
+            requests: Arc::new(Mutex::new(Vec::new())),
+            wrong_action: Arc::new(AtomicBool::new(false)),
+        };
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let server_fixture = fixture.clone();
-        let server = tokio::spawn(async move { axum::serve(listener, Router::new().route("/v1/chat/completions", post(complete)).with_state(server_fixture)).await.unwrap() });
+        let server = tokio::spawn(async move {
+            axum::serve(
+                listener,
+                Router::new()
+                    .route("/v1/chat/completions", post(complete))
+                    .with_state(server_fixture),
+            )
+            .await
+            .unwrap()
+        });
         let pool = create_test_pool("model_tool_scope").await;
         create_test_product(&pool, "tool-a", "Selected product").await;
         create_test_product(&pool, "tool-b", "Other product").await;
         create_test_work_item(&pool, "tool-a-item", "tool-a", "Selected private story").await;
         create_test_work_item(&pool, "tool-b-item", "tool-b", "Other private story").await;
-        model_repo::create_provider(&pool, "scope-provider", "Fixture", "openai_compatible", &format!("http://{address}/v1"), None).await.unwrap();
-        model_repo::create_model_definition(&pool, "scope-model", "scope-provider", "fixture", None, None, None).await.unwrap();
+        model_repo::create_provider(
+            &pool,
+            "scope-provider",
+            "Fixture",
+            "openai_compatible",
+            &format!("http://{address}/v1"),
+            None,
+        )
+        .await
+        .unwrap();
+        model_repo::create_model_definition(
+            &pool,
+            "scope-model",
+            "scope-provider",
+            "fixture",
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
         let selected = product_repo::get_product(&pool, "tool-a").await.unwrap();
-        let artifacts = make_temp_dir("model_tool_scope_artifacts"); std::fs::create_dir_all(&artifacts).unwrap();
-        let input = PlannerToolLoopInput { db:&pool, artifact_base_path:&artifacts, session_id:"fixture", provider_id:"scope-provider", model_name:"fixture", conversation:&[], pending_plan:None, draft_plan:None, selected_draft_node_id:None, selected_product:Some(&selected), user_input:"Review the selected product" };
+        let artifacts = make_temp_dir("model_tool_scope_artifacts");
+        std::fs::create_dir_all(&artifacts).unwrap();
+        let input = PlannerToolLoopInput {
+            db: &pool,
+            artifact_base_path: &artifacts,
+            session_id: "fixture",
+            provider_id: "scope-provider",
+            model_name: "fixture",
+            conversation: &[],
+            pending_plan: None,
+            draft_plan: None,
+            selected_draft_node_id: None,
+            selected_product: Some(&selected),
+            user_input: "Review the selected product",
+        };
         run_tool_loop(input, &mut Vec::new()).await.unwrap();
         let requests = fixture.requests.lock().unwrap();
         assert_eq!(requests.len(), 3);
         let after_work = requests[1].to_string();
         assert!(after_work.contains("Selected private story"));
         assert!(!after_work.contains("Other private story"));
-        assert!(requests[2].to_string().contains("outside the selected product"));
+        assert!(requests[2]
+            .to_string()
+            .contains("outside the selected product"));
         assert!(!requests[2].to_string().contains("Other private story"));
         drop(requests);
         fixture.wrong_action.store(true, Ordering::SeqCst);
         let draft = crate::services::planner_turn_policy::seed_draft_with_product(None, &selected);
-        let input = PlannerToolLoopInput { db:&pool, artifact_base_path:&artifacts, session_id:"fixture", provider_id:"scope-provider", model_name:"fixture", conversation:&[], pending_plan:None, draft_plan:Some(&draft), selected_draft_node_id:Some(&selected.id), selected_product:Some(&selected), user_input:"Review the selected product" };
+        let input = PlannerToolLoopInput {
+            db: &pool,
+            artifact_base_path: &artifacts,
+            session_id: "fixture",
+            provider_id: "scope-provider",
+            model_name: "fixture",
+            conversation: &[],
+            pending_plan: None,
+            draft_plan: Some(&draft),
+            selected_draft_node_id: Some(&selected.id),
+            selected_product: Some(&selected),
+            user_input: "Review the selected product",
+        };
         let error = run_tool_loop(input, &mut Vec::new()).await.unwrap_err();
         assert!(error.to_string().contains("outside the selected product"));
         server.abort();
@@ -507,9 +650,10 @@ mod tests {
             .await;
         }
 
-        let result = list_work_items_tool(&pool, Some("Planner Product"), None, Some(2), Some(0), None)
-            .await
-            .expect("tool should return work items");
+        let result =
+            list_work_items_tool(&pool, Some("Planner Product"), None, Some(2), Some(0), None)
+                .await
+                .expect("tool should return work items");
 
         assert_eq!(
             result
@@ -548,14 +692,29 @@ mod tests {
         use crate::persistence::model_repo;
         use crate::services::planner_types::PlannerDraftNode;
         use axum::{extract::State, routing::post, Json, Router};
-        use std::sync::{atomic::{AtomicBool, AtomicUsize, Ordering}, Arc};
+        use std::sync::{
+            atomic::{AtomicBool, AtomicUsize, Ordering},
+            Arc,
+        };
         #[derive(Clone)]
-        struct Fixture { count: Arc<AtomicUsize>, always_invalid: Arc<AtomicBool> }
-        async fn complete(State(fixture): State<Fixture>, Json(request): Json<Value>) -> Json<Value> {
+        struct Fixture {
+            count: Arc<AtomicUsize>,
+            always_invalid: Arc<AtomicBool>,
+        }
+        async fn complete(
+            State(fixture): State<Fixture>,
+            Json(request): Json<Value>,
+        ) -> Json<Value> {
             let count = fixture.count.fetch_add(1, Ordering::SeqCst);
             if count > 0 {
-                assert!(request["messages"].as_array().unwrap().iter().any(|message|
-                    message["content"].as_str().unwrap_or("").contains("No actions were applied")));
+                assert!(request["messages"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .any(|message| message["content"]
+                        .as_str()
+                        .unwrap_or("")
+                        .contains("No actions were applied")));
                 let repair = request["messages"].as_array().unwrap().last().unwrap()["content"]
                     .as_str()
                     .unwrap();
@@ -571,19 +730,71 @@ mod tests {
             let content = json!({"type":"final", "assistant_response":"Draft prepared", "needs_confirmation":true, "clarification_question":null, "actions":actions}).to_string();
             Json(json!({"choices":[{"message":{"content":content},"finish_reason":"stop"}]}))
         }
-        let fixture = Fixture { count: Arc::new(AtomicUsize::new(0)), always_invalid: Arc::new(AtomicBool::new(false)) };
+        let fixture = Fixture {
+            count: Arc::new(AtomicUsize::new(0)),
+            always_invalid: Arc::new(AtomicBool::new(false)),
+        };
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let server_fixture = fixture.clone();
-        let server = tokio::spawn(async move { axum::serve(listener, Router::new().route("/v1/chat/completions", post(complete)).with_state(server_fixture)).await.unwrap() });
+        let server = tokio::spawn(async move {
+            axum::serve(
+                listener,
+                Router::new()
+                    .route("/v1/chat/completions", post(complete))
+                    .with_state(server_fixture),
+            )
+            .await
+            .unwrap()
+        });
         let pool = create_test_pool("draft_repair").await;
-        model_repo::create_provider(&pool, "draft-provider", "Fixture", "openai_compatible", &format!("http://{address}/v1"), None).await.unwrap();
-        model_repo::create_model_definition(&pool, "draft-fixture-model", "draft-provider", "fixture", None, None, None).await.unwrap();
+        model_repo::create_provider(
+            &pool,
+            "draft-provider",
+            "Fixture",
+            "openai_compatible",
+            &format!("http://{address}/v1"),
+            None,
+        )
+        .await
+        .unwrap();
+        model_repo::create_model_definition(
+            &pool,
+            "draft-fixture-model",
+            "draft-provider",
+            "fixture",
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
         let artifacts = make_temp_dir("draft_repair_artifacts");
         std::fs::create_dir_all(&artifacts).unwrap();
-        let draft = PlannerDraftPlan { nodes: vec![PlannerDraftNode { id: "product".into(), parent_id: None, node_type: "product".into(), name: "Shop".into(), summary: None, details: json!({}) }] };
+        let draft = PlannerDraftPlan {
+            nodes: vec![PlannerDraftNode {
+                id: "product".into(),
+                parent_id: None,
+                node_type: "product".into(),
+                name: "Shop".into(),
+                summary: None,
+                details: json!({}),
+            }],
+        };
         let original = serde_json::to_value(&draft).unwrap();
-        let input = || PlannerToolLoopInput { db: &pool, artifact_base_path: &artifacts, session_id: "fixture", provider_id: "draft-provider", model_name: "fixture", conversation: &[], pending_plan: None, draft_plan: Some(&draft), selected_draft_node_id: Some("product"), selected_product: None, user_input: "Add stock tracking to inventory" };
+        let input = || PlannerToolLoopInput {
+            db: &pool,
+            artifact_base_path: &artifacts,
+            session_id: "fixture",
+            provider_id: "draft-provider",
+            model_name: "fixture",
+            conversation: &[],
+            pending_plan: None,
+            draft_plan: Some(&draft),
+            selected_draft_node_id: Some("product"),
+            selected_product: None,
+            user_input: "Add stock tracking to inventory",
+        };
         let mut trace = Vec::new();
         let plan = run_tool_loop(input(), &mut trace).await.unwrap();
         assert_eq!(plan.actions.len(), 2);
@@ -681,7 +892,17 @@ mod tests {
         )
         .await
         .unwrap();
-        model_repo::create_model_definition(&pool, "format-fixture-model", "format-provider", "fixture", None, None, None).await.unwrap();
+        model_repo::create_model_definition(
+            &pool,
+            "format-fixture-model",
+            "format-provider",
+            "fixture",
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap();
         let artifacts = make_temp_dir("format_artifacts");
         std::fs::create_dir_all(&artifacts).unwrap();
         let input = || PlannerToolLoopInput {
@@ -705,10 +926,14 @@ mod tests {
         fixture.count.store(0, Ordering::SeqCst);
         fixture.unsupported_action.store(true, Ordering::SeqCst);
         let mut unsupported_trace = Vec::new();
-        let repaired = run_tool_loop(input(), &mut unsupported_trace).await.unwrap();
+        let repaired = run_tool_loop(input(), &mut unsupported_trace)
+            .await
+            .unwrap();
         assert_eq!(repaired.actions[0]["type"], "create_capability");
         assert_eq!(fixture.count.load(Ordering::SeqCst), 2);
-        assert!(unsupported_trace.iter().any(|event| event.stage == "format_retry"));
+        assert!(unsupported_trace
+            .iter()
+            .any(|event| event.stage == "format_retry"));
         fixture.unsupported_action.store(false, Ordering::SeqCst);
         fixture.count.store(0, Ordering::SeqCst);
         fixture.always_invalid.store(true, Ordering::SeqCst);

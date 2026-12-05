@@ -17,8 +17,8 @@ use crate::services::planner_text_turn_response::{
 };
 use crate::services::planner_tool_loop::{run_tool_loop, PlannerToolLoopInput};
 use crate::services::planner_turn_policy::{
-    ensure_draft_product_scope, has_draft_mutations, heuristic_plan, is_informational_only, requires_confirmation,
-    scope_plan_to_selected_product, seed_draft_with_product,
+    ensure_draft_product_scope, has_draft_mutations, heuristic_plan, is_informational_only,
+    requires_confirmation, scope_plan_to_selected_product, seed_draft_with_product,
 };
 use crate::services::planner_types::PlannerTurnResponse;
 use crate::state::AppState;
@@ -253,9 +253,15 @@ pub(crate) async fn submit_planner_turn_locked(
         session.draft_plan = Some(updated_draft.clone());
         session.pending_plan = Some(plan.clone());
         persist_proposal(
-            &state.db, &session_id, &plan, Some(&updated_draft),
-            session.selected_draft_node_id.as_deref(), &user_input, &plan.assistant_response,
-        ).await?;
+            &state.db,
+            &session_id,
+            &plan,
+            Some(&updated_draft),
+            session.selected_draft_node_id.as_deref(),
+            &user_input,
+            &plan.assistant_response,
+        )
+        .await?;
         session.conversation.push(PlannerConversationEntry {
             role: "user".to_string(),
             content: user_input.clone(),
@@ -281,9 +287,15 @@ pub(crate) async fn submit_planner_turn_locked(
     if requires_confirmation(&plan) {
         session.pending_plan = Some(plan.clone());
         persist_proposal(
-            &state.db, &session_id, &plan, session.draft_plan.as_ref(),
-            session.selected_draft_node_id.as_deref(), &user_input, &plan.assistant_response,
-        ).await?;
+            &state.db,
+            &session_id,
+            &plan,
+            session.draft_plan.as_ref(),
+            session.selected_draft_node_id.as_deref(),
+            &user_input,
+            &plan.assistant_response,
+        )
+        .await?;
         session.conversation.push(PlannerConversationEntry {
             role: "user".to_string(),
             content: user_input.clone(),
@@ -313,9 +325,15 @@ pub(crate) async fn submit_planner_turn_locked(
             .clone()
             .unwrap_or_else(|| plan.assistant_response.clone());
         persist_session_exchange(
-            &state.db, &session_id, session.pending_plan.as_ref(), session.draft_plan.as_ref(),
-            session.selected_draft_node_id.as_deref(), &user_input, &assistant_message,
-        ).await?;
+            &state.db,
+            &session_id,
+            session.pending_plan.as_ref(),
+            session.draft_plan.as_ref(),
+            session.selected_draft_node_id.as_deref(),
+            &user_input,
+            &assistant_message,
+        )
+        .await?;
         session.conversation.push(PlannerConversationEntry {
             role: "user".to_string(),
             content: user_input.clone(),
@@ -357,9 +375,15 @@ pub(crate) async fn submit_planner_turn_locked(
     let assistant_message = plan.assistant_response.clone();
     session.pending_plan = None;
     persist_session_exchange(
-        &state.db, &session_id, session.pending_plan.as_ref(), session.draft_plan.as_ref(),
-        session.selected_draft_node_id.as_deref(), &user_input, &assistant_message,
-    ).await?;
+        &state.db,
+        &session_id,
+        session.pending_plan.as_ref(),
+        session.draft_plan.as_ref(),
+        session.selected_draft_node_id.as_deref(),
+        &user_input,
+        &assistant_message,
+    )
+    .await?;
     session.conversation.push(PlannerConversationEntry {
         role: "user".to_string(),
         content: user_input,

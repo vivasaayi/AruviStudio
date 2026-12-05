@@ -8,7 +8,9 @@ fn invalid(message: &str) -> AppError {
 /// shape of a patch generated for a new file.
 pub(crate) fn starts_with_zero_origin_insertion(patch: &str) -> Result<bool, AppError> {
     let cleaned = strip_patch_fences(patch);
-    let header = cleaned.lines().find(|line| line.starts_with("@@"))
+    let header = cleaned
+        .lines()
+        .find(|line| line.starts_with("@@"))
         .ok_or_else(|| invalid("Patch did not contain any unified diff hunks"))?;
     let (old, _) = parse_hunk_header(header)?;
     Ok(old == (0, 0))

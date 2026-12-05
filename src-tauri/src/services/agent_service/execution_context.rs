@@ -22,13 +22,15 @@ impl AgentService {
             &self.db,
             workflow_run.coordinator_agent_id.as_deref(),
             team.as_ref().map(|team| team.id.as_str()),
-        ).await?;
+        )
+        .await?;
 
         if stage_name == "coordinator_review" {
             let stage_agent = coordinator.clone().ok_or_else(|| {
                 AppError::NotFound("No active coordinator found for coordinator review".to_string())
             })?;
-            if !crate::services::workflow_coordinator_policy::is_coordinator_role(&stage_agent.role) {
+            if !crate::services::workflow_coordinator_policy::is_coordinator_role(&stage_agent.role)
+            {
                 return Err(AppError::Validation(format!(
                     "Invalid coordinator role for coordinator review: {}",
                     stage_agent.role
@@ -87,9 +89,11 @@ impl AgentService {
         )))
     }
 
-    async fn stage_role_candidates(db: &sqlx::SqlitePool, stage_name: &str) -> Result<Vec<String>, AppError> {
+    async fn stage_role_candidates(
+        db: &sqlx::SqlitePool,
+        stage_name: &str,
+    ) -> Result<Vec<String>, AppError> {
         if let Some(policy) = agent_repo::get_workflow_stage_policy(db, stage_name).await? {
-
             let mut roles = policy.primary_roles;
             roles.extend(policy.fallback_roles);
             if !roles.is_empty() {

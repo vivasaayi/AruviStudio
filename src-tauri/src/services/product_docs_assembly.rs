@@ -107,23 +107,50 @@ pub(super) fn render<'js>(
     native_refs: Option<&[crate::domain::product::ProductReference]>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
 ) -> rquickjs::Result<String> {
-    render_with_areas(input, collator, limit, deadline, native_work, native_refs, native_roots, None)
+    render_with_areas(
+        input,
+        collator,
+        limit,
+        deadline,
+        native_work,
+        native_refs,
+        native_roots,
+        None,
+    )
 }
 
 pub(super) fn render_with_areas<'js>(
-    input: Object<'js>, collator: &CollatorBorrowed<'static>, limit: usize, deadline: Instant,
+    input: Object<'js>,
+    collator: &CollatorBorrowed<'static>,
+    limit: usize,
+    deadline: Instant,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
     native_refs: Option<&[crate::domain::product::ProductReference]>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
     native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
 ) -> rquickjs::Result<String> {
-    render_with_product(input, collator, limit, deadline, native_work, native_refs, native_roots, native_areas, None)
+    render_with_product(
+        input,
+        collator,
+        limit,
+        deadline,
+        native_work,
+        native_refs,
+        native_roots,
+        native_areas,
+        None,
+    )
 }
 
 pub(super) fn render_with_product<'js>(
-    input: Object<'js>, collator: &CollatorBorrowed<'static>, limit: usize, deadline: Instant,
-    native_work: Option<&[crate::domain::work_item::WorkItem]>, native_refs: Option<&[crate::domain::product::ProductReference]>,
-    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
+    input: Object<'js>,
+    collator: &CollatorBorrowed<'static>,
+    limit: usize,
+    deadline: Instant,
+    native_work: Option<&[crate::domain::work_item::WorkItem]>,
+    native_refs: Option<&[crate::domain::product::ProductReference]>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
+    native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
     native_product: Option<&crate::domain::product::Product>,
 ) -> rquickjs::Result<String> {
     static PARTS: OnceLock<Vec<String>> = OnceLock::new();
@@ -146,12 +173,18 @@ pub(super) fn render_with_product<'js>(
     let tree: Object = input.get("tree")?;
     let work: Array = input.get("workItems")?;
     let references: Array = input.get("references")?;
-    let refs_omitted = input.get::<_, Option<bool>>("referenceValuesOmitted")?.unwrap_or(false);
+    let refs_omitted = input
+        .get::<_, Option<bool>>("referenceValuesOmitted")?
+        .unwrap_or(false);
     let reference_count = match native_refs {
         Some(items) if refs_omitted && references.is_empty() => items.len(),
         Some(items) if !refs_omitted && items.len() == references.len() => items.len(),
         None if !refs_omitted => references.len(),
-        _ => return Err(failure("Product Docs references do not match the source snapshot")),
+        _ => {
+            return Err(failure(
+                "Product Docs references do not match the source snapshot",
+            ))
+        }
     };
     static STYLES: OnceLock<String> = OnceLock::new();
     let styles = STYLES.get_or_init(|| {
@@ -162,27 +195,45 @@ pub(super) fn render_with_product<'js>(
     let name = product.string("name")?;
     let id = product.string("id")?;
     let roots: Array = tree.get("roots")?;
-    let roots_omitted = input.get::<_, Option<bool>>("rootValuesOmitted")?.unwrap_or(false);
+    let roots_omitted = input
+        .get::<_, Option<bool>>("rootValuesOmitted")?
+        .unwrap_or(false);
     let root_count = match native_roots {
         Some(items) if roots_omitted && roots.is_empty() && native_refs.is_some() => items.len(),
         Some(items) if !roots_omitted && items.len() == roots.len() => items.len(),
         None if !roots_omitted => roots.len(),
-        _ => return Err(failure("Product hierarchy does not match the source snapshot")),
+        _ => {
+            return Err(failure(
+                "Product hierarchy does not match the source snapshot",
+            ))
+        }
     };
     let areas: Array = tree.get("product_areas")?;
-    let areas_omitted = input.get::<_, Option<bool>>("areaValuesOmitted")?.unwrap_or(false);
+    let areas_omitted = input
+        .get::<_, Option<bool>>("areaValuesOmitted")?
+        .unwrap_or(false);
     let area_count = match native_areas {
         Some(items) if areas_omitted && areas.is_empty() => items.len(),
         Some(items) if !areas_omitted && items.len() == areas.len() => items.len(),
         None if !areas_omitted => areas.len(),
-        _ => return Err(failure("Product Docs chapters do not match the source snapshot")),
+        _ => {
+            return Err(failure(
+                "Product Docs chapters do not match the source snapshot",
+            ))
+        }
     };
-    let omitted = input.get::<_, Option<bool>>("workValuesOmitted")?.unwrap_or(false);
+    let omitted = input
+        .get::<_, Option<bool>>("workValuesOmitted")?
+        .unwrap_or(false);
     let work_count = match native_work {
         Some(items) if omitted && work.is_empty() => items.len(),
         Some(items) if !omitted && items.len() == work.len() => items.len(),
         None if !omitted => work.len(),
-        _ => return Err(failure("Product Docs work tree does not match the source snapshot")),
+        _ => {
+            return Err(failure(
+                "Product Docs work tree does not match the source snapshot",
+            ))
+        }
     };
     if work_count.saturating_add(reference_count) > 100_000 {
         return Err(failure(
@@ -190,7 +241,8 @@ pub(super) fn render_with_product<'js>(
         ));
     }
     let plan = match native_work {
-        Some(items) => super::product_book_work_tree::plan_native(items, collator, limit, deadline).map_err(failure)?,
+        Some(items) => super::product_book_work_tree::plan_native(items, collator, limit, deadline)
+            .map_err(failure)?,
         None => super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?,
     };
     let sorted = Array::new(context.clone())?;
@@ -210,10 +262,16 @@ pub(super) fn render_with_product<'js>(
             let source_type: Option<String> = item.get("source_node_type")?;
             let has_source = source_id.as_deref().is_some_and(|s| !s.is_empty())
                 && source_type.as_deref().is_some_and(|s| !s.is_empty());
-            (!has_source && cap.as_deref().is_none_or(str::is_empty)
-                && area.as_deref().is_none_or(str::is_empty), item.get::<_, String>("status")?)
+            (
+                !has_source
+                    && cap.as_deref().is_none_or(str::is_empty)
+                    && area.as_deref().is_none_or(str::is_empty),
+                item.get::<_, String>("status")?,
+            )
         };
-        if is_direct { direct.push(i); }
+        if is_direct {
+            direct.push(i);
+        }
         if status == "done" {
             done += 1;
         }
@@ -231,9 +289,18 @@ pub(super) fn render_with_product<'js>(
         (done * 200 + total) / (2 * total)
     };
     let mut direct_roots = Some(super::product_book_chapter::prepare_scoped_work(
-        &context, &sorted, Some(&direct), native_work.map(|items| (items, original_order.as_slice())), collator, limit, deadline,
+        &context,
+        &sorted,
+        Some(&direct),
+        native_work.map(|items| (items, original_order.as_slice())),
+        collator,
+        limit,
+        deadline,
     )?);
-    let has_direct_roots = !direct_roots.as_ref().ok_or_else(|| failure("Product Docs work forest is unavailable"))?.is_empty();
+    let has_direct_roots = !direct_roots
+        .as_ref()
+        .ok_or_else(|| failure("Product Docs work forest is unavailable"))?
+        .is_empty();
     let (node_count, leaf_count) = if let Some(nodes) = native_roots {
         super::product_book_toc::count_native(nodes, deadline)?
     } else {
@@ -263,10 +330,24 @@ pub(super) fn render_with_product<'js>(
         (node_count, leaf_count)
     };
     let chosen: Vec<usize> = if let Some(items) = native_refs {
-        super::product_book_references::filter_native(&id, roots.clone(), native_roots, items, limit, deadline)?
+        super::product_book_references::filter_native(
+            &id,
+            roots.clone(),
+            native_roots,
+            items,
+            limit,
+            deadline,
+        )?
     } else {
-        let chosen = super::product_book_references::filter(&id, roots.clone(), references.clone(), limit, deadline)?;
-        serde_json::from_str(&chosen).map_err(|_| failure("Product Docs reference selection is invalid"))?
+        let chosen = super::product_book_references::filter(
+            &id,
+            roots.clone(),
+            references.clone(),
+            limit,
+            deadline,
+        )?;
+        serde_json::from_str(&chosen)
+            .map_err(|_| failure("Product Docs reference selection is invalid"))?
     };
     let book_refs = Array::new(context.clone())?;
     let product_refs = Array::new(context.clone())?;
@@ -275,20 +356,35 @@ pub(super) fn render_with_product<'js>(
     for (i, &index) in chosen.iter().enumerate() {
         out.check()?;
         if let Some(items) = native_refs {
-            let item = items.get(index).ok_or_else(|| failure("Product Docs references do not match the source snapshot"))?;
-            if item.scope_type == "product" && item.scope_id == id { product_ref_indices.push(index); }
+            let item = items.get(index).ok_or_else(|| {
+                failure("Product Docs references do not match the source snapshot")
+            })?;
+            if item.scope_type == "product" && item.scope_id == id {
+                product_ref_indices.push(index);
+            }
         } else {
             let reference: Object = references.get(index)?;
-            if reference.get::<_, String>("scope_type")? == "product" && reference.get::<_, String>("scope_id")? == id {
-                product_refs.set(product_ref_count, reference.clone())?; product_ref_count += 1;
+            if reference.get::<_, String>("scope_type")? == "product"
+                && reference.get::<_, String>("scope_id")? == id
+            {
+                product_refs.set(product_ref_count, reference.clone())?;
+                product_ref_count += 1;
             }
             book_refs.set(i, reference)?;
         }
     }
     let items: Vec<TocItem> = if let Some(nodes) = native_roots {
-        super::product_book_toc::items_native_vec(nodes, has_direct_roots, false, true, limit, deadline)?
+        super::product_book_toc::items_native_vec(
+            nodes,
+            has_direct_roots,
+            false,
+            true,
+            limit,
+            deadline,
+        )?
     } else {
-        let toc_json = super::product_book_toc::docs_items(roots.clone(), has_direct_roots, limit, deadline)?;
+        let toc_json =
+            super::product_book_toc::docs_items(roots.clone(), has_direct_roots, limit, deadline)?;
         serde_json::from_str(&toc_json).map_err(|_| failure("Product Docs contents are invalid"))?
     };
     let description = product.optional("description")?;
@@ -379,18 +475,41 @@ mod tests {
         let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
         context.with(|ctx| {
             let input = ctx.json_parse(input).unwrap().into_object().unwrap();
-            let html = render(input.clone(), &collator, 1024 * 1024, Instant::now() + Duration::from_secs(2), None, None, None).unwrap();
-            let shared: String = serde_json::from_str(include_str!("../../resources/product_docs_styles.json")).unwrap();
+            let html = render(
+                input.clone(),
+                &collator,
+                1024 * 1024,
+                Instant::now() + Duration::from_secs(2),
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+            let shared: String =
+                serde_json::from_str(include_str!("../../resources/product_docs_styles.json"))
+                    .unwrap();
             assert!(html.contains(&shared));
             assert!(!html.contains("UNTRUSTED_STYLE_SENTINEL"));
             assert!(render(
                 input.clone(),
                 &collator,
                 100,
-                Instant::now() + Duration::from_secs(2), None, None, None
+                Instant::now() + Duration::from_secs(2),
+                None,
+                None,
+                None
             )
             .is_err());
-            assert!(render(input, &collator, 1024 * 1024, Instant::now(), None, None, None).is_err());
+            assert!(render(
+                input,
+                &collator,
+                1024 * 1024,
+                Instant::now(),
+                None,
+                None,
+                None
+            )
+            .is_err());
         });
     }
 }

@@ -43,12 +43,27 @@ where
             let mut truncated = false;
             loop {
                 let count = reader.read(&mut bytes).await?;
-                if count == 0 { break; }
-                let take = if events >= 256 { 0 } else { count.min(LIMIT.saturating_sub(kept)) };
+                if count == 0 {
+                    break;
+                }
+                let take = if events >= 256 {
+                    0
+                } else {
+                    count.min(LIMIT.saturating_sub(kept))
+                };
                 if take > 0 {
                     let chunk = String::from_utf8_lossy(&bytes[..take]).into_owned();
                     context.capture.lock().await.push_str(&chunk);
-                    append_external_cli_event(&context.pool, &context.run_id, &context.work_item_id, &context.session_log_path, context.stream, chunk, &context.sequence).await?;
+                    append_external_cli_event(
+                        &context.pool,
+                        &context.run_id,
+                        &context.work_item_id,
+                        &context.session_log_path,
+                        context.stream,
+                        chunk,
+                        &context.sequence,
+                    )
+                    .await?;
                     kept += take;
                     events += 1;
                 }
@@ -56,7 +71,16 @@ where
                     truncated = true;
                     let message = "[output truncated]".to_string();
                     context.capture.lock().await.push_str(&message);
-                    append_external_cli_event(&context.pool, &context.run_id, &context.work_item_id, &context.session_log_path, context.stream, message, &context.sequence).await?;
+                    append_external_cli_event(
+                        &context.pool,
+                        &context.run_id,
+                        &context.work_item_id,
+                        &context.session_log_path,
+                        context.stream,
+                        message,
+                        &context.sequence,
+                    )
+                    .await?;
                 }
             }
             return Ok(());
@@ -107,11 +131,22 @@ pub(crate) async fn join_output_reader(
             Ok(result) => result,
             Err(_) => {
                 task.abort();
-                append_external_cli_event(pool, run_id, work_item_id, session_log_path, "error", "Output stream remained open after process exit".into(), sequence).await?;
+                append_external_cli_event(
+                    pool,
+                    run_id,
+                    work_item_id,
+                    session_log_path,
+                    "error",
+                    "Output stream remained open after process exit".into(),
+                    sequence,
+                )
+                .await?;
                 return Ok(());
             }
         }
-    } else { task.await };
+    } else {
+        task.await
+    };
     match result {
         Ok(Ok(())) => Ok(()),
         Ok(Err(error)) => {

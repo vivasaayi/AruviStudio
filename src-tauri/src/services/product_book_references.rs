@@ -52,9 +52,20 @@ impl Writer {
         )
         .map_err(failure)
     }
-    fn reference(&mut self, kind: &str, title: &str, content: &str, uri: &str, mode: &str) -> rquickjs::Result<()> {
+    fn reference(
+        &mut self,
+        kind: &str,
+        title: &str,
+        content: &str,
+        uri: &str,
+        mode: &str,
+    ) -> rquickjs::Result<()> {
         self.raw("\n        <div class=\"reference-item\">\n          <div class=\"meta-label\">")?;
-        let label = kind_label(kind, self.limit.saturating_sub(self.output.len()), self.deadline)?;
+        let label = kind_label(
+            kind,
+            self.limit.saturating_sub(self.output.len()),
+            self.deadline,
+        )?;
         self.escape(&label)?;
         self.raw("</div>\n          <h3 style=\"margin-top: 6px;\">")?;
         self.escape(title)?;
@@ -205,19 +216,39 @@ pub(super) fn render(
 }
 
 pub(super) fn render_native(
-    references: &[crate::domain::product::ProductReference], indices: &[usize],
-    mode: &str, limit: usize, deadline: Instant,
+    references: &[crate::domain::product::ProductReference],
+    indices: &[usize],
+    mode: &str,
+    limit: usize,
+    deadline: Instant,
 ) -> rquickjs::Result<String> {
-    let mut out = Writer::new(limit, deadline); out.check()?;
-    if indices.is_empty() { return Ok(out.output); }
-    if indices.len() > 100_000 { return Err(failure("Product Book references exceed the source row limit")); }
+    let mut out = Writer::new(limit, deadline);
+    out.check()?;
+    if indices.is_empty() {
+        return Ok(out.output);
+    }
+    if indices.len() > 100_000 {
+        return Err(failure(
+            "Product Book references exceed the source row limit",
+        ));
+    }
     out.raw("\n    <div class=\"reference-list\">\n      ")?;
     for &index in indices {
         out.check()?;
-        let reference = references.get(index).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
-        out.reference(&reference.reference_kind, &reference.title, &reference.content, &reference.uri, mode)?;
+        let reference = references
+            .get(index)
+            .ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
+        out.reference(
+            &reference.reference_kind,
+            &reference.title,
+            &reference.content,
+            &reference.uri,
+            mode,
+        )?;
     }
-    out.raw("\n    </div>\n  ")?; out.check()?; Ok(out.output)
+    out.raw("\n    </div>\n  ")?;
+    out.check()?;
+    Ok(out.output)
 }
 
 fn scopes<'js>(
@@ -315,40 +346,86 @@ fn scopes<'js>(
 }
 
 fn scopes_native(
-    product_id: &str, product_name: &str, nodes: &[crate::domain::product::HierarchyTreeNode],
-    limit: usize, deadline: Instant,
+    product_id: &str,
+    product_name: &str,
+    nodes: &[crate::domain::product::HierarchyTreeNode],
+    limit: usize,
+    deadline: Instant,
 ) -> rquickjs::Result<HashMap<String, String>> {
     use crate::domain::product::{HierarchyNodeKind, HierarchyNodeType};
     let mut labels = HashMap::new();
-    let mut total = product_id.len().saturating_add(product_name.len()).saturating_add(8);
-    if total > limit { return Err(failure("Product Book reference scopes exceed the renderer limit")); }
+    let mut total = product_id
+        .len()
+        .saturating_add(product_name.len())
+        .saturating_add(8);
+    if total > limit {
+        return Err(failure(
+            "Product Book reference scopes exceed the renderer limit",
+        ));
+    }
     labels.insert(format!("product:{product_id}"), product_name.to_owned());
     let mut stack = vec![(nodes, 0_usize)];
     let mut count = 0_usize;
     while let Some((nodes, index)) = stack.last_mut() {
-        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-        if *index == nodes.len() { stack.pop(); continue; }
-        if count >= 100_000 { return Err(failure("Product Book reference scopes exceed the source row limit")); }
-        let node = &nodes[*index]; *index += 1; count += 1;
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        if *index == nodes.len() {
+            stack.pop();
+            continue;
+        }
+        if count >= 100_000 {
+            return Err(failure(
+                "Product Book reference scopes exceed the source row limit",
+            ));
+        }
+        let node = &nodes[*index];
+        *index += 1;
+        count += 1;
         let key = if node.node_type == HierarchyNodeType::ProductArea {
             Some(format!("product_area:{}", node.id))
         } else {
-            node.capability_id.as_deref().filter(|value| !value.is_empty()).map(|value|
-                format!("{}:{value}", if node.node_kind == HierarchyNodeKind::Feature { "feature" } else { "capability" }))
+            node.capability_id
+                .as_deref()
+                .filter(|value| !value.is_empty())
+                .map(|value| {
+                    format!(
+                        "{}:{value}",
+                        if node.node_kind == HierarchyNodeKind::Feature {
+                            "feature"
+                        } else {
+                            "capability"
+                        }
+                    )
+                })
         };
         if let Some(key) = key {
             let mut label = String::new();
             for (i, value) in node.path.iter().enumerate() {
-                if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-                if i > 0 { super::product_book_inline::push(&mut label, " / ", limit).map_err(failure)?; }
+                if Instant::now() >= deadline {
+                    return Err(failure("Product Book rendering timed out"));
+                }
+                if i > 0 {
+                    super::product_book_inline::push(&mut label, " / ", limit).map_err(failure)?;
+                }
                 super::product_book_inline::push(&mut label, value, limit).map_err(failure)?;
             }
-            total = total.checked_add(key.len()).and_then(|n| n.checked_add(label.len()))
-                .ok_or_else(|| failure("Product Book reference scopes exceed the renderer limit"))?;
-            if total > limit { return Err(failure("Product Book reference scopes exceed the renderer limit")); }
+            total = total
+                .checked_add(key.len())
+                .and_then(|n| n.checked_add(label.len()))
+                .ok_or_else(|| {
+                    failure("Product Book reference scopes exceed the renderer limit")
+                })?;
+            if total > limit {
+                return Err(failure(
+                    "Product Book reference scopes exceed the renderer limit",
+                ));
+            }
             labels.insert(key, label);
         }
-        if !node.children.is_empty() { stack.push((&node.children, 0)); }
+        if !node.children.is_empty() {
+            stack.push((&node.children, 0));
+        }
     }
     Ok(labels)
 }
@@ -393,57 +470,138 @@ pub(super) fn filter(
 
 /// Filter typed references against the existing hierarchy scope map.
 pub(super) fn filter_native(
-    product_id: &str, nodes: Array<'_>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, references: &[crate::domain::product::ProductReference],
-    limit: usize, deadline: Instant,
+    product_id: &str,
+    nodes: Array<'_>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
+    references: &[crate::domain::product::ProductReference],
+    limit: usize,
+    deadline: Instant,
 ) -> rquickjs::Result<Vec<usize>> {
-    let labels = if let Some(roots) = native_roots { scopes_native(product_id, "", roots, limit, deadline)? } else { scopes(product_id, "", nodes, limit, deadline)? };
-    if references.len() > 100_000 { return Err(failure("Product Book references exceed the source row limit")); }
+    let labels = if let Some(roots) = native_roots {
+        scopes_native(product_id, "", roots, limit, deadline)?
+    } else {
+        scopes(product_id, "", nodes, limit, deadline)?
+    };
+    if references.len() > 100_000 {
+        return Err(failure(
+            "Product Book references exceed the source row limit",
+        ));
+    }
     let mut selected = Vec::new();
     for (index, reference) in references.iter().enumerate() {
-        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-        if labels.contains_key(&format!("{}:{}", reference.scope_type, reference.scope_id)) { selected.push(index); }
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        if labels.contains_key(&format!("{}:{}", reference.scope_type, reference.scope_id)) {
+            selected.push(index);
+        }
     }
     super::product_book_renderer::check_serialized_size(&selected, limit)
         .map_err(|_| failure("Product Book references exceed the renderer limit"))?;
-    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
     Ok(selected)
 }
 
 /// Build the reference atlas from typed records selected for this product.
 pub(super) fn atlas_native(
-    product_id: &str, name: &str, nodes: Array<'_>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, references: &[crate::domain::product::ProductReference],
-    selected: &[usize], limit: usize, deadline: Instant,
+    product_id: &str,
+    name: &str,
+    nodes: Array<'_>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
+    references: &[crate::domain::product::ProductReference],
+    selected: &[usize],
+    limit: usize,
+    deadline: Instant,
 ) -> rquickjs::Result<String> {
-    let entries = atlas_native_vec(product_id, name, nodes, native_roots, references, selected, limit, deadline)?;
+    let entries = atlas_native_vec(
+        product_id,
+        name,
+        nodes,
+        native_roots,
+        references,
+        selected,
+        limit,
+        deadline,
+    )?;
     let output = super::product_book_renderer::serialize_bounded(&entries, limit)
         .map_err(|_| failure("Product Book reference atlas exceeds the renderer limit"))?;
-    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
     Ok(output)
 }
 
 pub(super) fn atlas_native_vec(
-    product_id: &str, name: &str, nodes: Array<'_>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, references: &[crate::domain::product::ProductReference],
-    selected: &[usize], limit: usize, deadline: Instant,
+    product_id: &str,
+    name: &str,
+    nodes: Array<'_>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
+    references: &[crate::domain::product::ProductReference],
+    selected: &[usize],
+    limit: usize,
+    deadline: Instant,
 ) -> rquickjs::Result<Vec<AtlasEntry>> {
-    let labels = if let Some(roots) = native_roots { scopes_native(product_id, name, roots, limit, deadline)? } else { scopes(product_id, name, nodes, limit, deadline)? };
-    if selected.len() > 100_000 { return Err(failure("Product Book references exceed the source row limit")); }
+    let labels = if let Some(roots) = native_roots {
+        scopes_native(product_id, name, roots, limit, deadline)?
+    } else {
+        scopes(product_id, name, nodes, limit, deadline)?
+    };
+    if selected.len() > 100_000 {
+        return Err(failure(
+            "Product Book references exceed the source row limit",
+        ));
+    }
     let mut entries = Vec::<AtlasEntry>::new();
     let mut total = 0_usize;
     for &index in selected {
-        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-        let reference = references.get(index).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        let reference = references
+            .get(index)
+            .ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
         let key = format!("{}:{}", reference.scope_type, reference.scope_id);
-        let path_label = labels.get(&key).cloned().unwrap_or_else(|| format!("{} / {}", reference.scope_type, reference.scope_id));
-        let kind_label = kind_label(&reference.reference_kind, limit.saturating_sub(total), deadline)?;
-        total = [reference.id.len(), kind_label.len(), path_label.len(), reference.title.len(), reference.content.len(), reference.uri.len()]
-            .into_iter().try_fold(total, |n, size| n.checked_add(size))
-            .ok_or_else(|| failure("Product Book reference atlas exceeds the renderer limit"))?;
-        if total > limit { return Err(failure("Product Book reference atlas exceeds the renderer limit")); }
-        entries.push(AtlasEntry { id: reference.id.clone(), kind_label, path_label, title: reference.title.clone(), summary: reference.content.clone(), uri: reference.uri.clone() });
+        let path_label = labels
+            .get(&key)
+            .cloned()
+            .unwrap_or_else(|| format!("{} / {}", reference.scope_type, reference.scope_id));
+        let kind_label = kind_label(
+            &reference.reference_kind,
+            limit.saturating_sub(total),
+            deadline,
+        )?;
+        total = [
+            reference.id.len(),
+            kind_label.len(),
+            path_label.len(),
+            reference.title.len(),
+            reference.content.len(),
+            reference.uri.len(),
+        ]
+        .into_iter()
+        .try_fold(total, |n, size| n.checked_add(size))
+        .ok_or_else(|| failure("Product Book reference atlas exceeds the renderer limit"))?;
+        if total > limit {
+            return Err(failure(
+                "Product Book reference atlas exceeds the renderer limit",
+            ));
+        }
+        entries.push(AtlasEntry {
+            id: reference.id.clone(),
+            kind_label,
+            path_label,
+            title: reference.title.clone(),
+            summary: reference.content.clone(),
+            uri: reference.uri.clone(),
+        });
     }
     super::product_book_renderer::check_serialized_size(&entries, limit)
         .map_err(|_| failure("Product Book reference atlas exceeds the renderer limit"))?;
-    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    if Instant::now() >= deadline {
+        return Err(failure("Product Book rendering timed out"));
+    }
     Ok(entries)
 }
 
@@ -519,58 +677,215 @@ mod tests {
 
     #[test]
     fn typed_references_match_value_filter_and_atlas() {
-        let source: serde_json::Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
-        let refs: Vec<crate::domain::product::ProductReference> = serde_json::from_value(source["references"].clone()).unwrap();
-        let native_roots: Vec<crate::domain::product::HierarchyTreeNode> = serde_json::from_value(source["tree"]["roots"].clone()).unwrap();
+        let source: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/product_book_source.json"
+        ))
+        .unwrap();
+        let refs: Vec<crate::domain::product::ProductReference> =
+            serde_json::from_value(source["references"].clone()).unwrap();
+        let native_roots: Vec<crate::domain::product::HierarchyTreeNode> =
+            serde_json::from_value(source["tree"]["roots"].clone()).unwrap();
         let product = source["tree"]["product"]["id"].as_str().unwrap();
-        let runtime = rquickjs::Runtime::new().unwrap(); let context = rquickjs::Context::full(&runtime).unwrap();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
         context.with(|ctx| {
-            let roots = ctx.json_parse(source["tree"]["roots"].to_string()).unwrap().into_array().unwrap();
-            let values = ctx.json_parse(source["references"].to_string()).unwrap().into_array().unwrap();
+            let roots = ctx
+                .json_parse(source["tree"]["roots"].to_string())
+                .unwrap()
+                .into_array()
+                .unwrap();
+            let values = ctx
+                .json_parse(source["references"].to_string())
+                .unwrap()
+                .into_array()
+                .unwrap();
             let deadline = Instant::now() + Duration::from_secs(5);
-            let selected = filter_native(product, roots.clone(), None, &refs, 1024 * 1024, deadline).unwrap();
-            let expected = filter(product, roots.clone(), values.clone(), 1024 * 1024, deadline).unwrap();
+            let selected =
+                filter_native(product, roots.clone(), None, &refs, 1024 * 1024, deadline).unwrap();
+            let expected = filter(
+                product,
+                roots.clone(),
+                values.clone(),
+                1024 * 1024,
+                deadline,
+            )
+            .unwrap();
             assert_eq!(serde_json::to_string(&selected).unwrap(), expected);
-            assert_eq!(scopes_native(product, "Product", &native_roots, 1024 * 1024, deadline).unwrap(), scopes(product, "Product", roots.clone(), 1024 * 1024, deadline).unwrap());
-            assert_eq!(filter_native(product, roots.clone(), Some(&native_roots), &refs, 1024 * 1024, deadline).unwrap(), selected);
+            assert_eq!(
+                scopes_native(product, "Product", &native_roots, 1024 * 1024, deadline).unwrap(),
+                scopes(product, "Product", roots.clone(), 1024 * 1024, deadline).unwrap()
+            );
+            assert_eq!(
+                filter_native(
+                    product,
+                    roots.clone(),
+                    Some(&native_roots),
+                    &refs,
+                    1024 * 1024,
+                    deadline
+                )
+                .unwrap(),
+                selected
+            );
             assert!(scopes_native(product, "Product", &native_roots, 0, deadline).is_err());
-            assert!(scopes_native(product, "Product", &native_roots, 1024 * 1024, Instant::now()).is_err());
+            assert!(scopes_native(
+                product,
+                "Product",
+                &native_roots,
+                1024 * 1024,
+                Instant::now()
+            )
+            .is_err());
             use crate::domain::product::{HierarchyNodeKind, HierarchyNodeType};
             let mut generated = Vec::new();
             for i in 0..24 {
                 let mut node = native_roots[0].clone();
                 node.id = format!("node-{i}");
-                node.node_type = if i % 3 == 0 { HierarchyNodeType::ProductArea } else { HierarchyNodeType::Capability };
-                node.node_kind = if i % 2 == 0 { HierarchyNodeKind::Feature } else { HierarchyNodeKind::Capability };
-                node.capability_id = if i % 5 == 0 { None } else { Some(format!("cap-{}", i % 4)) };
-                node.path = if i % 4 == 0 { vec![] } else { vec!["Root 😀 &".into(), format!("Section {i}")] };
-                node.children.clear(); generated.push(node);
+                node.node_type = if i % 3 == 0 {
+                    HierarchyNodeType::ProductArea
+                } else {
+                    HierarchyNodeType::Capability
+                };
+                node.node_kind = if i % 2 == 0 {
+                    HierarchyNodeKind::Feature
+                } else {
+                    HierarchyNodeKind::Capability
+                };
+                node.capability_id = if i % 5 == 0 {
+                    None
+                } else {
+                    Some(format!("cap-{}", i % 4))
+                };
+                node.path = if i % 4 == 0 {
+                    vec![]
+                } else {
+                    vec!["Root 😀 &".into(), format!("Section {i}")]
+                };
+                node.children.clear();
+                generated.push(node);
             }
-            let children = generated.split_off(12); generated[0].children = children;
-            let generated_values = ctx.json_parse(serde_json::to_string(&generated).unwrap()).unwrap().into_array().unwrap();
-            assert_eq!(scopes_native(product, "Product", &generated, 1024 * 1024, deadline).unwrap(), scopes(product, "Product", generated_values, 1024 * 1024, deadline).unwrap());
+            let children = generated.split_off(12);
+            generated[0].children = children;
+            let generated_values = ctx
+                .json_parse(serde_json::to_string(&generated).unwrap())
+                .unwrap()
+                .into_array()
+                .unwrap();
+            assert_eq!(
+                scopes_native(product, "Product", &generated, 1024 * 1024, deadline).unwrap(),
+                scopes(product, "Product", generated_values, 1024 * 1024, deadline).unwrap()
+            );
             let chosen = Array::new(ctx.clone()).unwrap();
-            for (i, &index) in selected.iter().enumerate() { chosen.set(i, values.get::<Object>(index).unwrap()).unwrap(); }
+            for (i, &index) in selected.iter().enumerate() {
+                chosen.set(i, values.get::<Object>(index).unwrap()).unwrap();
+            }
             for mode in ["web", "print", "epub"] {
                 let expected_html = render(chosen.clone(), mode, 1024 * 1024, deadline).unwrap();
-                let actual_html = render_native(&refs, &selected, mode, 1024 * 1024, deadline).unwrap();
+                let actual_html =
+                    render_native(&refs, &selected, mode, 1024 * 1024, deadline).unwrap();
                 assert_eq!(actual_html, expected_html);
-                assert_eq!(render_native(&refs, &selected, mode, actual_html.len(), deadline).unwrap(), expected_html);
-                assert!(render_native(&refs, &selected, mode, actual_html.len()-1, deadline).is_err());
+                assert_eq!(
+                    render_native(&refs, &selected, mode, actual_html.len(), deadline).unwrap(),
+                    expected_html
+                );
+                assert!(
+                    render_native(&refs, &selected, mode, actual_html.len() - 1, deadline).is_err()
+                );
                 assert!(render_native(&refs, &[refs.len()], mode, 1024 * 1024, deadline).is_err());
-                assert!(render_native(&refs, &selected, mode, 1024 * 1024, Instant::now()).is_err());
+                assert!(
+                    render_native(&refs, &selected, mode, 1024 * 1024, Instant::now()).is_err()
+                );
             }
-            let actual = atlas_native(product, "Product", roots.clone(), None, &refs, &selected, 1024 * 1024, deadline).unwrap();
-            let expected = atlas(product, "Product", roots.clone(), chosen, 1024 * 1024, deadline).unwrap();
+            let actual = atlas_native(
+                product,
+                "Product",
+                roots.clone(),
+                None,
+                &refs,
+                &selected,
+                1024 * 1024,
+                deadline,
+            )
+            .unwrap();
+            let expected = atlas(
+                product,
+                "Product",
+                roots.clone(),
+                chosen,
+                1024 * 1024,
+                deadline,
+            )
+            .unwrap();
             assert_eq!(actual, expected);
-            assert_eq!(atlas_native(product, "Product", roots.clone(), Some(&native_roots), &refs, &selected, 1024 * 1024, deadline).unwrap(), expected);
-            let typed = atlas_native_vec(product, "Product", roots.clone(), Some(&native_roots), &refs, &selected, expected.len(), deadline).unwrap();
+            assert_eq!(
+                atlas_native(
+                    product,
+                    "Product",
+                    roots.clone(),
+                    Some(&native_roots),
+                    &refs,
+                    &selected,
+                    1024 * 1024,
+                    deadline
+                )
+                .unwrap(),
+                expected
+            );
+            let typed = atlas_native_vec(
+                product,
+                "Product",
+                roots.clone(),
+                Some(&native_roots),
+                &refs,
+                &selected,
+                expected.len(),
+                deadline,
+            )
+            .unwrap();
             assert_eq!(serde_json::to_string(&typed).unwrap(), expected);
-            assert!(atlas_native_vec(product, "Product", roots.clone(), Some(&native_roots), &refs, &selected, expected.len() - 1, deadline).is_err());
-            assert!(atlas_native_vec(product, "Product", roots.clone(), Some(&native_roots), &refs, &selected, 1024 * 1024, Instant::now()).is_err());
+            assert!(atlas_native_vec(
+                product,
+                "Product",
+                roots.clone(),
+                Some(&native_roots),
+                &refs,
+                &selected,
+                expected.len() - 1,
+                deadline
+            )
+            .is_err());
+            assert!(atlas_native_vec(
+                product,
+                "Product",
+                roots.clone(),
+                Some(&native_roots),
+                &refs,
+                &selected,
+                1024 * 1024,
+                Instant::now()
+            )
+            .is_err());
             assert!(filter_native(product, roots.clone(), None, &refs, 0, deadline).is_err());
-            assert!(filter_native(product, roots.clone(), None, &refs, 1024 * 1024, Instant::now()).is_err());
-            assert!(atlas_native(product, "Product", roots, None, &refs, &[refs.len()], 1024 * 1024, deadline).is_err());
+            assert!(filter_native(
+                product,
+                roots.clone(),
+                None,
+                &refs,
+                1024 * 1024,
+                Instant::now()
+            )
+            .is_err());
+            assert!(atlas_native(
+                product,
+                "Product",
+                roots,
+                None,
+                &refs,
+                &[refs.len()],
+                1024 * 1024,
+                deadline
+            )
+            .is_err());
         });
     }
 

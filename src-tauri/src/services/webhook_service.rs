@@ -9,34 +9,69 @@ pub use crate::services::webhook_bridge::{
     resolve_mcp_bridge_status, resolve_mobile_bridge_status, McpBridgeStatus, MobileBridgeStatus,
 };
 use crate::services::webhook_mobile_api::{
-    mobile_submit_bulk_import, mobile_bulk_import_jobs, mobile_bulk_import_status, mobile_stage_planner_catalog_node,
-    mobile_update_repository,
-    mobile_export_product_book, mobile_export_planner_review_packet, mobile_validate_planner_draft, mobile_planner_suggestions, mobile_planner_match_actions, mobile_analyze_planner_repository, mobile_clear_planner_turn, mobile_confirm_planner_turn, mobile_create_planner_session, mobile_create_product, mobile_edit_planner_draft,
-    mobile_list_scoped_references, mobile_create_scoped_reference, mobile_delete_scoped_reference, mobile_get_model_call, mobile_get_product_tree, mobile_get_product_tree_summary, mobile_list_product_areas, mobile_create_hierarchy_node, mobile_update_hierarchy_node, mobile_delete_hierarchy_node, mobile_reorder_hierarchy, mobile_reset_product_plan,
-    mobile_update_product, mobile_archive_product, mobile_healthcheck, mobile_list_model_calls, mobile_workflow_model_calls, mobile_workflow_agent_runs, mobile_workflow_history, mobile_model_call_snapshot, mobile_list_products, mobile_submit_planner_turn,
-    mobile_list_providers, mobile_discover_provider_models, mobile_provider_transport_capabilities, mobile_provider_stream_usage, mobile_update_provider_stream_usage, mobile_provider_transcription_mode, mobile_update_provider_transcription_mode, mobile_create_provider, mobile_update_provider, mobile_delete_provider, mobile_rotate_provider_credential, mobile_clear_provider_credential, mobile_cleanup_provider_credentials, mobile_list_models, mobile_create_model, mobile_register_local_model, mobile_install_local_model, mobile_update_model, mobile_delete_model, mobile_test_provider,
-    mobile_list_repositories, mobile_register_repository, mobile_create_workspace, mobile_inspect_repository, mobile_save_repository_file, mobile_list_repository_attachments, mobile_attach_repository, mobile_set_default_repository, mobile_detach_repository,
-    mobile_list_agents, mobile_create_agent, mobile_update_agent, mobile_delete_agent, mobile_list_agent_bindings, mobile_set_agent_binding, mobile_set_agent_group_binding, mobile_inspect_agent_model,
-    mobile_list_teams, mobile_create_team, mobile_update_team, mobile_delete_team,
-    mobile_list_team_members, mobile_add_team_member, mobile_remove_team_member,
-    mobile_list_team_assignments, mobile_add_team_assignment, mobile_remove_team_assignment,
-    mobile_list_skills, mobile_create_skill, mobile_update_skill, mobile_delete_skill,
-    mobile_list_skill_links, mobile_add_skill_link, mobile_remove_skill_link,
-    mobile_portfolio_action, mobile_catalog_settings, mobile_update_catalog_settings, mobile_seed_example_products, mobile_database_settings, mobile_update_database_override, mobile_bridge_status, mobile_bridge_bind, mobile_update_bridge_bind, mobile_bridge_tokens, mobile_update_bridge_token,
-    mobile_list_routing_policies, mobile_save_routing_policy, mobile_delete_routing_policy, mobile_workflow_automation, mobile_update_workflow_automation, mobile_planner_defaults, mobile_update_planner_defaults, mobile_speech_defaults, mobile_update_speech_defaults, mobile_channel_policy, mobile_update_channel_policy, mobile_route_planner_contact, mobile_direct_contact, mobile_contact_defaults, mobile_update_contact_defaults, mobile_twilio_settings, mobile_update_twilio_settings,
-    mobile_get_workflow_test_config, mobile_set_workflow_test_config, mobile_ci_read, mobile_ci_run, mobile_ci_log, mobile_ci_run_action, mobile_ci_bindings, mobile_ci_binding_action, mobile_ci_revisions, mobile_ci_artifact_readiness, mobile_ci_artifact_data, mobile_ci_feedback_list, mobile_ci_feedback_create,
-    mobile_submit_planner_voice_turn, mobile_transcribe_audio, mobile_generate_speech, mobile_update_planner_session,
+    mobile_add_skill_link, mobile_add_team_assignment, mobile_add_team_member,
+    mobile_analyze_planner_repository, mobile_archive_product, mobile_attach_repository,
+    mobile_bridge_bind, mobile_bridge_status, mobile_bridge_tokens, mobile_bulk_import_jobs,
+    mobile_bulk_import_status, mobile_catalog_settings, mobile_channel_policy,
+    mobile_ci_artifact_data, mobile_ci_artifact_readiness, mobile_ci_binding_action,
+    mobile_ci_bindings, mobile_ci_feedback_create, mobile_ci_feedback_list, mobile_ci_log,
+    mobile_ci_read, mobile_ci_revisions, mobile_ci_run, mobile_ci_run_action,
+    mobile_cleanup_provider_credentials, mobile_clear_planner_turn,
+    mobile_clear_provider_credential, mobile_confirm_planner_turn, mobile_contact_defaults,
+    mobile_create_agent, mobile_create_hierarchy_node, mobile_create_model,
+    mobile_create_planner_session, mobile_create_product, mobile_create_provider,
+    mobile_create_scoped_reference, mobile_create_skill, mobile_create_team,
+    mobile_create_workspace, mobile_database_settings, mobile_delete_agent,
+    mobile_delete_hierarchy_node, mobile_delete_model, mobile_delete_provider,
+    mobile_delete_routing_policy, mobile_delete_scoped_reference, mobile_delete_skill,
+    mobile_delete_team, mobile_detach_repository, mobile_direct_contact,
+    mobile_discover_provider_models, mobile_edit_planner_draft,
+    mobile_export_planner_review_packet, mobile_export_product_book, mobile_generate_speech,
+    mobile_get_model_call, mobile_get_product_tree, mobile_get_product_tree_summary,
+    mobile_get_workflow_test_config, mobile_healthcheck, mobile_inspect_agent_model,
+    mobile_inspect_repository, mobile_install_local_model, mobile_list_agent_bindings,
+    mobile_list_agents, mobile_list_model_calls, mobile_list_models, mobile_list_product_areas,
+    mobile_list_products, mobile_list_providers, mobile_list_repositories,
+    mobile_list_repository_attachments, mobile_list_routing_policies,
+    mobile_list_scoped_references, mobile_list_skill_links, mobile_list_skills,
+    mobile_list_team_assignments, mobile_list_team_members, mobile_list_teams,
+    mobile_model_call_snapshot, mobile_planner_defaults, mobile_planner_match_actions,
+    mobile_planner_suggestions, mobile_portfolio_action, mobile_provider_stream_usage,
+    mobile_provider_transcription_mode, mobile_provider_transport_capabilities,
+    mobile_register_local_model, mobile_register_repository, mobile_remove_skill_link,
+    mobile_remove_team_assignment, mobile_remove_team_member, mobile_reorder_hierarchy,
+    mobile_reset_product_plan, mobile_rotate_provider_credential, mobile_route_planner_contact,
+    mobile_save_repository_file, mobile_save_routing_policy, mobile_seed_example_products,
+    mobile_set_agent_binding, mobile_set_agent_group_binding, mobile_set_default_repository,
+    mobile_set_workflow_test_config, mobile_speech_defaults, mobile_stage_planner_catalog_node,
+    mobile_submit_bulk_import, mobile_submit_planner_turn, mobile_submit_planner_voice_turn,
+    mobile_test_provider, mobile_transcribe_audio, mobile_twilio_settings, mobile_update_agent,
+    mobile_update_bridge_bind, mobile_update_bridge_token, mobile_update_catalog_settings,
+    mobile_update_channel_policy, mobile_update_contact_defaults, mobile_update_database_override,
+    mobile_update_hierarchy_node, mobile_update_model, mobile_update_planner_defaults,
+    mobile_update_planner_session, mobile_update_product, mobile_update_provider,
+    mobile_update_provider_stream_usage, mobile_update_provider_transcription_mode,
+    mobile_update_repository, mobile_update_skill, mobile_update_speech_defaults,
+    mobile_update_team, mobile_update_twilio_settings, mobile_update_workflow_automation,
+    mobile_validate_planner_draft, mobile_workflow_agent_runs, mobile_workflow_automation,
+    mobile_workflow_history, mobile_workflow_model_calls,
 };
-use crate::services::webhook_mobile_chat::{mobile_chat_completion, mobile_chat_stream, mobile_file_copilot, mobile_file_copilot_stream, mobile_ide_chat_completion, mobile_ide_chat_stream};
+use crate::services::webhook_mobile_chat::{
+    mobile_chat_completion, mobile_chat_stream, mobile_file_copilot, mobile_file_copilot_stream,
+    mobile_ide_chat_completion, mobile_ide_chat_stream,
+};
 use crate::services::webhook_mobile_planner_chat::{
     mobile_create_planner_chat_session, mobile_submit_planner_chat_turn,
 };
 use crate::services::webhook_mobile_work::{
-    mobile_workflow_readiness, mobile_approve_work_item, mobile_create_work_item, mobile_get_work_item, mobile_update_work_item, mobile_list_child_work_items,
-    mobile_get_work_item_delivery, mobile_handle_workflow_action, mobile_mark_workflow_failed, mobile_retry_git_delivery, mobile_list_work_items,
-    mobile_start_workflow, mobile_get_workflow_test_result, mobile_get_work_item_artifact, mobile_get_work_item_artifact_page, mobile_assign_work_item_workspace, mobile_delete_work_item,
-    mobile_external_cli_runs, mobile_run_external_cli, mobile_external_cli_events,
-    mobile_task_decision, mobile_batch_task_decision, mobile_move_work_item,
+    mobile_approve_work_item, mobile_assign_work_item_workspace, mobile_batch_task_decision,
+    mobile_create_work_item, mobile_delete_work_item, mobile_external_cli_events,
+    mobile_external_cli_runs, mobile_get_work_item, mobile_get_work_item_artifact,
+    mobile_get_work_item_artifact_page, mobile_get_work_item_delivery,
+    mobile_get_workflow_test_result, mobile_handle_workflow_action, mobile_list_child_work_items,
+    mobile_list_work_items, mobile_mark_workflow_failed, mobile_move_work_item,
+    mobile_retry_git_delivery, mobile_run_external_cli, mobile_start_workflow,
+    mobile_task_decision, mobile_update_work_item, mobile_workflow_readiness,
 };
 use crate::services::webhook_remote_app::render_remote_app;
 use crate::services::webhook_twilio::{
@@ -96,29 +131,77 @@ async fn remote_app() -> impl IntoResponse {
 }
 
 async fn remote_sha256() -> impl IntoResponse {
-    ([(axum::http::header::CONTENT_TYPE, "text/javascript; charset=utf-8")], include_str!("vendor/js-sha256.min.js"))
+    (
+        [(
+            axum::http::header::CONTENT_TYPE,
+            "text/javascript; charset=utf-8",
+        )],
+        include_str!("vendor/js-sha256.min.js"),
+    )
 }
 
 async fn monaco_asset(AxumPath(path): AxumPath<String>) -> impl IntoResponse {
     let missing = || (StatusCode::NOT_FOUND, "Editor asset not found").into_response();
-    if path.is_empty() || path.split('/').any(|part| part.is_empty() || part.starts_with('.') || !part.bytes().all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))) {
+    if path.is_empty()
+        || path.split('/').any(|part| {
+            part.is_empty()
+                || part.starts_with('.')
+                || !part
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b"._-".contains(&c))
+        })
+    {
         return missing();
     }
-    let mime = match std::path::Path::new(&path).extension().and_then(|v| v.to_str()) {
+    let mime = match std::path::Path::new(&path)
+        .extension()
+        .and_then(|v| v.to_str())
+    {
         Some("js") => "text/javascript; charset=utf-8",
         Some("css") => "text/css; charset=utf-8",
         Some("ttf") => "font/ttf",
         _ => return missing(),
     };
-    let root = match std::env::var_os("ARUVI_MONACO_ASSETS_DIR") { Some(value) => value, None => return missing() };
-    let root = match tokio::fs::canonicalize(root).await { Ok(value) => value, Err(_) => return missing() };
-    let file = match tokio::fs::canonicalize(root.join(path)).await { Ok(value) if value.starts_with(&root) => value, _ => return missing() };
-    match tokio::fs::metadata(&file).await { Ok(meta) if meta.is_file() && meta.len() <= 8 * 1024 * 1024 => (), _ => return missing() }
+    let root = match std::env::var_os("ARUVI_MONACO_ASSETS_DIR") {
+        Some(value) => value,
+        None => return missing(),
+    };
+    let root = match tokio::fs::canonicalize(root).await {
+        Ok(value) => value,
+        Err(_) => return missing(),
+    };
+    let file = match tokio::fs::canonicalize(root.join(path)).await {
+        Ok(value) if value.starts_with(&root) => value,
+        _ => return missing(),
+    };
+    match tokio::fs::metadata(&file).await {
+        Ok(meta) if meta.is_file() && meta.len() <= 8 * 1024 * 1024 => (),
+        _ => return missing(),
+    }
     use tokio::io::AsyncReadExt;
-    let file = match tokio::fs::File::open(file).await { Ok(value) => value, Err(_) => return missing() };
+    let file = match tokio::fs::File::open(file).await {
+        Ok(value) => value,
+        Err(_) => return missing(),
+    };
     let mut bytes = Vec::new();
-    if file.take(8 * 1024 * 1024 + 1).read_to_end(&mut bytes).await.is_err() || bytes.len() > 8 * 1024 * 1024 { return missing(); }
-    ([(axum::http::header::CONTENT_TYPE, mime), (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"), (axum::http::header::CACHE_CONTROL, "no-cache")], bytes).into_response()
+    if file
+        .take(8 * 1024 * 1024 + 1)
+        .read_to_end(&mut bytes)
+        .await
+        .is_err()
+        || bytes.len() > 8 * 1024 * 1024
+    {
+        return missing();
+    }
+    (
+        [
+            (axum::http::header::CONTENT_TYPE, mime),
+            (axum::http::header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (axum::http::header::CACHE_CONTROL, "no-cache"),
+        ],
+        bytes,
+    )
+        .into_response()
 }
 
 fn json_response(status: StatusCode, payload: Value) -> Response {
@@ -310,7 +393,10 @@ pub async fn start_webhook_server(app_state: AppState) -> Result<(), String> {
     start_webhook_server_with_shutdown(app_state, std::future::pending()).await
 }
 
-pub(crate) async fn start_webhook_server_with_shutdown<F>(app_state: AppState, shutdown: F) -> Result<(), String>
+pub(crate) async fn start_webhook_server_with_shutdown<F>(
+    app_state: AppState,
+    shutdown: F,
+) -> Result<(), String>
 where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
@@ -338,11 +424,16 @@ where
     serve_webhook(listener, router, shutdown).await
 }
 
-async fn serve_webhook<F>(listener: tokio::net::TcpListener, router: Router, shutdown: F) -> Result<(), String>
+async fn serve_webhook<F>(
+    listener: tokio::net::TcpListener,
+    router: Router,
+    shutdown: F,
+) -> Result<(), String>
 where
     F: std::future::Future<Output = ()> + Send + 'static,
 {
-    axum::serve(listener, router).with_graceful_shutdown(shutdown)
+    axum::serve(listener, router)
+        .with_graceful_shutdown(shutdown)
         .await
         .map_err(|error| format!("webhook server failed: {error}"))
 }
@@ -362,98 +453,312 @@ pub(crate) fn build_webhook_router(app_state: AppState) -> Router {
         )
         .route("/api/mobile/health", get(mobile_healthcheck))
         .route("/api/mobile/bridge-status", get(mobile_bridge_status))
-        .route("/api/mobile/bridge-bind", get(mobile_bridge_bind).post(mobile_update_bridge_bind))
-        .route("/api/mobile/bridge-tokens", get(mobile_bridge_tokens).post(mobile_update_bridge_token))
+        .route(
+            "/api/mobile/bridge-bind",
+            get(mobile_bridge_bind).post(mobile_update_bridge_bind),
+        )
+        .route(
+            "/api/mobile/bridge-tokens",
+            get(mobile_bridge_tokens).post(mobile_update_bridge_token),
+        )
         .route("/api/mobile/ci/:kind", get(mobile_ci_read))
         .route("/api/mobile/ci/bindings", get(mobile_ci_bindings))
-        .route("/api/mobile/ci/bindings/:action", post(mobile_ci_binding_action))
-        .route("/api/mobile/ci/repositories/:id/:kind", get(mobile_ci_revisions))
-        .route("/api/mobile/ci/artifacts/:id/readiness", get(mobile_ci_artifact_readiness))
-        .route("/api/mobile/ci/artifacts/:id/data/:action", get(mobile_ci_artifact_data))
+        .route(
+            "/api/mobile/ci/bindings/:action",
+            post(mobile_ci_binding_action),
+        )
+        .route(
+            "/api/mobile/ci/repositories/:id/:kind",
+            get(mobile_ci_revisions),
+        )
+        .route(
+            "/api/mobile/ci/artifacts/:id/readiness",
+            get(mobile_ci_artifact_readiness),
+        )
+        .route(
+            "/api/mobile/ci/artifacts/:id/data/:action",
+            get(mobile_ci_artifact_data),
+        )
         .route("/api/mobile/ci/runs/:id", get(mobile_ci_run))
         .route("/api/mobile/ci/runs/:id/logs", get(mobile_ci_log))
-        .route("/api/mobile/ci/runs/:id/feedback", get(mobile_ci_feedback_list).post(mobile_ci_feedback_create))
-        .route("/api/mobile/ci/runs/:id/:action", post(mobile_ci_run_action))
-        .route("/api/mobile/teams", get(mobile_list_teams).post(mobile_create_team))
+        .route(
+            "/api/mobile/ci/runs/:id/feedback",
+            get(mobile_ci_feedback_list).post(mobile_ci_feedback_create),
+        )
+        .route(
+            "/api/mobile/ci/runs/:id/:action",
+            post(mobile_ci_run_action),
+        )
+        .route(
+            "/api/mobile/teams",
+            get(mobile_list_teams).post(mobile_create_team),
+        )
         .route("/api/mobile/teams/update", post(mobile_update_team))
         .route("/api/mobile/teams/delete", post(mobile_delete_team))
-        .route("/api/mobile/team-members", get(mobile_list_team_members).post(mobile_add_team_member))
-        .route("/api/mobile/team-members/remove", post(mobile_remove_team_member))
-        .route("/api/mobile/team-assignments", get(mobile_list_team_assignments).post(mobile_add_team_assignment))
-        .route("/api/mobile/team-assignments/remove", post(mobile_remove_team_assignment))
-        .route("/api/mobile/skills", get(mobile_list_skills).post(mobile_create_skill))
-        .route("/api/mobile/prompt-templates", get(crate::services::webhook_prompt_templates::list).post(crate::services::webhook_prompt_templates::create))
-        .route("/api/mobile/prompt-templates/update", post(crate::services::webhook_prompt_templates::update))
-        .route("/api/mobile/prompt-templates/delete", post(crate::services::webhook_prompt_templates::delete))
+        .route(
+            "/api/mobile/team-members",
+            get(mobile_list_team_members).post(mobile_add_team_member),
+        )
+        .route(
+            "/api/mobile/team-members/remove",
+            post(mobile_remove_team_member),
+        )
+        .route(
+            "/api/mobile/team-assignments",
+            get(mobile_list_team_assignments).post(mobile_add_team_assignment),
+        )
+        .route(
+            "/api/mobile/team-assignments/remove",
+            post(mobile_remove_team_assignment),
+        )
+        .route(
+            "/api/mobile/skills",
+            get(mobile_list_skills).post(mobile_create_skill),
+        )
+        .route(
+            "/api/mobile/prompt-templates",
+            get(crate::services::webhook_prompt_templates::list)
+                .post(crate::services::webhook_prompt_templates::create),
+        )
+        .route(
+            "/api/mobile/prompt-templates/update",
+            post(crate::services::webhook_prompt_templates::update),
+        )
+        .route(
+            "/api/mobile/prompt-templates/delete",
+            post(crate::services::webhook_prompt_templates::delete),
+        )
         .route("/api/mobile/skills/update", post(mobile_update_skill))
         .route("/api/mobile/skills/delete", post(mobile_delete_skill))
-        .route("/api/mobile/skill-links", get(mobile_list_skill_links).post(mobile_add_skill_link))
-        .route("/api/mobile/skill-links/remove", post(mobile_remove_skill_link))
-        .route("/api/mobile/routing-policies", get(mobile_list_routing_policies).post(mobile_save_routing_policy))
-        .route("/api/mobile/routing-policies/delete", post(mobile_delete_routing_policy))
+        .route(
+            "/api/mobile/skill-links",
+            get(mobile_list_skill_links).post(mobile_add_skill_link),
+        )
+        .route(
+            "/api/mobile/skill-links/remove",
+            post(mobile_remove_skill_link),
+        )
+        .route(
+            "/api/mobile/routing-policies",
+            get(mobile_list_routing_policies).post(mobile_save_routing_policy),
+        )
+        .route(
+            "/api/mobile/routing-policies/delete",
+            post(mobile_delete_routing_policy),
+        )
         .route("/api/mobile/model-calls", get(mobile_list_model_calls))
-        .route("/api/mobile/model-calls/:id/snapshots/:kind", get(mobile_model_call_snapshot))
-        .route("/api/mobile/providers", get(mobile_list_providers).post(mobile_create_provider))
+        .route(
+            "/api/mobile/model-calls/:id/snapshots/:kind",
+            get(mobile_model_call_snapshot),
+        )
+        .route(
+            "/api/mobile/providers",
+            get(mobile_list_providers).post(mobile_create_provider),
+        )
         .route("/api/mobile/providers/update", post(mobile_update_provider))
-        .route("/api/mobile/providers/discover", post(mobile_discover_provider_models))
-        .route("/api/mobile/database-settings", get(mobile_database_settings).post(mobile_update_database_override))
+        .route(
+            "/api/mobile/providers/discover",
+            post(mobile_discover_provider_models),
+        )
+        .route(
+            "/api/mobile/database-settings",
+            get(mobile_database_settings).post(mobile_update_database_override),
+        )
         .route("/api/mobile/portfolio", post(mobile_portfolio_action))
-        .route("/api/mobile/catalog-settings", get(mobile_catalog_settings).post(mobile_update_catalog_settings))
-        .route("/api/mobile/catalog-seed-examples", post(mobile_seed_example_products))
-        .route("/api/mobile/workflow-automation", get(mobile_workflow_automation).post(mobile_update_workflow_automation))
-        .route("/api/mobile/planner-defaults", get(mobile_planner_defaults).post(mobile_update_planner_defaults))
-        .route("/api/mobile/channel-policy", get(mobile_channel_policy).post(mobile_update_channel_policy))
-        .route("/api/mobile/planner/contact", post(mobile_route_planner_contact))
-        .route("/api/mobile/channels/:channel/contact", post(mobile_direct_contact))
-        .route("/api/mobile/planner/contact-defaults", get(mobile_contact_defaults).post(mobile_update_contact_defaults))
-        .route("/api/mobile/twilio-settings", get(mobile_twilio_settings).post(mobile_update_twilio_settings))
-        .route("/api/mobile/speech-defaults", get(mobile_speech_defaults).post(mobile_update_speech_defaults))
-        .route("/api/mobile/providers/:id/stream-usage", get(mobile_provider_stream_usage).post(mobile_update_provider_stream_usage))
-        .route("/api/mobile/providers/:id/transcription-language-mode", get(mobile_provider_transcription_mode).post(mobile_update_provider_transcription_mode))
-        .route("/api/mobile/providers/:id/transport-capabilities", get(mobile_provider_transport_capabilities))
+        .route(
+            "/api/mobile/catalog-settings",
+            get(mobile_catalog_settings).post(mobile_update_catalog_settings),
+        )
+        .route(
+            "/api/mobile/catalog-seed-examples",
+            post(mobile_seed_example_products),
+        )
+        .route(
+            "/api/mobile/workflow-automation",
+            get(mobile_workflow_automation).post(mobile_update_workflow_automation),
+        )
+        .route(
+            "/api/mobile/planner-defaults",
+            get(mobile_planner_defaults).post(mobile_update_planner_defaults),
+        )
+        .route(
+            "/api/mobile/channel-policy",
+            get(mobile_channel_policy).post(mobile_update_channel_policy),
+        )
+        .route(
+            "/api/mobile/planner/contact",
+            post(mobile_route_planner_contact),
+        )
+        .route(
+            "/api/mobile/channels/:channel/contact",
+            post(mobile_direct_contact),
+        )
+        .route(
+            "/api/mobile/planner/contact-defaults",
+            get(mobile_contact_defaults).post(mobile_update_contact_defaults),
+        )
+        .route(
+            "/api/mobile/twilio-settings",
+            get(mobile_twilio_settings).post(mobile_update_twilio_settings),
+        )
+        .route(
+            "/api/mobile/speech-defaults",
+            get(mobile_speech_defaults).post(mobile_update_speech_defaults),
+        )
+        .route(
+            "/api/mobile/providers/:id/stream-usage",
+            get(mobile_provider_stream_usage).post(mobile_update_provider_stream_usage),
+        )
+        .route(
+            "/api/mobile/providers/:id/transcription-language-mode",
+            get(mobile_provider_transcription_mode).post(mobile_update_provider_transcription_mode),
+        )
+        .route(
+            "/api/mobile/providers/:id/transport-capabilities",
+            get(mobile_provider_transport_capabilities),
+        )
         .route("/api/mobile/providers/delete", post(mobile_delete_provider))
-        .route("/api/mobile/providers/credential", post(mobile_rotate_provider_credential))
-        .route("/api/mobile/providers/credential/cleanup", post(mobile_cleanup_provider_credentials))
-        .route("/api/mobile/providers/credential/clear", post(mobile_clear_provider_credential))
+        .route(
+            "/api/mobile/providers/credential",
+            post(mobile_rotate_provider_credential),
+        )
+        .route(
+            "/api/mobile/providers/credential/cleanup",
+            post(mobile_cleanup_provider_credentials),
+        )
+        .route(
+            "/api/mobile/providers/credential/clear",
+            post(mobile_clear_provider_credential),
+        )
         .route("/api/mobile/providers/:id/test", post(mobile_test_provider))
-        .route("/api/mobile/models", get(mobile_list_models).post(mobile_create_model))
-        .route("/api/mobile/models/local-register", post(mobile_register_local_model))
-        .route("/api/mobile/models/local-install", post(mobile_install_local_model))
+        .route(
+            "/api/mobile/models",
+            get(mobile_list_models).post(mobile_create_model),
+        )
+        .route(
+            "/api/mobile/models/local-register",
+            post(mobile_register_local_model),
+        )
+        .route(
+            "/api/mobile/models/local-install",
+            post(mobile_install_local_model),
+        )
         .route("/api/mobile/models/update", post(mobile_update_model))
         .route("/api/mobile/models/delete", post(mobile_delete_model))
-        .route("/api/mobile/products/:product_id/update", post(mobile_update_product))
-        .route("/api/mobile/products/:product_id/archive", post(mobile_archive_product))
-        .route("/api/mobile/products/:product_id/references", get(mobile_list_scoped_references).post(mobile_create_scoped_reference))
-        .route("/api/mobile/products/:product_id/references/delete", post(mobile_delete_scoped_reference))
-        .route("/api/mobile/products/:product_id/areas", get(mobile_list_product_areas))
-        .route("/api/mobile/products/:product_id/book-export", post(mobile_export_product_book))
-        .route("/api/mobile/products/:product_id/hierarchy", post(mobile_create_hierarchy_node))
-        .route("/api/mobile/products/:product_id/hierarchy/update", post(mobile_update_hierarchy_node))
-        .route("/api/mobile/products/:product_id/hierarchy/delete", post(mobile_delete_hierarchy_node))
-        .route("/api/mobile/products/:product_id/hierarchy/reorder", post(mobile_reorder_hierarchy))
-        .route("/api/mobile/products/:product_id/reset-plan", post(mobile_reset_product_plan))
-        .route("/api/mobile/repositories", get(mobile_list_repositories).post(mobile_register_repository))
-        .route("/api/mobile/repositories/:repository_id/update", post(mobile_update_repository))
+        .route(
+            "/api/mobile/products/:product_id/update",
+            post(mobile_update_product),
+        )
+        .route(
+            "/api/mobile/products/:product_id/archive",
+            post(mobile_archive_product),
+        )
+        .route(
+            "/api/mobile/products/:product_id/references",
+            get(mobile_list_scoped_references).post(mobile_create_scoped_reference),
+        )
+        .route(
+            "/api/mobile/products/:product_id/references/delete",
+            post(mobile_delete_scoped_reference),
+        )
+        .route(
+            "/api/mobile/products/:product_id/areas",
+            get(mobile_list_product_areas),
+        )
+        .route(
+            "/api/mobile/products/:product_id/book-export",
+            post(mobile_export_product_book),
+        )
+        .route(
+            "/api/mobile/products/:product_id/hierarchy",
+            post(mobile_create_hierarchy_node),
+        )
+        .route(
+            "/api/mobile/products/:product_id/hierarchy/update",
+            post(mobile_update_hierarchy_node),
+        )
+        .route(
+            "/api/mobile/products/:product_id/hierarchy/delete",
+            post(mobile_delete_hierarchy_node),
+        )
+        .route(
+            "/api/mobile/products/:product_id/hierarchy/reorder",
+            post(mobile_reorder_hierarchy),
+        )
+        .route(
+            "/api/mobile/products/:product_id/reset-plan",
+            post(mobile_reset_product_plan),
+        )
+        .route(
+            "/api/mobile/repositories",
+            get(mobile_list_repositories).post(mobile_register_repository),
+        )
+        .route(
+            "/api/mobile/repositories/:repository_id/update",
+            post(mobile_update_repository),
+        )
         .route("/api/mobile/workspaces", post(mobile_create_workspace))
-        .route("/api/mobile/repository-inspect", post(mobile_inspect_repository))
-        .route("/api/mobile/repository-file/save", post(mobile_save_repository_file).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)))
-        .route("/api/mobile/repository-attachments", get(mobile_list_repository_attachments).post(mobile_attach_repository))
-        .route("/api/mobile/repository-attachments/default", post(mobile_set_default_repository))
-        .route("/api/mobile/repository-attachments/detach", post(mobile_detach_repository))
-        .route("/api/mobile/agents", get(mobile_list_agents).post(mobile_create_agent))
+        .route(
+            "/api/mobile/repository-inspect",
+            post(mobile_inspect_repository),
+        )
+        .route(
+            "/api/mobile/repository-file/save",
+            post(mobile_save_repository_file)
+                .layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)),
+        )
+        .route(
+            "/api/mobile/repository-attachments",
+            get(mobile_list_repository_attachments).post(mobile_attach_repository),
+        )
+        .route(
+            "/api/mobile/repository-attachments/default",
+            post(mobile_set_default_repository),
+        )
+        .route(
+            "/api/mobile/repository-attachments/detach",
+            post(mobile_detach_repository),
+        )
+        .route(
+            "/api/mobile/agents",
+            get(mobile_list_agents).post(mobile_create_agent),
+        )
         .route("/api/mobile/agents/update", post(mobile_update_agent))
         .route("/api/mobile/agents/delete", post(mobile_delete_agent))
-        .route("/api/mobile/agents/:id/model-readiness", get(mobile_inspect_agent_model))
-        .route("/api/mobile/agent-model-bindings", get(mobile_list_agent_bindings).post(mobile_set_agent_binding))
-        .route("/api/mobile/agent-model-bindings/group", post(mobile_set_agent_group_binding))
-        .route("/api/mobile/workflow-test-config", get(mobile_get_workflow_test_config).post(mobile_set_workflow_test_config))
+        .route(
+            "/api/mobile/agents/:id/model-readiness",
+            get(mobile_inspect_agent_model),
+        )
+        .route(
+            "/api/mobile/agent-model-bindings",
+            get(mobile_list_agent_bindings).post(mobile_set_agent_binding),
+        )
+        .route(
+            "/api/mobile/agent-model-bindings/group",
+            post(mobile_set_agent_group_binding),
+        )
+        .route(
+            "/api/mobile/workflow-test-config",
+            get(mobile_get_workflow_test_config).post(mobile_set_workflow_test_config),
+        )
         .route(
             "/api/mobile/model-calls/:call_id",
             get(mobile_get_model_call),
         )
-        .route("/api/mobile/bulk-import", get(mobile_bulk_import_jobs).post(mobile_submit_bulk_import).layer(axum::extract::DefaultBodyLimit::max(7 * 1024 * 1024)))
-        .route("/api/mobile/bulk-import/:job_id", get(mobile_bulk_import_status))
-        .route("/api/mobile/products", get(mobile_list_products).post(mobile_create_product))
+        .route(
+            "/api/mobile/bulk-import",
+            get(mobile_bulk_import_jobs)
+                .post(mobile_submit_bulk_import)
+                .layer(axum::extract::DefaultBodyLimit::max(7 * 1024 * 1024)),
+        )
+        .route(
+            "/api/mobile/bulk-import/:job_id",
+            get(mobile_bulk_import_status),
+        )
+        .route(
+            "/api/mobile/products",
+            get(mobile_list_products).post(mobile_create_product),
+        )
         .route(
             "/api/mobile/work-items",
             get(mobile_list_work_items).post(mobile_create_work_item),
@@ -462,7 +767,10 @@ pub(crate) fn build_webhook_router(app_state: AppState) -> Router {
             "/api/mobile/work-items/:work_item_id",
             get(mobile_get_work_item).post(mobile_update_work_item),
         )
-        .route("/api/mobile/work-items/:work_item_id/children", get(mobile_list_child_work_items))
+        .route(
+            "/api/mobile/work-items/:work_item_id/children",
+            get(mobile_list_child_work_items),
+        )
         .route(
             "/api/mobile/work-items/:work_item_id/approve",
             post(mobile_approve_work_item),
@@ -475,26 +783,71 @@ pub(crate) fn build_webhook_router(app_state: AppState) -> Router {
             "/api/mobile/work-items/:work_item_id/delivery",
             get(mobile_get_work_item_delivery),
         )
-        .route("/api/mobile/work-items/:work_item_id/readiness", get(mobile_workflow_readiness))
-        .route("/api/mobile/work-items/:work_item_id/test-results/:artifact_id", get(mobile_get_workflow_test_result))
-        .route("/api/mobile/work-items/:work_item_id/artifacts/:artifact_id", get(mobile_get_work_item_artifact))
-        .route("/api/mobile/work-items/:work_item_id/artifacts/:artifact_id/page", get(mobile_get_work_item_artifact_page))
-        .route("/api/mobile/work-items/:work_item_id/workspace", post(mobile_assign_work_item_workspace))
-        .route("/api/mobile/work-items/:work_item_id/delete", post(mobile_delete_work_item))
-        .route("/api/mobile/work-items/:work_item_id/decision", post(mobile_task_decision))
-        .route("/api/mobile/work-items/batch-decision", post(mobile_batch_task_decision))
+        .route(
+            "/api/mobile/work-items/:work_item_id/readiness",
+            get(mobile_workflow_readiness),
+        )
+        .route(
+            "/api/mobile/work-items/:work_item_id/test-results/:artifact_id",
+            get(mobile_get_workflow_test_result),
+        )
+        .route(
+            "/api/mobile/work-items/:work_item_id/artifacts/:artifact_id",
+            get(mobile_get_work_item_artifact),
+        )
+        .route(
+            "/api/mobile/work-items/:work_item_id/artifacts/:artifact_id/page",
+            get(mobile_get_work_item_artifact_page),
+        )
+        .route(
+            "/api/mobile/work-items/:work_item_id/workspace",
+            post(mobile_assign_work_item_workspace),
+        )
+        .route(
+            "/api/mobile/work-items/:work_item_id/delete",
+            post(mobile_delete_work_item),
+        )
+        .route(
+            "/api/mobile/work-items/:work_item_id/decision",
+            post(mobile_task_decision),
+        )
+        .route(
+            "/api/mobile/work-items/batch-decision",
+            post(mobile_batch_task_decision),
+        )
         .route("/api/mobile/work-items/move", post(mobile_move_work_item))
-        .route("/api/mobile/work-items/:work_item_id/external-cli", get(mobile_external_cli_runs).post(mobile_run_external_cli))
-        .route("/api/mobile/work-items/:work_item_id/external-cli/:run_id/events", get(mobile_external_cli_events))
+        .route(
+            "/api/mobile/work-items/:work_item_id/external-cli",
+            get(mobile_external_cli_runs).post(mobile_run_external_cli),
+        )
+        .route(
+            "/api/mobile/work-items/:work_item_id/external-cli/:run_id/events",
+            get(mobile_external_cli_events),
+        )
         .route(
             "/api/mobile/workflows/:workflow_run_id/action",
             post(mobile_handle_workflow_action),
         )
-        .route("/api/mobile/workflows/:workflow_run_id/retry-git-delivery", post(mobile_retry_git_delivery))
-        .route("/api/mobile/workflows/:workflow_run_id/mark-failed", post(mobile_mark_workflow_failed))
-        .route("/api/mobile/workflows/:workflow_run_id/model-calls", get(mobile_workflow_model_calls))
-        .route("/api/mobile/workflows/:workflow_run_id/agent-runs", get(mobile_workflow_agent_runs))
-        .route("/api/mobile/workflows/:workflow_run_id/history", get(mobile_workflow_history))
+        .route(
+            "/api/mobile/workflows/:workflow_run_id/retry-git-delivery",
+            post(mobile_retry_git_delivery),
+        )
+        .route(
+            "/api/mobile/workflows/:workflow_run_id/mark-failed",
+            post(mobile_mark_workflow_failed),
+        )
+        .route(
+            "/api/mobile/workflows/:workflow_run_id/model-calls",
+            get(mobile_workflow_model_calls),
+        )
+        .route(
+            "/api/mobile/workflows/:workflow_run_id/agent-runs",
+            get(mobile_workflow_agent_runs),
+        )
+        .route(
+            "/api/mobile/workflows/:workflow_run_id/history",
+            get(mobile_workflow_history),
+        )
         .route(
             "/api/mobile/products/:product_id/summary",
             get(mobile_get_product_tree_summary),
@@ -507,7 +860,10 @@ pub(crate) fn build_webhook_router(app_state: AppState) -> Router {
             "/api/mobile/planner/suggestions",
             post(mobile_planner_suggestions),
         )
-        .route("/api/mobile/planner/match-actions", post(mobile_planner_match_actions))
+        .route(
+            "/api/mobile/planner/match-actions",
+            post(mobile_planner_match_actions),
+        )
         .route(
             "/api/mobile/planner/sessions",
             post(mobile_create_planner_session),
@@ -554,10 +910,19 @@ pub(crate) fn build_webhook_router(app_state: AppState) -> Router {
         )
         .route("/api/mobile/chat/completions", post(mobile_chat_completion))
         .route("/api/mobile/chat/stream", post(mobile_chat_stream))
-        .route("/api/mobile/repository-file/copilot", post(mobile_file_copilot))
-        .route("/api/mobile/repository-file/copilot/stream", post(mobile_file_copilot_stream))
+        .route(
+            "/api/mobile/repository-file/copilot",
+            post(mobile_file_copilot),
+        )
+        .route(
+            "/api/mobile/repository-file/copilot/stream",
+            post(mobile_file_copilot_stream),
+        )
         .route("/api/mobile/ide/copilot", post(mobile_ide_chat_completion))
-        .route("/api/mobile/ide/copilot/stream", post(mobile_ide_chat_stream))
+        .route(
+            "/api/mobile/ide/copilot/stream",
+            post(mobile_ide_chat_stream),
+        )
         .route(
             "/api/mobile/planner-chat/sessions",
             post(mobile_create_planner_chat_session),

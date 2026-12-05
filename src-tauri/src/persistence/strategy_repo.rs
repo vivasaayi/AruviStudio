@@ -3,7 +3,7 @@ use crate::domain::strategy::{
     StrategyNode, StrategyNodeKind,
 };
 use crate::error::AppError;
-use sqlx::{Row, SqlitePool, SqliteConnection};
+use sqlx::{Row, SqliteConnection, SqlitePool};
 
 const STRATEGY_NODE_COLUMNS: &str = "id, parent_node_id, node_kind, name, description, owner_label, sort_order, created_at, updated_at";
 const PRODUCT_STRATEGY_LINK_COLUMNS: &str =
@@ -84,9 +84,13 @@ pub async fn list_strategy_nodes(pool: &SqlitePool) -> Result<Vec<StrategyNode>,
 }
 
 async fn strategy_node_on(conn: &mut SqliteConnection, id: &str) -> Result<StrategyNode, AppError> {
-    let row = sqlx::query(&format!("SELECT {STRATEGY_NODE_COLUMNS} FROM strategy_nodes WHERE id = ?"))
-        .bind(id).fetch_optional(&mut *conn).await?
-        .ok_or_else(|| AppError::NotFound(format!("Strategy node {id} not found")))?;
+    let row = sqlx::query(&format!(
+        "SELECT {STRATEGY_NODE_COLUMNS} FROM strategy_nodes WHERE id = ?"
+    ))
+    .bind(id)
+    .fetch_optional(&mut *conn)
+    .await?
+    .ok_or_else(|| AppError::NotFound(format!("Strategy node {id} not found")))?;
     row_to_strategy_node(row)
 }
 
@@ -164,18 +168,43 @@ pub async fn update_strategy_node(
     description: Option<&str>,
     owner_label: Option<&str>,
 ) -> Result<StrategyNode, AppError> {
-    update_strategy_node_guarded(pool, id, parent_node_id, node_kind, name, description, owner_label, None).await
+    update_strategy_node_guarded(
+        pool,
+        id,
+        parent_node_id,
+        node_kind,
+        name,
+        description,
+        owner_label,
+        None,
+    )
+    .await
 }
 
 pub async fn update_strategy_node_guarded(
-    pool: &SqlitePool, id: &str, parent_node_id: Option<Option<&str>>, node_kind: Option<&str>,
-    name: Option<&str>, description: Option<&str>, owner_label: Option<&str>, expected: Option<&StrategyNode>,
+    pool: &SqlitePool,
+    id: &str,
+    parent_node_id: Option<Option<&str>>,
+    node_kind: Option<&str>,
+    name: Option<&str>,
+    description: Option<&str>,
+    owner_label: Option<&str>,
+    expected: Option<&StrategyNode>,
 ) -> Result<StrategyNode, AppError> {
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
     let existing = strategy_node_on(&mut transaction, id).await?;
     if let Some(expected) = expected {
-        if expected.id != existing.id || expected.parent_node_id != existing.parent_node_id || expected.node_kind != existing.node_kind || expected.name != existing.name || expected.description != existing.description || expected.owner_label != existing.owner_label || expected.sort_order != existing.sort_order {
-            return Err(AppError::Validation("Strategy changed; refresh before saving.".into()));
+        if expected.id != existing.id
+            || expected.parent_node_id != existing.parent_node_id
+            || expected.node_kind != existing.node_kind
+            || expected.name != existing.name
+            || expected.description != existing.description
+            || expected.owner_label != existing.owner_label
+            || expected.sort_order != existing.sort_order
+        {
+            return Err(AppError::Validation(
+                "Strategy changed; refresh before saving.".into(),
+            ));
         }
     }
     let next_kind = match node_kind {
@@ -187,13 +216,22 @@ pub async fn update_strategy_node_guarded(
     if let Some(parent_id) = next_parent {
         let cycle: i64 = sqlx::query_scalar("WITH RECURSIVE descendants(id) AS (SELECT id FROM strategy_nodes WHERE id=? UNION SELECT s.id FROM strategy_nodes s JOIN descendants d ON s.parent_node_id=d.id) SELECT EXISTS(SELECT 1 FROM descendants WHERE id=?)")
             .bind(id).bind(parent_id).fetch_one(&mut *transaction).await?;
-        if cycle != 0 { return Err(AppError::Validation("A strategy node cannot be moved under itself or its descendants.".into())); }
+        if cycle != 0 {
+            return Err(AppError::Validation(
+                "A strategy node cannot be moved under itself or its descendants.".into(),
+            ));
+        }
     }
-    let child_kinds: Vec<String> = sqlx::query_scalar("SELECT DISTINCT node_kind FROM strategy_nodes WHERE parent_node_id=?")
-        .bind(id).fetch_all(&mut *transaction).await?;
+    let child_kinds: Vec<String> =
+        sqlx::query_scalar("SELECT DISTINCT node_kind FROM strategy_nodes WHERE parent_node_id=?")
+            .bind(id)
+            .fetch_all(&mut *transaction)
+            .await?;
     for child in child_kinds {
         if !next_kind.supports_child_kind(&parse_strategy_node_kind(&child)?) {
-            return Err(AppError::Validation("The selected kind cannot contain the existing child nodes.".into()));
+            return Err(AppError::Validation(
+                "The selected kind cannot contain the existing child nodes.".into(),
+            ));
         }
     }
 
@@ -230,18 +268,30 @@ pub async fn delete_strategy_node(pool: &SqlitePool, id: &str) -> Result<(), App
 }
 
 /// Delete only the subtree and links that the caller confirmed, under one write lock.
-pub async fn delete_strategy_node_guarded(pool: &SqlitePool, id: &str, expected_nodes: &[StrategyNode], expected_links: &[ProductStrategyLink]) -> Result<(), AppError> {
+pub async fn delete_strategy_node_guarded(
+    pool: &SqlitePool,
+    id: &str,
+    expected_nodes: &[StrategyNode],
+    expected_links: &[ProductStrategyLink],
+) -> Result<(), AppError> {
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
     let nodes = sqlx::query(&format!("WITH RECURSIVE subtree(id) AS (SELECT id FROM strategy_nodes WHERE id=? UNION SELECT s.id FROM strategy_nodes s JOIN subtree t ON s.parent_node_id=t.id) SELECT {STRATEGY_NODE_COLUMNS} FROM strategy_nodes WHERE id IN (SELECT id FROM subtree) ORDER BY id"))
         .bind(id).fetch_all(&mut *transaction).await?.into_iter().map(row_to_strategy_node).collect::<Result<Vec<_>, _>>()?;
     let links: Vec<_> = sqlx::query(&format!("WITH RECURSIVE subtree(id) AS (SELECT id FROM strategy_nodes WHERE id=? UNION SELECT s.id FROM strategy_nodes s JOIN subtree t ON s.parent_node_id=t.id) SELECT {PRODUCT_STRATEGY_LINK_COLUMNS} FROM product_strategy_links WHERE strategy_node_id IN (SELECT id FROM subtree) ORDER BY id"))
         .bind(id).fetch_all(&mut *transaction).await?.into_iter().map(row_to_product_strategy_link).collect();
-    let mut expected_nodes = expected_nodes.to_vec(); expected_nodes.sort_by(|a,b| a.id.cmp(&b.id));
-    let mut expected_links = expected_links.to_vec(); expected_links.sort_by(|a,b| a.id.cmp(&b.id));
+    let mut expected_nodes = expected_nodes.to_vec();
+    expected_nodes.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut expected_links = expected_links.to_vec();
+    expected_links.sort_by(|a, b| a.id.cmp(&b.id));
     if nodes.is_empty() || nodes != expected_nodes || links != expected_links {
-        return Err(AppError::Validation("Strategy subtree or links changed; refresh before deleting.".into()));
+        return Err(AppError::Validation(
+            "Strategy subtree or links changed; refresh before deleting.".into(),
+        ));
     }
-    sqlx::query("DELETE FROM strategy_nodes WHERE id=?").bind(id).execute(&mut *transaction).await?;
+    sqlx::query("DELETE FROM strategy_nodes WHERE id=?")
+        .bind(id)
+        .execute(&mut *transaction)
+        .await?;
     transaction.commit().await?;
     Ok(())
 }
@@ -257,12 +307,21 @@ pub async fn list_product_strategy_links(
     Ok(rows.into_iter().map(row_to_product_strategy_link).collect())
 }
 
-async fn validate_product_links(conn: &mut SqliteConnection, product_id: &str, expected: Option<&[ProductStrategyLink]>) -> Result<(), AppError> {
+async fn validate_product_links(
+    conn: &mut SqliteConnection,
+    product_id: &str,
+    expected: Option<&[ProductStrategyLink]>,
+) -> Result<(), AppError> {
     if let Some(expected) = expected {
         let current: Vec<_> = sqlx::query(&format!("SELECT {PRODUCT_STRATEGY_LINK_COLUMNS} FROM product_strategy_links WHERE product_id=? ORDER BY id"))
             .bind(product_id).fetch_all(&mut *conn).await?.into_iter().map(row_to_product_strategy_link).collect();
-        let mut expected = expected.to_vec(); expected.sort_by(|a,b| a.id.cmp(&b.id));
-        if current != expected { return Err(AppError::Validation("Product strategy links changed; refresh before saving.".into())); }
+        let mut expected = expected.to_vec();
+        expected.sort_by(|a, b| a.id.cmp(&b.id));
+        if current != expected {
+            return Err(AppError::Validation(
+                "Product strategy links changed; refresh before saving.".into(),
+            ));
+        }
     }
     Ok(())
 }
@@ -278,7 +337,12 @@ pub async fn link_product_to_strategy(
 }
 
 pub async fn link_product_to_strategy_guarded(
-    pool: &SqlitePool, id: &str, product_id: &str, strategy_node_id: &str, is_primary: bool, expected: Option<&[ProductStrategyLink]>,
+    pool: &SqlitePool,
+    id: &str,
+    product_id: &str,
+    strategy_node_id: &str,
+    is_primary: bool,
+    expected: Option<&[ProductStrategyLink]>,
 ) -> Result<ProductStrategyLink, AppError> {
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
     validate_product_links(&mut transaction, product_id, expected).await?;
@@ -322,11 +386,19 @@ pub async fn unlink_product_from_strategy(
     unlink_product_from_strategy_guarded(pool, product_id, strategy_node_id, None).await
 }
 
-pub async fn unlink_product_from_strategy_guarded(pool: &SqlitePool, product_id: &str, strategy_node_id: &str, expected: Option<&[ProductStrategyLink]>) -> Result<(), AppError> {
+pub async fn unlink_product_from_strategy_guarded(
+    pool: &SqlitePool,
+    product_id: &str,
+    strategy_node_id: &str,
+    expected: Option<&[ProductStrategyLink]>,
+) -> Result<(), AppError> {
     let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
     validate_product_links(&mut transaction, product_id, expected).await?;
     sqlx::query("DELETE FROM product_strategy_links WHERE product_id = ? AND strategy_node_id = ?")
-        .bind(product_id).bind(strategy_node_id).execute(&mut *transaction).await?;
+        .bind(product_id)
+        .bind(strategy_node_id)
+        .execute(&mut *transaction)
+        .await?;
     transaction.commit().await?;
     Ok(())
 }
@@ -383,7 +455,9 @@ pub async fn create_product_dependency(
     .execute(pool)
     .await?;
     if inserted.rows_affected() != 1 {
-        return Err(AppError::Validation("Dependency capabilities must belong to their respective products.".into()));
+        return Err(AppError::Validation(
+            "Dependency capabilities must belong to their respective products.".into(),
+        ));
     }
 
     let row = sqlx::query(&format!(

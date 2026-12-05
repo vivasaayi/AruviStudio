@@ -1,6 +1,8 @@
 use crate::error::AppError;
+use crate::services::workspace_provision::{
+    create_local_workspace_for_scope, WorkspaceProvisionResult,
+};
 use crate::state::AppState;
-use crate::services::workspace_provision::{create_local_workspace_for_scope, WorkspaceProvisionResult};
 use tauri::State;
 
 #[tauri::command]

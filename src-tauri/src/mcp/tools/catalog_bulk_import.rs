@@ -36,7 +36,8 @@ pub(super) async fn handle(
                 args.required_string(&["content"], "content")?,
                 args.required_string(&["format"], "format")?,
                 args.optional_string(&["product_id", "productId"])?,
-            ).await?,
+            )
+            .await?,
         ),
         "get_bulk_import_status" => {
             let job_id = args.required_string(&["job_id", "jobId"], "job_id")?;

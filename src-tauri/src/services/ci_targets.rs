@@ -5,7 +5,10 @@ use crate::state::AppState;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::FromRow;
-use std::{fs, path::{Component, Path, PathBuf}};
+use std::{
+    fs,
+    path::{Component, Path, PathBuf},
+};
 use uuid::Uuid;
 
 #[cfg(test)]
@@ -23,12 +26,34 @@ mod socket_tests {
         std::os::unix::fs::symlink(&outside, root.join("escape")).unwrap();
         let host = Path::new("/host/repos");
         let registered = repo.to_str().unwrap();
-        assert!(repository_paths_match(registered, "/host/repos/project", Some((host, &root))).unwrap());
-        assert!(!repository_paths_match(outside.to_str().unwrap(), "/host/repos/project", Some((host, &root))).is_ok());
-        assert!(repository_paths_match(registered, "/host/repos-other/project", Some((host, &root))).is_err());
-        assert!(repository_paths_match(registered, "/host/repos/../outside", Some((host, &root))).is_err());
-        assert!(repository_paths_match(registered, "/host/repos/escape", Some((host, &root))).is_err());
-        assert!(repository_paths_match(registered, "/host/repos/project", Some((Path::new("/"), &root))).is_err());
+        assert!(
+            repository_paths_match(registered, "/host/repos/project", Some((host, &root))).unwrap()
+        );
+        assert!(!repository_paths_match(
+            outside.to_str().unwrap(),
+            "/host/repos/project",
+            Some((host, &root))
+        )
+        .is_ok());
+        assert!(repository_paths_match(
+            registered,
+            "/host/repos-other/project",
+            Some((host, &root))
+        )
+        .is_err());
+        assert!(
+            repository_paths_match(registered, "/host/repos/../outside", Some((host, &root)))
+                .is_err()
+        );
+        assert!(
+            repository_paths_match(registered, "/host/repos/escape", Some((host, &root))).is_err()
+        );
+        assert!(repository_paths_match(
+            registered,
+            "/host/repos/project",
+            Some((Path::new("/"), &root))
+        )
+        .is_err());
         assert!(repository_paths_match(registered, registered, None).unwrap());
     }
 }
@@ -74,7 +99,8 @@ fn normalized_repository_path(path: &str) -> Result<PathBuf, String> {
 
 fn configured_repository_mapping() -> Result<Option<(PathBuf, PathBuf)>, String> {
     let host = std::env::var_os("ARUVI_CI_HOST_REPOSITORY_ROOT").filter(|s| !s.is_empty());
-    let container = std::env::var_os("ARUVI_CI_CONTAINER_REPOSITORY_ROOT").filter(|s| !s.is_empty());
+    let container =
+        std::env::var_os("ARUVI_CI_CONTAINER_REPOSITORY_ROOT").filter(|s| !s.is_empty());
     match (host, container) {
         (None, None) => Ok(None),
         (Some(host), Some(container)) => Ok(Some((host.into(), container.into()))),
@@ -83,22 +109,39 @@ fn configured_repository_mapping() -> Result<Option<(PathBuf, PathBuf)>, String>
 }
 
 fn clean_absolute_path(path: &Path) -> bool {
-    path.is_absolute() && path.components().count() > 1
-        && path.components().all(|part| matches!(part, Component::RootDir | Component::Normal(_)))
+    path.is_absolute()
+        && path.components().count() > 1
+        && path
+            .components()
+            .all(|part| matches!(part, Component::RootDir | Component::Normal(_)))
 }
 
-fn repository_paths_match(registered: &str, target: &str, mapping: Option<(&Path, &Path)>) -> Result<bool, String> {
+fn repository_paths_match(
+    registered: &str,
+    target: &str,
+    mapping: Option<(&Path, &Path)>,
+) -> Result<bool, String> {
     let registered = normalized_repository_path(registered)?;
     let Some((host_root, container_root)) = mapping else {
         return Ok(registered == normalized_repository_path(target)?);
     };
     let target = Path::new(target);
-    if !clean_absolute_path(host_root) || !clean_absolute_path(container_root) || !clean_absolute_path(target) {
-        return Err("CI repository mapping requires specific absolute paths without parent components".into());
+    if !clean_absolute_path(host_root)
+        || !clean_absolute_path(container_root)
+        || !clean_absolute_path(target)
+    {
+        return Err(
+            "CI repository mapping requires specific absolute paths without parent components"
+                .into(),
+        );
     }
-    let relative = target.strip_prefix(host_root).map_err(|_| "CI target is outside the configured host repository root")?;
-    let root = fs::canonicalize(container_root).map_err(|_| "CI container repository root is unavailable")?;
-    let mapped = fs::canonicalize(root.join(relative)).map_err(|_| "Mapped CI repository is unavailable")?;
+    let relative = target
+        .strip_prefix(host_root)
+        .map_err(|_| "CI target is outside the configured host repository root")?;
+    let root = fs::canonicalize(container_root)
+        .map_err(|_| "CI container repository root is unavailable")?;
+    let mapped =
+        fs::canonicalize(root.join(relative)).map_err(|_| "Mapped CI repository is unavailable")?;
     if !mapped.starts_with(&root) || !registered.starts_with(&root) {
         return Err("CI repository mapping escapes its configured container root".into());
     }
@@ -107,7 +150,13 @@ fn repository_paths_match(registered: &str, target: &str, mapping: Option<(&Path
 
 fn configured_paths_match(registered: &str, target: &str) -> Result<bool, String> {
     let mapping = configured_repository_mapping()?;
-    repository_paths_match(registered, target, mapping.as_ref().map(|(host, container)| (host.as_path(), container.as_path())))
+    repository_paths_match(
+        registered,
+        target,
+        mapping
+            .as_ref()
+            .map(|(host, container)| (host.as_path(), container.as_path())),
+    )
 }
 
 fn target_metadata(target_id: &str) -> Result<LocalCiTarget, String> {
@@ -178,7 +227,9 @@ async fn validate_target_repository(
 ) -> Result<(), String> {
     let repository_path = registered_repository_path(state, repository_id).await?;
     let owned_target = target_id.to_owned();
-    let target = tokio::task::spawn_blocking(move || target_metadata(&owned_target)).await.map_err(|e| e.to_string())??;
+    let target = tokio::task::spawn_blocking(move || target_metadata(&owned_target))
+        .await
+        .map_err(|e| e.to_string())??;
     let Some(target_path) = target.repository.as_deref() else {
         return Err(format!(
             "CI target '{target_id}' has no repository metadata"
@@ -192,23 +243,58 @@ async fn validate_target_repository(
     Ok(())
 }
 
-pub(crate) async fn queue_target_reference(state: &AppState, target_id: String, repository_id: String, branch: Option<String>, commit: Option<String>, product_id: String) -> Result<Value, String> {
+pub(crate) async fn queue_target_reference(
+    state: &AppState,
+    target_id: String,
+    repository_id: String,
+    branch: Option<String>,
+    commit: Option<String>,
+    product_id: String,
+) -> Result<Value, String> {
     validate_target_binding(state, &product_id, &repository_id, &target_id).await?;
     let readiness_target = target_id.clone();
-    let metadata = tokio::task::spawn_blocking(move || target_metadata(&readiness_target)).await.map_err(|error| error.to_string())??;
-    let target_path = metadata.repository.as_deref().ok_or("CI target has no repository metadata")?;
-    if !configured_paths_match(&registered_repository_path(state, &repository_id).await?, target_path)? {
+    let metadata = tokio::task::spawn_blocking(move || target_metadata(&readiness_target))
+        .await
+        .map_err(|error| error.to_string())??;
+    let target_path = metadata
+        .repository
+        .as_deref()
+        .ok_or("CI target has no repository metadata")?;
+    if !configured_paths_match(
+        &registered_repository_path(state, &repository_id).await?,
+        target_path,
+    )? {
         return Err("CI target repository changed before queueing".into());
     }
-    if metadata.approval.as_ref().and_then(|value| value.get("approved")).and_then(Value::as_bool) != Some(true) {
+    if metadata
+        .approval
+        .as_ref()
+        .and_then(|value| value.get("approved"))
+        .and_then(Value::as_bool)
+        != Some(true)
+    {
         return Err("CI pipeline approval is required before queueing".into());
     }
-    if metadata.plan.as_ref().and_then(|value| value.get("issues")).and_then(Value::as_array).is_some_and(|issues| !issues.is_empty()) {
+    if metadata
+        .plan
+        .as_ref()
+        .and_then(|value| value.get("issues"))
+        .and_then(Value::as_array)
+        .is_some_and(|issues| !issues.is_empty())
+    {
         return Err("CI target has configuration issues".into());
     }
     let revision = resolve_ci_revision(state, &repository_id, branch, commit).await?;
-    tokio::task::spawn_blocking(move || queue_target(&target_id, revision, Some(product_id), "aruvi-studio-target-ui"))
-        .await.map_err(|error| error.to_string())?
+    tokio::task::spawn_blocking(move || {
+        queue_target(
+            &target_id,
+            revision,
+            Some(product_id),
+            "aruvi-studio-target-ui",
+        )
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 pub(crate) fn queue_target(
@@ -234,7 +320,10 @@ pub(crate) async fn list_target_bindings(state: &AppState) -> Result<Vec<CiTarge
         .fetch_all(&state.db).await.map_err(|e| e.to_string())
 }
 
-pub(crate) async fn save_target_binding(state: &AppState, request: SaveCiTargetBinding) -> Result<CiTargetBinding, String> {
+pub(crate) async fn save_target_binding(
+    state: &AppState,
+    request: SaveCiTargetBinding,
+) -> Result<CiTargetBinding, String> {
     if request.target_id.is_empty()
         || !request
             .target_id
@@ -265,4 +354,3 @@ pub(crate) async fn delete_target_binding(state: &AppState, id: String) -> Resul
     }
     Ok(())
 }
-

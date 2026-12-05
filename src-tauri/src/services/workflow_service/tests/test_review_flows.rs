@@ -82,34 +82,38 @@ async fn auto_test_review_continues_to_done_by_default() {
         WorkflowService::new(Arc::clone(&db_arc), Arc::new(Mutex::new(agent_service)));
 
     crate::persistence::settings_repo::set_setting(&pool, "workflow.test_argv", r#"["true"]"#)
-        .await.expect("configure a successful test command");
+        .await
+        .expect("configure a successful test command");
 
-    AgentService::set_test_model_outputs_for_any_workflow(&pool, vec![
-        "requirement analysis complete".to_string(),
-        "planning complete".to_string(),
-        json!({
-            "type": "tool_call",
-            "tool": "repo.write_file",
-            "reason": "implement approved plan",
-            "arguments": {
-                "path": "src/generated.rs",
-                "content": "pub fn generated() -> &'static str { \"ok\" }\n"
-            }
-        })
-        .to_string(),
-        json!({
-            "type": "final",
-            "summary": "coding complete",
-            "result": "implemented"
-        })
-        .to_string(),
-        "unit test generation complete".to_string(),
-        "integration test generation complete".to_string(),
-        "ui test planning complete".to_string(),
-        "qa validation complete".to_string(),
-        "security review complete".to_string(),
-        "performance review complete".to_string(),
-    ]);
+    AgentService::set_test_model_outputs_for_any_workflow(
+        &pool,
+        vec![
+            "requirement analysis complete".to_string(),
+            "planning complete".to_string(),
+            json!({
+                "type": "tool_call",
+                "tool": "repo.write_file",
+                "reason": "implement approved plan",
+                "arguments": {
+                    "path": "src/generated.rs",
+                    "content": "pub fn generated() -> &'static str { \"ok\" }\n"
+                }
+            })
+            .to_string(),
+            json!({
+                "type": "final",
+                "summary": "coding complete",
+                "result": "implemented"
+            })
+            .to_string(),
+            "unit test generation complete".to_string(),
+            "integration test generation complete".to_string(),
+            "ui test planning complete".to_string(),
+            "qa validation complete".to_string(),
+            "security review complete".to_string(),
+            "performance review complete".to_string(),
+        ],
+    );
 
     let workflow_run = workflow_service
         .start_work_item_workflow(&work_item.id)

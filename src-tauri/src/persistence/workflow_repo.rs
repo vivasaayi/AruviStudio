@@ -140,7 +140,9 @@ pub async fn commit_workflow_transition(
         .bind(to).bind(status).bind(error_message).bind(mark_ended).bind(id).bind(from)
         .execute(&mut *tx).await?;
     if result.rows_affected() != 1 {
-        return Err(AppError::Validation("Workflow changed or is no longer running; refresh before continuing".into()));
+        return Err(AppError::Validation(
+            "Workflow changed or is no longer running; refresh before continuing".into(),
+        ));
     }
     sqlx::query("INSERT INTO workflow_stage_history (id,workflow_run_id,from_stage,to_stage,trigger,notes,transitioned_at) VALUES (?,?,?,?,?,?,datetime('now'))")
         .bind(uuid::Uuid::new_v4().to_string()).bind(id).bind(from).bind(to).bind(trigger).bind(notes)
@@ -153,7 +155,14 @@ pub async fn commit_workflow_transition(
     let approval_status = match trigger {
         "user_approval" => Some("approved"),
         "user_rejection" => Some("rejected"),
-        "automatic" if matches!((from, to), ("pending_plan_approval", "coding") | ("pending_test_review", "push_preparation")) => Some("approved"),
+        "automatic"
+            if matches!(
+                (from, to),
+                ("pending_plan_approval", "coding") | ("pending_test_review", "push_preparation")
+            ) =>
+        {
+            Some("approved")
+        }
         _ => None,
     };
     if let (Some(approval_type), Some(approval_status)) = (approval_type, approval_status) {
@@ -207,7 +216,10 @@ pub async fn set_workflow_assignment(
         .execute(pool)
         .await?;
     if result.rows_affected() != 1 {
-        return Err(AppError::Validation("Workflow assignment failed: run not found or the team is unavailable or at capacity".into()));
+        return Err(AppError::Validation(
+            "Workflow assignment failed: run not found or the team is unavailable or at capacity"
+                .into(),
+        ));
     }
     Ok(())
 }

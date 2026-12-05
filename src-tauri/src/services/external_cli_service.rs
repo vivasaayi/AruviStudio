@@ -52,18 +52,34 @@ pub async fn run_remote_external_cli_for_work_item(
     run_external_cli(pool, artifact_base_path, work_item_id, provider, Some(home)).await
 }
 
-fn remote_cli_home(enabled: Option<std::ffi::OsString>, home: Option<std::ffi::OsString>) -> Result<PathBuf, AppError> {
+fn remote_cli_home(
+    enabled: Option<std::ffi::OsString>,
+    home: Option<std::ffi::OsString>,
+) -> Result<PathBuf, AppError> {
     if enabled.as_deref() != Some(std::ffi::OsStr::new("1")) {
-        return Err(AppError::Validation("Remote external CLI execution is not enabled".into()));
+        return Err(AppError::Validation(
+            "Remote external CLI execution is not enabled".into(),
+        ));
     }
-    let home = home.map(PathBuf::from).filter(|path| path.is_absolute() && path.is_dir())
-        .ok_or_else(|| AppError::Validation("Remote external CLI home must be an existing absolute directory".into()))?;
+    let home = home
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute() && path.is_dir())
+        .ok_or_else(|| {
+            AppError::Validation(
+                "Remote external CLI home must be an existing absolute directory".into(),
+            )
+        })?;
     Ok(home)
 }
 
 fn configure_remote_cli_command(command: &mut Command, home: &Path) {
-    command.env_clear().env("HOME", home)
-        .env("PATH", std::env::var_os("PATH").unwrap_or_else(|| "/usr/bin:/bin".into()))
+    command
+        .env_clear()
+        .env("HOME", home)
+        .env(
+            "PATH",
+            std::env::var_os("PATH").unwrap_or_else(|| "/usr/bin:/bin".into()),
+        )
         .env("TMPDIR", "/tmp");
 }
 
@@ -76,7 +92,8 @@ async fn run_external_cli(
 ) -> Result<ExternalCliRun, AppError> {
     let provider = ExternalCliProvider::parse(provider)?;
     let work_item = work_item_repo::get_work_item(pool, work_item_id).await?;
-    let repository = ensure_repository_ready_for_external_cli(pool, &work_item, remote_home.is_none()).await?;
+    let repository =
+        ensure_repository_ready_for_external_cli(pool, &work_item, remote_home.is_none()).await?;
     let workspace_snapshot = capture_workspace_snapshot(Path::new(&repository.local_path)).await;
     let task_packet =
         build_external_cli_task_packet(provider, &work_item, &repository, workspace_snapshot);
@@ -102,9 +119,19 @@ async fn run_external_cli(
         session_log_path,
     };
     let run = if remote_home.is_some() {
-        match external_cli_repo::create_remote_external_cli_run(pool, &run_id, &invocation, &repository.id).await {
+        match external_cli_repo::create_remote_external_cli_run(
+            pool,
+            &run_id,
+            &invocation,
+            &repository.id,
+        )
+        .await
+        {
             Ok(run) => run,
-            Err(error) => { let _ = tokio::fs::remove_dir(&run_dir).await; return Err(error); }
+            Err(error) => {
+                let _ = tokio::fs::remove_dir(&run_dir).await;
+                return Err(error);
+            }
         }
     } else {
         external_cli_repo::create_external_cli_run(pool, &run_id, &invocation).await?
@@ -192,7 +219,8 @@ async fn execute_external_cli_run(
     .await?;
 
     let mut command = Command::new(&invocation.command);
-    command.args(&invocation.args)
+    command
+        .args(&invocation.args)
         .current_dir(&invocation.cwd)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -343,7 +371,11 @@ async fn execute_external_cli_run(
             }
             Err(_) => {
                 #[cfg(unix)]
-                if let Some(id) = process_group { unsafe { libc::kill(-(id as i32), libc::SIGKILL); } }
+                if let Some(id) = process_group {
+                    unsafe {
+                        libc::kill(-(id as i32), libc::SIGKILL);
+                    }
+                }
                 let _ = child.kill().await;
                 let error_message = format!(
                     "{} timed out after {} seconds",
@@ -364,7 +396,11 @@ async fn execute_external_cli_run(
         };
 
     #[cfg(unix)]
-    if let Some(id) = process_group { unsafe { libc::kill(-(id as i32), libc::SIGKILL); } }
+    if let Some(id) = process_group {
+        unsafe {
+            libc::kill(-(id as i32), libc::SIGKILL);
+        }
+    }
     join_output_reader(
         &pool,
         &run_id,

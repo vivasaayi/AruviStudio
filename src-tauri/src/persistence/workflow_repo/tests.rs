@@ -93,12 +93,30 @@ async fn assigned_start_reserves_capacity_atomically_without_phantom_runs() {
         .execute(&pool).await.unwrap();
 
     let (a, b) = tokio::join!(
-        create_assigned_workflow_run(&pool, "capacity-run-a", "capacity-item-a", Some("capacity-team"), None),
-        create_assigned_workflow_run(&pool, "capacity-run-b", "capacity-item-b", Some("capacity-team"), None)
+        create_assigned_workflow_run(
+            &pool,
+            "capacity-run-a",
+            "capacity-item-a",
+            Some("capacity-team"),
+            None
+        ),
+        create_assigned_workflow_run(
+            &pool,
+            "capacity-run-b",
+            "capacity-item-b",
+            Some("capacity-team"),
+            None
+        )
     );
-    assert_ne!(a.is_ok(), b.is_ok(), "exactly one start may reserve the slot");
+    assert_ne!(
+        a.is_ok(),
+        b.is_ok(),
+        "exactly one start may reserve the slot"
+    );
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM workflow_runs")
-        .fetch_one(&pool).await.unwrap();
+        .fetch_one(&pool)
+        .await
+        .unwrap();
     assert_eq!(count, 1, "a rejected start must not leave a run behind");
     let (winner, other_item, other_run) = if a.is_ok() {
         ("capacity-run-a", "capacity-item-b", "capacity-run-b")
@@ -106,11 +124,20 @@ async fn assigned_start_reserves_capacity_atomically_without_phantom_runs() {
         ("capacity-run-b", "capacity-item-a", "capacity-run-a")
     };
     sqlx::query("UPDATE workflow_runs SET status='failed', current_stage='failed' WHERE id=?")
-        .bind(winner).execute(&pool).await.unwrap();
-    let next = create_assigned_workflow_run(&pool, other_run, other_item, Some("capacity-team"), None)
-        .await.unwrap();
+        .bind(winner)
+        .execute(&pool)
+        .await
+        .unwrap();
+    let next =
+        create_assigned_workflow_run(&pool, other_run, other_item, Some("capacity-team"), None)
+            .await
+            .unwrap();
     assert_eq!(next.assigned_team_id.as_deref(), Some("capacity-team"));
-    assert!(create_assigned_workflow_run(&pool, "duplicate", other_item, None, None).await.is_err());
+    assert!(
+        create_assigned_workflow_run(&pool, "duplicate", other_item, None, None)
+            .await
+            .is_err()
+    );
 }
 
 #[tokio::test]
@@ -120,37 +147,104 @@ async fn assigning_active_runs_reserves_team_capacity_atomically() {
     create_test_work_item(&pool, "reassign-product-b", "reassign-item-b").await;
     sqlx::query("INSERT INTO agent_teams (id,name,max_concurrent_workflows) VALUES ('reassign-team','Capacity',1)")
         .execute(&pool).await.unwrap();
-    create_workflow_run(&pool, "reassign-run-a", "reassign-item-a").await.unwrap();
-    create_workflow_run(&pool, "reassign-run-b", "reassign-item-b").await.unwrap();
+    create_workflow_run(&pool, "reassign-run-a", "reassign-item-a")
+        .await
+        .unwrap();
+    create_workflow_run(&pool, "reassign-run-b", "reassign-item-b")
+        .await
+        .unwrap();
     let (a, b) = tokio::join!(
         set_workflow_assignment(&pool, "reassign-run-a", Some("reassign-team"), None),
         set_workflow_assignment(&pool, "reassign-run-b", Some("reassign-team"), None)
     );
     assert_ne!(a.is_ok(), b.is_ok());
-    let (winner, loser) = if a.is_ok() { ("reassign-run-a", "reassign-run-b") } else { ("reassign-run-b", "reassign-run-a") };
-    assert!(get_workflow_run(&pool, loser).await.unwrap().assigned_team_id.is_none());
-    set_workflow_assignment(&pool, winner, Some("reassign-team"), None).await.unwrap();
-    set_workflow_assignment(&pool, winner, None, None).await.unwrap();
-    set_workflow_assignment(&pool, loser, Some("reassign-team"), None).await.unwrap();
-    assert!(set_workflow_assignment(&pool, winner, Some("reassign-team"), None).await.is_err());
-    assert!(set_workflow_assignment(&pool, "missing-run", None, None).await.is_err());
+    let (winner, loser) = if a.is_ok() {
+        ("reassign-run-a", "reassign-run-b")
+    } else {
+        ("reassign-run-b", "reassign-run-a")
+    };
+    assert!(get_workflow_run(&pool, loser)
+        .await
+        .unwrap()
+        .assigned_team_id
+        .is_none());
+    set_workflow_assignment(&pool, winner, Some("reassign-team"), None)
+        .await
+        .unwrap();
+    set_workflow_assignment(&pool, winner, None, None)
+        .await
+        .unwrap();
+    set_workflow_assignment(&pool, loser, Some("reassign-team"), None)
+        .await
+        .unwrap();
+    assert!(
+        set_workflow_assignment(&pool, winner, Some("reassign-team"), None)
+            .await
+            .is_err()
+    );
+    assert!(set_workflow_assignment(&pool, "missing-run", None, None)
+        .await
+        .is_err());
 }
 
 #[tokio::test]
 async fn workflow_transition_is_atomic_and_rejects_stale_writers() {
     let pool = create_test_pool("atomic_transition").await;
     create_test_work_item(&pool, "transition-product", "transition-item").await;
-    create_workflow_run(&pool, "transition-run", "transition-item").await.unwrap();
+    create_workflow_run(&pool, "transition-run", "transition-item")
+        .await
+        .unwrap();
     sqlx::query("CREATE TRIGGER fail_transition_history BEFORE INSERT ON workflow_stage_history BEGIN SELECT RAISE(ABORT, 'injected history failure'); END")
         .execute(&pool).await.unwrap();
-    assert!(commit_workflow_transition(&pool, "transition-run", "draft", "planning", "running", None, false, "automatic", "fixture").await.is_err());
+    assert!(commit_workflow_transition(
+        &pool,
+        "transition-run",
+        "draft",
+        "planning",
+        "running",
+        None,
+        false,
+        "automatic",
+        "fixture"
+    )
+    .await
+    .is_err());
     let unchanged = get_workflow_run(&pool, "transition-run").await.unwrap();
-    assert_eq!((unchanged.current_stage.as_str(), unchanged.status.as_str()), ("draft", "running"));
-    assert!(get_workflow_history(&pool, "transition-run").await.unwrap().is_empty());
-    sqlx::query("DROP TRIGGER fail_transition_history").execute(&pool).await.unwrap();
+    assert_eq!(
+        (unchanged.current_stage.as_str(), unchanged.status.as_str()),
+        ("draft", "running")
+    );
+    assert!(get_workflow_history(&pool, "transition-run")
+        .await
+        .unwrap()
+        .is_empty());
+    sqlx::query("DROP TRIGGER fail_transition_history")
+        .execute(&pool)
+        .await
+        .unwrap();
     let (first, second) = tokio::join!(
-        commit_workflow_transition(&pool, "transition-run", "draft", "planning", "running", None, false, "automatic", "first"),
-        commit_workflow_transition(&pool, "transition-run", "draft", "cancelled", "cancelled", Some("cancelled"), true, "user_rejection", "second")
+        commit_workflow_transition(
+            &pool,
+            "transition-run",
+            "draft",
+            "planning",
+            "running",
+            None,
+            false,
+            "automatic",
+            "first"
+        ),
+        commit_workflow_transition(
+            &pool,
+            "transition-run",
+            "draft",
+            "cancelled",
+            "cancelled",
+            Some("cancelled"),
+            true,
+            "user_rejection",
+            "second"
+        )
     );
     assert_ne!(first.is_ok(), second.is_ok());
     let run = get_workflow_run(&pool, "transition-run").await.unwrap();
@@ -171,53 +265,229 @@ async fn workflow_transition_is_atomic_and_rejects_stale_writers() {
 async fn manual_gate_decisions_commit_with_transition_and_reject_stale_writers() {
     let pool = create_test_pool("manual_gate_decisions").await;
     create_test_work_item(&pool, "gate-product", "gate-item").await;
-    create_workflow_run(&pool, "gate-run", "gate-item").await.unwrap();
-    sqlx::query("UPDATE workflow_runs SET current_stage='pending_plan_approval' WHERE id='gate-run'").execute(&pool).await.unwrap();
+    create_workflow_run(&pool, "gate-run", "gate-item")
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE workflow_runs SET current_stage='pending_plan_approval' WHERE id='gate-run'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     sqlx::query("CREATE TRIGGER fail_gate_approval BEFORE INSERT ON approvals BEGIN SELECT RAISE(ABORT, 'injected approval failure'); END").execute(&pool).await.unwrap();
-    assert!(commit_workflow_transition(&pool, "gate-run", "pending_plan_approval", "coding", "running", None, false, "user_approval", "Approved plan").await.is_err());
-    assert!(commit_workflow_transition(&pool, "gate-run", "pending_plan_approval", "coding", "running", None, false, "automatic", "Automatic approval").await.is_err());
-    assert_eq!(get_workflow_run(&pool, "gate-run").await.unwrap().current_stage, "pending_plan_approval");
-    assert!(get_workflow_history(&pool, "gate-run").await.unwrap().is_empty());
-    sqlx::query("DROP TRIGGER fail_gate_approval").execute(&pool).await.unwrap();
+    assert!(commit_workflow_transition(
+        &pool,
+        "gate-run",
+        "pending_plan_approval",
+        "coding",
+        "running",
+        None,
+        false,
+        "user_approval",
+        "Approved plan"
+    )
+    .await
+    .is_err());
+    assert!(commit_workflow_transition(
+        &pool,
+        "gate-run",
+        "pending_plan_approval",
+        "coding",
+        "running",
+        None,
+        false,
+        "automatic",
+        "Automatic approval"
+    )
+    .await
+    .is_err());
+    assert_eq!(
+        get_workflow_run(&pool, "gate-run")
+            .await
+            .unwrap()
+            .current_stage,
+        "pending_plan_approval"
+    );
+    assert!(get_workflow_history(&pool, "gate-run")
+        .await
+        .unwrap()
+        .is_empty());
+    sqlx::query("DROP TRIGGER fail_gate_approval")
+        .execute(&pool)
+        .await
+        .unwrap();
     let (approved, rejected) = tokio::join!(
-        commit_workflow_transition(&pool, "gate-run", "pending_plan_approval", "coding", "running", None, false, "user_approval", "Approved plan"),
-        commit_workflow_transition(&pool, "gate-run", "pending_plan_approval", "requirement_analysis", "running", None, false, "user_rejection", "Revise plan")
+        commit_workflow_transition(
+            &pool,
+            "gate-run",
+            "pending_plan_approval",
+            "coding",
+            "running",
+            None,
+            false,
+            "user_approval",
+            "Approved plan"
+        ),
+        commit_workflow_transition(
+            &pool,
+            "gate-run",
+            "pending_plan_approval",
+            "requirement_analysis",
+            "running",
+            None,
+            false,
+            "user_rejection",
+            "Revise plan"
+        )
     );
     assert_ne!(approved.is_ok(), rejected.is_ok());
-    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item").await.unwrap();
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item")
+        .await
+        .unwrap();
     assert_eq!(approvals.len(), 1);
     assert_eq!(approvals[0].approval_type.to_string(), "plan_approval");
-    assert_eq!(approvals[0].status.to_string(), if approved.is_ok() { "approved" } else { "rejected" });
+    assert_eq!(
+        approvals[0].status.to_string(),
+        if approved.is_ok() {
+            "approved"
+        } else {
+            "rejected"
+        }
+    );
     assert!(approvals[0].acted_at.is_some());
-    assert_eq!(get_workflow_history(&pool, "gate-run").await.unwrap().len(), 1);
-    sqlx::query("UPDATE workflow_runs SET current_stage='pending_test_review' WHERE id='gate-run'").execute(&pool).await.unwrap();
-    commit_workflow_transition(&pool, "gate-run", "pending_test_review", "coding", "running", None, false, "user_rejection", "Revise tests").await.unwrap();
-    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item").await.unwrap();
-    assert!(approvals.iter().any(|a| a.approval_type.to_string() == "test_review" && a.status.to_string() == "rejected" && a.notes == "Revise tests"));
+    assert_eq!(
+        get_workflow_history(&pool, "gate-run").await.unwrap().len(),
+        1
+    );
+    sqlx::query("UPDATE workflow_runs SET current_stage='pending_test_review' WHERE id='gate-run'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    commit_workflow_transition(
+        &pool,
+        "gate-run",
+        "pending_test_review",
+        "coding",
+        "running",
+        None,
+        false,
+        "user_rejection",
+        "Revise tests",
+    )
+    .await
+    .unwrap();
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item")
+        .await
+        .unwrap();
+    assert!(approvals
+        .iter()
+        .any(|a| a.approval_type.to_string() == "test_review"
+            && a.status.to_string() == "rejected"
+            && a.notes == "Revise tests"));
     assert_eq!(approvals.len(), 2);
-    sqlx::query("UPDATE workflow_runs SET current_stage='pending_test_review' WHERE id='gate-run'").execute(&pool).await.unwrap();
-    commit_workflow_transition(&pool, "gate-run", "pending_test_review", "push_preparation", "running", None, false, "user_approval", "Accept tests").await.unwrap();
-    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item").await.unwrap();
-    assert!(approvals.iter().any(|a| a.approval_type.to_string() == "test_review" && a.status.to_string() == "approved" && a.notes == "Accept tests"));
-    sqlx::query("UPDATE workflow_runs SET current_stage='pending_plan_approval' WHERE id='gate-run'").execute(&pool).await.unwrap();
+    sqlx::query("UPDATE workflow_runs SET current_stage='pending_test_review' WHERE id='gate-run'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    commit_workflow_transition(
+        &pool,
+        "gate-run",
+        "pending_test_review",
+        "push_preparation",
+        "running",
+        None,
+        false,
+        "user_approval",
+        "Accept tests",
+    )
+    .await
+    .unwrap();
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item")
+        .await
+        .unwrap();
+    assert!(approvals
+        .iter()
+        .any(|a| a.approval_type.to_string() == "test_review"
+            && a.status.to_string() == "approved"
+            && a.notes == "Accept tests"));
+    sqlx::query(
+        "UPDATE workflow_runs SET current_stage='pending_plan_approval' WHERE id='gate-run'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
     let (first, second) = tokio::join!(
-        commit_workflow_transition(&pool, "gate-run", "pending_plan_approval", "coding", "running", None, false, "automatic", "Automatic plan"),
-        commit_workflow_transition(&pool, "gate-run", "pending_plan_approval", "coding", "running", None, false, "automatic", "Automatic plan")
+        commit_workflow_transition(
+            &pool,
+            "gate-run",
+            "pending_plan_approval",
+            "coding",
+            "running",
+            None,
+            false,
+            "automatic",
+            "Automatic plan"
+        ),
+        commit_workflow_transition(
+            &pool,
+            "gate-run",
+            "pending_plan_approval",
+            "coding",
+            "running",
+            None,
+            false,
+            "automatic",
+            "Automatic plan"
+        )
     );
     assert_ne!(first.is_ok(), second.is_ok());
-    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item").await.unwrap();
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item")
+        .await
+        .unwrap();
     assert_eq!(approvals.len(), 4);
-    assert_eq!(approvals.iter().filter(|a| a.notes == "Automatic plan" && a.status.to_string() == "approved").count(), 1);
-    sqlx::query("UPDATE workflow_runs SET current_stage='pending_test_review' WHERE id='gate-run'").execute(&pool).await.unwrap();
-    commit_workflow_transition(&pool, "gate-run", "pending_test_review", "push_preparation", "running", None, false, "automatic", "Automatic test review").await.unwrap();
-    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item").await.unwrap();
-    assert_eq!(approvals.iter().filter(|a| a.approval_type.to_string() == "test_review" && a.notes == "Automatic test review").count(), 1);
+    assert_eq!(
+        approvals
+            .iter()
+            .filter(|a| a.notes == "Automatic plan" && a.status.to_string() == "approved")
+            .count(),
+        1
+    );
+    sqlx::query("UPDATE workflow_runs SET current_stage='pending_test_review' WHERE id='gate-run'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    commit_workflow_transition(
+        &pool,
+        "gate-run",
+        "pending_test_review",
+        "push_preparation",
+        "running",
+        None,
+        false,
+        "automatic",
+        "Automatic test review",
+    )
+    .await
+    .unwrap();
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "gate-item")
+        .await
+        .unwrap();
+    assert_eq!(
+        approvals
+            .iter()
+            .filter(|a| a.approval_type.to_string() == "test_review"
+                && a.notes == "Automatic test review")
+            .count(),
+        1
+    );
 }
 
 #[cfg(unix)]
 #[tokio::test]
 async fn workflow_transition_process_child() {
-    let Ok(directory) = std::env::var("ARUVI_TEST_TRANSITION_DIR") else { return; };
+    let Ok(directory) = std::env::var("ARUVI_TEST_TRANSITION_DIR") else {
+        return;
+    };
     let name = std::env::var("ARUVI_TEST_TRANSITION_WRITER").unwrap();
     let db_url = std::env::var("ARUVI_TEST_TRANSITION_DB").unwrap();
     let path = std::path::PathBuf::from(directory);
@@ -229,12 +499,42 @@ async fn workflow_transition_process_child() {
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }
     let result = if std::env::var_os("ARUVI_TEST_TRANSITION_GATE").is_some() {
-        let (to, trigger) = if name == "first" { ("coding", "user_approval") } else { ("requirement_analysis", "user_rejection") };
-        commit_workflow_transition(&pool, "shared-run", "pending_plan_approval", to, "running", None, false, trigger, &name).await
+        let (to, trigger) = if name == "first" {
+            ("coding", "user_approval")
+        } else {
+            ("requirement_analysis", "user_rejection")
+        };
+        commit_workflow_transition(
+            &pool,
+            "shared-run",
+            "pending_plan_approval",
+            to,
+            "running",
+            None,
+            false,
+            trigger,
+            &name,
+        )
+        .await
     } else {
-        commit_workflow_transition(&pool, "shared-run", "draft", "planning", "running", None, false, "automatic", &name).await
+        commit_workflow_transition(
+            &pool,
+            "shared-run",
+            "draft",
+            "planning",
+            "running",
+            None,
+            false,
+            "automatic",
+            &name,
+        )
+        .await
     };
-    let outcome = match result { Ok(()) => "won", Err(AppError::Validation(_)) => "conflict", Err(error) => panic!("unexpected transition error: {error}") };
+    let outcome = match result {
+        Ok(()) => "won",
+        Err(AppError::Validation(_)) => "conflict",
+        Err(error) => panic!("unexpected transition error: {error}"),
+    };
     std::fs::write(path.join(format!("{name}.result")), outcome).unwrap();
 }
 
@@ -246,25 +546,50 @@ async fn workflow_transition_coordinates_across_processes() {
     let db_url = format!("sqlite://{}", directory.path().join("shared.db").display());
     let pool = db_service::create_pool(&db_url).await.unwrap();
     create_test_work_item(&pool, "shared-product", "shared-item").await;
-    create_workflow_run(&pool, "shared-run", "shared-item").await.unwrap();
-    let spawn = |name: &str| Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "persistence::workflow_repo::tests::workflow_transition_process_child"])
-        .env("ARUVI_TEST_TRANSITION_DIR", directory.path()).env("ARUVI_TEST_TRANSITION_DB", &db_url)
-        .env("ARUVI_TEST_TRANSITION_WRITER", name).stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
+    create_workflow_run(&pool, "shared-run", "shared-item")
+        .await
+        .unwrap();
+    let spawn = |name: &str| {
+        Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "persistence::workflow_repo::tests::workflow_transition_process_child",
+            ])
+            .env("ARUVI_TEST_TRANSITION_DIR", directory.path())
+            .env("ARUVI_TEST_TRANSITION_DB", &db_url)
+            .env("ARUVI_TEST_TRANSITION_WRITER", name)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap()
+    };
     let mut first = spawn("first");
     let mut second = spawn("second");
     let started = std::time::Instant::now();
-    while !(directory.path().join("first.ready").exists() && directory.path().join("second.ready").exists()) {
+    while !(directory.path().join("first.ready").exists()
+        && directory.path().join("second.ready").exists())
+    {
         assert!(started.elapsed() < std::time::Duration::from_secs(10));
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }
     std::fs::write(directory.path().join("start"), "").unwrap();
     assert!(first.wait().unwrap().success());
     assert!(second.wait().unwrap().success());
-    let outcomes = [std::fs::read_to_string(directory.path().join("first.result")).unwrap(),
-                    std::fs::read_to_string(directory.path().join("second.result")).unwrap()];
-    assert_eq!(outcomes.iter().filter(|outcome| *outcome == "won").count(), 1);
-    assert_eq!(outcomes.iter().filter(|outcome| *outcome == "conflict").count(), 1);
+    let outcomes = [
+        std::fs::read_to_string(directory.path().join("first.result")).unwrap(),
+        std::fs::read_to_string(directory.path().join("second.result")).unwrap(),
+    ];
+    assert_eq!(
+        outcomes.iter().filter(|outcome| *outcome == "won").count(),
+        1
+    );
+    assert_eq!(
+        outcomes
+            .iter()
+            .filter(|outcome| *outcome == "conflict")
+            .count(),
+        1
+    );
     let run = get_workflow_run(&pool, "shared-run").await.unwrap();
     let history = get_workflow_history(&pool, "shared-run").await.unwrap();
     assert_eq!(run.current_stage, "planning");
@@ -280,30 +605,64 @@ async fn manual_gate_decisions_coordinate_across_processes() {
     let db_url = format!("sqlite://{}", directory.path().join("shared.db").display());
     let pool = db_service::create_pool(&db_url).await.unwrap();
     create_test_work_item(&pool, "shared-product", "shared-item").await;
-    create_workflow_run(&pool, "shared-run", "shared-item").await.unwrap();
-    sqlx::query("UPDATE workflow_runs SET current_stage='pending_plan_approval' WHERE id='shared-run'").execute(&pool).await.unwrap();
-    let spawn = |name: &str| Command::new(std::env::current_exe().unwrap())
-        .args(["--exact", "persistence::workflow_repo::tests::workflow_transition_process_child"])
-        .env("ARUVI_TEST_TRANSITION_DIR", directory.path()).env("ARUVI_TEST_TRANSITION_DB", &db_url)
-        .env("ARUVI_TEST_TRANSITION_WRITER", name).env("ARUVI_TEST_TRANSITION_GATE", "1")
-        .stdout(Stdio::null()).stderr(Stdio::null()).spawn().unwrap();
-    let mut first = spawn("first"); let mut second = spawn("second");
+    create_workflow_run(&pool, "shared-run", "shared-item")
+        .await
+        .unwrap();
+    sqlx::query(
+        "UPDATE workflow_runs SET current_stage='pending_plan_approval' WHERE id='shared-run'",
+    )
+    .execute(&pool)
+    .await
+    .unwrap();
+    let spawn = |name: &str| {
+        Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "persistence::workflow_repo::tests::workflow_transition_process_child",
+            ])
+            .env("ARUVI_TEST_TRANSITION_DIR", directory.path())
+            .env("ARUVI_TEST_TRANSITION_DB", &db_url)
+            .env("ARUVI_TEST_TRANSITION_WRITER", name)
+            .env("ARUVI_TEST_TRANSITION_GATE", "1")
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap()
+    };
+    let mut first = spawn("first");
+    let mut second = spawn("second");
     let started = std::time::Instant::now();
-    while !(directory.path().join("first.ready").exists() && directory.path().join("second.ready").exists()) {
+    while !(directory.path().join("first.ready").exists()
+        && directory.path().join("second.ready").exists())
+    {
         assert!(started.elapsed() < std::time::Duration::from_secs(10));
         tokio::time::sleep(std::time::Duration::from_millis(5)).await;
     }
     std::fs::write(directory.path().join("start"), "").unwrap();
-    assert!(first.wait().unwrap().success()); assert!(second.wait().unwrap().success());
+    assert!(first.wait().unwrap().success());
+    assert!(second.wait().unwrap().success());
     let first_result = std::fs::read_to_string(directory.path().join("first.result")).unwrap();
     let second_result = std::fs::read_to_string(directory.path().join("second.result")).unwrap();
-    assert!(matches!((first_result.as_str(), second_result.as_str()), ("won", "conflict") | ("conflict", "won")));
-    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "shared-item").await.unwrap();
+    assert!(matches!(
+        (first_result.as_str(), second_result.as_str()),
+        ("won", "conflict") | ("conflict", "won")
+    ));
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, "shared-item")
+        .await
+        .unwrap();
     let history = get_workflow_history(&pool, "shared-run").await.unwrap();
     let run = get_workflow_run(&pool, "shared-run").await.unwrap();
-    assert_eq!(approvals.len(), 1); assert_eq!(history.len(), 1);
+    assert_eq!(approvals.len(), 1);
+    assert_eq!(history.len(), 1);
     assert_eq!(approvals[0].approval_type.to_string(), "plan_approval");
-    assert_eq!(approvals[0].status.to_string(), if first_result == "won" { "approved" } else { "rejected" });
+    assert_eq!(
+        approvals[0].status.to_string(),
+        if first_result == "won" {
+            "approved"
+        } else {
+            "rejected"
+        }
+    );
     assert_eq!(history[0].to_stage, run.current_stage);
 }
 
@@ -313,31 +672,87 @@ async fn workflow_failure_records_state_and_history_atomically() {
     use crate::services::workflow_failure::mark_workflow_failed;
     let pool = create_test_pool("atomic_failure").await;
     create_test_work_item(&pool, "failure-product", "failure-item").await;
-    create_workflow_run(&pool, "failure-run", "failure-item").await.unwrap();
+    create_workflow_run(&pool, "failure-run", "failure-item")
+        .await
+        .unwrap();
     sqlx::query("CREATE TRIGGER fail_failure_history BEFORE INSERT ON workflow_stage_history BEGIN SELECT RAISE(ABORT, 'injected history failure'); END")
         .execute(&pool).await.unwrap();
     let cause = AppError::Validation("fixture failure".into());
-    assert!(mark_workflow_failed(&pool, "failure-run", &WorkflowStage::Draft, &cause).await.is_err());
+    assert!(
+        mark_workflow_failed(&pool, "failure-run", &WorkflowStage::Draft, &cause)
+            .await
+            .is_err()
+    );
     let unchanged = get_workflow_run(&pool, "failure-run").await.unwrap();
-    assert_eq!((unchanged.current_stage.as_str(), unchanged.status.as_str()), ("draft", "running"));
+    assert_eq!(
+        (unchanged.current_stage.as_str(), unchanged.status.as_str()),
+        ("draft", "running")
+    );
     assert!(unchanged.error_message.is_none() && unchanged.ended_at.is_none());
-    sqlx::query("DROP TRIGGER fail_failure_history").execute(&pool).await.unwrap();
-    mark_workflow_failed(&pool, "failure-run", &WorkflowStage::Draft, &cause).await.unwrap();
-    mark_workflow_failed(&pool, "failure-run", &WorkflowStage::Draft, &cause).await.unwrap();
+    sqlx::query("DROP TRIGGER fail_failure_history")
+        .execute(&pool)
+        .await
+        .unwrap();
+    mark_workflow_failed(&pool, "failure-run", &WorkflowStage::Draft, &cause)
+        .await
+        .unwrap();
+    mark_workflow_failed(&pool, "failure-run", &WorkflowStage::Draft, &cause)
+        .await
+        .unwrap();
     let failed = get_workflow_run(&pool, "failure-run").await.unwrap();
-    assert_eq!((failed.current_stage.as_str(), failed.status.as_str()), ("failed", "failed"));
+    assert_eq!(
+        (failed.current_stage.as_str(), failed.status.as_str()),
+        ("failed", "failed")
+    );
     assert!(failed.error_message.unwrap().contains("fixture failure") && failed.ended_at.is_some());
-    assert_eq!(get_workflow_history(&pool, "failure-run").await.unwrap().len(), 1);
-    create_workflow_run(&pool, "terminal-run", "failure-item").await.unwrap();
-    update_workflow_stage(&pool, "terminal-run", "done").await.unwrap();
-    assert!(mark_workflow_failed(&pool, "terminal-run", &WorkflowStage::Draft, &cause).await.is_err());
-    assert_eq!(get_workflow_run(&pool, "terminal-run").await.unwrap().current_stage, "done");
-    create_workflow_run(&pool, "advanced-run", "failure-item").await.unwrap();
-    update_workflow_stage(&pool, "advanced-run", "git_push").await.unwrap();
-    assert!(mark_workflow_failed(&pool, "advanced-run", &WorkflowStage::PushPreparation, &cause).await.is_err());
+    assert_eq!(
+        get_workflow_history(&pool, "failure-run")
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    create_workflow_run(&pool, "terminal-run", "failure-item")
+        .await
+        .unwrap();
+    update_workflow_stage(&pool, "terminal-run", "done")
+        .await
+        .unwrap();
+    assert!(
+        mark_workflow_failed(&pool, "terminal-run", &WorkflowStage::Draft, &cause)
+            .await
+            .is_err()
+    );
+    assert_eq!(
+        get_workflow_run(&pool, "terminal-run")
+            .await
+            .unwrap()
+            .current_stage,
+        "done"
+    );
+    create_workflow_run(&pool, "advanced-run", "failure-item")
+        .await
+        .unwrap();
+    update_workflow_stage(&pool, "advanced-run", "git_push")
+        .await
+        .unwrap();
+    assert!(mark_workflow_failed(
+        &pool,
+        "advanced-run",
+        &WorkflowStage::PushPreparation,
+        &cause
+    )
+    .await
+    .is_err());
     let advanced = get_workflow_run(&pool, "advanced-run").await.unwrap();
-    assert_eq!((advanced.current_stage.as_str(), advanced.status.as_str()), ("git_push", "running"));
-    assert!(get_workflow_history(&pool, "advanced-run").await.unwrap().is_empty());
+    assert_eq!(
+        (advanced.current_stage.as_str(), advanced.status.as_str()),
+        ("git_push", "running")
+    );
+    assert!(get_workflow_history(&pool, "advanced-run")
+        .await
+        .unwrap()
+        .is_empty());
 }
 
 #[tokio::test]
@@ -458,10 +873,17 @@ async fn find_active_workflow_returns_latest_non_terminal_running_workflow() {
 async fn latest_workflow_uses_insertion_order_when_timestamps_tie() {
     let pool = create_test_pool("latest_run_tie").await;
     create_test_work_item(&pool, "latest-product", "latest-item").await;
-    create_workflow_run(&pool, "older-run", "latest-item").await.unwrap();
-    create_workflow_run(&pool, "newer-run", "latest-item").await.unwrap();
+    create_workflow_run(&pool, "older-run", "latest-item")
+        .await
+        .unwrap();
+    create_workflow_run(&pool, "newer-run", "latest-item")
+        .await
+        .unwrap();
     sqlx::query("UPDATE workflow_runs SET started_at='2026-01-01 00:00:00', updated_at=CASE id WHEN 'older-run' THEN '2026-01-02 00:00:00' ELSE '2026-01-01 00:00:00' END WHERE work_item_id='latest-item'").execute(&pool).await.unwrap();
-    let latest = get_latest_workflow_run_for_work_item(&pool, "latest-item").await.unwrap().unwrap();
+    let latest = get_latest_workflow_run_for_work_item(&pool, "latest-item")
+        .await
+        .unwrap()
+        .unwrap();
     assert_eq!(latest.id, "newer-run");
 }
 
@@ -528,16 +950,43 @@ async fn close_orphaned_coordinator_reviews_only_closes_invalid_running_reviews(
         .expect("workflow run should be inserted");
     }
 
-    create_test_agent(&pool, "coordinator-disabled", "Disabled Coordinator", "manager").await;
-    create_test_agent(&pool, "coordinator-outsider", "Outside Coordinator", "manager").await;
-    sqlx::query("UPDATE agent_definitions SET enabled=0 WHERE id='coordinator-disabled'").execute(&pool).await.unwrap();
+    create_test_agent(
+        &pool,
+        "coordinator-disabled",
+        "Disabled Coordinator",
+        "manager",
+    )
+    .await;
+    create_test_agent(
+        &pool,
+        "coordinator-outsider",
+        "Outside Coordinator",
+        "manager",
+    )
+    .await;
+    sqlx::query("UPDATE agent_definitions SET enabled=0 WHERE id='coordinator-disabled'")
+        .execute(&pool)
+        .await
+        .unwrap();
     sqlx::query("INSERT INTO agent_teams (id,name) VALUES ('replacement-team','Replacement'),('empty-team','Empty')").execute(&pool).await.unwrap();
     sqlx::query("INSERT INTO agent_team_memberships (id,team_id,agent_id) VALUES ('replacement-member','replacement-team','coordinator-valid')").execute(&pool).await.unwrap();
     for (id, team_id, coordinator_id) in [
-        ("workflow-replace-disabled", "replacement-team", Some("coordinator-disabled")),
+        (
+            "workflow-replace-disabled",
+            "replacement-team",
+            Some("coordinator-disabled"),
+        ),
         ("workflow-replace-null", "replacement-team", None),
-        ("workflow-replace-nonmember", "replacement-team", Some("coordinator-outsider")),
-        ("workflow-outside-team", "empty-team", Some("coordinator-valid")),
+        (
+            "workflow-replace-nonmember",
+            "replacement-team",
+            Some("coordinator-outsider"),
+        ),
+        (
+            "workflow-outside-team",
+            "empty-team",
+            Some("coordinator-valid"),
+        ),
     ] {
         sqlx::query("INSERT INTO workflow_runs (id,work_item_id,status,current_stage,assigned_team_id,coordinator_agent_id) VALUES (?,?,'running','coordinator_review',?,?)")
             .bind(id).bind("work-item-orphans").bind(team_id).bind(coordinator_id).execute(&pool).await.unwrap();
@@ -548,10 +997,20 @@ async fn close_orphaned_coordinator_reviews_only_closes_invalid_running_reviews(
         .expect("orphan cleanup should succeed");
 
     assert_eq!(affected, 3);
-    for id in ["workflow-replace-disabled", "workflow-replace-null", "workflow-replace-nonmember"] {
+    for id in [
+        "workflow-replace-disabled",
+        "workflow-replace-null",
+        "workflow-replace-nonmember",
+    ] {
         assert_eq!(get_workflow_run(&pool, id).await.unwrap().status, "running");
     }
-    assert_eq!(get_workflow_run(&pool, "workflow-outside-team").await.unwrap().status, "failed");
+    assert_eq!(
+        get_workflow_run(&pool, "workflow-outside-team")
+            .await
+            .unwrap()
+            .status,
+        "failed"
+    );
 
     let null_review = get_workflow_run(&pool, "workflow-orphan-null")
         .await

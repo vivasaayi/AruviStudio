@@ -2,10 +2,10 @@ use crate::domain::product::HierarchyNodeKind;
 use crate::error::AppError;
 use crate::services::planner_action_fields::{copy_analysis, string_array_field, string_field};
 use crate::services::planner_draft::{
-    draft_node_kind, find_draft_ancestor_name, find_draft_ancestor_node_by_type, find_draft_node, find_draft_node_by_id,
-    node_kind_field, parse_node_kind_value, resolve_draft_capability_node_id,
-    resolve_draft_product_area_name, resolve_draft_product_area_node_id,
-    resolve_draft_product_name,
+    draft_node_kind, find_draft_ancestor_name, find_draft_ancestor_node_by_type, find_draft_node,
+    find_draft_node_by_id, node_kind_field, parse_node_kind_value,
+    resolve_draft_capability_node_id, resolve_draft_product_area_name,
+    resolve_draft_product_area_node_id, resolve_draft_product_name,
 };
 use crate::services::planner_service::{PlannerDraftNode, PlannerDraftPlan};
 use serde_json::{json, Value};
@@ -197,10 +197,18 @@ pub(crate) fn apply_create_draft_action(
             let selected_work = find_draft_node_by_id(draft_plan, selected_draft_node_id)
                 .filter(|node| node.node_type == "work_item");
             let parent_id = if let Some(work) = selected_work {
-                let area = find_draft_ancestor_node_by_type(draft_plan, work, "product_area").map(|node| &node.id);
-                let capability = find_draft_ancestor_node_by_type(draft_plan, work, "capability").map(|node| &node.id);
-                if product_area_id.as_ref().is_some_and(|id| Some(id) != area) || capability_id.as_ref().is_some_and(|id| Some(id) != capability) {
-                    return Err(AppError::Validation("The requested work item scope conflicts with the selected parent.".into()));
+                let area = find_draft_ancestor_node_by_type(draft_plan, work, "product_area")
+                    .map(|node| &node.id);
+                let capability = find_draft_ancestor_node_by_type(draft_plan, work, "capability")
+                    .map(|node| &node.id);
+                if product_area_id.as_ref().is_some_and(|id| Some(id) != area)
+                    || capability_id
+                        .as_ref()
+                        .is_some_and(|id| Some(id) != capability)
+                {
+                    return Err(AppError::Validation(
+                        "The requested work item scope conflicts with the selected parent.".into(),
+                    ));
                 }
                 Some(work.id.clone())
             } else if let Some(capability_id) = capability_id.clone() {

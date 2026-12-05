@@ -14,42 +14,86 @@ pub(super) fn render(text: &str, limit: usize, deadline: Instant) -> Result<Stri
     while let Some(open) = remaining.find('`') {
         since_check += 1;
         if since_check >= 4096 {
-            if Instant::now() >= deadline { return Err("Product Book rendering timed out"); }
+            if Instant::now() >= deadline {
+                return Err("Product Book rendering timed out");
+            }
             since_check = 0;
         }
-        append_escaped(&mut output, &remaining[..open], false, limit, deadline, &mut since_check)?;
+        append_escaped(
+            &mut output,
+            &remaining[..open],
+            false,
+            limit,
+            deadline,
+            &mut since_check,
+        )?;
         remaining = &remaining[open + 1..];
         match remaining.find('`') {
             Some(0) => push(&mut output, "`", limit)?,
             Some(close) => {
                 push(&mut output, OPEN, limit)?;
-                append_escaped(&mut output, &remaining[..close], true, limit, deadline, &mut since_check)?;
+                append_escaped(
+                    &mut output,
+                    &remaining[..close],
+                    true,
+                    limit,
+                    deadline,
+                    &mut since_check,
+                )?;
                 push(&mut output, CLOSE, limit)?;
                 remaining = &remaining[close + 1..];
             }
-            None => { push(&mut output, "`", limit)?; break; }
+            None => {
+                push(&mut output, "`", limit)?;
+                break;
+            }
         }
     }
-    append_escaped(&mut output, remaining, false, limit, deadline, &mut since_check)?;
-    if Instant::now() >= deadline { return Err("Product Book rendering timed out"); }
+    append_escaped(
+        &mut output,
+        remaining,
+        false,
+        limit,
+        deadline,
+        &mut since_check,
+    )?;
+    if Instant::now() >= deadline {
+        return Err("Product Book rendering timed out");
+    }
     Ok(output)
 }
 
 pub(super) fn push(output: &mut String, value: &str, limit: usize) -> Result<(), &'static str> {
-    if value.len() > limit.saturating_sub(output.len()) { return Err("Product Book inline output exceeds the renderer limit"); }
+    if value.len() > limit.saturating_sub(output.len()) {
+        return Err("Product Book inline output exceeds the renderer limit");
+    }
     output.push_str(value);
     Ok(())
 }
 
-pub(super) fn append_escaped(output: &mut String, input: &str, twice: bool, limit: usize, deadline: Instant, since_check: &mut usize) -> Result<(), &'static str> {
+pub(super) fn append_escaped(
+    output: &mut String,
+    input: &str,
+    twice: bool,
+    limit: usize,
+    deadline: Instant,
+    since_check: &mut usize,
+) -> Result<(), &'static str> {
     for c in input.chars() {
         *since_check += 1;
         if *since_check >= 4096 {
-            if Instant::now() >= deadline { return Err("Product Book rendering timed out"); }
+            if Instant::now() >= deadline {
+                return Err("Product Book rendering timed out");
+            }
             *since_check = 0;
         }
         let replacement = match c {
-            '\u{0}'..='\u{8}' | '\u{b}' | '\u{c}' | '\u{e}'..='\u{1f}' | '\u{fffe}' | '\u{ffff}' => Some("�"),
+            '\u{0}'..='\u{8}'
+            | '\u{b}'
+            | '\u{c}'
+            | '\u{e}'..='\u{1f}'
+            | '\u{fffe}'
+            | '\u{ffff}' => Some("�"),
             '&' => Some(if twice { "&amp;amp;" } else { "&amp;" }),
             '<' => Some(if twice { "&amp;lt;" } else { "&lt;" }),
             '>' => Some(if twice { "&amp;gt;" } else { "&gt;" }),
@@ -57,8 +101,12 @@ pub(super) fn append_escaped(output: &mut String, input: &str, twice: bool, limi
             '\'' => Some(if twice { "&amp;#39;" } else { "&#39;" }),
             _ => None,
         };
-        if let Some(value) = replacement { push(output, value, limit)?; }
-        else { let mut buffer = [0; 4]; push(output, c.encode_utf8(&mut buffer), limit)?; }
+        if let Some(value) = replacement {
+            push(output, value, limit)?;
+        } else {
+            let mut buffer = [0; 4];
+            push(output, c.encode_utf8(&mut buffer), limit)?;
+        }
     }
     Ok(())
 }

@@ -14,7 +14,13 @@ pub struct PromptTemplate {
 }
 
 fn validate(name: &str, role: &str, text: &str) -> Result<(), AppError> {
-    if name.trim().is_empty() || name.chars().count() > 200 || role.trim().is_empty() || role.chars().count() > 100 || text.trim().is_empty() || text.chars().count() > 1000 {
+    if name.trim().is_empty()
+        || name.chars().count() > 200
+        || role.trim().is_empty()
+        || role.chars().count() > 100
+        || text.trim().is_empty()
+        || text.chars().count() > 1000
+    {
         return Err(AppError::Validation("Template requires a name (up to 200 characters), role (up to 100), and instructions (up to 1000)".into()));
     }
     Ok(())
@@ -22,7 +28,12 @@ fn validate(name: &str, role: &str, text: &str) -> Result<(), AppError> {
 
 pub async fn list(pool: &SqlitePool) -> Result<Vec<PromptTemplate>, AppError> {
     let items: Vec<PromptTemplate> = sqlx::query_as("SELECT id,name,role,template_text,version,created_at,updated_at FROM prompt_templates ORDER BY name,id LIMIT 1001").fetch_all(pool).await?;
-    if items.len() > 1000 { return Err(AppError::Validation("More than 1000 prompt templates exist; reduce the list before managing templates".into())); }
+    if items.len() > 1000 {
+        return Err(AppError::Validation(
+            "More than 1000 prompt templates exist; reduce the list before managing templates"
+                .into(),
+        ));
+    }
     Ok(items)
 }
 
@@ -31,7 +42,12 @@ pub async fn get(pool: &SqlitePool, id: &str) -> Result<PromptTemplate, AppError
         .bind(id).fetch_optional(pool).await?.ok_or_else(|| AppError::Validation("Prompt template not found; select an existing template".into()))
 }
 
-pub async fn create(pool: &SqlitePool, name: &str, role: &str, text: &str) -> Result<PromptTemplate, AppError> {
+pub async fn create(
+    pool: &SqlitePool,
+    name: &str,
+    role: &str,
+    text: &str,
+) -> Result<PromptTemplate, AppError> {
     validate(name, role, text)?;
     let id = uuid::Uuid::new_v4().to_string();
     sqlx::query_as("INSERT INTO prompt_templates(id,name,role,template_text) SELECT ?,?,?,? WHERE (SELECT count(*) FROM prompt_templates) < 1000 RETURNING id,name,role,template_text,version,created_at,updated_at")
@@ -39,7 +55,14 @@ pub async fn create(pool: &SqlitePool, name: &str, role: &str, text: &str) -> Re
         .ok_or_else(|| AppError::Validation("At most 1000 prompt templates are supported".into()))
 }
 
-pub async fn update(pool: &SqlitePool, id: &str, expected_version: i64, name: &str, role: &str, text: &str) -> Result<PromptTemplate, AppError> {
+pub async fn update(
+    pool: &SqlitePool,
+    id: &str,
+    expected_version: i64,
+    name: &str,
+    role: &str,
+    text: &str,
+) -> Result<PromptTemplate, AppError> {
     validate(name, role, text)?;
     sqlx::query_as("UPDATE prompt_templates SET name=?,role=?,template_text=?,version=version+1,updated_at=datetime('now') WHERE id=? AND version=? RETURNING id,name,role,template_text,version,created_at,updated_at")
         .bind(name.trim()).bind(role.trim()).bind(text).bind(id).bind(expected_version).fetch_optional(pool).await?
@@ -49,15 +72,29 @@ pub async fn update(pool: &SqlitePool, id: &str, expected_version: i64, name: &s
 pub async fn delete(pool: &SqlitePool, id: &str, expected_version: i64) -> Result<(), AppError> {
     let result = sqlx::query("DELETE FROM prompt_templates WHERE id=? AND version=? AND NOT EXISTS (SELECT 1 FROM agent_definitions WHERE prompt_template_ref='template:' || prompt_templates.id)")
         .bind(id).bind(expected_version).execute(pool).await?;
-    if result.rows_affected() != 1 { return Err(AppError::Validation("Prompt template changed, was removed, or is assigned to an agent".into())); }
+    if result.rows_affected() != 1 {
+        return Err(AppError::Validation(
+            "Prompt template changed, was removed, or is assigned to an agent".into(),
+        ));
+    }
     Ok(())
 }
 
 /// Legacy references were inert metadata; only explicit template: references opt in.
-pub async fn resolve(pool: &SqlitePool, reference: &str, agent_role: &str) -> Result<Option<String>, AppError> {
-    let Some(id) = reference.strip_prefix("template:") else { return Ok(None); };
+pub async fn resolve(
+    pool: &SqlitePool,
+    reference: &str,
+    agent_role: &str,
+) -> Result<Option<String>, AppError> {
+    let Some(id) = reference.strip_prefix("template:") else {
+        return Ok(None);
+    };
     let template = get(pool, id).await?;
-    if template.role != "*" && template.role != agent_role { return Err(AppError::Validation("Prompt template role does not match agent role".into())); }
+    if template.role != "*" && template.role != agent_role {
+        return Err(AppError::Validation(
+            "Prompt template role does not match agent role".into(),
+        ));
+    }
     validate(&template.name, &template.role, &template.template_text)?;
     Ok(Some(template.template_text))
 }

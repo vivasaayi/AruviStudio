@@ -1,12 +1,11 @@
 use crate::error::AppError;
+use crate::services::planner_review_packet::build_planner_review_packet;
 use crate::services::planner_service::{
     add_planner_draft_child, analyze_repository_for_planner, clear_planner_pending,
-    create_planner_session, delete_planner_draft_node,
-    rename_planner_draft_node, submit_planner_turn, submit_planner_voice_turn,
-    update_planner_session,
+    create_planner_session, delete_planner_draft_node, rename_planner_draft_node,
+    submit_planner_turn, submit_planner_voice_turn, update_planner_session,
 };
 use crate::services::planner_validation::validate_planner_draft;
-use crate::services::planner_review_packet::build_planner_review_packet;
 use crate::state::AppState;
 use serde_json::Value;
 
@@ -21,21 +20,31 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
         "stage_catalog_node" => action_result(
             "stage_catalog_node",
             crate::services::planner_catalog_binding::stage_catalog_node(
-                state.planner_service.clone(), &state.db,
+                state.planner_service.clone(),
+                &state.db,
                 args.required_string(&["session_id", "sessionId"], "session_id")?,
                 args.required_string(&["product_id", "productId"], "product_id")?,
                 args.required_string(&["node_type", "nodeType"], "node_type")?,
                 args.required_string(&["node_id", "nodeId"], "node_id")?,
-            ).await?,
+            )
+            .await?,
         ),
         "match_planner_actions" => {
-            let node: Option<crate::services::planner_suggestions::SuggestionNode> = args.optional_deserialize(&["node"], "node")?;
+            let node: Option<crate::services::planner_suggestions::SuggestionNode> =
+                args.optional_deserialize(&["node"], "node")?;
             let actions: Vec<Value> = args.required_deserialize(&["actions"], "actions")?;
-            action_result("match_planner_actions", crate::services::planner_suggestions::relevant_actions(&actions, node.as_ref()))
+            action_result(
+                "match_planner_actions",
+                crate::services::planner_suggestions::relevant_actions(&actions, node.as_ref()),
+            )
         }
         "suggest_planner_prompts" => {
-            let node: Option<crate::services::planner_suggestions::SuggestionNode> = args.optional_deserialize(&["node"], "node")?;
-            action_result("suggest_planner_prompts", crate::services::planner_suggestions::suggested_prompts(node.as_ref()))
+            let node: Option<crate::services::planner_suggestions::SuggestionNode> =
+                args.optional_deserialize(&["node"], "node")?;
+            action_result(
+                "suggest_planner_prompts",
+                crate::services::planner_suggestions::suggested_prompts(node.as_ref()),
+            )
         }
         "create_planner_session" => action_result(
             "create_planner_session",
@@ -60,15 +69,28 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
         ),
         "render_planner_packet_snapshot" => action_result(
             "render_planner_packet_snapshot",
-            crate::services::planner_packet_snapshot::render_snapshot(args.required_deserialize(&["snapshot"], "snapshot")?).await?,
+            crate::services::planner_packet_snapshot::render_snapshot(
+                args.required_deserialize(&["snapshot"], "snapshot")?,
+            )
+            .await?,
         ),
         "export_planner_review_packet" => action_result(
             "export_planner_review_packet",
-            build_planner_review_packet(state.planner_service.clone(), &state.db, args.required_string(&["session_id", "sessionId"], "session_id")?).await?,
+            build_planner_review_packet(
+                state.planner_service.clone(),
+                &state.db,
+                args.required_string(&["session_id", "sessionId"], "session_id")?,
+            )
+            .await?,
         ),
         "validate_planner_draft" => action_result(
             "validate_planner_draft",
-            validate_planner_draft(state.planner_service.clone(), &state.db, args.required_string(&["session_id", "sessionId"], "session_id")?).await?,
+            validate_planner_draft(
+                state.planner_service.clone(),
+                &state.db,
+                args.required_string(&["session_id", "sessionId"], "session_id")?,
+            )
+            .await?,
         ),
         "clear_planner_pending" => action_result(
             "clear_planner_pending",

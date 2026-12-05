@@ -183,12 +183,22 @@ pub(super) async fn replace_workspace_range(
         )));
     }
 
-    if !arguments.get("allow_adjacent_duplicate").and_then(Value::as_bool).unwrap_or(false) {
+    if !arguments
+        .get("allow_adjacent_duplicate")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
         if let Some(line) = duplicated_boundary_line(&lines, start_line, end_line, replacement) {
             return Err(AppError::Validation(format!("Replacement repeats unchanged neighboring line {line}; reread the file and adjust the range or set allow_adjacent_duplicate=true if intentional.")));
         }
     }
-    let updated = merge_replacement_lines(&lines, start_line, end_line, replacement, had_trailing_newline);
+    let updated = merge_replacement_lines(
+        &lines,
+        start_line,
+        end_line,
+        replacement,
+        had_trailing_newline,
+    );
     agent_execution_limits::ensure_write_limit(&updated, boundaries)?;
     workspace.write_file(&normalized, &updated).await?;
     changed_files.insert(normalized.clone());
@@ -203,14 +213,29 @@ pub(super) async fn replace_workspace_range(
 
 // Catch substantial exact context accidentally included outside the selected
 // range. Short punctuation and deliberate duplication are not blocked.
-fn duplicated_boundary_line(lines: &[String], start: usize, end: usize, replacement: &str) -> Option<usize> {
+fn duplicated_boundary_line(
+    lines: &[String],
+    start: usize,
+    end: usize,
+    replacement: &str,
+) -> Option<usize> {
     let mut replacement_lines: Vec<&str> = replacement.split('\n').collect();
-    if replacement.ends_with('\n') { replacement_lines.pop(); }
+    if replacement.ends_with('\n') {
+        replacement_lines.pop();
+    }
     let substantial_match = |left: &str, right: &str| left.trim().len() >= 32 && left == right;
-    if start > 1 && replacement_lines.first().is_some_and(|line| substantial_match(&lines[start - 2], line)) {
+    if start > 1
+        && replacement_lines
+            .first()
+            .is_some_and(|line| substantial_match(&lines[start - 2], line))
+    {
         return Some(start - 1);
     }
-    if end < lines.len() && replacement_lines.last().is_some_and(|line| substantial_match(&lines[end], line)) {
+    if end < lines.len()
+        && replacement_lines
+            .last()
+            .is_some_and(|line| substantial_match(&lines[end], line))
+    {
         return Some(end + 1);
     }
     None
@@ -218,15 +243,28 @@ fn duplicated_boundary_line(lines: &[String], start: usize, end: usize, replacem
 
 // A final newline terminates the last replacement line; it is not an extra
 // empty line. Additional final newlines continue to represent blank lines.
-fn merge_replacement_lines(lines: &[String], start: usize, end: usize, replacement: &str, trailing_newline: bool) -> String {
-    let mut replacement_lines = replacement.split('\n').map(str::to_owned).collect::<Vec<_>>();
-    if replacement.ends_with('\n') { replacement_lines.pop(); }
+fn merge_replacement_lines(
+    lines: &[String],
+    start: usize,
+    end: usize,
+    replacement: &str,
+    trailing_newline: bool,
+) -> String {
+    let mut replacement_lines = replacement
+        .split('\n')
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    if replacement.ends_with('\n') {
+        replacement_lines.pop();
+    }
     let mut merged = Vec::with_capacity(lines.len() - (end - start + 1) + replacement_lines.len());
     merged.extend_from_slice(&lines[..start - 1]);
     merged.extend(replacement_lines);
     merged.extend_from_slice(&lines[end..]);
     let mut updated = merged.join("\n");
-    if trailing_newline { updated.push('\n'); }
+    if trailing_newline {
+        updated.push('\n');
+    }
     updated
 }
 
@@ -239,10 +277,22 @@ mod replacement_line_tests {
         let previous = "function sumEven(numbers) { return numbers.filter(n => n % 2 === 0); }";
         let next = "module.exports = { sumEven, clamp, normalize, parse };";
         let lines = vec![previous.into(), "replace".into(), next.into()];
-        assert_eq!(duplicated_boundary_line(&lines, 2, 2, &format!("{previous}\nreplacement")), Some(1));
-        assert_eq!(duplicated_boundary_line(&lines, 2, 2, &format!("replacement\n{next}\n")), Some(3));
-        assert_eq!(duplicated_boundary_line(&["}".into(), "replace".into()], 2, 2, "}\nnew"), None);
-        assert_eq!(duplicated_boundary_line(&lines, 2, 2, "different code"), None);
+        assert_eq!(
+            duplicated_boundary_line(&lines, 2, 2, &format!("{previous}\nreplacement")),
+            Some(1)
+        );
+        assert_eq!(
+            duplicated_boundary_line(&lines, 2, 2, &format!("replacement\n{next}\n")),
+            Some(3)
+        );
+        assert_eq!(
+            duplicated_boundary_line(&["}".into(), "replace".into()], 2, 2, "}\nnew"),
+            None
+        );
+        assert_eq!(
+            duplicated_boundary_line(&lines, 2, 2, "different code"),
+            None
+        );
     }
 
     #[test]
@@ -255,9 +305,15 @@ mod replacement_line_tests {
             (2, 2, "two\n\n", "first\ntwo\n\nlast\n"),
             (2, 2, "", "first\n\nlast\n"),
         ] {
-            assert_eq!(merge_replacement_lines(&lines, start, end, replacement, true), expected);
+            assert_eq!(
+                merge_replacement_lines(&lines, start, end, replacement, true),
+                expected
+            );
         }
-        assert_eq!(merge_replacement_lines(&lines, 3, 3, "three\n", false), "first\nmiddle\nthree");
+        assert_eq!(
+            merge_replacement_lines(&lines, 3, 3, "three\n", false),
+            "first\nmiddle\nthree"
+        );
     }
 }
 

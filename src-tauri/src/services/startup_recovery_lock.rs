@@ -179,8 +179,11 @@ mod tests {
             )
             .await
             .unwrap();
-        std::os::unix::fs::symlink(dir.path(), dir.path().join(".test.db.startup-recovery-locks"))
-            .unwrap();
+        std::os::unix::fs::symlink(
+            dir.path(),
+            dir.path().join(".test.db.startup-recovery-locks"),
+        )
+        .unwrap();
         assert!(acquire(&db).await.is_err());
     }
 

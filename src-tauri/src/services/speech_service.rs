@@ -17,7 +17,8 @@ const DEEPSEEK_SYNTHESIS: &str = "deepseek-voice-synthesis";
 
 pub(crate) fn is_voice_only_selector(name: &str) -> bool {
     let name = name.trim();
-    name.eq_ignore_ascii_case(DEEPSEEK_TRANSCRIPTION) || name.eq_ignore_ascii_case(DEEPSEEK_SYNTHESIS)
+    name.eq_ignore_ascii_case(DEEPSEEK_TRANSCRIPTION)
+        || name.eq_ignore_ascii_case(DEEPSEEK_SYNTHESIS)
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,24 +47,47 @@ pub async fn synthesize_remote_speech(
     voice: Option<String>,
     speed: Option<f32>,
 ) -> Result<Vec<u8>, AppError> {
-    if !provider.enabled { return Err(AppError::Validation("Selected provider is disabled".into())); }
+    if !provider.enabled {
+        return Err(AppError::Validation("Selected provider is disabled".into()));
+    }
     if model.trim().eq_ignore_ascii_case(DEEPSEEK_TRANSCRIPTION) {
-        return Err(AppError::Validation("The DeepSeek transcription selector cannot generate speech".into()));
+        return Err(AppError::Validation(
+            "The DeepSeek transcription selector cannot generate speech".into(),
+        ));
     }
     if provider.protocol != "openai_compatible" {
-        return Err(AppError::Validation("Selected provider protocol does not support remote speech synthesis".into()));
+        return Err(AppError::Validation(
+            "Selected provider protocol does not support remote speech synthesis".into(),
+        ));
     }
     if model.trim().eq_ignore_ascii_case(DEEPSEEK_SYNTHESIS) {
         let client = crate::services::model_service::create_deepseek_voice_client(provider)?;
-        return client.generate_speech(aruvi_model_client::SpeechRequest {
-            model, input, voice, speed, response_format: "wav".into(),
-        }).await.map_err(|error| match error {
-            aruvi_model_client::ClientError::InvalidInput(message) => AppError::Validation(message),
-            other => AppError::from(other),
-        });
+        return client
+            .generate_speech(aruvi_model_client::SpeechRequest {
+                model,
+                input,
+                voice,
+                speed,
+                response_format: "wav".into(),
+            })
+            .await
+            .map_err(|error| match error {
+                aruvi_model_client::ClientError::InvalidInput(message) => {
+                    AppError::Validation(message)
+                }
+                other => AppError::from(other),
+            });
     }
     let client = crate::services::model_service::create_shared_gateway(provider)?;
-    client.generate_speech(aruvi_model_client::SpeechRequest { model, input, voice, speed, response_format: "wav".into() }).await
+    client
+        .generate_speech(aruvi_model_client::SpeechRequest {
+            model,
+            input,
+            voice,
+            speed,
+            response_format: "wav".into(),
+        })
+        .await
         .map_err(|error| match error {
             aruvi_model_client::ClientError::InvalidInput(message) => AppError::Validation(message),
             other => AppError::from(other),
@@ -75,40 +99,72 @@ pub async fn transcribe_audio_with_provider(
     model_name: &str,
     request: SpeechToTextRequest,
 ) -> Result<SpeechToTextResponse, AppError> {
-    transcribe_audio_with_provider_mode(provider, model_name, request, aruvi_model_client::openai_compatible::TranscriptionLanguageMode::Auto).await
+    transcribe_audio_with_provider_mode(
+        provider,
+        model_name,
+        request,
+        aruvi_model_client::openai_compatible::TranscriptionLanguageMode::Auto,
+    )
+    .await
 }
 
 pub(crate) fn transcription_language_mode_key(provider_id: &str) -> String {
     format!("model.provider.{provider_id}.transcription_language_mode")
 }
 
-pub(crate) fn parse_transcription_language_mode(value: Option<&str>) -> Result<aruvi_model_client::openai_compatible::TranscriptionLanguageMode, AppError> {
+pub(crate) fn parse_transcription_language_mode(
+    value: Option<&str>,
+) -> Result<aruvi_model_client::openai_compatible::TranscriptionLanguageMode, AppError> {
     use aruvi_model_client::openai_compatible::TranscriptionLanguageMode;
     match value {
         None | Some("auto") => Ok(TranscriptionLanguageMode::Auto),
         Some("singular") => Ok(TranscriptionLanguageMode::Singular),
         Some("array") => Ok(TranscriptionLanguageMode::Array),
-        _ => Err(AppError::Validation("Invalid transcription language mode".into())),
+        _ => Err(AppError::Validation(
+            "Invalid transcription language mode".into(),
+        )),
     }
 }
 
-pub(crate) async fn configured_transcription_mode(db: &sqlx::SqlitePool, provider: &ModelProvider, model_name: &str) -> Result<aruvi_model_client::openai_compatible::TranscriptionLanguageMode, AppError> {
-    if !matches!(provider.provider_type, ProviderType::OpenaiCompatible) || provider.protocol != "openai_compatible" || model_name.trim().eq_ignore_ascii_case(DEEPSEEK_TRANSCRIPTION) {
+pub(crate) async fn configured_transcription_mode(
+    db: &sqlx::SqlitePool,
+    provider: &ModelProvider,
+    model_name: &str,
+) -> Result<aruvi_model_client::openai_compatible::TranscriptionLanguageMode, AppError> {
+    if !matches!(provider.provider_type, ProviderType::OpenaiCompatible)
+        || provider.protocol != "openai_compatible"
+        || model_name
+            .trim()
+            .eq_ignore_ascii_case(DEEPSEEK_TRANSCRIPTION)
+    {
         return Ok(aruvi_model_client::openai_compatible::TranscriptionLanguageMode::Auto);
     }
-    let raw = crate::persistence::settings_repo::get_setting(db, &transcription_language_mode_key(&provider.id)).await?;
+    let raw = crate::persistence::settings_repo::get_setting(
+        db,
+        &transcription_language_mode_key(&provider.id),
+    )
+    .await?;
     parse_transcription_language_mode(raw.as_deref())
 }
 
-pub(crate) fn validate_transcription_target(provider: &ModelProvider, model_name: &str) -> Result<(), AppError> {
+pub(crate) fn validate_transcription_target(
+    provider: &ModelProvider,
+    model_name: &str,
+) -> Result<(), AppError> {
     if !provider.enabled {
         return Err(AppError::Validation("Selected provider is disabled".into()));
     }
     if model_name.trim().eq_ignore_ascii_case(DEEPSEEK_SYNTHESIS) {
-        return Err(AppError::Validation("The DeepSeek synthesis selector cannot transcribe audio".into()));
+        return Err(AppError::Validation(
+            "The DeepSeek synthesis selector cannot transcribe audio".into(),
+        ));
     }
-    if !matches!(provider.provider_type, ProviderType::LocalRuntime) && provider.protocol != "openai_compatible" {
-        return Err(AppError::Validation("Selected provider protocol does not support remote transcription".into()));
+    if !matches!(provider.provider_type, ProviderType::LocalRuntime)
+        && provider.protocol != "openai_compatible"
+    {
+        return Err(AppError::Validation(
+            "Selected provider protocol does not support remote transcription".into(),
+        ));
     }
     Ok(())
 }
@@ -123,29 +179,57 @@ pub(crate) async fn transcribe_audio_with_provider_mode(
     if matches!(provider.provider_type, ProviderType::LocalRuntime) {
         return transcribe_audio_locally(provider, request).await;
     }
-    let deepseek = model_name.trim().eq_ignore_ascii_case(DEEPSEEK_TRANSCRIPTION);
-    let limit = if deepseek { DEEPSEEK_TRANSCRIPTION_MAX_BYTES } else { STUDIO_TRANSCRIPTION_MAX_BYTES };
+    let deepseek = model_name
+        .trim()
+        .eq_ignore_ascii_case(DEEPSEEK_TRANSCRIPTION);
+    let limit = if deepseek {
+        DEEPSEEK_TRANSCRIPTION_MAX_BYTES
+    } else {
+        STUDIO_TRANSCRIPTION_MAX_BYTES
+    };
     let file_bytes = decode_transcription_audio(&request.audio_bytes_base64, limit)?;
     if deepseek {
         let client = crate::services::model_service::create_deepseek_voice_client(provider)?;
-        let filename = format!("planner-recording.{}", mime_extension_for_mime_type(&request.mime_type));
-        return client.transcribe(aruvi_model_client::TranscriptionRequest {
-            model: model_name.into(), audio: file_bytes, filename, mime_type: request.mime_type, language: None,
-        }).await
+        let filename = format!(
+            "planner-recording.{}",
+            mime_extension_for_mime_type(&request.mime_type)
+        );
+        return client
+            .transcribe(aruvi_model_client::TranscriptionRequest {
+                model: model_name.into(),
+                audio: file_bytes,
+                filename,
+                mime_type: request.mime_type,
+                language: None,
+            })
+            .await
             .map(|transcript| SpeechToTextResponse { transcript })
             .map_err(|error| match error {
-                aruvi_model_client::ClientError::InvalidInput(message) => AppError::Validation(message),
+                aruvi_model_client::ClientError::InvalidInput(message) => {
+                    AppError::Validation(message)
+                }
                 other => AppError::from(other),
             });
     }
-    let client = crate::services::model_service::create_transcription_gateway(provider, language_mode)?;
-    let result = client.transcribe(aruvi_model_client::TranscriptionRequest {
-        model: model_name.to_string(),
-        audio: file_bytes,
-        filename: format!("planner-recording.{}", mime_extension_for_mime_type(&request.mime_type)),
-        mime_type: request.mime_type,
-        language: provider_transcription_language(provider, model_name, language_mode, request.locale.as_deref()),
-    }).await;
+    let client =
+        crate::services::model_service::create_transcription_gateway(provider, language_mode)?;
+    let result = client
+        .transcribe(aruvi_model_client::TranscriptionRequest {
+            model: model_name.to_string(),
+            audio: file_bytes,
+            filename: format!(
+                "planner-recording.{}",
+                mime_extension_for_mime_type(&request.mime_type)
+            ),
+            mime_type: request.mime_type,
+            language: provider_transcription_language(
+                provider,
+                model_name,
+                language_mode,
+                request.locale.as_deref(),
+            ),
+        })
+        .await;
     match result {
         Ok(transcript) => Ok(SpeechToTextResponse { transcript }),
         Err(aruvi_model_client::ClientError::UnsupportedTranscription) => Err(AppError::Validation(format!(
@@ -216,22 +300,54 @@ pub fn looks_like_transcription_model(name: &str) -> bool {
 }
 
 fn transcription_model_rank(model: &crate::domain::model::ModelDefinition) -> Option<u8> {
-    if !model.enabled { return None; }
-    if model.name.trim().eq_ignore_ascii_case(DEEPSEEK_SYNTHESIS) { return None; }
-    let tags: Vec<_> = model.capability_tags.iter().map(|tag| tag.trim().to_ascii_lowercase().replace('-', "_")).collect();
-    if tags.iter().any(|tag| matches!(tag.as_str(), "speech_to_text" | "transcription" | "stt" | "asr")) { return Some(0); }
+    if !model.enabled {
+        return None;
+    }
+    if model.name.trim().eq_ignore_ascii_case(DEEPSEEK_SYNTHESIS) {
+        return None;
+    }
+    let tags: Vec<_> = model
+        .capability_tags
+        .iter()
+        .map(|tag| tag.trim().to_ascii_lowercase().replace('-', "_"))
+        .collect();
+    if tags.iter().any(|tag| {
+        matches!(
+            tag.as_str(),
+            "speech_to_text" | "transcription" | "stt" | "asr"
+        )
+    }) {
+        return Some(0);
+    }
     let name = model.name.to_ascii_lowercase();
-    let synthesis_name = name.split(|c: char| !c.is_ascii_alphanumeric()).any(|part| matches!(part, "tts" | "synthesis" | "synthesizer"))
-        || name.contains("text-to-speech") || name.contains("text_to_speech");
-    let synthesis_tag = tags.iter().any(|tag| matches!(tag.as_str(), "tts" | "text_to_speech" | "speech_synthesis" | "synthesis"));
-    if synthesis_name || synthesis_tag { return None; }
+    let synthesis_name = name
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .any(|part| matches!(part, "tts" | "synthesis" | "synthesizer"))
+        || name.contains("text-to-speech")
+        || name.contains("text_to_speech");
+    let synthesis_tag = tags.iter().any(|tag| {
+        matches!(
+            tag.as_str(),
+            "tts" | "text_to_speech" | "speech_synthesis" | "synthesis"
+        )
+    });
+    if synthesis_name || synthesis_tag {
+        return None;
+    }
     (tags.iter().any(|tag| tag == "audio") || looks_like_transcription_model(&name)).then_some(1)
 }
 
-pub(crate) fn compatible_speech_model_default(requested_provider: Option<&str>, default_provider: Option<&str>, default_model: Option<String>) -> Option<String> {
+pub(crate) fn compatible_speech_model_default(
+    requested_provider: Option<&str>,
+    default_provider: Option<&str>,
+    default_model: Option<String>,
+) -> Option<String> {
     let requested_provider = requested_provider.filter(|value| !value.trim().is_empty());
     let default_provider = default_provider.filter(|value| !value.trim().is_empty());
-    if requested_provider.zip(default_provider).is_some_and(|(requested, default)| requested != default) {
+    if requested_provider
+        .zip(default_provider)
+        .is_some_and(|(requested, default)| requested != default)
+    {
         None
     } else {
         default_model.filter(|value| !value.trim().is_empty())
@@ -240,14 +356,21 @@ pub(crate) fn compatible_speech_model_default(requested_provider: Option<&str>, 
 
 /// Explicit request values are handled by callers. Environment values retain
 /// the browser API's existing precedence, including an explicitly blank value.
-pub(crate) async fn resolve_transcription_defaults(db: &sqlx::SqlitePool) -> Result<(Option<String>, Option<String>, Option<String>), AppError> {
+pub(crate) async fn resolve_transcription_defaults(
+    db: &sqlx::SqlitePool,
+) -> Result<(Option<String>, Option<String>, Option<String>), AppError> {
     use crate::persistence::settings_repo::get_setting;
     let saved_provider = get_setting(db, "speech.transcription_provider_id").await?;
     let saved_model = get_setting(db, "speech.transcription_model_name").await?;
     let saved_locale = get_setting(db, "speech.locale").await?;
     let env_provider = std::env::var("ARUVI_SPEECH_PROVIDER_ID").ok();
     let env_model = std::env::var("ARUVI_SPEECH_MODEL_NAME").ok();
-    let model = compatible_environment_speech_model(env_provider.as_deref(), saved_provider.as_deref(), env_model, saved_model);
+    let model = compatible_environment_speech_model(
+        env_provider.as_deref(),
+        saved_provider.as_deref(),
+        env_model,
+        saved_model,
+    );
     Ok((
         env_provider.or(saved_provider),
         model,
@@ -255,30 +378,57 @@ pub(crate) async fn resolve_transcription_defaults(db: &sqlx::SqlitePool) -> Res
     ))
 }
 
-fn compatible_environment_speech_model(env_provider: Option<&str>, saved_provider: Option<&str>, env_model: Option<String>, saved_model: Option<String>) -> Option<String> {
-    if env_model.is_some() { return env_model; }
+fn compatible_environment_speech_model(
+    env_provider: Option<&str>,
+    saved_provider: Option<&str>,
+    env_model: Option<String>,
+    saved_model: Option<String>,
+) -> Option<String> {
+    if env_model.is_some() {
+        return env_model;
+    }
     let env_provider = env_provider.filter(|value| !value.trim().is_empty());
     let saved_provider = saved_provider.filter(|value| !value.trim().is_empty());
-    if env_provider.zip(saved_provider).is_some_and(|(env, saved)| env != saved) { None } else { saved_model }
+    if env_provider
+        .zip(saved_provider)
+        .is_some_and(|(env, saved)| env != saved)
+    {
+        None
+    } else {
+        saved_model
+    }
 }
 
-pub(crate) async fn default_transcription_model(db: &sqlx::SqlitePool, provider_id: &str) -> Result<String, AppError> {
-    let registered = crate::persistence::model_repo::list_model_definitions(db).await?
-        .into_iter().filter(|model| model.provider_id == provider_id)
+pub(crate) async fn default_transcription_model(
+    db: &sqlx::SqlitePool,
+    provider_id: &str,
+) -> Result<String, AppError> {
+    let registered = crate::persistence::model_repo::list_model_definitions(db)
+        .await?
+        .into_iter()
+        .filter(|model| model.provider_id == provider_id)
         .filter_map(|model| transcription_model_rank(&model).map(|rank| (rank, model)))
         .min_by_key(|(rank, _)| *rank)
         .map(|(_, model)| model)
         .map(|model| model.name);
-    if let Some(model) = registered { return Ok(model); }
+    if let Some(model) = registered {
+        return Ok(model);
+    }
     let provider = crate::persistence::model_repo::get_provider(db, provider_id).await?;
     Ok(implicit_transcription_model(&provider).to_string())
 }
 
 fn implicit_transcription_model(provider: &crate::domain::model::ModelProvider) -> &'static str {
-    let official_openai = provider.provider_type.as_str() == "openai_compatible" && provider.protocol == "openai_compatible"
+    let official_openai = provider.provider_type.as_str() == "openai_compatible"
+        && provider.protocol == "openai_compatible"
         && aruvi_model_client::openai_compatible::is_official_openai_base_url(&provider.base_url)
-        && reqwest::Url::parse(&provider.base_url).is_ok_and(|url| matches!(url.path(), "" | "/" | "/v1" | "/v1/"));
-    if official_openai { "gpt-transcribe" } else { "whisper-1" }
+        && reqwest::Url::parse(&provider.base_url)
+            .is_ok_and(|url| matches!(url.path(), "" | "/" | "/v1" | "/v1/"));
+    if official_openai {
+        "gpt-transcribe"
+    } else {
+        "whisper-1"
+    }
 }
 
 pub fn resolve_local_runtime_model_path(raw_value: &str) -> Result<PathBuf, AppError> {
@@ -326,7 +476,8 @@ async fn transcribe_audio_locally(
     }
 
     let model_path = resolve_local_runtime_model_path(&provider.base_url)?;
-    let audio_bytes = decode_transcription_audio(&request.audio_bytes_base64, STUDIO_TRANSCRIPTION_MAX_BYTES)?;
+    let audio_bytes =
+        decode_transcription_audio(&request.audio_bytes_base64, STUDIO_TRANSCRIPTION_MAX_BYTES)?;
     let (samples, sample_rate) = decode_wav_to_mono_f32(&audio_bytes)?;
     let resampled = resample_mono_audio(&samples, sample_rate, 16_000)?;
     let language = normalize_whisper_language(request.locale.as_deref());
@@ -343,8 +494,14 @@ fn decode_transcription_audio(encoded: &str, max_bytes: usize) -> Result<Vec<u8>
     let encoded = encoded.trim();
     let limit_message = || {
         let unit = 1024 * 1024;
-        if max_bytes % unit == 0 { format!("Transcription audio exceeds the {} MiB limit.", max_bytes / unit) }
-        else { format!("Transcription audio exceeds the {max_bytes}-byte limit.") }
+        if max_bytes % unit == 0 {
+            format!(
+                "Transcription audio exceeds the {} MiB limit.",
+                max_bytes / unit
+            )
+        } else {
+            format!("Transcription audio exceeds the {max_bytes}-byte limit.")
+        }
     };
     // Check the encoded length before decoding so an oversized request does not
     // allocate a second, decoded copy of the entire payload.
@@ -352,7 +509,8 @@ fn decode_transcription_audio(encoded: &str, max_bytes: usize) -> Result<Vec<u8>
     if encoded.len() > max_encoded {
         return Err(AppError::Validation(limit_message()));
     }
-    let bytes = base64::engine::general_purpose::STANDARD.decode(encoded)
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
         .map_err(|error| AppError::Validation(format!("Invalid audio payload: {error}")))?;
     if bytes.len() > max_bytes {
         return Err(AppError::Validation(limit_message()));
@@ -371,12 +529,18 @@ fn decode_wav_to_mono_f32(bytes: &[u8]) -> Result<(Vec<f32>, u32), AppError> {
         ));
     }
     if spec.sample_rate == 0 {
-        return Err(AppError::Validation("WAV audio must have a positive sample rate.".to_string()));
+        return Err(AppError::Validation(
+            "WAV audio must have a positive sample rate.".to_string(),
+        ));
     }
     // Whisper consumes 16 kHz samples. Reject long or malformed files before
     // allocating decoded samples or multiplying their size during resampling.
-    if u64::from(reader.duration()) > u64::from(spec.sample_rate) * LOCAL_WHISPER_MAX_DURATION_SECONDS {
-        return Err(AppError::Validation("Local Whisper audio must be at most 10 minutes.".to_string()));
+    if u64::from(reader.duration())
+        > u64::from(spec.sample_rate) * LOCAL_WHISPER_MAX_DURATION_SECONDS
+    {
+        return Err(AppError::Validation(
+            "Local Whisper audio must be at most 10 minutes.".to_string(),
+        ));
     }
 
     let samples = match (spec.sample_format, spec.bits_per_sample) {
@@ -419,12 +583,20 @@ fn decode_wav_to_mono_f32(bytes: &[u8]) -> Result<(Vec<f32>, u32), AppError> {
     Ok((mono, spec.sample_rate))
 }
 
-fn resample_mono_audio(samples: &[f32], source_rate: u32, target_rate: u32) -> Result<Vec<f32>, AppError> {
+fn resample_mono_audio(
+    samples: &[f32],
+    source_rate: u32,
+    target_rate: u32,
+) -> Result<Vec<f32>, AppError> {
     if source_rate == 0 || target_rate == 0 {
-        return Err(AppError::Validation("Audio sample rates must be positive.".to_string()));
+        return Err(AppError::Validation(
+            "Audio sample rates must be positive.".to_string(),
+        ));
     }
     if samples.len() as u64 > u64::from(source_rate) * LOCAL_WHISPER_MAX_DURATION_SECONDS {
-        return Err(AppError::Validation("Local Whisper audio must be at most 10 minutes.".to_string()));
+        return Err(AppError::Validation(
+            "Local Whisper audio must be at most 10 minutes.".to_string(),
+        ));
     }
     if source_rate == target_rate || samples.is_empty() {
         return Ok(samples.to_vec());
@@ -453,11 +625,25 @@ fn transcription_language(locale: Option<&str>) -> Option<String> {
     normalize_whisper_language(locale).filter(|language| !language.is_empty() && language != "auto")
 }
 
-fn provider_transcription_language(provider: &ModelProvider, model_name: &str, mode: aruvi_model_client::openai_compatible::TranscriptionLanguageMode, locale: Option<&str>) -> Option<String> {
-    use aruvi_model_client::openai_compatible::{is_official_openai_base_url, TranscriptionLanguageMode};
-    if provider.provider_type.as_str() == "openai_compatible" && provider.protocol == "openai_compatible"
-        && model_name == "gpt-transcribe" && mode == TranscriptionLanguageMode::Auto && is_official_openai_base_url(&provider.base_url) {
-        return locale.map(str::trim).filter(|value| !value.is_empty() && !value.eq_ignore_ascii_case("auto")).map(str::to_owned);
+fn provider_transcription_language(
+    provider: &ModelProvider,
+    model_name: &str,
+    mode: aruvi_model_client::openai_compatible::TranscriptionLanguageMode,
+    locale: Option<&str>,
+) -> Option<String> {
+    use aruvi_model_client::openai_compatible::{
+        is_official_openai_base_url, TranscriptionLanguageMode,
+    };
+    if provider.provider_type.as_str() == "openai_compatible"
+        && provider.protocol == "openai_compatible"
+        && model_name == "gpt-transcribe"
+        && mode == TranscriptionLanguageMode::Auto
+        && is_official_openai_base_url(&provider.base_url)
+    {
+        return locale
+            .map(str::trim)
+            .filter(|value| !value.is_empty() && !value.eq_ignore_ascii_case("auto"))
+            .map(str::to_owned);
     }
     transcription_language(locale)
 }
@@ -525,24 +711,97 @@ mod tests {
     async fn registered_transcription_models_override_provider_specific_fallbacks() {
         use crate::{persistence::model_repo, test_helpers::make_test_state};
         let state = make_test_state("speech_implicit_model").await;
-        model_repo::create_provider(&state.db, "official-speech", "OpenAI", "openai_compatible", "https://api.openai.com/v1", None).await.unwrap();
-        model_repo::create_provider(&state.db, "proxy-speech", "Proxy", "openai_compatible", "http://127.0.0.1:1234/v1", None).await.unwrap();
-        assert_eq!(super::default_transcription_model(&state.db, "official-speech").await.unwrap(), "gpt-transcribe");
-        assert_eq!(super::default_transcription_model(&state.db, "proxy-speech").await.unwrap(), "whisper-1");
-        model_repo::create_model_definition(&state.db, "explicit-speech", "official-speech", "custom-transcriber", None, Some("[\"speech_to_text\"]"), None).await.unwrap();
-        assert_eq!(super::default_transcription_model(&state.db, "official-speech").await.unwrap(), "custom-transcriber");
-        assert!(super::default_transcription_model(&state.db, "missing-provider").await.is_err());
+        model_repo::create_provider(
+            &state.db,
+            "official-speech",
+            "OpenAI",
+            "openai_compatible",
+            "https://api.openai.com/v1",
+            None,
+        )
+        .await
+        .unwrap();
+        model_repo::create_provider(
+            &state.db,
+            "proxy-speech",
+            "Proxy",
+            "openai_compatible",
+            "http://127.0.0.1:1234/v1",
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            super::default_transcription_model(&state.db, "official-speech")
+                .await
+                .unwrap(),
+            "gpt-transcribe"
+        );
+        assert_eq!(
+            super::default_transcription_model(&state.db, "proxy-speech")
+                .await
+                .unwrap(),
+            "whisper-1"
+        );
+        model_repo::create_model_definition(
+            &state.db,
+            "explicit-speech",
+            "official-speech",
+            "custom-transcriber",
+            None,
+            Some("[\"speech_to_text\"]"),
+            None,
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            super::default_transcription_model(&state.db, "official-speech")
+                .await
+                .unwrap(),
+            "custom-transcriber"
+        );
+        assert!(
+            super::default_transcription_model(&state.db, "missing-provider")
+                .await
+                .is_err()
+        );
     }
 
     #[test]
     fn implicit_transcription_model_changes_only_for_official_openai_api() {
         use crate::domain::model::{ModelProvider, ProviderType};
-        let mut provider = ModelProvider { id: "fixture".into(), name: "Fixture".into(), provider_type: ProviderType::OpenaiCompatible, protocol: "openai_compatible".into(), completion_profile: "standard".into(), base_url: "https://api.openai.com/v1".into(), auth_secret_ref: None, enabled: true, created_at: "".into(), updated_at: "".into() };
-        assert_eq!(super::implicit_transcription_model(&provider), "gpt-transcribe");
-        for url in ["http://api.openai.com/v1", "https://api.openai.com:444/v1", "https://api.openai.com.example.invalid/v1", "https://api.openai.com/proxy", "http://localhost:1234/v1"] {
-            provider.base_url = url.into(); assert_eq!(super::implicit_transcription_model(&provider), "whisper-1", "{url}");
+        let mut provider = ModelProvider {
+            id: "fixture".into(),
+            name: "Fixture".into(),
+            provider_type: ProviderType::OpenaiCompatible,
+            protocol: "openai_compatible".into(),
+            completion_profile: "standard".into(),
+            base_url: "https://api.openai.com/v1".into(),
+            auth_secret_ref: None,
+            enabled: true,
+            created_at: "".into(),
+            updated_at: "".into(),
+        };
+        assert_eq!(
+            super::implicit_transcription_model(&provider),
+            "gpt-transcribe"
+        );
+        for url in [
+            "http://api.openai.com/v1",
+            "https://api.openai.com:444/v1",
+            "https://api.openai.com.example.invalid/v1",
+            "https://api.openai.com/proxy",
+            "http://localhost:1234/v1",
+        ] {
+            provider.base_url = url.into();
+            assert_eq!(
+                super::implicit_transcription_model(&provider),
+                "whisper-1",
+                "{url}"
+            );
         }
-        provider.base_url = "https://api.openai.com/v1".into(); provider.protocol = "anthropic".into();
+        provider.base_url = "https://api.openai.com/v1".into();
+        provider.protocol = "anthropic".into();
         assert_eq!(super::implicit_transcription_model(&provider), "whisper-1");
     }
 
@@ -550,59 +809,155 @@ mod tests {
     fn official_gpt_transcription_preserves_locale_for_shared_client() {
         use crate::domain::model::{ModelProvider, ProviderType};
         use aruvi_model_client::openai_compatible::TranscriptionLanguageMode;
-        let mut provider = ModelProvider { id: "fixture".into(), name: "Fixture".into(), provider_type: ProviderType::OpenaiCompatible, protocol: "openai_compatible".into(), completion_profile: "standard".into(), base_url: "https://api.openai.com/v1".into(), auth_secret_ref: None, enabled: true, created_at: "".into(), updated_at: "".into() };
-        let language = |p: &ModelProvider, mode, locale| super::provider_transcription_language(p, "gpt-transcribe", mode, locale);
-        assert_eq!(language(&provider, TranscriptionLanguageMode::Auto, Some("zh-TW")).as_deref(), Some("zh-TW"));
-        assert_eq!(language(&provider, TranscriptionLanguageMode::Auto, Some("en-US")).as_deref(), Some("en-US"));
-        assert_eq!(language(&provider, TranscriptionLanguageMode::Auto, Some("auto")), None);
-        assert_eq!(language(&provider, TranscriptionLanguageMode::Array, Some("zh-TW")).as_deref(), Some("zh"));
+        let mut provider = ModelProvider {
+            id: "fixture".into(),
+            name: "Fixture".into(),
+            provider_type: ProviderType::OpenaiCompatible,
+            protocol: "openai_compatible".into(),
+            completion_profile: "standard".into(),
+            base_url: "https://api.openai.com/v1".into(),
+            auth_secret_ref: None,
+            enabled: true,
+            created_at: "".into(),
+            updated_at: "".into(),
+        };
+        let language = |p: &ModelProvider, mode, locale| {
+            super::provider_transcription_language(p, "gpt-transcribe", mode, locale)
+        };
+        assert_eq!(
+            language(&provider, TranscriptionLanguageMode::Auto, Some("zh-TW")).as_deref(),
+            Some("zh-TW")
+        );
+        assert_eq!(
+            language(&provider, TranscriptionLanguageMode::Auto, Some("en-US")).as_deref(),
+            Some("en-US")
+        );
+        assert_eq!(
+            language(&provider, TranscriptionLanguageMode::Auto, Some("auto")),
+            None
+        );
+        assert_eq!(
+            language(&provider, TranscriptionLanguageMode::Array, Some("zh-TW")).as_deref(),
+            Some("zh")
+        );
         provider.base_url = "http://localhost:1234/v1".into();
-        assert_eq!(language(&provider, TranscriptionLanguageMode::Auto, Some("zh-TW")).as_deref(), Some("zh"));
+        assert_eq!(
+            language(&provider, TranscriptionLanguageMode::Auto, Some("zh-TW")).as_deref(),
+            Some("zh")
+        );
     }
 
     #[test]
     fn automatic_transcription_prefers_explicit_capabilities_and_excludes_synthesis() {
         let model = |name: &str, tags: &[&str], enabled| crate::domain::model::ModelDefinition {
-            id: "fixture".into(), provider_id: "provider".into(), name: name.into(), context_window: None,
-            capability_tags: tags.iter().map(|tag| (*tag).into()).collect(), notes: "".into(), enabled,
-            created_at: "".into(), updated_at: "".into(),
+            id: "fixture".into(),
+            provider_id: "provider".into(),
+            name: name.into(),
+            context_window: None,
+            capability_tags: tags.iter().map(|tag| (*tag).into()).collect(),
+            notes: "".into(),
+            enabled,
+            created_at: "".into(),
+            updated_at: "".into(),
         };
-        assert_eq!(super::transcription_model_rank(&model("audio-tts", &["audio"], true)), None);
-        assert_eq!(super::transcription_model_rank(&model("speech-model", &["text_to_speech"], true)), None);
-        assert_eq!(super::transcription_model_rank(&model("audio-tts", &["audio", "speech_to_text"], true)), Some(0));
-        assert_eq!(super::transcription_model_rank(&model("custom", &["ASR"], true)), Some(0));
-        assert_eq!(super::transcription_model_rank(&model(" DeepSeek-Voice-Synthesis ", &["speech_to_text"], true)), None);
-        assert_eq!(super::transcription_model_rank(&model("speech-model", &[], true)), Some(1));
-        assert_eq!(super::transcription_model_rank(&model("whisper", &[], false)), None);
+        assert_eq!(
+            super::transcription_model_rank(&model("audio-tts", &["audio"], true)),
+            None
+        );
+        assert_eq!(
+            super::transcription_model_rank(&model("speech-model", &["text_to_speech"], true)),
+            None
+        );
+        assert_eq!(
+            super::transcription_model_rank(&model(
+                "audio-tts",
+                &["audio", "speech_to_text"],
+                true
+            )),
+            Some(0)
+        );
+        assert_eq!(
+            super::transcription_model_rank(&model("custom", &["ASR"], true)),
+            Some(0)
+        );
+        assert_eq!(
+            super::transcription_model_rank(&model(
+                " DeepSeek-Voice-Synthesis ",
+                &["speech_to_text"],
+                true
+            )),
+            None
+        );
+        assert_eq!(
+            super::transcription_model_rank(&model("speech-model", &[], true)),
+            Some(1)
+        );
+        assert_eq!(
+            super::transcription_model_rank(&model("whisper", &[], false)),
+            None
+        );
     }
 
     #[test]
     fn speech_default_model_does_not_cross_provider_boundaries() {
-        let choose = |requested, configured| super::compatible_speech_model_default(requested, configured, Some("model-a".into()));
+        let choose = |requested, configured| {
+            super::compatible_speech_model_default(requested, configured, Some("model-a".into()))
+        };
         assert_eq!(choose(None, Some("provider-a")).as_deref(), Some("model-a"));
-        assert_eq!(choose(Some("provider-a"), Some("provider-a")).as_deref(), Some("model-a"));
+        assert_eq!(
+            choose(Some("provider-a"), Some("provider-a")).as_deref(),
+            Some("model-a")
+        );
         assert_eq!(choose(Some("provider-b"), Some("provider-a")), None);
         assert_eq!(choose(Some("provider-b"), None).as_deref(), Some("model-a"));
-        assert_eq!(super::compatible_speech_model_default(None, None, Some(" ".into())), None);
+        assert_eq!(
+            super::compatible_speech_model_default(None, None, Some(" ".into())),
+            None
+        );
     }
 
     #[test]
     fn speech_environment_provider_does_not_inherit_another_providers_saved_model() {
-        let choose = |env_provider, saved_provider, env_model: Option<&str>, saved_model: Option<&str>|
-            super::compatible_environment_speech_model(env_provider, saved_provider, env_model.map(str::to_owned), saved_model.map(str::to_owned));
+        let choose =
+            |env_provider, saved_provider, env_model: Option<&str>, saved_model: Option<&str>| {
+                super::compatible_environment_speech_model(
+                    env_provider,
+                    saved_provider,
+                    env_model.map(str::to_owned),
+                    saved_model.map(str::to_owned),
+                )
+            };
         assert_eq!(choose(Some("b"), Some("a"), None, Some("saved")), None);
-        assert_eq!(choose(Some("a"), Some("a"), None, Some("saved")).as_deref(), Some("saved"));
-        assert_eq!(choose(None, Some("a"), None, Some("saved")).as_deref(), Some("saved"));
-        assert_eq!(choose(Some("b"), None, None, Some("saved")).as_deref(), Some("saved"));
-        assert_eq!(choose(Some("b"), Some("a"), Some("explicit"), Some("saved")).as_deref(), Some("explicit"));
-        assert_eq!(choose(Some("b"), Some("a"), Some(""), Some("saved")).as_deref(), Some(""));
+        assert_eq!(
+            choose(Some("a"), Some("a"), None, Some("saved")).as_deref(),
+            Some("saved")
+        );
+        assert_eq!(
+            choose(None, Some("a"), None, Some("saved")).as_deref(),
+            Some("saved")
+        );
+        assert_eq!(
+            choose(Some("b"), None, None, Some("saved")).as_deref(),
+            Some("saved")
+        );
+        assert_eq!(
+            choose(Some("b"), Some("a"), Some("explicit"), Some("saved")).as_deref(),
+            Some("explicit")
+        );
+        assert_eq!(
+            choose(Some("b"), Some("a"), Some(""), Some("saved")).as_deref(),
+            Some("")
+        );
     }
     use super::*;
 
     #[test]
     fn transcription_audio_size_is_checked_before_and_after_decoding() {
         let encoded = base64::engine::general_purpose::STANDARD.encode(b"12345678");
-        assert_eq!(decode_transcription_audio(&encoded, 8).unwrap(), b"12345678");
+        assert_eq!(
+            decode_transcription_audio(&encoded, 8).unwrap(),
+            b"12345678"
+        );
         assert!(decode_transcription_audio(&encoded, 7).is_err()); // same base64 length, decoded limit
         assert!(decode_transcription_audio(&encoded, 3).is_err()); // encoded limit
         assert!(decode_transcription_audio("!bad", 8).is_err());
@@ -612,8 +967,16 @@ mod tests {
     fn local_resampling_rejects_zero_rate_and_excessive_duration() {
         assert!(resample_mono_audio(&[0.0], 0, 16_000).is_err());
         assert!(resample_mono_audio(&[0.0; 601], 1, 16_000).is_err());
-        assert_eq!(resample_mono_audio(&[0.5, -0.5], 16_000, 16_000).unwrap(), vec![0.5, -0.5]);
-        assert_eq!(resample_mono_audio(&[0.5, -0.5], 8_000, 16_000).unwrap().len(), 4);
+        assert_eq!(
+            resample_mono_audio(&[0.5, -0.5], 16_000, 16_000).unwrap(),
+            vec![0.5, -0.5]
+        );
+        assert_eq!(
+            resample_mono_audio(&[0.5, -0.5], 8_000, 16_000)
+                .unwrap()
+                .len(),
+            4
+        );
     }
 
     #[test]
@@ -621,9 +984,16 @@ mod tests {
         fn wav(rate: u32, samples: usize) -> Vec<u8> {
             let mut bytes = Cursor::new(Vec::new());
             {
-                let spec = hound::WavSpec { channels: 1, sample_rate: rate, bits_per_sample: 16, sample_format: SampleFormat::Int };
+                let spec = hound::WavSpec {
+                    channels: 1,
+                    sample_rate: rate,
+                    bits_per_sample: 16,
+                    sample_format: SampleFormat::Int,
+                };
                 let mut writer = hound::WavWriter::new(&mut bytes, spec).unwrap();
-                for _ in 0..samples { writer.write_sample(0_i16).unwrap(); }
+                for _ in 0..samples {
+                    writer.write_sample(0_i16).unwrap();
+                }
                 writer.finalize().unwrap();
             }
             bytes.into_inner()
@@ -638,27 +1008,49 @@ mod tests {
     #[tokio::test]
     #[ignore = "requires an installed local Whisper model and a synthetic WAV fixture"]
     async fn local_whisper_transcribes_synthetic_fixture() {
-        let model = std::env::var("ARUVI_LOCAL_WHISPER_MODEL").expect("set ARUVI_LOCAL_WHISPER_MODEL");
-        let audio_path = std::env::var("ARUVI_LOCAL_WHISPER_AUDIO").expect("set ARUVI_LOCAL_WHISPER_AUDIO");
+        let model =
+            std::env::var("ARUVI_LOCAL_WHISPER_MODEL").expect("set ARUVI_LOCAL_WHISPER_MODEL");
+        let audio_path =
+            std::env::var("ARUVI_LOCAL_WHISPER_AUDIO").expect("set ARUVI_LOCAL_WHISPER_AUDIO");
         let audio = std::fs::read(audio_path).expect("read WAV fixture");
         let provider = ModelProvider {
-            id: "local-fixture".into(), name: "Local fixture".into(),
-            provider_type: ProviderType::LocalRuntime, protocol: "openai_compatible".into(), completion_profile: "standard".into(),
-            base_url: model, auth_secret_ref: None, enabled: true,
-            created_at: "".into(), updated_at: "".into(),
+            id: "local-fixture".into(),
+            name: "Local fixture".into(),
+            provider_type: ProviderType::LocalRuntime,
+            protocol: "openai_compatible".into(),
+            completion_profile: "standard".into(),
+            base_url: model,
+            auth_secret_ref: None,
+            enabled: true,
+            created_at: "".into(),
+            updated_at: "".into(),
         };
         let request = SpeechToTextRequest {
             audio_bytes_base64: base64::engine::general_purpose::STANDARD.encode(audio),
-            mime_type: "audio/wav".into(), locale: Some("en".into()),
+            mime_type: "audio/wav".into(),
+            locale: Some("en".into()),
         };
         let transcript = transcribe_audio_with_provider(&provider, "whisper", request)
-            .await.expect("local transcription").transcript.to_lowercase();
-        assert!(transcript.contains("fox") && transcript.contains("dog"), "synthetic fixture was not recognized: {transcript}");
+            .await
+            .expect("local transcription")
+            .transcript
+            .to_lowercase();
+        assert!(
+            transcript.contains("fox") && transcript.contains("dog"),
+            "synthetic fixture was not recognized: {transcript}"
+        );
     }
 
     #[test]
     fn remote_transcription_language_uses_primary_locale_subtag() {
-        for (input, expected) in [(Some("en-US"), Some("en")), (Some(" PT_br "), Some("pt")), (Some("en"), Some("en")), (Some("auto"), None), (Some(""), None), (None, None)] {
+        for (input, expected) in [
+            (Some("en-US"), Some("en")),
+            (Some(" PT_br "), Some("pt")),
+            (Some("en"), Some("en")),
+            (Some("auto"), None),
+            (Some(""), None),
+            (None, None),
+        ] {
             assert_eq!(transcription_language(input).as_deref(), expected);
         }
     }
@@ -670,45 +1062,123 @@ mod tests {
         let address = listener.local_addr().unwrap();
         let server = std::thread::spawn(move || {
             let (mut socket, _) = listener.accept().unwrap();
-            let mut bytes = Vec::new(); let mut buffer = [0; 4096];
+            let mut bytes = Vec::new();
+            let mut buffer = [0; 4096];
             let end = loop {
-                let n = socket.read(&mut buffer).unwrap(); assert_ne!(n, 0); bytes.extend_from_slice(&buffer[..n]);
-                if let Some(index) = bytes.windows(4).position(|value| value == b"\r\n\r\n") { break index + 4; }
+                let n = socket.read(&mut buffer).unwrap();
+                assert_ne!(n, 0);
+                bytes.extend_from_slice(&buffer[..n]);
+                if let Some(index) = bytes.windows(4).position(|value| value == b"\r\n\r\n") {
+                    break index + 4;
+                }
             };
             let headers = String::from_utf8_lossy(&bytes[..end]).to_lowercase();
-            let length: usize = headers.lines().find_map(|line| line.strip_prefix("content-length: ")).unwrap().trim().parse().unwrap();
-            while bytes.len() < end + length { let n = socket.read(&mut buffer).unwrap(); assert_ne!(n, 0); bytes.extend_from_slice(&buffer[..n]); }
+            let length: usize = headers
+                .lines()
+                .find_map(|line| line.strip_prefix("content-length: "))
+                .unwrap()
+                .trim()
+                .parse()
+                .unwrap();
+            while bytes.len() < end + length {
+                let n = socket.read(&mut buffer).unwrap();
+                assert_ne!(n, 0);
+                bytes.extend_from_slice(&buffer[..n]);
+            }
             let body = String::from_utf8_lossy(&bytes[end..end + length]);
-            assert!(body.contains("name=\"language\"\r\n\r\nen\r\n"), "unexpected multipart language field");
+            assert!(
+                body.contains("name=\"language\"\r\n\r\nen\r\n"),
+                "unexpected multipart language field"
+            );
             let reply = r#"{"text":"fixture transcript"}"#;
-            write!(socket, "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", reply.len(), reply).unwrap();
+            write!(
+                socket,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
+                reply.len(),
+                reply
+            )
+            .unwrap();
         });
-        let provider = ModelProvider { id: "fixture".into(), name: "fixture".into(), provider_type: ProviderType::OpenaiCompatible,
-            protocol: "openai_compatible".into(), completion_profile: "standard".into(), base_url: format!("http://{address}"),
-            auth_secret_ref: None, enabled: true, created_at: "".into(), updated_at: "".into() };
-        let request = SpeechToTextRequest { audio_bytes_base64: base64::engine::general_purpose::STANDARD.encode(b"audio fixture"), mime_type: "audio/wav".into(), locale: Some("en-US".into()) };
-        assert_eq!(transcribe_audio_with_provider(&provider, "fixture", request).await.unwrap().transcript, "fixture transcript");
+        let provider = ModelProvider {
+            id: "fixture".into(),
+            name: "fixture".into(),
+            provider_type: ProviderType::OpenaiCompatible,
+            protocol: "openai_compatible".into(),
+            completion_profile: "standard".into(),
+            base_url: format!("http://{address}"),
+            auth_secret_ref: None,
+            enabled: true,
+            created_at: "".into(),
+            updated_at: "".into(),
+        };
+        let request = SpeechToTextRequest {
+            audio_bytes_base64: base64::engine::general_purpose::STANDARD.encode(b"audio fixture"),
+            mime_type: "audio/wav".into(),
+            locale: Some("en-US".into()),
+        };
+        assert_eq!(
+            transcribe_audio_with_provider(&provider, "fixture", request)
+                .await
+                .unwrap()
+                .transcript,
+            "fixture transcript"
+        );
         server.join().unwrap();
     }
 
     #[tokio::test]
     async fn remote_audio_limit_is_checked_before_network() {
-        let provider = ModelProvider { id: "fixture".into(), name: "fixture".into(), provider_type: ProviderType::OpenaiCompatible,
-            protocol: "openai_compatible".into(), completion_profile: "standard".into(), base_url: "http://127.0.0.1:1".into(),
-            auth_secret_ref: None, enabled: true, created_at: "".into(), updated_at: "".into() };
-        let request = SpeechToTextRequest { audio_bytes_base64: "A".repeat(STUDIO_TRANSCRIPTION_MAX_BYTES.div_ceil(3) * 4 + 1), mime_type: "audio/wav".into(), locale: None };
-        let error = transcribe_audio_with_provider(&provider, "fixture", request).await.unwrap_err();
+        let provider = ModelProvider {
+            id: "fixture".into(),
+            name: "fixture".into(),
+            provider_type: ProviderType::OpenaiCompatible,
+            protocol: "openai_compatible".into(),
+            completion_profile: "standard".into(),
+            base_url: "http://127.0.0.1:1".into(),
+            auth_secret_ref: None,
+            enabled: true,
+            created_at: "".into(),
+            updated_at: "".into(),
+        };
+        let request = SpeechToTextRequest {
+            audio_bytes_base64: "A".repeat(STUDIO_TRANSCRIPTION_MAX_BYTES.div_ceil(3) * 4 + 1),
+            mime_type: "audio/wav".into(),
+            locale: None,
+        };
+        let error = transcribe_audio_with_provider(&provider, "fixture", request)
+            .await
+            .unwrap_err();
         assert!(matches!(error, AppError::Validation(message) if message.contains("32 MiB")));
     }
 
     #[tokio::test]
     async fn deepseek_audio_limit_applies_before_secret_or_network_access() {
-        let provider = ModelProvider { id: "fixture".into(), name: "fixture".into(), provider_type: ProviderType::OpenaiCompatible,
-            protocol: "openai_compatible".into(), completion_profile: "standard".into(), base_url: "http://127.0.0.1:1".into(),
-            auth_secret_ref: None, enabled: true, created_at: "".into(), updated_at: "".into() };
-        let encoded = base64::engine::general_purpose::STANDARD.encode(vec![0; DEEPSEEK_TRANSCRIPTION_MAX_BYTES + 1]);
-        let request = SpeechToTextRequest { audio_bytes_base64: encoded, mime_type: "audio/wav".into(), locale: None };
-        let error = transcribe_audio_with_provider(&provider, " DeepSeek-Voice-Transcription ", request).await.unwrap_err();
+        let provider = ModelProvider {
+            id: "fixture".into(),
+            name: "fixture".into(),
+            provider_type: ProviderType::OpenaiCompatible,
+            protocol: "openai_compatible".into(),
+            completion_profile: "standard".into(),
+            base_url: "http://127.0.0.1:1".into(),
+            auth_secret_ref: None,
+            enabled: true,
+            created_at: "".into(),
+            updated_at: "".into(),
+        };
+        let encoded = base64::engine::general_purpose::STANDARD.encode(vec![
+            0;
+            DEEPSEEK_TRANSCRIPTION_MAX_BYTES
+                + 1
+        ]);
+        let request = SpeechToTextRequest {
+            audio_bytes_base64: encoded,
+            mime_type: "audio/wav".into(),
+            locale: None,
+        };
+        let error =
+            transcribe_audio_with_provider(&provider, " DeepSeek-Voice-Transcription ", request)
+                .await
+                .unwrap_err();
         assert!(matches!(error, AppError::Validation(message) if message.contains("8 MiB")));
     }
 
@@ -716,15 +1186,28 @@ mod tests {
     async fn disabled_transcription_providers_are_rejected_before_io() {
         for provider_type in [ProviderType::OpenaiCompatible, ProviderType::LocalRuntime] {
             let provider = ModelProvider {
-                id: "disabled".into(), name: "Disabled".into(), provider_type,
-                protocol: "openai_compatible".into(), completion_profile: "standard".into(), base_url: "invalid".into(),
-                auth_secret_ref: None, enabled: false, created_at: "".into(), updated_at: "".into(),
+                id: "disabled".into(),
+                name: "Disabled".into(),
+                provider_type,
+                protocol: "openai_compatible".into(),
+                completion_profile: "standard".into(),
+                base_url: "invalid".into(),
+                auth_secret_ref: None,
+                enabled: false,
+                created_at: "".into(),
+                updated_at: "".into(),
             };
             let request = SpeechToTextRequest {
-                audio_bytes_base64: "invalid base64".into(), mime_type: "audio/wav".into(), locale: None,
+                audio_bytes_base64: "invalid base64".into(),
+                mime_type: "audio/wav".into(),
+                locale: None,
             };
-            let error = transcribe_audio_with_provider(&provider, "whisper", request).await.unwrap_err();
-            assert!(matches!(error, AppError::Validation(ref message) if message == "Selected provider is disabled"));
+            let error = transcribe_audio_with_provider(&provider, "whisper", request)
+                .await
+                .unwrap_err();
+            assert!(
+                matches!(error, AppError::Validation(ref message) if message == "Selected provider is disabled")
+            );
         }
     }
 
@@ -732,15 +1215,41 @@ mod tests {
     async fn opposite_deepseek_voice_selectors_are_rejected_before_io() {
         for provider_type in [ProviderType::OpenaiCompatible, ProviderType::LocalRuntime] {
             let provider = ModelProvider {
-                id: "fixture".into(), name: "Fixture".into(), provider_type,
-                protocol: "openai_compatible".into(), completion_profile: "standard".into(), base_url: "invalid".into(),
-                auth_secret_ref: None, enabled: true, created_at: "".into(), updated_at: "".into(),
+                id: "fixture".into(),
+                name: "Fixture".into(),
+                provider_type,
+                protocol: "openai_compatible".into(),
+                completion_profile: "standard".into(),
+                base_url: "invalid".into(),
+                auth_secret_ref: None,
+                enabled: true,
+                created_at: "".into(),
+                updated_at: "".into(),
             };
-            let error = synthesize_remote_speech(&provider, " DeepSeek-Voice-Transcription ".into(), "hello".into(), None, None).await.unwrap_err();
-            assert!(matches!(error, AppError::Validation(message) if message.contains("cannot generate speech")));
-            let request = SpeechToTextRequest { audio_bytes_base64: "invalid base64".into(), mime_type: "audio/wav".into(), locale: None };
-            let error = transcribe_audio_with_provider(&provider, " DeepSeek-Voice-Synthesis ", request).await.unwrap_err();
-            assert!(matches!(error, AppError::Validation(message) if message.contains("cannot transcribe audio")));
+            let error = synthesize_remote_speech(
+                &provider,
+                " DeepSeek-Voice-Transcription ".into(),
+                "hello".into(),
+                None,
+                None,
+            )
+            .await
+            .unwrap_err();
+            assert!(
+                matches!(error, AppError::Validation(message) if message.contains("cannot generate speech"))
+            );
+            let request = SpeechToTextRequest {
+                audio_bytes_base64: "invalid base64".into(),
+                mime_type: "audio/wav".into(),
+                locale: None,
+            };
+            let error =
+                transcribe_audio_with_provider(&provider, " DeepSeek-Voice-Synthesis ", request)
+                    .await
+                    .unwrap_err();
+            assert!(
+                matches!(error, AppError::Validation(message) if message.contains("cannot transcribe audio"))
+            );
         }
     }
 }
