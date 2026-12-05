@@ -332,6 +332,51 @@ pub(super) fn filter(
     Ok(result)
 }
 
+/// Filter typed references against the existing hierarchy scope map.
+pub(super) fn filter_native(
+    product_id: &str, nodes: Array<'_>, references: &[crate::domain::product::ProductReference],
+    limit: usize, deadline: Instant,
+) -> rquickjs::Result<Vec<usize>> {
+    let labels = scopes(product_id, "", nodes, limit, deadline)?;
+    if references.len() > 100_000 { return Err(failure("Product Book references exceed the source row limit")); }
+    let mut selected = Vec::new();
+    for (index, reference) in references.iter().enumerate() {
+        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+        if labels.contains_key(&format!("{}:{}", reference.scope_type, reference.scope_id)) { selected.push(index); }
+    }
+    super::product_book_renderer::check_serialized_size(&selected, limit)
+        .map_err(|_| failure("Product Book references exceed the renderer limit"))?;
+    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    Ok(selected)
+}
+
+/// Build the reference atlas from typed records selected for this product.
+pub(super) fn atlas_native(
+    product_id: &str, name: &str, nodes: Array<'_>, references: &[crate::domain::product::ProductReference],
+    selected: &[usize], limit: usize, deadline: Instant,
+) -> rquickjs::Result<String> {
+    let labels = scopes(product_id, name, nodes, limit, deadline)?;
+    if selected.len() > 100_000 { return Err(failure("Product Book references exceed the source row limit")); }
+    let mut entries = Vec::<AtlasEntry>::new();
+    let mut total = 0_usize;
+    for &index in selected {
+        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+        let reference = references.get(index).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
+        let key = format!("{}:{}", reference.scope_type, reference.scope_id);
+        let path_label = labels.get(&key).cloned().unwrap_or_else(|| format!("{} / {}", reference.scope_type, reference.scope_id));
+        let kind_label = kind_label(&reference.reference_kind, limit.saturating_sub(total), deadline)?;
+        total = [reference.id.len(), kind_label.len(), path_label.len(), reference.title.len(), reference.content.len(), reference.uri.len()]
+            .into_iter().try_fold(total, |n, size| n.checked_add(size))
+            .ok_or_else(|| failure("Product Book reference atlas exceeds the renderer limit"))?;
+        if total > limit { return Err(failure("Product Book reference atlas exceeds the renderer limit")); }
+        entries.push(AtlasEntry { id: reference.id.clone(), kind_label, path_label, title: reference.title.clone(), summary: reference.content.clone(), uri: reference.uri.clone() });
+    }
+    let result = super::product_book_renderer::serialize_bounded(&entries, limit)
+        .map_err(|_| failure("Product Book reference atlas exceeds the renderer limit"))?;
+    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    Ok(result)
+}
+
 pub(super) fn atlas(
     product_id: &str,
     name: &str,
@@ -401,6 +446,30 @@ pub(super) fn atlas(
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn typed_references_match_value_filter_and_atlas() {
+        let source: serde_json::Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
+        let refs: Vec<crate::domain::product::ProductReference> = serde_json::from_value(source["references"].clone()).unwrap();
+        let product = source["tree"]["product"]["id"].as_str().unwrap();
+        let runtime = rquickjs::Runtime::new().unwrap(); let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let roots = ctx.json_parse(source["tree"]["roots"].to_string()).unwrap().into_array().unwrap();
+            let values = ctx.json_parse(source["references"].to_string()).unwrap().into_array().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let selected = filter_native(product, roots.clone(), &refs, 1024 * 1024, deadline).unwrap();
+            let expected = filter(product, roots.clone(), values.clone(), 1024 * 1024, deadline).unwrap();
+            assert_eq!(serde_json::to_string(&selected).unwrap(), expected);
+            let chosen = Array::new(ctx.clone()).unwrap();
+            for (i, &index) in selected.iter().enumerate() { chosen.set(i, values.get::<Object>(index).unwrap()).unwrap(); }
+            let actual = atlas_native(product, "Product", roots.clone(), &refs, &selected, 1024 * 1024, deadline).unwrap();
+            let expected = atlas(product, "Product", roots.clone(), chosen, 1024 * 1024, deadline).unwrap();
+            assert_eq!(actual, expected);
+            assert!(filter_native(product, roots.clone(), &refs, 0, deadline).is_err());
+            assert!(filter_native(product, roots.clone(), &refs, 1024 * 1024, Instant::now()).is_err());
+            assert!(atlas_native(product, "Product", roots, &refs, &[refs.len()], 1024 * 1024, deadline).is_err());
+        });
+    }
 
     #[test]
     fn references_match_desktop_link_rendering_filtering_and_atlas() {

@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed reference selection and atlas (in validation)
+
+Book and Docs now select product references from typed Rust records, and Book
+builds its reference atlas from those records. The hierarchy scope map and
+later reference rendering still use QuickJS values; reference data is still
+serialized into that container. A differential fixture compares the typed and
+value paths across Docs and Book modes and checks mismatched reference counts.
+Focused Product Book tests passed, including direct filter/atlas and error-boundary
+comparisons. The full Rust suite passed 426 tests with nine ignored before the
+additional focused test; desktop export and native-server browser preview also
+passed. Clean-image and deployment checks remain pending.
+
 ## Work-item values omitted from QuickJS (in validation)
 
 The production renderer now validates the same full serialized request-size

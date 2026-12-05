@@ -83,6 +83,7 @@ pub(super) fn render<'js>(
     limit: usize,
     deadline: Instant,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
+    native_refs: Option<&[crate::domain::product::ProductReference]>,
 ) -> rquickjs::Result<ResultData> {
     let mut out = Writer {
         output: String::new(),
@@ -96,6 +97,9 @@ pub(super) fn render<'js>(
     let tree: Object = input.get("tree")?;
     let work: Array = input.get("workItems")?;
     let references: Array = input.get("references")?;
+    if native_refs.is_some_and(|items| items.len() != references.len()) {
+        return Err(failure("Product Book references do not match the source snapshot"));
+    }
     let trim: Object = input.get("trimPreset")?;
     let mode: String = input.get("renderMode")?;
     let generated_at: String = input.get("generatedAt")?;
@@ -193,28 +197,22 @@ pub(super) fn render<'js>(
             stack.push((children, 0));
         }
     }
-    let selected_json = super::product_book_references::filter(
-        &product_id,
-        roots.clone(),
-        references.clone(),
-        limit,
-        deadline,
-    )?;
-    let selected: Vec<usize> = serde_json::from_str(&selected_json)
-        .map_err(|_| failure("Product Book reference selection is invalid"))?;
+    let selected: Vec<usize> = if let Some(items) = native_refs {
+        super::product_book_references::filter_native(&product_id, roots.clone(), items, limit, deadline)?
+    } else {
+        let selected_json = super::product_book_references::filter(&product_id, roots.clone(), references.clone(), limit, deadline)?;
+        serde_json::from_str(&selected_json).map_err(|_| failure("Product Book reference selection is invalid"))?
+    };
     let book_refs = Array::new(context.clone())?;
-    for (i, index) in selected.into_iter().enumerate() {
+    for (i, &index) in selected.iter().enumerate() {
         out.check()?;
         book_refs.set(i, references.get::<Object>(index)?)?;
     }
-    let atlas_json = super::product_book_references::atlas(
-        &product_id,
-        &name,
-        roots.clone(),
-        book_refs.clone(),
-        limit,
-        deadline,
-    )?;
+    let atlas_json = if let Some(items) = native_refs {
+        super::product_book_references::atlas_native(&product_id, &name, roots.clone(), items, &selected, limit, deadline)?
+    } else {
+        super::product_book_references::atlas(&product_id, &name, roots.clone(), book_refs.clone(), limit, deadline)?
+    };
     let atlas = context
         .json_parse(atlas_json)?
         .into_array()
@@ -417,7 +415,7 @@ mod tests {
                 &collator,
                 4 * 1024 * 1024,
                 Instant::now() + Duration::from_secs(3),
-                None,
+                None, None,
             )
             .unwrap();
             let result: serde_json::Value = serde_json::to_value(result).unwrap();
@@ -435,10 +433,10 @@ mod tests {
                 input.clone(),
                 &collator,
                 10,
-                Instant::now() + Duration::from_secs(3), None
+                Instant::now() + Duration::from_secs(3), None, None
             )
             .is_err());
-            assert!(render(input, &collator, 4 * 1024 * 1024, Instant::now(), None).is_err());
+            assert!(render(input, &collator, 4 * 1024 * 1024, Instant::now(), None, None).is_err());
         });
     }
 }
