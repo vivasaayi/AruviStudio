@@ -286,6 +286,19 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
     await frame.getByRole('button',{name:'Plan stories for Preview action capability'}).click();
     expect((await storyStage).postDataJSON()).toMatchObject({product_id:first.id,node_type:'capability',node_id:capability.id});
     await expect(page.locator('#composer')).toHaveValue(/Preview action capability/);
+    for (const shortcut of [
+      {label:'Improve product', type:'product', id:first.id, prompt:first.name},
+      {label:'Plan a product area', type:'product', id:first.id, prompt:first.name},
+      {label:'Plan children for Preview action area', type:'product_area', id:area.id, prompt:'Preview action area'},
+      {label:'Plan children for Preview action capability', type:'capability', id:capability.id, prompt:'Preview action capability'},
+    ]) {
+      await page.locator('#composer').fill('');
+      await page.getByRole('button',{name:'Products',exact:true}).click(); await preview.click();
+      const staged = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/catalog-node'));
+      await frame.getByRole('button',{name:shortcut.label,exact:true}).click();
+      expect((await staged).postDataJSON()).toMatchObject({product_id:first.id,node_type:shortcut.type,node_id:shortcut.id});
+      await expect(page.locator('#composer')).toHaveValue(new RegExp(shortcut.prompt));
+    }
     await page.locator('#composer').fill(''); await page.getByRole('button',{name:'Products',exact:true}).click();
     await preview.click();
     await frame.getByRole('button',{name:'View work for Preview action area'}).click();

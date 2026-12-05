@@ -59,7 +59,10 @@ export HTML with controls added by the parent page.
 
 These mappings do not establish identical layout, focus behavior, dialog state,
 loading behavior, or Planner results. Those require native-window and browser
-interaction checks with representative products.
+interaction checks with representative products. A disposable native-server
+browser fixture verified the staged product and hierarchy node IDs and prepared
+prompts for the product, area, capability and story shortcuts. It did not run
+the resulting plans or compare them against the native window.
 
 ## Existing behavior to preserve
 
