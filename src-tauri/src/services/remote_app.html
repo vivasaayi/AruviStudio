@@ -1699,7 +1699,9 @@
       setBusy(state.busy);
     }
 
+    let tabNavigationGeneration = 0;
     function switchTab(tabId) {
+      tabNavigationGeneration++;
       let workLoad;
       if (tabId !== "teams") requestedTeamEditor = null;
       if (state.activeTab === "products" && tabId !== "products") clearProductBookPreview();
@@ -3503,8 +3505,9 @@
         state.selectedWorkItemId = item.id; localStorage.setItem(storageKeys.selectedWorkItem, item.id);
         document.getElementById("workStatusFilter").value = "";
         document.getElementById("workHierarchyFilter").replaceChildren(new Option("All product work", ""));
-        await switchTab("work");
-        if (edit && state.activeTab === "work" && state.selectedProductId === productId &&
+        const loading = switchTab("work"), navigation = tabNavigationGeneration;
+        await loading;
+        if (edit && navigation === tabNavigationGeneration && state.activeTab === "work" && state.selectedProductId === productId &&
             state.selectedWorkItemId === item.id && state.delivery?.work_item.id === item.id) {
           editWorkItem(); el.editWorkTitle.focus();
         }

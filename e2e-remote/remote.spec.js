@@ -282,17 +282,25 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
     await page.locator('#productBookFormat').selectOption('epub'); await expect(preview).toBeDisabled();
     await page.locator('#productBookFormat').selectOption('docs_html');
     await preview.click();
-    let releaseDelivery, notifyDelivery, finishDelivery;
+    let releaseDelivery, notifyDelivery, finishDelivery, deliveryHeld = false;
     const heldDelivery = new Promise((resolve) => { notifyDelivery = resolve; });
     const settledDelivery = new Promise((resolve) => { finishDelivery = resolve; });
     const deliveryPath = `**/api/mobile/work-items/${work.id}/delivery`;
-    await page.route(deliveryPath, async (route) => { try { await new Promise((resolve) => { releaseDelivery = resolve; notifyDelivery(); }); await route.continue(); } finally { finishDelivery(); } });
+    await page.route(deliveryPath, async (route) => {
+      if (deliveryHeld) return route.continue();
+      deliveryHeld = true;
+      try { await new Promise((resolve) => { releaseDelivery = resolve; notifyDelivery(); }); await route.continue(); } finally { finishDelivery(); }
+    });
     await frame.locator(`[data-work-item-id="${work.id}"]`).getByRole('button',{name:'Edit work item Preview work item'}).click();
     await heldDelivery;
     await page.getByRole('button',{name:'Products',exact:true}).click();
-    releaseDelivery(); await settledDelivery; await page.unroute(deliveryPath);
-    await expect(page.locator('#tab-products')).toHaveClass(/active/);
+    const reloadedDelivery = page.waitForResponse((response) => response.url().endsWith(`/api/mobile/work-items/${work.id}/delivery`));
     await page.getByRole('button',{name:'Work',exact:true}).click();
+    await reloadedDelivery;
+    await expect(page.locator('#deliveryDetails')).toContainText('Preview work item');
+    const originalDelivery = page.waitForResponse((response) => response.url().endsWith(`/api/mobile/work-items/${work.id}/delivery`));
+    releaseDelivery(); await settledDelivery; await originalDelivery; await page.unroute(deliveryPath);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await expect(page.locator('#editWorkForm')).toBeHidden();
     await page.getByRole('button',{name:'Products',exact:true}).click();
     await preview.click();

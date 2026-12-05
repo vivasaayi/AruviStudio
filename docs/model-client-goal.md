@@ -12,8 +12,10 @@ for the selected item, saves and reads back an edit, rejects a foreign product's
 the user navigates away during loading. Editing remains in the Work view, not
 inline in the preview. A rebuilt Tauri-free native server served the embedded
 HTML and passed the Product Book test plus three related Planner, work-editing
-and reference-draft browser scenarios. Clean-image and deployed-image checks
-remain pending.
+and reference-draft browser scenarios. A navigation-generation guard also prevents
+an earlier edit request from reopening the editor after leaving and returning
+to Work; a delayed-response browser fixture checks that sequence. Clean-image
+and deployed-image checks remain pending.
 
 ## Current desktop and web sample comparison
 
