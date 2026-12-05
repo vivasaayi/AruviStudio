@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current desktop launch recheck (2026-12-05)
+
+The desktop binary was rebuilt from the provider-cleanup source and launched
+as a separately signed fixture bundle, with a distinct bundle ID, data path,
+keychain service, synthetic tokens and loopback ephemeral bridge. Its Vite
+development server returned HTTP 200. The process started and created its
+isolated database with 53 migrations and a passing `quick_check`, but computer
+use reported `cgWindowNotFound` for both the bundle path and its running bundle
+identifier. No native controls were observed. The fixture process and Vite
+server were stopped and the temporary bundle removed; the fixture data remains
+at `/private/tmp/aruvi-native-parity-20261205/data`. The deployed worktree UI
+continued to return HTTP 200. This confirms startup only, not native-window or
+physical-device parity.
+
 ## Story-detail parity recheck (2026-12-05)
 
 The Product Management story-detail controls were compared with the browser
