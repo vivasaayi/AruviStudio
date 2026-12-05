@@ -10,6 +10,12 @@ offline crate tests and local package verification; an independent local Git-
 pinned consumer passed 33 offline tests and real Model Host coding, streaming,
 JSON and synthetic speech checks. A disposable copy of Studio compiled its
 headless server against that local Git pin, including a locked offline repeat.
+A second disposable source copy at `f4c011ae` built and ran a native server
+linked to the same standalone pin: real coding, MCP Copilot and headless
+browser Chat passed, as did a complete MCP product-to-delivery workflow with
+independent generated-code review. The first synthetic Piper-to-Whisper
+transcription failed its expected-phrase check; an immediate repeat passed.
+The mismatch cause remains unknown, and this is not a speech reliability claim.
 The candidate lockfile's 161 crates.io entries passed a sparse-index yanked and
 checksum check, not a complete advisory audit.
 
