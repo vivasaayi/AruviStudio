@@ -3968,6 +3968,7 @@
             editForm.appendChild(wrapper); chapterInputs[key] = input;
           }
           editForm.append(save); editSection.append(editTitle, editForm); details.appendChild(editSection);
+          const editBaseline = { ...item };
           editForm.addEventListener("submit", async (event) => {
             event.preventDefault(); save.disabled = true;
             const treeRevision = productTreeInputRevision;
@@ -3980,13 +3981,13 @@
             try {
               await request("/api/mobile/products/" + encodeURIComponent(productId) + "/hierarchy/update", { method: "POST", body: {
                 node_type: item.node_kind === "product_area" ? "product_area" : "capability", id: item.id,
-                ...Object.fromEntries(Object.keys(submitted).map((key) => ["expected_" + key, item[key] || ""])),
+                ...Object.fromEntries(Object.keys(submitted).map((key) => ["expected_" + key, editBaseline[key] || ""])),
                 ...submitted
               }});
               if (state.selectedProductId === productId && editForm.isConnected) {
                 // The server accepted this snapshot. Retain it as the baseline if
                 // newer input or another draft prevents replacing the form.
-                Object.assign(item, submitted);
+                Object.assign(editBaseline, submitted);
                 if (!canRefreshTreeAfterMutation(editForm, treeRevision, "Hierarchy details saved")) return;
                 await loadProductSummary(productId);
                 const reload = el.productTree.querySelector("button");
