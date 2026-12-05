@@ -3,6 +3,32 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Updated client worktree deployment
+
+Clean-image run `47556255519` passed ARM64 and AMD64 browser, workflow, CI
+fixture and TLS proxy validation for `d24df6810408b338b7f00798e6289a5ae4d9ed46`.
+The ARM64 archive SHA-256 was
+`4ba457198bcf00dacc62a3db8b46ae7d3019c84fab3b0ededa25a5e3367c4c26`.
+Its archive configuration hash matched the CI image ID
+`sha256:febc260872881d5b0c59be385b415a5102b923dfd7d6d9505e16db413e0d8679`;
+Docker assigned local image ID
+`sha256:89e49de5d185a91c1f56b6523c680d78db60ad3ce5b485a0cc974900cf5c37cd`
+on import. Platform, runtime configuration and all 11 layer IDs matched the
+archive. Both worktree services run that local ID. Before replacement, no
+workflow, agent or external CLI runs were present; the online SQLite backup at
+`/private/tmp/aruvi-deploy-d24df681/predeploy.db` passed `quick_check` and the
+previous image was retained as `aruvi-studio-worktree-backup:pre-d24df681`.
+
+After deployment, product persistence, authenticated MCP/mobile access,
+published-origin protection and PDF export passed across a restart. A
+disposable packaged browser fixture used the real 7B Model Host model for
+provider/model setup, MCP listing, coding chat and stream cancellation. The
+deployed worktree also passed real 7B MCP Copilot/coding and truncation checks,
+and a synthetic Piper-to-Whisper MCP speech round trip. These used the hosts'
+existing management-capable credentials. The dynamic worktree endpoint after
+restart was `http://127.0.0.1:55026/remote`. This is not physical-audio, complete
+desktop parity, merged integration or VPS staging acceptance.
+
 ## Model gateway base URL validation
 
 The fallible OpenAI-compatible constructor and shared gateway factory now
@@ -10,8 +36,8 @@ reject invalid, credential-bearing or query-bearing base URLs before sending
 requests, consistent with the Anthropic and DeepSeek constructors. The legacy
 infallible constructor still checks at request time. The client suite and a
 separately packaged crate each passed 67 tests offline. Studio's running
-worktree image predates this change; its image and integration checks remain
-to be repeated. The independent Git consumer now pins the updated client;
+worktree image now contains this change; merged integration and staging checks
+remain to be repeated. The independent Git consumer now pins the updated client;
 source-parity checks and all 33 consumer tests pass, including constructor
 rejection of a credential-bearing URL.
 The `689d75ad` pinned consumer also passed native discovery, completion,
@@ -1527,13 +1553,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks, additional interactions, and remaining runtime value-container migration are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `4f1a221e` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 434 tests (nine ignored), the headless suite passed 392 (eight ignored), and the independent client package and consumer passed 67 and 32 tests. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
+| Builds, tests and security | Runtime `d24df681` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 434 tests (nine ignored), the headless suite passed 392 (eight ignored), and the independent client package and consumer passed 67 and 33 tests. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `4f1a221e` is deployed and validated in the Mac
+  merged revision. Runtime `d24df681` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
