@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Real-model product-to-delivery recheck
+
+The deployed `c0cd297` image ran a disposable end-to-end workflow with the
+real `qwen25-coder-7b-q4` Model Host model. MCP created and coordinated the
+fixture, and a headless browser approved the plan and test gates. The enabled
+coding skill reached the model; a disabled skill did not. Syntax and independent
+behavioral assertions passed, the workflow reached `done`, and the verified file
+was present in its disposable Git remote. The fixture container and volumes
+were removed. This is one sampled workflow, not general model-quality or
+native-window acceptance. The current computer session could not access a Chrome
+window for native-window inspection.
+
 ## Worktree deployment of c0cd297
 
 Clean-image run `47466320832` passed ARM64 and AMD64 acceptance. The ARM64
