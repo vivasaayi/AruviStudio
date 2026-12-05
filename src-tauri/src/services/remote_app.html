@@ -7624,7 +7624,7 @@
       }
     });
     el.discardRepositoryFileButton.addEventListener("click", discardRepositoryFileEdits);
-    window.addEventListener("beforeunload", (event) => { if (productTreeDirty || referenceDrafts.size || productEditDirty() || workEditDirty() || openRepositoryFiles.some((file) => fileIsDirty(file)) || [el.composer, el.chatComposer, el.voiceComposer].some((box) => box.value.trim())) { event.preventDefault(); event.returnValue = ""; } });
+    window.addEventListener("beforeunload", (event) => { if (bridgeBindDirty || productTreeDirty || referenceDrafts.size || productEditDirty() || workEditDirty() || openRepositoryFiles.some((file) => fileIsDirty(file)) || [el.composer, el.chatComposer, el.voiceComposer].some((box) => box.value.trim())) { event.preventDefault(); event.returnValue = ""; } });
     el.repositoryForm.addEventListener("submit", registerWorkspace);
     el.repositoryAttachForm.addEventListener("submit", attachWorkspace);
     el.createWorkspaceForm.addEventListener("submit", createWorkspace);

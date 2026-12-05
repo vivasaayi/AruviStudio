@@ -629,6 +629,14 @@ test("browser configures bridge bind with conflict protection", async ({ page, r
   await expect(page.locator("#status")).toHaveText("Bind settings loaded");
   await page.locator("#bridgeBindHost").fill("localhost");
   await page.locator("#bridgeBindPort").fill("9001");
+  const unloadDialog = page.waitForEvent("dialog");
+  const reload = page.reload({ timeout: 5000 }).catch(() => null);
+  const dialog = await unloadDialog;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await reload;
+  await expect(page.locator("#bridgeBindHost")).toHaveValue("localhost");
+  await expect(page.locator("#bridgeBindPort")).toHaveValue("9001");
   const mcp = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${mcpToken}` },
     data: { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "aruvi_settings", arguments: { action: "set_setting", arguments: { key: "mobile.bind_port", value: "9000" } } } } });
   expect((await mcp.json()).result.isError).not.toBeTruthy();
@@ -646,6 +654,10 @@ test("browser configures bridge bind with conflict protection", async ({ page, r
   await page.getByRole("button", { name: "Save bind settings" }).click();
   await expect(page.locator("#status")).toContainText("Restart the server");
   expect((await (await request.get("/api/mobile/bridge-bind", { headers })).json()).raw).toEqual(["::1", "9002"]);
+  let unexpectedDialog = false;
+  page.on("dialog", async (event) => { unexpectedDialog = true; await event.accept(); });
+  await page.reload();
+  expect(unexpectedDialog).toBe(false);
 });
 
 test("optional code editor preserves tabs and uses guarded saves", async ({page, request}) => {

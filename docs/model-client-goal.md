@@ -3,6 +3,13 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Browser bridge bind draft protection (in validation)
+
+A browser reload now warns when loaded bridge bind settings have unsaved edits.
+The native headless browser check confirmed that canceling reload preserves the
+host and port, a stale MCP edit remains protected, and saving clears the warning.
+The headless server built; clean-image and deployed-image validation remain open.
+
 ## Additional native browser and MCP recheck
 
 A disposable native server passed seven further inspection scenarios covering
