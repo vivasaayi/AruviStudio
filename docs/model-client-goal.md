@@ -35,9 +35,11 @@ disposable fixture using the exact deployed image passed a real 7B new-module
 workflow with browser plan and test approvals, enabled/disabled skill checks,
 work-item workspace isolation, syntax and independent behavior assertions,
 and delivery to a disposable Git origin. Both ARM64 and AMD64 jobs in the
-clean-image run passed; full hosted CI was still running. These model samples do
-not establish general model reliability, native-window parity, physical audio or
-staging acceptance.
+clean-image run passed. Pull-request CI run `47581906188` for the same runtime
+revision passed the Rust unit and integration suites, Playwright UI suite and
+its final failure gate; a separate push-triggered run remained active at this
+checkpoint. These model samples do not establish general model reliability,
+native-window parity, physical audio or staging acceptance.
 
 ## Provider repository interface cleanup (2026-12-05)
 
