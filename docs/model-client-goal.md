@@ -1,5 +1,28 @@
 # Shared model client and Aruvi Model Host integration
 
+## Merged standalone client pin in Studio (2026-12-05)
+
+The standalone client formatting and lint PR was reviewed and merged to its
+private repository's `main` at `604d75801cdc4f74ff3046ed74902b07a4468e36`;
+its candidate passed hosted Linux/macOS formatting, strict Clippy, tests and
+package checks. Studio's manifest, consumer, lockfiles and checked-in Cargo
+snapshot now select that merged revision. The generated source, examples and
+license were compared byte-for-byte with upstream. A fresh Cargo home with no
+Git cache resolved the consumer offline. Studio's locked headless server
+`cargo check` passed with 13 existing compiler warnings. The package passed 67
+tests and the independent consumer passed 33 tests locally and in a clean
+Docker build with its test step network-disabled. The new pin also passed real
+local coding discovery, completion, streaming, JSON and token-limit checks,
+and a separate synthetic Piper/Whisper speech round trip.
+
+These checks cover the updated source and independent client; the worktree
+runtime is still the previously accepted `8a3ce17f` image with the older client
+pin. Rebuild the new Studio revision through clean ARM64/AMD64 image and full
+CI checks, then update the worktree deployment with the same backup and
+acceptance precautions. Studio's strict Clippy warnings, desktop/native-device
+parity, third-party credentials, integration and staging remain open. No
+release was published.
+
 ## Standalone client formatting and lint candidate (2026-12-05)
 
 The private client draft branch now has commit

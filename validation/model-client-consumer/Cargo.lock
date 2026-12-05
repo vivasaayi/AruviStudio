@@ -14,7 +14,7 @@ dependencies = [
 [[package]]
 name = "aruvi-model-client"
 version = "0.1.0"
-source = "git+https://github.com/vivasaayi/aruvi-model-client.git?rev=6c6efc2ac224542133b71ca0ee5123b0bdd20b00#6c6efc2ac224542133b71ca0ee5123b0bdd20b00"
+source = "git+https://github.com/vivasaayi/aruvi-model-client.git?rev=604d75801cdc4f74ff3046ed74902b07a4468e36#604d75801cdc4f74ff3046ed74902b07a4468e36"
 dependencies = [
  "async-trait",
  "reqwest",

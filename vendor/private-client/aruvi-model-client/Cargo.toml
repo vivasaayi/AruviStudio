@@ -23,6 +23,7 @@ autobenches = false
 description = "Reusable model service clients for Aruvi applications"
 readme = "README.md"
 license-file = "LICENSE"
+repository = "https://github.com/vivasaayi/aruvi-model-client"
 
 [lib]
 name = "aruvi_model_client"

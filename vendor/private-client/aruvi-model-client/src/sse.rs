@@ -97,11 +97,9 @@ where
     F: FnMut(&[u8]) -> Result<bool, ClientError> + Send,
 {
     let mut parser = EventParser::new(MAX_STREAM_BYTES);
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|error| crate::http::transport_error(&format!("{provider} stream read failed"), error))?
-    {
+    while let Some(chunk) = response.chunk().await.map_err(|error| {
+        crate::http::transport_error(&format!("{provider} stream read failed"), error)
+    })? {
         if parser.push(&chunk, &mut on_event)? {
             return Ok(());
         }

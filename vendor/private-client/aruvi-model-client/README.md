@@ -265,12 +265,12 @@ and character counts. Avoid putting keys in command arguments, logs, or Git.
 
 ## Standalone candidate and consumption
 
-This local repository is a candidate extracted from AruviStudio, not a published
-crate or a canonical remote. Its history comes from the Studio client subtree;
-see [PROVENANCE.md](PROVENANCE.md). The crate is marked `publish = false` until
-the owner selects its remote, ownership, compatibility policy and release process.
-Studio and existing consumers continue to use the Studio checkout and its pinned
-revision until the standalone source is integrated and validated.
+This private Git repository is a standalone candidate extracted from AruviStudio,
+not a published crate. Its history comes from the Studio client subtree; see
+[PROVENANCE.md](PROVENANCE.md). The crate is marked `publish = false` until a
+compatibility policy and release process are established. Studio and existing
+consumers continue to use the Studio checkout and its pinned revision until the
+standalone source is integrated and validated.
 
 To evaluate the candidate in a local Rust project, use a path dependency pointing
 to the actual checkout and commit the consuming application's lockfile:
@@ -281,15 +281,25 @@ aruvi-model-client = { path = "../aruvi-model-client" }
 ```
 
 This relative path is only an example and depends on the consumer's location.
-A local path is not suitable for portable CI or deployments. Once a canonical
-Git remote exists, pin an immutable tested commit, verify it from an independent
-checkout, and retain the prior lockfile for rollback. The manifest's `0.1.0`
+A local path is not suitable for portable CI or deployments. For a project with
+authorized access to this private repository, pin an immutable tested Git commit,
+verify it from an independent checkout, and retain the prior lockfile for rollback.
+Automated builds need a separately provisioned read-only credential or a verified
+vendored dependency; a public repository's default GitHub token does not provide
+access to this private repository. For example, the locally tested source pin is:
+
+```toml
+aruvi-model-client = { git = "https://github.com/vivasaayi/aruvi-model-client.git", rev = "6c6efc2ac224542133b71ca0ee5123b0bdd20b00" }
+```
+
+The manifest's `0.1.0`
 version is provisional and does not by itself establish compatibility. Do not
 assume the transport capability flags establish that a remote model supports an
 operation. Applications remain responsible for credentials, model selection,
 telemetry and auditing dependencies.
 
-Run `cargo test --locked` and `cargo package --locked --list` locally; for an
+Run `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`,
+`cargo test --locked` and `cargo package --locked --list` locally; for an
 offline build, vendor the dependencies from the committed lockfile and use
 `cargo test --locked --offline`. Provider tests use isolated local fixtures;
 real endpoints and devices require separate validation.
