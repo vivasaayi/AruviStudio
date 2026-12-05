@@ -38,8 +38,22 @@ browser fixture's source-page override now inserts the workflow topology just
 as the server does. An initial source-page run failed workflow-stage review
 because the override left that placeholder unexpanded; after correcting the
 fixture, all 71 isolated workflow tests and their post-run checks passed,
-including bulk-binding conflict and atomicity coverage. This source change has
-not yet been built into or deployed as a new worktree image.
+including bulk-binding conflict and atomicity coverage.
+
+Clean-image run `47560249013` passed ARM64 and AMD64 validation for
+`7974146d11a43946db1dea6e37d476f6bfc868e4`. The ARM64 archive SHA-256 was
+`d7f75d81e55471879fd99b086c7377aac92baac3b503ba4652ec24b094154985`.
+Its CI configuration hash, runtime configuration, platform and 11 layer IDs
+matched the imported local image
+`sha256:fe6115f4dfe875bfc490c302f0bdc4022f3e9c8cc2ccd397c2383b6595252665`,
+which now runs both worktree services. Before replacement, the online database
+backup at `/private/tmp/aruvi-deploy-7974146d/predeploy.db` passed `quick_check`,
+no jobs were active, and the prior image was retained as
+`aruvi-studio-worktree-backup:pre-7974146d`. Product persistence,
+authentication, MCP origin protection and PDF export passed after a restart;
+the packaged browser displayed the corrected guidance. The dynamic endpoint
+was `http://127.0.0.1:55036/remote` after acceptance. This is branch validation,
+not merged integration or VPS staging acceptance.
 
 ## Updated client worktree deployment
 
@@ -1663,13 +1677,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks, additional interactions, and remaining runtime value-container migration are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `d24df681` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 434 tests (nine ignored), the headless suite passed 392 (eight ignored), and the independent client package and consumer passed 67 and 33 tests. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
+| Builds, tests and security | Runtime `7974146d` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 434 tests (nine ignored), the headless suite passed 392 (eight ignored), and the independent client package and consumer passed 67 and 33 tests. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `d24df681` is deployed and validated in the Mac
+  merged revision. Runtime `7974146d` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
