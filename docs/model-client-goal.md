@@ -3,6 +3,15 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Current real Model Host recheck
+
+The native server with the runtime source from `d18ed9b` passed buffered and
+streaming browser Chat, browser and MCP Copilot, MCP discovery and coding with
+`qwen25-coder-7b-q4`, plus synthetic Piper/Whisper speech through Model Host.
+The fixture used existing host credentials and a disposable Studio database.
+This does not establish physical audio, scoped credentials or container/staging
+acceptance.
+
 ## Native workflow and CLI recheck
 
 At `ae2e1bd`, disposable native browser/MCP fixtures passed workflow model-call
