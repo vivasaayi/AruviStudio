@@ -15,6 +15,12 @@ baseline is separate from the displayed tree snapshot, so completing a save
 does not silently change the target name used by other tree actions. The
 browser fixture also confirmed that a delete using the displayed stale name
 receives a conflict after the node is renamed, leaving the node intact.
+Clean-image run `47478771938` for `bbbadce` passed both ARM64 and AMD64.
+The ARM64 archive at `/private/tmp/aruvi-deploy-bbbadce/aruvi-branch-arm64.tar.gz`
+passed SHA-256 `f7091582b3573cf12dafedefa82b4d17b1950d18b439f4bffd0c718e87971302`;
+its revision, architecture, manifest and configuration hash were checked.
+It has not been imported or deployed. Later commits through `5030d55` change
+the checkpoint and host voice fixture, not the application runtime.
 Read-only headless layout checks passed for 13 sections at 390×844 and
 1280×900 both on the deployed image and with the newer source HTML injected.
 They check page errors, document overflow and visible checkbox sizing; they do
