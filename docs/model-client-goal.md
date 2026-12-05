@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Independent client with the real 7B model
+
+At Studio revision `514595b`, the independently pinned client passed model
+discovery, completion, streaming and token-limit handling against the running
+`qwen25-coder-7b-q4` Model Host validation worktree. The pin check confirmed
+the client manifest, license and sources match the consumer's selected commit;
+the README differs only in its current pin documentation. The host's existing
+management-capable credential was used. This is a sampled local inference
+check, not live third-party or staging acceptance.
+
 ## Direct typed renderer request (in validation)
 
 Book and Docs production assembly now receives the typed source snapshot and
