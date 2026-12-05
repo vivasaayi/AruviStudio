@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Bulk-binding guidance and source-page fixture
+
+The Models page now describes bulk model binding as one atomic update and
+advises refreshing if its response is lost. Its previous warning incorrectly
+said earlier changes could remain after a failed operation. The workflow
+browser fixture's source-page override now inserts the workflow topology just
+as the server does. An initial source-page run failed workflow-stage review
+because the override left that placeholder unexpanded; after correcting the
+fixture, all 71 isolated workflow tests and their post-run checks passed,
+including bulk-binding conflict and atomicity coverage. This source change has
+not yet been built into or deployed as a new worktree image.
+
 ## Updated client worktree deployment
 
 Clean-image run `47556255519` passed ARM64 and AMD64 browser, workflow, CI

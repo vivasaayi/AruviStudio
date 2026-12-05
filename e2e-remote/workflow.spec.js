@@ -1,6 +1,13 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
+// Match the server's template insertion when a fixture serves current source.
+function sourceRemoteHtml() {
+  const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+  const topology = readFileSync("src-tauri/resources/workflow-topology.json", "utf8");
+  return html.replaceAll("__ARUVI_WORKFLOW_TOPOLOGY__", topology.replaceAll("<", "\\u003c"));
+}
+
 test("MCP discovers and invokes catalog read parity tools", async ({ request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server");
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MCP_API_TOKEN}` };
@@ -347,7 +354,7 @@ for (const scenario of ["passed", "failed", "skipped"]) test(`isolated workflow 
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable isolated server and simulated provider");
   test.setTimeout(180000);
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({contentType:"text/html", body:html}));
   }
   const mobileToken = process.env.ARUVI_MOBILE_API_TOKEN;
@@ -1353,7 +1360,7 @@ test("reasoning provider persists through browser and MCP and sends the right re
 test("browser chat selects a model independently and handles unavailable selections", async ({ page, request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server and simulated provider");
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };
@@ -1420,7 +1427,7 @@ test("browser chat selects a model independently and handles unavailable selecti
 test("browser chat applies settings and clears its conversation", async ({ page, request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server and simulated provider");
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };
@@ -1476,7 +1483,7 @@ test("browser chat retains earlier turns and uses the desktop default prompt", a
   expect(created.ok()).toBeTruthy();
   const provider = await created.json(), sent = [];
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1" || process.env.ARUVI_TEST_CHAT_HISTORY_HTML_SOURCE === "1") {
-    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: readFileSync("src-tauri/src/services/remote_app.html", "utf8") }));
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: sourceRemoteHtml() }));
   }
   page.on("request", (r) => { if (r.method() === "POST" && r.url().endsWith("/api/mobile/chat/completions")) sent.push(r.postDataJSON()); });
   await page.goto("/remote");
@@ -1751,7 +1758,7 @@ test("browser voice can send a scoped transcript to the planner", async ({ page,
 
 test("unsent planner, chat and voice drafts warn before reload", async ({ page }) => {
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   await page.goto("/remote");
@@ -1784,7 +1791,7 @@ test("unsent planner, chat and voice drafts warn before reload", async ({ page }
 
 test("voice preserves failed messages without overwriting a newer draft", async ({ page }) => {
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   let release, requestStarted;
@@ -1817,7 +1824,7 @@ test("voice preserves failed messages without overwriting a newer draft", async 
 
 test("voice records, reviews, and sends a transcribed message", async ({ page, request }) => {
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server and simulated provider");
@@ -1992,7 +1999,7 @@ test("browser groups agents by team and opens their editors", async ({ page, req
   const team = await post("/api/mobile/teams", { name: "Grouped fixture team", department: "", description: "", enabled: true, max_concurrent_workflows: 2 });
   await post("/api/mobile/team-members", { team_id: team.id, agent_id: agent.id, title: "Reviewer", is_lead: true });
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1" || process.env.ARUVI_TEST_AGENTS_HTML_SOURCE === "1") {
-    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: readFileSync("src-tauri/src/services/remote_app.html", "utf8") }));
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: sourceRemoteHtml() }));
   }
   await page.goto("/remote"); await page.locator("#tokenInput").fill(process.env.ARUVI_MOBILE_API_TOKEN); await page.locator("#saveButton").click();
   await page.getByRole("button", { name: "Agents", exact: true }).click();
@@ -2744,7 +2751,7 @@ test("browser reviews and updates server database settings", async ({ page, requ
 test("bulk agent model binding is atomic and checks confirmed targets", async ({ page, request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server");
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };
@@ -2850,7 +2857,7 @@ test("agent model inspection reports bindings and discovery in browser and MCP",
 test("transcription language format is configurable across browser and MCP", async ({ page, request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server and simulated provider");
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };
@@ -2888,7 +2895,7 @@ test("transcription language format is configurable across browser and MCP", asy
 test("provider streaming usage is opt-in across browser and MCP", async ({ page, request }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server and simulated provider");
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MOBILE_API_TOKEN}` };
@@ -3141,7 +3148,7 @@ test("continuous voice releases a microphone while audio resume is pending", asy
 test("browser navigation discards manual voice capture", async ({ page }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable Studio server");
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   await page.addInitScript(() => {
@@ -3178,7 +3185,7 @@ test("browser navigation discards manual voice capture", async ({ page }) => {
 test("chat recording releases a microphone granted after navigation", async ({ page }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable Studio server");
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   await page.addInitScript(() => {
@@ -3208,7 +3215,7 @@ test("chat recording releases a microphone granted after navigation", async ({ p
 test("chat recording ignores a transcription that finishes after navigation", async ({ page }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable Studio server");
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   await page.addInitScript(() => {
@@ -3247,7 +3254,7 @@ test("chat recording ignores a transcription that finishes after navigation", as
 test("manual voice resumes suspended audio and releases it when navigation interrupts resume", async ({ page }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable Studio server");
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
-    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    const html = sourceRemoteHtml();
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
   }
   await page.addInitScript(() => {
