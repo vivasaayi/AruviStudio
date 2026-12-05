@@ -6,6 +6,7 @@ on:
     paths:
       - .github/workflows/branch-container.yml
       - Dockerfile
+      - '.cargo/**'
       - .dockerignore
       - package.json
       - package-lock.json
