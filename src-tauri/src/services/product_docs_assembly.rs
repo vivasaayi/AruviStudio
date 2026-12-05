@@ -140,14 +140,20 @@ pub(super) fn render<'js>(
     let id: String = product.get("id")?;
     let roots: Array = tree.get("roots")?;
     let areas: Array = tree.get("product_areas")?;
-    if work.len().saturating_add(references.len()) > 100_000 {
+    let omitted = input.get::<_, Option<bool>>("workValuesOmitted")?.unwrap_or(false);
+    let work_count = match native_work {
+        Some(items) if omitted && work.is_empty() => items.len(),
+        Some(items) if !omitted && items.len() == work.len() => items.len(),
+        None if !omitted => work.len(),
+        _ => return Err(failure("Product Docs work tree does not match the source snapshot")),
+    };
+    if work_count.saturating_add(references.len()) > 100_000 {
         return Err(failure(
             "Product Docs assembly exceeds the source row limit",
         ));
     }
     let plan = match native_work {
-        Some(items) if items.len() == work.len() => super::product_book_work_tree::plan_native(items, collator, limit, deadline).map_err(failure)?,
-        Some(_) => return Err(failure("Product Docs work tree does not match the source snapshot")),
+        Some(items) => super::product_book_work_tree::plan_native(items, collator, limit, deadline).map_err(failure)?,
         None => super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?,
     };
     let sorted = Array::new(context.clone())?;
@@ -156,10 +162,11 @@ pub(super) fn render<'js>(
     let original_order: Vec<usize> = plan.iter().map(|(original, _)| *original).collect();
     for (i, (original, _)) in plan.into_iter().enumerate() {
         out.check()?;
-        let item: Object = work.get(original)?;
         let (is_direct, status) = if let Some(items) = native_work {
             super::product_book_work_tree::native_scope_and_status(&items[original])
         } else {
+            let item: Object = work.get(original)?;
+            sorted.set(i, item.clone())?;
             let cap: Option<String> = item.get("capability_id")?;
             let area: Option<String> = item.get("product_area_id")?;
             let source_id: Option<String> = item.get("source_node_id")?;
@@ -179,9 +186,8 @@ pub(super) fn render<'js>(
         if status != "done" && status != "cancelled" {
             active += 1;
         }
-        sorted.set(i, item)?;
     }
-    let total = sorted.len() as u64;
+    let total = work_count as u64;
     let completion = if total == 0 {
         0
     } else {

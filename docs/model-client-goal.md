@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Work-item values omitted from QuickJS (in validation)
+
+The production renderer now validates the same full serialized request-size
+budget with a counting writer, then serializes a request without work-item
+values for QuickJS. Typed Rust records drive work counts, grouping and work
+HTML. Tree and reference values still enter QuickJS, so the value-container
+migration remains incomplete. Differential checks cover Docs and all Book modes,
+missing or inconsistent work values, a 2,102-item hierarchy and the exact
+input-size boundary. The full Rust suite passed 426 tests with nine ignored;
+the desktop export comparison and rebuilt-server browser preview also passed.
+Clean-image and deployment checks remain pending.
+
 ## Native product-level work forests (in validation)
 
 Book and Docs product-level delivery sections now prepare and reuse a typed

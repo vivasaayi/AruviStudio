@@ -353,7 +353,8 @@ pub(super) fn render_with_native<'js>(
     let kind: Option<String> = area.get("node_kind")?;
     let kind = kind.unwrap_or_default();
     let features: Array = area_tree.get("features")?;
-    if all_work.len().saturating_add(references.len()) > 100_000 {
+    let work_count = native_work.map_or(all_work.len(), |(_, order)| order.len());
+    if work_count.saturating_add(references.len()) > 100_000 {
         return Err(failure("Product Docs chapter exceeds the source row limit"));
     }
     let mut nodes: Vec<Node> = Vec::new();
@@ -434,7 +435,7 @@ pub(super) fn render_with_native<'js>(
     let mut by_cap: Groups = HashMap::new();
     let mut direct = Vec::new();
     let mut area_metrics = Metrics::default();
-    for i in 0..all_work.len() {
+    for i in 0..work_count {
         out.check()?;
         let (cap, item_area, status) = if let Some(native) = native_work {
             native_chapter_fields(native, i)?
