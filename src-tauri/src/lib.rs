@@ -322,3 +322,15 @@ pub fn run_headless_server() -> Result<(), Box<dyn std::error::Error>> {
         Ok(())
     })
 }
+#[cfg(test)]
+pub(crate) mod test_helpers {
+    use crate::{persistence::db, state::AppState};
+
+    pub(crate) async fn make_test_state(name: &str) -> AppState {
+        let root = std::env::temp_dir().join(format!("aruvi_state_tests_{}_{}", name, uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).expect("failed to create test directory");
+        let pool = db::create_pool(&format!("sqlite:{}", root.join("aruvi-test.db").display()))
+            .await.expect("failed to create database pool");
+        AppState::new(pool, root).await.expect("failed to create app state")
+    }
+}

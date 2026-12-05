@@ -59,6 +59,7 @@ async fn product_book_artifacts_are_scoped_and_epub_rejects_unpackaged_images() 
     assert!(error.to_string().contains("images"));
 }
 
+#[cfg(feature = "desktop")]
 #[test]
 fn desktop_ipc_renders_product_book_with_camel_case_arguments() {
     use tauri::test::{mock_builder, mock_context, noop_assets, INVOKE_KEY};

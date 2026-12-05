@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Tauri-free library test suite
+
+Web, MCP, model-selection and speech tests now obtain disposable application
+state directly instead of requiring a Tauri mock window. Desktop-only IPC
+assertions remain enabled in desktop builds; the artifact web/MCP checks run
+in both configurations. The complete `--no-default-features --lib` suite
+passed 392 tests with eight ignored, and the default desktop-feature suite
+passed 434 with nine ignored. CI now runs both configurations. These are test
+setup changes; clean Linux CI results for this revision remain pending.
+
 ## Agent creation-patch duplication guard
 
 The real-model rejection below showed a file write followed by a zero-origin,

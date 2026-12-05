@@ -124,6 +124,9 @@ jobs:
           cargo build --locked --manifest-path src-tauri/Cargo.toml --no-default-features --bin aruvi-studio-mcp
           python3 scripts/test-headless-mcp-stdio.py src-tauri/target/debug/aruvi-studio-mcp
 
+      - name: Run Tauri-free library tests
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --no-default-features --lib
+
       - name: Run Rust unit tests
         id: rust_unit
         run: |

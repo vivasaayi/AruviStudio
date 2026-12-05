@@ -523,10 +523,8 @@ fn run_whisper_transcription(
 mod tests {
     #[tokio::test]
     async fn registered_transcription_models_override_provider_specific_fallbacks() {
-        use crate::{commands::test_helpers::make_test_app, persistence::model_repo, state::AppState};
-        use tauri::Manager;
-        let app: tauri::App<tauri::test::MockRuntime> = make_test_app("speech_implicit_model").await;
-        let state = app.state::<AppState>();
+        use crate::{persistence::model_repo, test_helpers::make_test_state};
+        let state = make_test_state("speech_implicit_model").await;
         model_repo::create_provider(&state.db, "official-speech", "OpenAI", "openai_compatible", "https://api.openai.com/v1", None).await.unwrap();
         model_repo::create_provider(&state.db, "proxy-speech", "Proxy", "openai_compatible", "http://127.0.0.1:1234/v1", None).await.unwrap();
         assert_eq!(super::default_transcription_model(&state.db, "official-speech").await.unwrap(), "gpt-transcribe");

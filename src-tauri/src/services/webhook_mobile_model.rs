@@ -86,12 +86,11 @@ pub(crate) async fn resolve_mobile_chat_model_name(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tauri::Manager;
+    use crate::test_helpers::make_test_state;
 
     #[tokio::test]
     async fn selected_model_identity_rejects_stale_or_mismatched_registration() {
-        let app = crate::commands::test_helpers::make_test_app("mobile_selected_model").await;
-        let state = app.state::<AppState>();
+        let state = make_test_state("mobile_selected_model").await;
         model_repo::create_provider(&state.db, "selected-provider", "Selected", "openai_compatible", "http://example.invalid", None).await.unwrap();
         model_repo::create_model_definition(&state.db, "selected-model", "selected-provider", "selected-name", None, None, None).await.unwrap();
         let select = || resolve_mobile_chat_target(&state, Some("selected-model"), Some("selected-provider".into()), Some("selected-name".into()));
@@ -109,8 +108,7 @@ mod tests {
 
     #[tokio::test]
     async fn automatic_provider_skips_voice_only_models_without_changing_explicit_selection() {
-        let app = crate::commands::test_helpers::make_test_app("mobile_default_provider").await;
-        let state = app.state::<AppState>();
+        let state = make_test_state("mobile_default_provider").await;
         sqlx::query("UPDATE model_providers SET enabled=0").execute(&state.db).await.unwrap();
         model_repo::create_provider(&state.db, "voice", "A Voice", "openai_compatible", "http://example.invalid", None).await.unwrap();
         model_repo::create_provider(&state.db, "text", "B Text", "openai_compatible", "http://example.invalid", None).await.unwrap();

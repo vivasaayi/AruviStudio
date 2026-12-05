@@ -1,19 +1,22 @@
 use super::build_webhook_router;
+#[cfg(feature = "desktop")]
 use crate::commands::test_helpers::make_test_app;
+use crate::test_helpers::make_test_state;
 use crate::persistence::{artifact_repo, product_repo, settings_repo, workflow_repo};
 use crate::state::AppState;
 use axum::body::Body;
 use axum::http::{Method, Request, StatusCode};
 use http_body_util::BodyExt;
 use serde_json::{json, Value};
+#[cfg(feature = "desktop")]
 use tauri::test::MockRuntime;
+#[cfg(feature = "desktop")]
 use tauri::Manager;
 use tower::ServiceExt;
 
 #[tokio::test]
 async fn model_snapshot_reads_match_web_and_mcp_with_remote_limits() {
-    let app: tauri::App<MockRuntime> = make_test_app("model_snapshot_shared_service").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("model_snapshot_shared_service").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "snapshot-test-token").await.unwrap();
     let path = state.artifact_base_path.join("snapshot-test.json");
     tokio::fs::write(&path, "snapshot fixture").await.unwrap();
@@ -35,8 +38,7 @@ async fn model_snapshot_reads_match_web_and_mcp_with_remote_limits() {
 
 #[tokio::test]
 async fn chat_endpoints_reject_stale_registered_model_identity() {
-    let app = make_test_app("mobile_chat_registered_identity").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("mobile_chat_registered_identity").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "identity-test-token").await.unwrap();
     crate::persistence::model_repo::create_provider(&state.db, "identity-provider", "Identity", "openai_compatible", "http://example.invalid", None).await.unwrap();
     crate::persistence::model_repo::create_model_definition(&state.db, "identity-model", "identity-provider", "identity-name", None, None, None).await.unwrap();
@@ -127,8 +129,7 @@ async fn hierarchy_reordering_is_scoped_atomic_and_detects_stale_snapshots() {
     async fn catalog(state: &AppState, action: &str, args: Value) -> Value {
         crate::mcp::dispatch_tool(state, "aruvi_catalog", json!({"action":action,"arguments":args})).await.unwrap()["result"].clone()
     }
-    let app: tauri::App<MockRuntime> = make_test_app("hierarchy_reordering").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("hierarchy_reordering").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "reorder-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let product = catalog(&state,"create_product",json!({"name":"Reorder"})).await;
@@ -169,8 +170,7 @@ async fn hierarchy_reordering_is_scoped_atomic_and_detects_stale_snapshots() {
 
 #[tokio::test]
 async fn hierarchy_creation_validates_scope_within_the_write_transaction() {
-    let app: tauri::App<MockRuntime> = make_test_app("hierarchy_create_scope_race").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("hierarchy_create_scope_race").await;
     settings_repo::set_setting(&state.db,"mobile.api_token","create-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     async fn catalog(state: &AppState, action: &str, args: Value) -> Value {
@@ -211,8 +211,7 @@ async fn hierarchy_creation_validates_scope_within_the_write_transaction() {
 
 #[tokio::test]
 async fn child_work_endpoint_is_authenticated_and_pages_direct_children() {
-    let app: tauri::App<MockRuntime> = make_test_app("child_work_pages").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("child_work_pages").await;
     settings_repo::set_setting(&state.db,"mobile.api_token","children-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let product = crate::mcp::dispatch_tool(&state,"aruvi_catalog",json!({"action":"create_product","arguments":{"name":"Child pages"}})).await.unwrap();
@@ -242,8 +241,7 @@ fn parse_json(body: &str) -> Value {
 
 #[tokio::test]
 async fn planner_action_scope_matches_through_http_and_mcp() {
-    let app: tauri::App<MockRuntime> = make_test_app("planner_action_scope").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("planner_action_scope").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "scope-test-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let payload = json!({"node":{"label":"Inventory","node_type":"capability","ancestors":[{"label":"Store","node_type":"product"},{"label":"Warehouse","node_type":"product_area"}]},"actions":[
@@ -265,8 +263,7 @@ async fn planner_action_scope_matches_through_http_and_mcp() {
 async fn remote_planner_draft_edits_are_authenticated_and_persisted() {
     use crate::services::planner_service::{apply_actions_to_draft, create_planner_session, persist_draft_state};
     use crate::services::planner_action_parser::normalize_planner_action;
-    let app: tauri::App<MockRuntime> = make_test_app("remote_planner_draft_edits").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_planner_draft_edits").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "draft-test-token").await.unwrap();
     let session = create_planner_session(state.planner_service.clone(), &state.db, None, None).await.unwrap();
     let action = normalize_planner_action(json!({"type":"create_product", "name":"Test product"})).unwrap();
@@ -349,8 +346,7 @@ async fn remote_planner_draft_edits_are_authenticated_and_persisted() {
 
 #[tokio::test]
 async fn health_reports_database_availability() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_database_health").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_database_health").await;
     let router = build_webhook_router(state.clone());
     let (status, _) = send_json(&router, Method::GET, "/health", None, None).await;
     assert_eq!(status, StatusCode::OK);
@@ -362,8 +358,7 @@ async fn health_reports_database_availability() {
 
 #[tokio::test]
 async fn bridge_status_requires_mobile_auth_and_does_not_return_credentials() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_bridge_status").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_bridge_status").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "mobile-fixture-secret").await.unwrap();
     settings_repo::set_setting(&state.db, "mcp.api_token", "mcp-fixture-secret").await.unwrap();
     let router = build_webhook_router(state);
@@ -380,8 +375,7 @@ async fn bridge_status_requires_mobile_auth_and_does_not_return_credentials() {
 
 #[tokio::test]
 async fn remote_product_creation_requires_authentication_and_a_name() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_product_create").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_product_create").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "product-test-token")
         .await.expect("configure token");
     let router = build_webhook_router(state);
@@ -404,8 +398,7 @@ async fn remote_product_creation_requires_authentication_and_a_name() {
 
 #[tokio::test]
 async fn remote_model_setup_requires_auth_and_rejects_credential_urls() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_model_setup").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_model_setup").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "model-test-token").await.unwrap();
     let router = build_webhook_router(state);
     let payload = json!({"name":"Provider", "base_url":"https://user:password@example.com/v1"});
@@ -444,8 +437,7 @@ async fn remote_model_setup_requires_auth_and_rejects_credential_urls() {
 
 #[tokio::test]
 async fn remote_workspace_registration_is_authenticated_and_idempotent() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_workspace_setup").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_workspace_setup").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "workspace-test-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let dir = std::env::temp_dir().join(format!("aruvi-web-repo-{}", uuid::Uuid::new_v4()));
@@ -481,8 +473,7 @@ async fn remote_workspace_registration_is_authenticated_and_idempotent() {
 
 #[tokio::test]
 async fn workspace_edits_are_atomic_conflict_aware_and_block_active_work() {
-    let app: tauri::App<MockRuntime> = make_test_app("workspace_edit").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("workspace_edit").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "edit-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let first = tempfile::tempdir().unwrap(); let second = tempfile::tempdir().unwrap();
@@ -519,8 +510,7 @@ async fn workspace_edits_are_atomic_conflict_aware_and_block_active_work() {
 #[tokio::test]
 async fn workspace_write_guards_reject_a_changed_repository_root() {
     use sha2::{Digest, Sha256};
-    let app: tauri::App<MockRuntime> = make_test_app("workspace_root_guard").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("workspace_root_guard").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "workspace-root-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let first = tempfile::tempdir().unwrap(); let second = tempfile::tempdir().unwrap();
@@ -568,8 +558,7 @@ async fn workspace_write_guards_reject_a_changed_repository_root() {
 
 #[tokio::test]
 async fn remote_bridge_tokens_are_write_only_conflict_aware_and_rotate_auth() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_bridge_tokens").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_bridge_tokens").await;
     let old_mobile = "synthetic-mobile-old";
     let old_mcp = "synthetic-mcp-old";
     settings_repo::set_setting(&state.db, "mobile.api_token", old_mobile).await.unwrap();
@@ -616,8 +605,7 @@ async fn remote_bridge_tokens_are_write_only_conflict_aware_and_rotate_auth() {
 
 #[tokio::test]
 async fn remote_bridge_bind_requires_auth_and_rejects_conflicts_atomically() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_bridge_bind").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_bridge_bind").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "bridge-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let uri = "/api/mobile/bridge-bind";
@@ -640,8 +628,7 @@ async fn remote_bridge_bind_requires_auth_and_rejects_conflicts_atomically() {
 
 #[tokio::test]
 async fn remote_database_override_rejects_stale_and_concurrent_updates() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_database_override_conflicts").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_database_override_conflicts").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "config-token").await.unwrap();
     let router = build_webhook_router(state);
     let uri = "/api/mobile/database-settings";
@@ -664,8 +651,7 @@ async fn remote_database_override_rejects_stale_and_concurrent_updates() {
 
 #[tokio::test]
 async fn remote_test_command_configuration_is_authenticated_and_validated() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_test_config").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_test_config").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "config-token").await.unwrap();
     let router = build_webhook_router(state);
     let payload = json!({"argv":["true"]});
@@ -719,8 +705,7 @@ async fn remote_test_command_configuration_is_authenticated_and_validated() {
 
 #[tokio::test]
 async fn prompt_templates_support_guarded_management_and_legacy_references() {
-    let app: tauri::App<MockRuntime> = make_test_app("prompt_template_management").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("prompt_template_management").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "template-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let path = "/api/mobile/prompt-templates";
@@ -751,8 +736,7 @@ async fn prompt_templates_support_guarded_management_and_legacy_references() {
 
 #[tokio::test]
 async fn work_order_moves_are_atomic_scoped_and_available_to_mcp() {
-    let app: tauri::App<MockRuntime> = make_test_app("work_order_moves").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("work_order_moves").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "order-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let (_, body) = send_json(&router, Method::POST, "/api/mobile/products", Some("order-token"), Some(json!({"name":"Order product"}))).await;
@@ -795,8 +779,7 @@ async fn work_order_moves_are_atomic_scoped_and_available_to_mcp() {
 
 #[tokio::test]
 async fn batch_task_decisions_are_atomic_scoped_and_available_to_mcp() {
-    let app: tauri::App<MockRuntime> = make_test_app("batch_task_decisions").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("batch_task_decisions").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "batch-token").await.unwrap();
     settings_repo::set_setting(&state.db, "workflow.auto_start_after_work_item_approval", "false").await.unwrap();
     let router = build_webhook_router(state.clone());
@@ -835,8 +818,7 @@ async fn batch_task_decisions_are_atomic_scoped_and_available_to_mcp() {
 
 #[tokio::test]
 async fn task_decisions_are_authenticated_atomic_and_conflict_checked() {
-    let app: tauri::App<MockRuntime> = make_test_app("task_decision_atomic").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("task_decision_atomic").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "decision-token").await.unwrap();
     settings_repo::set_setting(&state.db, "workflow.auto_start_after_work_item_approval", "false").await.unwrap();
     let router = build_webhook_router(state.clone());
@@ -875,8 +857,7 @@ async fn task_decisions_are_authenticated_atomic_and_conflict_checked() {
 
 #[tokio::test]
 async fn external_cli_recovery_is_atomic_on_database_failure() {
-    let app: tauri::App<MockRuntime> = make_test_app("external_cli_recovery_atomic").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("external_cli_recovery_atomic").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "recovery-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let (_, body) = send_json(&router, Method::POST, "/api/mobile/products", Some("recovery-token"), Some(json!({"name":"Recovery product"}))).await;
@@ -901,8 +882,7 @@ async fn external_cli_recovery_is_atomic_on_database_failure() {
 
 #[tokio::test]
 async fn external_cli_remote_routes_require_authentication() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_external_cli_auth").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_external_cli_auth").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "external-cli-token").await.unwrap();
     let router = build_webhook_router(state);
     let path = "/api/mobile/work-items/missing/external-cli";
@@ -915,8 +895,7 @@ async fn external_cli_remote_routes_require_authentication() {
 
 #[tokio::test]
 async fn remote_delete_work_item_protects_stale_and_active_workflows() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_delete_work_item").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_delete_work_item").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "delete-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let (_, body) = send_json(&router, Method::POST, "/api/mobile/products", Some("delete-token"), Some(json!({"name":"Delete product"}))).await;
@@ -943,8 +922,7 @@ async fn remote_delete_work_item_protects_stale_and_active_workflows() {
 
 #[tokio::test]
 async fn remote_workspace_assignment_checks_conflicts_and_active_workflows() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_workspace_assignment").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_workspace_assignment").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "workspace-token").await.unwrap();
     crate::persistence::repository_repo::create_repository(&state.db, "workspace-a", "Workspace A", "/tmp/a", "", "main").await.unwrap();
     let router = build_webhook_router(state.clone());
@@ -971,8 +949,12 @@ async fn remote_workspace_assignment_checks_conflicts_and_active_workflows() {
 
 #[tokio::test]
 async fn remote_test_result_is_scoped_and_confined_to_artifacts() {
+    #[cfg(feature = "desktop")]
     let app: tauri::App<MockRuntime> = make_test_app("remote_test_result").await;
+    #[cfg(feature = "desktop")]
     let state = app.state::<AppState>().inner().clone();
+    #[cfg(not(feature = "desktop"))]
+    let state = make_test_state("remote_test_result").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "result-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let (_, body) = send_json(&router, Method::POST, "/api/mobile/products", Some("result-token"), Some(json!({"name":"Result product"}))).await;
@@ -999,7 +981,9 @@ async fn remote_test_result_is_scoped_and_confined_to_artifacts() {
     let mcp_read = || crate::mcp::dispatch_tool(&state, "aruvi_checkpoints", json!({"action":"read_artifact_content", "arguments":{"artifact_id":artifact.id}}));
     let mcp = mcp_read().await.unwrap();
     assert_eq!(mcp["result"]["content"], "{\"status\":\"passed\"}");
+    #[cfg(feature = "desktop")]
     let desktop = crate::commands::artifact_commands::read_artifact_content(app.state::<AppState>(), artifact.id.clone()).await.unwrap();
+    #[cfg(feature = "desktop")]
     assert_eq!(desktop, "{\"status\":\"passed\"}");
     assert_eq!(send_json(&router, Method::GET, "/api/mobile/work-items/other/artifacts/test-result", Some("result-token"), None).await.0, StatusCode::NOT_FOUND);
     let paged = format!("{}🦀{}", "a".repeat(65_535), "b".repeat(2 * 1024 * 1024));
@@ -1019,25 +1003,31 @@ async fn remote_test_result_is_scoped_and_confined_to_artifacts() {
     assert!(parse_json(&body)["content"].as_str().unwrap().starts_with('🦀'));
     let page_mcp = crate::mcp::dispatch_tool(&state, "aruvi_checkpoints", json!({"action":"read_artifact_page", "arguments":{"artifact_id":artifact.id,"offset":65535,"version":version}})).await.unwrap();
     assert!(page_mcp["result"]["content"].as_str().unwrap().starts_with('🦀'));
+    #[cfg(feature = "desktop")]
     let desktop_page = crate::commands::artifact_commands::read_artifact_page(app.state::<AppState>(), artifact.id.clone(), 65_535, Some(version.into())).await.unwrap();
+    #[cfg(feature = "desktop")]
     assert!(desktop_page.content.starts_with('🦀'));
     assert_eq!(send_json(&router, Method::GET, &format!("{page_uri}?offset=65535"), Some("result-token"), None).await.0, StatusCode::BAD_REQUEST);
     assert_eq!(send_json(&router, Method::GET, &format!("{page_uri}?offset=65536&version={version}"), Some("result-token"), None).await.0, StatusCode::BAD_REQUEST);
     assert!(crate::mcp::dispatch_tool(&state, "aruvi_checkpoints", json!({"action":"read_artifact_page", "arguments":{"artifact_id":artifact.id,"offset":-1}})).await.is_err());
     tokio::fs::write(&path, "changed").await.unwrap();
     assert_eq!(send_json(&router, Method::GET, &next_uri, Some("result-token"), None).await.0, StatusCode::BAD_REQUEST);
+    #[cfg(feature = "desktop")]
     assert!(crate::commands::artifact_commands::read_artifact_page(app.state::<AppState>(), artifact.id.clone(), 0, Some(version.into())).await.is_err());
     tokio::fs::write(&path, vec![b'x'; 2 * 1024 * 1024]).await.unwrap();
     assert_eq!(mcp_read().await.unwrap()["result"]["content"].as_str().unwrap().len(), 2 * 1024 * 1024);
+    #[cfg(feature = "desktop")]
     assert_eq!(crate::commands::artifact_commands::read_artifact_content(app.state::<AppState>(), artifact.id.clone()).await.unwrap().len(), 2 * 1024 * 1024);
     tokio::fs::write(&path, vec![b'x'; 2 * 1024 * 1024 + 1]).await.unwrap();
     assert_eq!(send_json(&router, Method::GET, &artifact_uri, Some("result-token"), None).await.0, StatusCode::BAD_REQUEST);
     assert!(mcp_read().await.is_err());
+    #[cfg(feature = "desktop")]
     assert!(crate::commands::artifact_commands::read_artifact_content(app.state::<AppState>(), artifact.id.clone()).await.is_err());
     tokio::fs::write(&path, [0xff]).await.unwrap();
     assert_eq!(send_json(&router, Method::GET, &artifact_uri, Some("result-token"), None).await.0, StatusCode::BAD_REQUEST);
     assert_eq!(send_json(&router, Method::GET, &page_uri, Some("result-token"), None).await.0, StatusCode::BAD_REQUEST);
     assert!(mcp_read().await.is_err());
+    #[cfg(feature = "desktop")]
     assert!(crate::commands::artifact_commands::read_artifact_content(app.state::<AppState>(), artifact.id.clone()).await.is_err());
     #[cfg(unix)]
     {
@@ -1046,9 +1036,11 @@ async fn remote_test_result_is_scoped_and_confined_to_artifacts() {
         sqlx::query("UPDATE artifacts SET storage_path=? WHERE id=?").bind(link.to_str().unwrap()).bind(&artifact.id).execute(&state.db).await.unwrap();
         assert_eq!(send_json(&router, Method::GET, &artifact_uri, Some("result-token"), None).await.0, StatusCode::NOT_FOUND);
         assert!(mcp_read().await.is_err());
+        #[cfg(feature = "desktop")]
         assert!(crate::commands::artifact_commands::read_artifact_content(app.state::<AppState>(), artifact.id.clone()).await.is_err());
         assert_eq!(send_json(&router, Method::GET, &page_uri, Some("result-token"), None).await.0, StatusCode::NOT_FOUND);
         assert!(crate::mcp::dispatch_tool(&state, "aruvi_checkpoints", json!({"action":"read_artifact_page", "arguments":{"artifact_id":artifact.id}})).await.is_err());
+        #[cfg(feature = "desktop")]
         assert!(crate::commands::artifact_commands::read_artifact_page(app.state::<AppState>(), artifact.id.clone(), 0, None).await.is_err());
     }
     let (status, _) = send_json(&router, Method::GET, "/api/mobile/work-items/other/test-results/test-result", Some("result-token"), None).await;
@@ -1058,16 +1050,17 @@ async fn remote_test_result_is_scoped_and_confined_to_artifacts() {
     assert_eq!(status, StatusCode::NOT_FOUND);
     assert_eq!(send_json(&router, Method::GET, &artifact_uri, Some("result-token"), None).await.0, StatusCode::NOT_FOUND);
     assert!(mcp_read().await.is_err());
+    #[cfg(feature = "desktop")]
     assert!(crate::commands::artifact_commands::read_artifact_content(app.state::<AppState>(), artifact.id.clone()).await.is_err());
     assert_eq!(send_json(&router, Method::GET, &page_uri, Some("result-token"), None).await.0, StatusCode::NOT_FOUND);
     assert!(crate::mcp::dispatch_tool(&state, "aruvi_checkpoints", json!({"action":"read_artifact_page", "arguments":{"artifact_id":artifact.id}})).await.is_err());
+    #[cfg(feature = "desktop")]
     assert!(crate::commands::artifact_commands::read_artifact_page(app.state::<AppState>(), artifact.id.clone(), 0, None).await.is_err());
 }
 
 #[tokio::test]
 async fn remote_work_api_auth_create_start_approve_and_delivery_flow() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_work_http_flow").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_work_http_flow").await;
     let token = "remote-work-test-token";
     settings_repo::set_setting(&state.db, "mobile.api_token", token)
         .await
@@ -1268,8 +1261,7 @@ async fn anthropic_protocol_routes_mcp_and_remote_chat() {
     let server = tokio::spawn(async move {
         axum::serve(listener, axum::Router::new().route("/v1/messages", post(messages)).route("/v1/models", get(models))).await.unwrap();
     });
-    let app: tauri::App<MockRuntime> = make_test_app("anthropic_mcp_remote").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("anthropic_mcp_remote").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "anthropic-test-token").await.unwrap();
     let created = dispatch_tool(&state, "aruvi_models", json!({"action":"create_provider","arguments":{
         "name":"Claude fixture","protocol":"anthropic","base_url":format!("http://{address}")
@@ -1370,8 +1362,7 @@ async fn remote_repository_analysis_requires_auth_and_stages_design() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move { axum::serve(listener, Router::new().route("/v1/chat/completions", post(completion)).with_state(server_calls)).await.unwrap(); });
-    let app: tauri::App<MockRuntime> = make_test_app("remote_repository_analysis").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_repository_analysis").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "analysis-token").await.unwrap();
     model_repo::create_provider(&state.db, "analysis-provider", "Fixture", "openai_compatible", &format!("http://{address}/v1"), None).await.unwrap();
     model_repo::create_model_definition(&state.db, "analysis-model", "analysis-provider", "fixture", None, None, None).await.unwrap();
@@ -1407,8 +1398,7 @@ async fn remote_repository_analysis_requires_auth_and_stages_design() {
 
 #[tokio::test]
 async fn remote_catalog_settings_are_authenticated_conflict_aware_and_seed_examples() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_catalog_settings").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_catalog_settings").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "catalog-test-token").await.unwrap();
     let router = build_webhook_router(state.clone());
     let uri = "/api/mobile/catalog-settings";
@@ -1438,8 +1428,7 @@ async fn remote_catalog_settings_are_authenticated_conflict_aware_and_seed_examp
 #[tokio::test]
 async fn mcp_portfolio_strategy_and_dependency_lifecycle() {
     use crate::mcp::dispatch_tool;
-    let app: tauri::App<MockRuntime> = make_test_app("mcp_portfolio_strategy").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("mcp_portfolio_strategy").await;
     async fn call(state: &AppState, action: &str, arguments: Value) -> Value {
         dispatch_tool(state, "aruvi_catalog", json!({"action": action, "arguments": arguments})).await.unwrap()["result"].clone()
     }
@@ -1516,8 +1505,7 @@ async fn mcp_portfolio_strategy_and_dependency_lifecycle() {
 #[tokio::test]
 async fn capability_conversion_rejects_invalid_kind_and_preserves_children() {
     use crate::mcp::dispatch_tool;
-    let app: tauri::App<MockRuntime> = make_test_app("capability_conversion_atomic").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("capability_conversion_atomic").await;
     async fn call(state: &AppState, action: &str, arguments: Value) -> Value {
         dispatch_tool(state, "aruvi_catalog", json!({"action":action,"arguments":arguments})).await.unwrap()["result"].clone()
     }
@@ -1547,8 +1535,7 @@ async fn capability_conversion_rejects_invalid_kind_and_preserves_children() {
 #[tokio::test]
 async fn concurrent_partial_product_updates_preserve_other_fields() {
     use crate::mcp::dispatch_tool;
-    let app: tauri::App<MockRuntime> = make_test_app("product_partial_concurrency").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("product_partial_concurrency").await;
     let product = dispatch_tool(&state, "aruvi_catalog", json!({"action":"create_product","arguments":{"name":"Concurrent product"}})).await.unwrap();
     let id = product["result"]["id"].as_str().unwrap().to_string();
     // Hold the writer lock so both tasks are queued concurrently; in WAL mode
@@ -1568,8 +1555,7 @@ async fn concurrent_partial_product_updates_preserve_other_fields() {
 
 #[tokio::test]
 async fn workflow_readiness_matches_execution_routing_across_http_and_mcp() {
-    let app: tauri::App<MockRuntime> = make_test_app("workflow_readiness_parity").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("workflow_readiness_parity").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "readiness-token").await.unwrap();
     for sql in [
         "INSERT INTO products (id,name) VALUES ('ready-p','Product')",
@@ -1616,8 +1602,7 @@ async fn workflow_readiness_matches_execution_routing_across_http_and_mcp() {
 
 #[tokio::test]
 async fn work_item_workspace_creation_is_guarded_and_database_atomic() {
-    let app: tauri::App<MockRuntime> = make_test_app("work_item_workspace_creation").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("work_item_workspace_creation").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "workspace-create-token").await.unwrap();
     for sql in [
         "INSERT INTO products (id,name) VALUES ('wc-p','Workspace Product')",
@@ -1690,8 +1675,7 @@ async fn work_item_workspace_creation_is_guarded_and_database_atomic() {
 
 #[tokio::test]
 async fn remote_work_creation_honors_explicit_area_and_capability_scope() {
-    let app: tauri::App<MockRuntime> = make_test_app("remote_work_explicit_scope").await;
-    let state = app.state::<AppState>().inner().clone();
+    let state = make_test_state("remote_work_explicit_scope").await;
     settings_repo::set_setting(&state.db,"mobile.api_token","scope-token").await.unwrap();
     for sql in [
         "INSERT INTO products (id,name) VALUES ('scope-p','Product'),('scope-other','Other')",
