@@ -636,7 +636,13 @@ For an isolated native workflow check, `bash scripts/test native-mcp-workflow`
 uses a simulated model, temporary Git checkout and bare origin. It creates a
 product and work item through MCP, approves the plan and test gates, and checks
 that the generated fixture file reaches the temporary origin. It does not test a
-real model, deployed container or production remote.
+real model, deployed container or production remote. To run the same workflow
+through the official SDK installed above, use:
+
+```sh
+ARUVI_TEST_MCP_SDK_DIR=/tmp/aruvi-mcp-sdk/node_modules/@modelcontextprotocol/sdk \
+  bash scripts/test native-mcp-workflow
+```
 
 To edit a registered workspace through MCP, first call
 `aruvi_repositories.list_repositories` and pass the complete returned repository

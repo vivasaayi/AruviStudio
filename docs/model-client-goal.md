@@ -11,7 +11,9 @@ verified the generated file was delivered to a temporary bare Git origin. The
 first native attempt used Docker's `/bin/true`, absent on macOS; the fixture
 now selects `/usr/bin/true` for native execution and the rerun passed. This does
 not test a real-model workflow or the deployed image. `bash scripts/test
-native-mcp-workflow` repeats the isolated check.
+native-mcp-workflow` repeats the isolated check. With an explicitly supplied
+TypeScript MCP SDK 1.32.2, the same workflow passed with every MCP action sent
+through the SDK; the raw-HTTP version also passed.
 
 ## Reduced headless container dependencies (in validation)
 
