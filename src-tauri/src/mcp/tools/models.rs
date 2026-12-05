@@ -72,7 +72,7 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
         "read_model_call_snapshot" => {
             let id = args.required_string(&["id"], "id")?;
             let kind = args.required_string(&["kind"], "kind")?;
-            action_result("read_model_call_snapshot", crate::commands::model_commands::read_snapshot_for_state(state, &id, &kind, Some(1024 * 1024)).await?)
+            action_result("read_model_call_snapshot", crate::services::model_call_snapshots::read_snapshot_for_state(state, &id, &kind, Some(1024 * 1024)).await?)
         }
         "create_provider" => {
             let provider_type = args.string_or_default(&["provider_type", "providerType"], "openai_compatible")?;

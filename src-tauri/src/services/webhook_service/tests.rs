@@ -11,6 +11,29 @@ use tauri::Manager;
 use tower::ServiceExt;
 
 #[tokio::test]
+async fn model_snapshot_reads_match_web_and_mcp_with_remote_limits() {
+    let app: tauri::App<MockRuntime> = make_test_app("model_snapshot_shared_service").await;
+    let state = app.state::<AppState>().inner().clone();
+    settings_repo::set_setting(&state.db, "mobile.api_token", "snapshot-test-token").await.unwrap();
+    let path = state.artifact_base_path.join("snapshot-test.json");
+    tokio::fs::write(&path, "snapshot fixture").await.unwrap();
+    sqlx::query("INSERT INTO model_calls (id,source_kind,provider_id,model_name,call_index,request_snapshot_path) VALUES (?,?,?,?,?,?)")
+        .bind("snapshot-call").bind("fixture").bind("fixture").bind("fixture").bind(1_i64)
+        .bind(path.to_str().unwrap()).execute(&state.db).await.unwrap();
+    let router = build_webhook_router(state.clone());
+    let uri = "/api/mobile/model-calls/snapshot-call/snapshots/request";
+    assert_eq!(send_json(&router, Method::GET, uri, None, None).await.0, StatusCode::UNAUTHORIZED);
+    let (status, body) = send_json(&router, Method::GET, uri, Some("snapshot-test-token"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(serde_json::from_str::<Value>(&body).unwrap()["content"], "snapshot fixture");
+    let call = || json!({"action":"read_model_call_snapshot","arguments":{"id":"snapshot-call","kind":"request"}});
+    assert_eq!(crate::mcp::dispatch_tool(&state, "aruvi_models", call()).await.unwrap()["result"], "snapshot fixture");
+    tokio::fs::write(&path, vec![b'x'; 1024 * 1024 + 1]).await.unwrap();
+    assert_eq!(send_json(&router, Method::GET, uri, Some("snapshot-test-token"), None).await.0, StatusCode::BAD_REQUEST);
+    assert!(crate::mcp::dispatch_tool(&state, "aruvi_models", call()).await.is_err());
+}
+
+#[tokio::test]
 async fn chat_endpoints_reject_stale_registered_model_identity() {
     let app = make_test_app("mobile_chat_registered_identity").await;
     let state = app.state::<AppState>().inner().clone();

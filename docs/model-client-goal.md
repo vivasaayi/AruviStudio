@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Shared model-call snapshot reads (in validation)
+
+Model-call snapshot retrieval now lives in a backend service used directly by
+desktop, web and MCP. Existing confinement, symlink and size-limit tests moved
+with it. A new router/MCP test checked matching content, web authorization and
+remote size limits. The full Rust suite passed 430 tests with nine ignored, and
+the headless server built. This removes one command-module dependency; other
+model operations and Tauri dependencies remain. Clean-image and deployment
+checks are pending.
+
 ## Workspace registration and provisioning extraction (in validation)
 
 Workspace registration, conflict-aware updates and scoped local provisioning
