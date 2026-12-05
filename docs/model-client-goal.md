@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Standard stdio MCP framing (in validation)
+
+The standalone MCP server now accepts and emits newline-delimited JSON-RPC,
+as required by the [MCP stdio transport specification](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports), while preserving the
+existing Content-Length framing for legacy clients. It limits input messages to
+16 MiB and headers to 8 KiB. Unit tests cover both formats, malformed lengths,
+truncation and size limits. The isolated stdio fixture checked both formats and
+product persistence; TypeScript MCP SDK 1.32.2 connected, listed tools, created
+a product and read it after restarting. The full Rust suite passed 433 tests
+with nine ignored. Clean-image and deployed validation remain pending.
+
 ## Tauri-free standalone MCP (in validation)
 
 Standalone stdio MCP build and startup scripts now select the Tauri-free

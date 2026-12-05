@@ -47,7 +47,11 @@ Or build a binary:
 cargo build --manifest-path src-tauri/Cargo.toml --no-default-features --bin aruvi-studio-mcp
 ```
 
-The MCP server uses the same bootstrap path as the desktop app, so it resolves the same app data directory, database path override file, and `ARUVI_DB_PATH` environment variable.
+The standalone server accepts standard newline-delimited MCP JSON-RPC and the
+legacy `Content-Length` framing, responding using the request's framing. Stdio
+requests are limited to 16 MiB. It uses the same bootstrap path as the desktop
+app, so it resolves the same app data directory, database path override file,
+and `ARUVI_DB_PATH` environment variable.
 
 ### Embedded HTTP MCP
 
