@@ -3,6 +3,25 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Worktree deployment of cb964e1
+
+Clean-image run `47476499048` passed ARM64 and AMD64 workflow, remote-browser,
+CI and MCP-origin fixtures. The downloaded ARM64 archive passed SHA-256
+`f61b74a7048901627d4846281526ec962a2a649a8fa2b7dbf3655c2ada374bab`;
+its CI configuration hash and 11 filesystem layers matched the imported image
+`sha256:12087882f000d6111217564193575d8908f73115ed979fa7b9be2d416d24114f`.
+Both worktree services run that image. Before switching, no workflow, agent,
+CLI or import jobs were active; the online SQLite backup at
+`/private/tmp/aruvi-deploy-cb964e1/predeploy.db` passed `quick_check` and the
+previous image was retained as `aruvi-studio-worktree-backup:pre-cb964e1`.
+Product persistence across restart, MCP and mobile authorization, origin
+protection and PDF export passed. Three running-image browser tests covered
+Product Book preview, guarded hierarchy details and product archive. Real
+`qwen25-coder-7b-q4` coding, general Copilot and token-limit checks passed
+through Studio MCP. The dynamic loopback port is currently 55202; Docker had
+about 4.6 GiB free after import. This is worktree acceptance, not native-window,
+merged integration or VPS staging acceptance.
+
 ## Browser chapter detail editing (in validation)
 
 The product hierarchy editor now exposes explanation, examples, implementation
