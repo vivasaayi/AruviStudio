@@ -110,6 +110,7 @@ pub(super) fn render<'js>(
     deadline: Instant,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
     native_refs: Option<&[crate::domain::product::ProductReference]>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
 ) -> rquickjs::Result<String> {
     static PARTS: OnceLock<Vec<String>> = OnceLock::new();
     let parts = PARTS.get_or_init(|| {
@@ -143,6 +144,9 @@ pub(super) fn render<'js>(
     let name: String = product.get("name")?;
     let id: String = product.get("id")?;
     let roots: Array = tree.get("roots")?;
+    if native_roots.is_some_and(|items| items.len() != roots.len()) {
+        return Err(failure("Product hierarchy does not match the source snapshot"));
+    }
     let areas: Array = tree.get("product_areas")?;
     let omitted = input.get::<_, Option<bool>>("workValuesOmitted")?.unwrap_or(false);
     let work_count = match native_work {
@@ -225,7 +229,7 @@ pub(super) fn render<'js>(
         }
     }
     let chosen: Vec<usize> = if let Some(items) = native_refs {
-        super::product_book_references::filter_native(&id, roots.clone(), items, limit, deadline)?
+        super::product_book_references::filter_native(&id, roots.clone(), native_roots, items, limit, deadline)?
     } else {
         let chosen = super::product_book_references::filter(&id, roots.clone(), references.clone(), limit, deadline)?;
         serde_json::from_str(&chosen).map_err(|_| failure("Product Docs reference selection is invalid"))?
@@ -343,7 +347,7 @@ mod tests {
         let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
         context.with(|ctx| {
             let input = ctx.json_parse(input).unwrap().into_object().unwrap();
-            let html = render(input.clone(), &collator, 1024 * 1024, Instant::now() + Duration::from_secs(2), None, None).unwrap();
+            let html = render(input.clone(), &collator, 1024 * 1024, Instant::now() + Duration::from_secs(2), None, None, None).unwrap();
             let shared: String = serde_json::from_str(include_str!("../../resources/product_docs_styles.json")).unwrap();
             assert!(html.contains(&shared));
             assert!(!html.contains("UNTRUSTED_STYLE_SENTINEL"));
@@ -351,10 +355,10 @@ mod tests {
                 input.clone(),
                 &collator,
                 100,
-                Instant::now() + Duration::from_secs(2), None, None
+                Instant::now() + Duration::from_secs(2), None, None, None
             )
             .is_err());
-            assert!(render(input, &collator, 1024 * 1024, Instant::now(), None, None).is_err());
+            assert!(render(input, &collator, 1024 * 1024, Instant::now(), None, None, None).is_err());
         });
     }
 }

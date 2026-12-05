@@ -84,6 +84,7 @@ pub(super) fn render<'js>(
     deadline: Instant,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
     native_refs: Option<&[crate::domain::product::ProductReference]>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
 ) -> rquickjs::Result<ResultData> {
     let mut out = Writer {
         output: String::new(),
@@ -108,6 +109,9 @@ pub(super) fn render<'js>(
     let name: String = product.get("name")?;
     let product_id: String = product.get("id")?;
     let roots: Array = tree.get("roots")?;
+    if native_roots.is_some_and(|items| items.len() != roots.len()) {
+        return Err(failure("Product hierarchy does not match the source snapshot"));
+    }
     let areas: Array = tree.get("product_areas")?;
     let omitted = input.get::<_, Option<bool>>("workValuesOmitted")?.unwrap_or(false);
     let work_count = match native_work {
@@ -198,7 +202,7 @@ pub(super) fn render<'js>(
         }
     }
     let selected: Vec<usize> = if let Some(items) = native_refs {
-        super::product_book_references::filter_native(&product_id, roots.clone(), items, limit, deadline)?
+        super::product_book_references::filter_native(&product_id, roots.clone(), native_roots, items, limit, deadline)?
     } else {
         let selected_json = super::product_book_references::filter(&product_id, roots.clone(), references.clone(), limit, deadline)?;
         serde_json::from_str(&selected_json).map_err(|_| failure("Product Book reference selection is invalid"))?
@@ -209,7 +213,7 @@ pub(super) fn render<'js>(
         book_refs.set(i, references.get::<Object>(index)?)?;
     }
     let atlas_json = if let Some(items) = native_refs {
-        super::product_book_references::atlas_native(&product_id, &name, roots.clone(), items, &selected, limit, deadline)?
+        super::product_book_references::atlas_native(&product_id, &name, roots.clone(), native_roots, items, &selected, limit, deadline)?
     } else {
         super::product_book_references::atlas(&product_id, &name, roots.clone(), book_refs.clone(), limit, deadline)?
     };
@@ -415,7 +419,7 @@ mod tests {
                 &collator,
                 4 * 1024 * 1024,
                 Instant::now() + Duration::from_secs(3),
-                None, None,
+                None, None, None,
             )
             .unwrap();
             let result: serde_json::Value = serde_json::to_value(result).unwrap();
@@ -433,10 +437,10 @@ mod tests {
                 input.clone(),
                 &collator,
                 10,
-                Instant::now() + Duration::from_secs(3), None, None
+                Instant::now() + Duration::from_secs(3), None, None, None
             )
             .is_err());
-            assert!(render(input, &collator, 4 * 1024 * 1024, Instant::now(), None, None).is_err());
+            assert!(render(input, &collator, 4 * 1024 * 1024, Instant::now(), None, None, None).is_err());
         });
     }
 }

@@ -3,12 +3,25 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed reference hierarchy scopes (in validation)
+
+The production reference filter and Book atlas now build their scope map from
+the typed Rust hierarchy snapshot. The previous value-based map remains as a
+comparison path. The document tree is still serialized into QuickJS for other
+assembly work, and reference rendering still uses those values. Focused tests
+compare scope maps, selected references, atlas output, input mismatch, size
+and deadline behavior, including generated mixed-kind and duplicate-key trees.
+The full Rust suite passed 427 tests with nine ignored before the additional
+generated-tree check; desktop export and native-server browser preview passed.
+Clean-image and deployment checks remain pending.
+
 ## Typed reference selection and atlas (in validation)
 
 Book and Docs now select product references from typed Rust records, and Book
-builds its reference atlas from those records. The hierarchy scope map and
-later reference rendering still use QuickJS values; reference data is still
-serialized into that container. A differential fixture compares the typed and
+builds its reference atlas from those records. The hierarchy scope map was
+subsequently moved to typed records as described above; later reference rendering
+still uses QuickJS values, and reference data is still serialized into that
+container. A differential fixture compares the typed and
 value paths across Docs and Book modes and checks mismatched reference counts.
 Focused Product Book tests passed, including direct filter/atlas and error-boundary
 comparisons. The full Rust suite passed 426 tests with nine ignored before the
