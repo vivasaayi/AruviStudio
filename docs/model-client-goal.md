@@ -3,6 +3,15 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Official HTTP MCP client recheck
+
+The official TypeScript MCP SDK 1.32.2 connected to a disposable Tauri-free
+native server over HTTP. It verified unauthorized requests are rejected, listed
+tools, created and updated a product and an area, archived the product, and
+confirmed the product and area survived a server restart. The repeatable fixture
+accepts an SDK installed outside the application dependencies; it does not
+establish external ingress or deployed-container acceptance.
+
 ## Standard stdio MCP framing (in validation)
 
 The standalone MCP server now accepts and emits newline-delimited JSON-RPC,
