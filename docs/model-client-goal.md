@@ -1,5 +1,27 @@
 # Shared model client and Aruvi Model Host integration
 
+## Standalone client pinned in Studio (2026-12-05)
+
+Studio commit `cc5d0a53` consumes the private standalone repository's commit
+`6c6efc2ac224542133b71ca0ee5123b0bdd20b00` via a selectively vendored Cargo
+source. Both Studio and its independent consumer have matching immutable Git
+pins and lockfiles; the container and CI build need no private-repository
+credentials. The source, example and license files were compared byte-for-byte
+with the selected upstream commit. The independent consumer passed 33 offline
+tests, and the unpacked client package passed 67 tests. With a fresh Cargo home
+and no Git cache, `cargo vendor --respect-source-config` and offline dependency
+resolution succeeded. The pin guard also checks the snapshot's file hashes;
+these checksums do not themselves establish upstream authenticity.
+
+Hosted Studio test run `47570158466` and the clean ARM64/AMD64 image run
+`47570155784` are in progress for `cc5d0a53`. The earlier `4dd43ca4` image
+remains healthy in the isolated worktree; it does not contain this migration.
+Wait for the current runs and validate the exact new image before deploying it.
+Mac host free space remained 2.8 GiB after scoped cleanup of the temporary
+package-test build. Desktop/native audio, full feature parity, live external
+providers, merged integration and VPS staging remain open. No release has been
+published. See [client maintenance](model-client-vendor.md) for update steps.
+
 ## Strategy update interface cleanup
 
 The internal strategy-node update now groups optional fields in a named patch
