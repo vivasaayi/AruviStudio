@@ -622,11 +622,14 @@ and run the fixture. This does not contact the running worktree service:
 npm install --prefix /tmp/aruvi-mcp-sdk --no-save --ignore-scripts @modelcontextprotocol/sdk@1.32.2
 ARUVI_MCP_SDK_DIR=/tmp/aruvi-mcp-sdk/node_modules/@modelcontextprotocol/sdk \
   node scripts/test-mcp-http-sdk.mjs src-tauri/target/debug/aruvi-studio-server
+ARUVI_MCP_SDK_DIR=/tmp/aruvi-mcp-sdk/node_modules/@modelcontextprotocol/sdk \
+  node scripts/test-mcp-stdio-sdk.mjs src-tauri/target/debug/aruvi-studio-mcp
 ```
 
-Build the headless binary first if it is not present. The fixture checks HTTP
-authentication and product lifecycle operations, including persistence across a
-server restart; it does not validate a deployed container or network ingress.
+Build the headless server and standalone MCP binaries first if they are not
+present. The fixtures check product lifecycle operations and persistence across
+restart; the HTTP check also verifies authentication. They do not validate a
+deployed container or network ingress.
 
 To edit a registered workspace through MCP, first call
 `aruvi_repositories.list_repositories` and pass the complete returned repository

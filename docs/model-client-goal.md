@@ -20,8 +20,10 @@ existing Content-Length framing for legacy clients. It limits input messages to
 16 MiB and headers to 8 KiB. Unit tests cover both formats, malformed lengths,
 truncation and size limits. The isolated stdio fixture checked both formats and
 product persistence; TypeScript MCP SDK 1.32.2 connected, listed tools, created
-a product and read it after restarting. The full Rust suite passed 433 tests
-with nine ignored. Clean-image and deployed validation remain pending.
+a product and read it after restarting. A repeatable SDK fixture additionally
+verified product update, area creation and archive persistence across restart.
+The full Rust suite passed 433 tests with nine ignored. Clean-image and deployed
+validation remain pending.
 
 ## Tauri-free standalone MCP (in validation)
 
