@@ -83,6 +83,7 @@ impl Writer {
         self.raw(&html)
     }
 }
+#[cfg(test)]
 pub(super) fn render(
     input: Object<'_>,
     limit: usize,
@@ -91,6 +92,7 @@ pub(super) fn render(
     render_with_work_count(input, limit, deadline, None, None, None)
 }
 
+#[cfg(test)]
 pub(super) fn render_with_work_count(
     input: Object<'_>,
     limit: usize,

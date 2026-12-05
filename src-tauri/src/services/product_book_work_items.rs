@@ -226,6 +226,7 @@ pub(super) fn native_forest(
 }
 
 /// Render a selected work forest directly from the typed snapshot.
+#[cfg(test)]
 pub(super) fn render_native(
     native_work: &[crate::domain::work_item::WorkItem],
     original_order: &[usize],

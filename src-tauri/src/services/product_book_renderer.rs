@@ -88,6 +88,7 @@ struct RenderRequest<'a> {
 }
 
 /// Limit concurrent snapshots and runtimes, and keep CPU work off async workers.
+#[cfg(test)]
 pub async fn render_product_book_for_product(
     pool: &SqlitePool,
     product_id: &str,
@@ -153,6 +154,7 @@ pub async fn render_product_book_for_product_with_locale(
     .map_err(|e| AppError::Internal(format!("Product Book renderer task failed: {e}")))?
 }
 
+#[cfg(test)]
 pub fn render_product_book(
     source: &ProductBookSource,
     format: ProductBookFormat,

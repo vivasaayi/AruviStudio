@@ -146,6 +146,7 @@ fn render_styles(out: &mut Writer, trim: &TrimValues<'_, '_>, mode: &str) -> rqu
     Ok(())
 }
 
+#[cfg(test)]
 pub(super) fn render<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'static>,
@@ -167,6 +168,7 @@ pub(super) fn render<'js>(
     )
 }
 
+#[cfg(test)]
 pub(super) fn render_with_areas<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'static>,

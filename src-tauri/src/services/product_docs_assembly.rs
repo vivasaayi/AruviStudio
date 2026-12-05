@@ -98,6 +98,7 @@ fn toc(out: &mut Writer, items: &[TocItem]) -> rquickjs::Result<()> {
     Ok(())
 }
 
+#[cfg(test)]
 pub(super) fn render<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'static>,
@@ -119,6 +120,7 @@ pub(super) fn render<'js>(
     )
 }
 
+#[cfg(test)]
 pub(super) fn render_with_areas<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'static>,

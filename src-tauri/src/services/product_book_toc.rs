@@ -258,6 +258,7 @@ fn items_inner<'js>(
     Ok(output)
 }
 
+#[cfg(test)]
 pub(super) fn items_native(
     nodes: &[crate::domain::product::HierarchyTreeNode],
     has_work: bool,

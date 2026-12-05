@@ -50,6 +50,7 @@ pub struct ProductBookArtifact {
     pub bytes: Vec<u8>,
 }
 
+#[cfg(test)]
 pub async fn build_product_book_artifact(
     pool: &SqlitePool,
     product_id: &str,

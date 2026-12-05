@@ -428,6 +428,7 @@ struct Frame<'js, 'a> {
     numbering: String,
 }
 
+#[cfg(test)]
 pub(super) fn render<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'_>,
@@ -437,6 +438,7 @@ pub(super) fn render<'js>(
     render_with_native(input, collator, limit, deadline, None, None)
 }
 
+#[cfg(test)]
 pub(super) fn render_with_native<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'_>,

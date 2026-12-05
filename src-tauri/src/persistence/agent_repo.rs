@@ -229,22 +229,6 @@ pub async fn resolve_team_for_work_item(
     Ok(None)
 }
 
-pub async fn count_active_workflows_for_team(
-    pool: &SqlitePool,
-    team_id: &str,
-) -> Result<i64, AppError> {
-    let count = sqlx::query_scalar::<_, i64>(
-        "SELECT COUNT(*) FROM workflow_runs
-         WHERE assigned_team_id=?
-           AND status='running'
-           AND current_stage NOT IN ('done','failed','cancelled')",
-    )
-    .bind(team_id)
-    .fetch_one(pool)
-    .await?;
-    Ok(count)
-}
-
 pub async fn list_agents_for_team(
     pool: &SqlitePool,
     team_id: &str,

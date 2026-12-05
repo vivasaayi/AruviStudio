@@ -58,6 +58,7 @@ impl Writer {
     }
 }
 
+#[cfg(test)]
 pub(super) fn render(
     input: Object<'_>,
     limit: usize,
@@ -66,6 +67,7 @@ pub(super) fn render(
     render_with_native(input, limit, deadline, None)
 }
 
+#[cfg(test)]
 pub(super) fn render_with_native(
     input: Object<'_>,
     limit: usize,

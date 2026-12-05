@@ -202,6 +202,7 @@ pub async fn create_model_call(
     .map_err(|e| e.into())
 }
 
+#[cfg(test)]
 pub async fn list_model_calls(pool: &SqlitePool, limit: i64) -> Result<Vec<ModelCall>, AppError> {
     list_model_calls_filtered(pool, limit, None, None, None).await
 }

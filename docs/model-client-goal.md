@@ -28,9 +28,15 @@ diagnostics (some overlap); its output is in
 modules, simplified equivalent expressions and tightened a test lock scope.
 The exact strict command was rerun and still failed with 43 library and 23
 library-test diagnostics, including dead code, function arity and large error
-variants; no blanket lint suppression was added. The headless Rust library
-suite passed 392 tests with eight ignored after these changes, and formatting
-and terminology checks passed. The actual product image
+variants; no blanket lint suppression was added. A subsequent cleanup removed
+four unreferenced private database helpers and kept four test-only helpers and
+18 Product Book/Docs comparison helpers out of production builds while retaining
+them for tests. Strict Clippy then reported 15 library and 19 library-test
+diagnostics, chiefly function arity and large error variants. The headless Rust
+library suite passed 392 tests with eight ignored after this cleanup, and the
+production headless server passed `cargo check`; formatting and terminology
+checks also passed. These checks do not establish a clean-image deployment.
+The actual product image
 build and a deployed Aruvici workflow also remain unvalidated; plan success
 alone is not build acceptance.
 

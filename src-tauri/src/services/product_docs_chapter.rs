@@ -250,6 +250,7 @@ impl Writer {
         self.raw("</p>\n      ")
     }
 
+    #[cfg(test)]
     fn work_native(
         &mut self,
         (items, order): NativeWork<'_>,
@@ -488,6 +489,7 @@ pub(super) fn render_work_native_forest(
     writer.work_native_forest(items, forest)?;
     Ok(writer.output)
 }
+#[cfg(test)]
 pub(super) fn render_work_native(
     native: NativeWork<'_>,
     indices: &[usize],
@@ -509,6 +511,7 @@ struct Frame {
     next: usize,
 }
 
+#[cfg(test)]
 pub(super) fn render<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'_>,
@@ -518,6 +521,7 @@ pub(super) fn render<'js>(
     render_with_native(input, collator, limit, deadline, None, None)
 }
 
+#[cfg(test)]
 pub(super) fn render_with_native<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'_>,

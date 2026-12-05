@@ -94,6 +94,7 @@ pub async fn synthesize_remote_speech(
         })
 }
 
+#[cfg(test)]
 pub async fn transcribe_audio_with_provider(
     provider: &ModelProvider,
     model_name: &str,
