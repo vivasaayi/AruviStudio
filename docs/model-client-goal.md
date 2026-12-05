@@ -1,5 +1,24 @@
 # Shared model client and Aruvi Model Host integration
 
+## Security and clean-image recheck (2026-12-05)
+
+`scripts/test sqlx-patch` verified the vendored SQLite crate against the
+checksum-pinned published archive and its documented changes. Offline Cargo
+dependency trees for the headless server with default features disabled, for
+both `aarch64-unknown-linux-gnu` and `x86_64-unknown-linux-gnu`, selected no
+normal or build dependency path to `rsa`. The ARM64 tree selects the patched
+`sqlx-sqlite` and `libsqlite3-sys` 0.39.1. This is dependency-resolution
+evidence, not an inspection of the shipped binary or proof for all build
+configurations. The RSA advisory remains in the Studio lockfile, and the
+downstream SQLx/SQLite combination still requires release review.
+
+Clean-image run `47579530356` for `fd43aeee` passed both ARM64 and AMD64
+image builds and their exact-image validation. That revision adds the phone
+viewport test after runtime revision `d3e55c71`; the currently deployed
+worktree remains on the latter runtime image. Full-suite run `47579536186` was
+still running at this checkpoint. Neither result establishes full desktop
+parity or staging acceptance.
+
 ## Stable Model Host coding-capability recheck (2026-12-05)
 
 The stable native Model Host integration endpoint advertised
