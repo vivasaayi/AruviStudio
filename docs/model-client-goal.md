@@ -1,5 +1,18 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current dependency audit (2026-12-05)
+
+After the standalone client migration, `npm audit --audit-level=high` reported
+zero Node vulnerabilities. `cargo-audit` 0.23.0 against the locally available
+RustSec database at `7720381ba9643c278c87f0a39c94c5e129d1522d`, without a
+network refresh or yanked-crate check, found no advisories or warnings in the
+independent consumer lockfile. The Studio lockfile still reports
+`RUSTSEC-2023-0071` for `rsa` 0.9.10, 14 unmaintained warnings and two
+unsoundness warnings. An offline all-features, all-targets `cargo tree -i rsa`
+selected no dependency path in this resolution; this does not establish binary
+contents, cover other configurations, or eliminate the lockfile finding. The
+local SQLx patch and remaining warnings still require release review.
+
 ## Standalone client worktree deployment (2026-12-05)
 
 Hosted clean-image run `47571932844` passed browser, MCP, workflow and CI
