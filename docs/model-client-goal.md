@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Scoped Model Host credential recheck (2026-12-05)
+
+The separate Model Host candidate `ffb4cfb` was started with temporary data, a
+fresh inference-only credential and a temporary copy of the installed
+`qwen-05b-comparison` model. Using the currently deployed Studio worktree image
+`79bfbdea`, the fixture passed model discovery, denied the inference credential
+on a management route, completed Studio MCP and browser-API streaming, and
+completed a headless browser streaming session. The temporary host and its
+test data were removed. This does not change the deployed Model Host: the
+running integration and coding-validation hosts still use their existing
+management-capable credentials, and the inference-scope host PR remains
+unmerged and undeployed. The small-model sample does not establish broad model
+quality or transport security for a remote host.
+
 ## Large hierarchy reordering parity (in validation)
 
 The browser no longer hides hierarchy move controls for groups above 1,000
