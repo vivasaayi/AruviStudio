@@ -72,13 +72,14 @@ pub(super) fn render_with_native(
     deadline: Instant,
     native: Option<(&[super::product_book_references::AtlasEntry], &[super::product_book_toc::IndexEntry])>,
 ) -> rquickjs::Result<String> {
-    render_with_product(input, limit, deadline, native, None)
+    render_with_product(input, limit, deadline, native, None, None)
 }
 
 pub(super) fn render_with_product(
     input: Object<'_>, limit: usize, deadline: Instant,
     native: Option<(&[super::product_book_references::AtlasEntry], &[super::product_book_toc::IndexEntry])>,
     native_product: Option<&crate::domain::product::Product>,
+    native_metrics: Option<&super::product_book_assembly::BookMetrics>,
 ) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
@@ -89,7 +90,7 @@ pub(super) fn render_with_product(
     out.check()?;
     let product = super::product_book_chapter::ProductFields::from_input(&input, native_product)?;
     let trim: Object = input.get("trimPreset")?;
-    let metrics: Object = input.get("metrics")?;
+    let metrics = super::product_book_assembly::MetricValues::from_input(&input, native_metrics)?;
     let atlas: Option<Array> = if native.is_some() {
         None
     } else {
@@ -285,13 +286,13 @@ pub(super) fn render_with_product(
           <h3>Delivery Snapshot</h3>
           <div class="index-copy">"####,
     )?;
-    out.raw(&metrics.get::<_, u64>("done")?.to_string())?;
+    out.raw(&metrics.get("done")?.to_string())?;
     out.raw(r####" done, "####)?;
-    out.raw(&metrics.get::<_, u64>("wip")?.to_string())?;
+    out.raw(&metrics.get("wip")?.to_string())?;
     out.raw(r####" active, "####)?;
-    out.raw(&metrics.get::<_, u64>("tbd")?.to_string())?;
+    out.raw(&metrics.get("tbd")?.to_string())?;
     out.raw(r####" planned, "####)?;
-    out.raw(&metrics.get::<_, u64>("blocked")?.to_string())?;
+    out.raw(&metrics.get("blocked")?.to_string())?;
     out.raw(
         r####" blocked.</div>
         </div>

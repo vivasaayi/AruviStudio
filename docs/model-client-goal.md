@@ -3,6 +3,15 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Book metrics (in validation)
+
+Book front and back matter now receive delivery metrics as typed Rust data
+instead of constructing a QuickJS metrics object. Their value-based test paths
+remain. The focused renderer suite passed 44 tests with six ignored; the full
+Rust suite passed 429 tests with nine ignored. The desktop export comparison
+and rebuilt-server browser preview passed. Other assembly parameters and trim
+values still use QuickJS; clean-image and deployment checks remain pending.
+
 ## Product metadata omitted from QuickJS (in validation)
 
 Book and Docs assembly and Book front/back matter now read product metadata

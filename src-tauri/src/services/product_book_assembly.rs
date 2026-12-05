@@ -9,6 +9,28 @@ use std::time::Instant;
 fn failure(message: &'static str) -> rquickjs::Error {
     rquickjs::Error::new_from_js_message("Product Book assembly", "HTML", message)
 }
+pub(super) struct BookMetrics {
+    pub done: u64, pub wip: u64, pub tbd: u64, pub blocked: u64,
+}
+pub(super) enum MetricValues<'js, 'a> {
+    Value(Object<'js>),
+    Native(&'a BookMetrics),
+}
+impl<'js, 'a> MetricValues<'js, 'a> {
+    pub(super) fn from_input(input: &Object<'js>, native: Option<&'a BookMetrics>) -> rquickjs::Result<Self> {
+        match native { Some(metrics) => Ok(Self::Native(metrics)), None => Ok(Self::Value(input.get("metrics")?)) }
+    }
+    pub(super) fn get(&self, key: &str) -> rquickjs::Result<u64> {
+        match self {
+            Self::Value(metrics) => metrics.get(key),
+            Self::Native(metrics) => match key {
+                "done" => Ok(metrics.done), "wip" => Ok(metrics.wip),
+                "tbd" => Ok(metrics.tbd), "blocked" => Ok(metrics.blocked),
+                _ => Err(failure("Unknown Product Book metric")),
+            },
+        }
+    }
+}
 struct Writer {
     output: String,
     limit: usize,
@@ -229,19 +251,7 @@ pub(super) fn render_with_product<'js>(
             _ => tbd += 1,
         }
     }
-    let total = done + wip + tbd + blocked;
-    let completion = if total == 0 {
-        0
-    } else {
-        (done * 100 * 2 + total) / (2 * total)
-    };
-    let metrics = Object::new(context.clone())?;
-    metrics.set("done", done)?;
-    metrics.set("wip", wip)?;
-    metrics.set("tbd", tbd)?;
-    metrics.set("blocked", blocked)?;
-    metrics.set("total", total)?;
-    metrics.set("completion", completion)?;
+    let metrics = BookMetrics { done, wip, tbd, blocked };
     let direct_roots = super::product_book_chapter::prepare_scoped_work(
         &context,
         &sorted,
@@ -431,7 +441,6 @@ pub(super) fn render_with_product<'js>(
     if include_front {
         let front = Object::new(context.clone())?;
         if let super::product_book_chapter::ProductFields::Value(value) = &product { front.set("product", value.clone())?; }
-        front.set("metrics", metrics.clone())?;
         front.set("rootSectionCount", root_count as u64)?;
         front.set("totalNodeCount", total_nodes)?;
         let work_count = direct_roots.len();
@@ -451,6 +460,7 @@ pub(super) fn render_with_product<'js>(
                 .as_ref()
                 .map(|(items, forest)| (items.as_slice(), forest)),
             native_product,
+            Some(&metrics),
         )?;
         out.raw(&html)?;
     }
@@ -535,7 +545,6 @@ pub(super) fn render_with_product<'js>(
         back.set("generatedAt", generated_at.clone())?;
         back.set("trimPreset", trim)?;
         back.set("totalNodeCount", total_nodes)?;
-        back.set("metrics", metrics)?;
         if let Some(values) = atlas {
             back.set("referenceAtlas", values)?;
         }
@@ -550,6 +559,7 @@ pub(super) fn render_with_product<'js>(
             deadline,
             typed,
             native_product,
+            Some(&metrics),
         )?;
         out.raw(&html)?;
     }

@@ -81,7 +81,7 @@ pub(super) fn render_with_work_count(
     native_refs: Option<super::product_book_chapter::NativeReferences<'_>>,
     native_toc: Option<(&[super::product_book_toc::TocItem], &super::product_book_toc::TocForest)>,
 ) -> rquickjs::Result<String> {
-    render_with_product(input, limit, deadline, native_work_count, native_refs, native_toc, None)
+    render_with_product(input, limit, deadline, native_work_count, native_refs, native_toc, None, None)
 }
 
 pub(super) fn render_with_product(
@@ -89,6 +89,7 @@ pub(super) fn render_with_product(
     native_refs: Option<super::product_book_chapter::NativeReferences<'_>>,
     native_toc: Option<(&[super::product_book_toc::TocItem], &super::product_book_toc::TocForest)>,
     native_product: Option<&crate::domain::product::Product>,
+    native_metrics: Option<&super::product_book_assembly::BookMetrics>,
 ) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
@@ -99,7 +100,7 @@ pub(super) fn render_with_product(
     out.check()?;
     let product = super::product_book_chapter::ProductFields::from_input(&input, native_product)?;
     let product_id = product.string("id")?;
-    let metrics: Object = input.get("metrics")?;
+    let metrics = super::product_book_assembly::MetricValues::from_input(&input, native_metrics)?;
     let references: Array = input.get("references")?;
     let work_count = if let Some(count) = native_work_count { count } else { input.get::<_, Array>("productLevelWorkItems")?.len() };
     let toc: Option<Array> = if native_toc.is_some() { None } else { Some(input.get("tocTree")?) };
