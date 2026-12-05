@@ -299,7 +299,7 @@ async fn build_file_copilot_request(state: &crate::state::AppState, body: Mobile
         || body.max_tokens.is_some_and(|n| !(1..=32768).contains(&n)) {
         return Err((StatusCode::BAD_REQUEST, "Invalid Copilot generation settings.".into()));
     }
-    let (transaction, root) = crate::commands::repository_commands::lock_repository_root(state, &body.repository_id, body.expected_root.as_deref()).await.map_err(|error| match error {
+    let (transaction, root) = crate::services::repo_service::lock_repository_root(state, &body.repository_id, body.expected_root.as_deref()).await.map_err(|error| match error {
         crate::error::AppError::Validation(_) => (StatusCode::CONFLICT, "Workspace path changed. Reopen the workspace before asking Copilot.".into()),
         crate::error::AppError::NotFound(_) => (StatusCode::NOT_FOUND, "Workspace not found".into()),
         _ => (StatusCode::INTERNAL_SERVER_ERROR, "Unable to lock workspace".into()),

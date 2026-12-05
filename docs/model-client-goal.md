@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Shared repository-root guard (in validation)
+
+The SQLite workspace-root reservation and stale-path check now lives in the
+backend repository service. Desktop commands, web Copilot and MCP use that
+same guard directly, reducing another dependency on desktop command code.
+The full Rust suite passed 429 tests with nine ignored; a rebuilt native server
+passed browser/MCP stale-path and concurrent-update checks. A separate
+two-Linux-server check passed against the previously deployed image, not this
+change. The first compile found a missing import; the corrected build passed.
+Clean-image and deployment checks remain pending.
+
 ## Shared CI transport extraction (in validation)
 
 The bounded Aruvici Unix-socket and relay transport now lives in a backend

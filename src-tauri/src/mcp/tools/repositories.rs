@@ -1,7 +1,8 @@
-use crate::commands::repository_commands::{create_local_workspace_for_scope, lock_repository_root, register_repository_for_state, update_repository_for_state};
+use crate::commands::repository_commands::{create_local_workspace_for_scope, register_repository_for_state, update_repository_for_state};
 use crate::error::AppError;
 use crate::persistence::repository_repo;
 use crate::services::repo_service;
+use crate::services::repo_service::lock_repository_root;
 use crate::state::AppState;
 use serde_json::{json, Value};
 
