@@ -17,8 +17,19 @@ Hosted Studio test run `47570158466` and the clean ARM64/AMD64 image run
 `47570155784` are in progress for `cc5d0a53`. The earlier `4dd43ca4` image
 remains healthy in the isolated worktree; it does not contain this migration.
 Wait for the current runs and validate the exact new image before deploying it.
-Mac host free space remained 2.8 GiB after scoped cleanup of the temporary
-package-test build. Desktop/native audio, full feature parity, live external
+A later scoped cleanup of rebuildable Studio compiler output increased Mac
+host free space from approximately 2.8 GiB to 5.6 GiB; running containers,
+databases and rollback images were retained. The Studio worktree UI returned
+HTTP 200 and app and PDF services remained healthy. The pinned standalone
+client subsequently passed real local coding-model discovery, completion,
+streaming, JSON-object mode and token-limit handling. A second live host passed
+synthetic Piper speech generation and Whisper transcription plus text discovery,
+completion, streaming and token-limit handling; this is not physical audio
+validation. The Docker consumer probe was corrected to use the repository-root
+build context after the vendoring move; its isolated build and offline tests
+passed, and the exported Linux probe passed real coding discovery, completion,
+streaming, JSON mode and token-limit checks. CI now runs the Docker consumer
+check. Desktop/native audio, full feature parity, live external
 providers, merged integration and VPS staging remain open. No release has been
 published. See [client maintenance](model-client-vendor.md) for update steps.
 

@@ -51,7 +51,7 @@ try:
         print(result.stdout.strip())
     else:
         with tempfile.TemporaryDirectory(prefix="aruvi-model-probe-") as directory:
-            subprocess.run(["docker", "build", "--target", "probe-artifact", "--output", f"type=local,dest={directory}", "validation/model-client-consumer"], cwd=root, check=True, stdout=subprocess.DEVNULL)
+            subprocess.run(["docker", "build", "--target", "probe-artifact", "--output", f"type=local,dest={directory}", "-f", "validation/model-client-consumer/Dockerfile", "."], cwd=root, check=True, stdout=subprocess.DEVNULL)
             binary = str(Path(directory) / "host_probe")
             options = ["--env", "ARUVI_PROBE_JSON_MODE=1"] if args.json_mode else []
             if args.voice_model:

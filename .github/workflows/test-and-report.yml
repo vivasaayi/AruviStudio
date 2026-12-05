@@ -67,6 +67,9 @@ jobs:
           cd validation/model-client-consumer/target/debug
           sha256sum host_probe > host_probe.sha256
 
+      - name: Verify independent client Docker consumer
+        run: bash scripts/test shared-client-consumer
+
       - name: Upload independent model client probe
         uses: actions/upload-artifact@v4
         with:
