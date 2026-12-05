@@ -63,6 +63,10 @@ interaction checks with representative products. A disposable native-server
 browser fixture verified the staged product and hierarchy node IDs and prepared
 prompts for the product, area, capability and story shortcuts. It did not run
 the resulting plans or compare them against the native window.
+The preview's area and capability improvement prompts now match the desktop
+controller, including the capability's parent area; the fixture checks their
+exact text and staged IDs. This source-level comparison and disposable test do
+not establish model output or native-window behavior.
 
 ## Existing behavior to preserve
 

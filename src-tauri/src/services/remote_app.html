@@ -3433,9 +3433,9 @@
         appendPlannerAction(actions, "Plan a product area", productId, `Add a useful product area under product "${product.name}". Stage the new product area with its initial capabilities and starter stories.`, {id:productId, node_kind:"product"});
         overview.insertBefore(actions, overview.firstChild);
       }
-      const pending = (tree.product_areas || []).map((area) => ({ item: area.product_area, children: area.features }));
+      const pending = (tree.product_areas || []).map((area) => ({ item: area.product_area, children: area.features, areaName: area.product_area.name }));
       while (pending.length) {
-        const { item, children } = pending.pop();
+        const { item, children, areaName } = pending.pop();
         const section = doc.getElementById((item.node_kind === "product_area" ? "product-area-" : "capability-") + item.id);
         if (section?.tagName === "SECTION") {
           const actions = doc.createElement("div"); actions.setAttribute("aria-label", "Chapter actions for " + item.name);
@@ -3446,14 +3446,16 @@
           work.addEventListener("click", () => { if (generation === productBookPreviewGeneration && state.selectedProductId === productId) void openHierarchyWork(productId, item); });
           actions.append(edit, work);
           const scope = item.node_kind === "product_area" ? `product area "${item.name}"` : `${(item.node_kind || "capability").replaceAll("_", " ")} "${item.name}"`;
-          appendPlannerAction(actions, "Improve " + item.name, productId, `Enhance ${scope} in product "${product.name}". Improve its description, acceptance criteria, technical notes, and missing child structure.`, item);
+          appendPlannerAction(actions, "Improve " + item.name, productId, item.node_kind === "product_area"
+            ? `Enhance product area "${item.name}" in product "${product.name}". Add or revise child capabilities, features, stories, and tasks so this branch is execution-ready.`
+            : `Enhance ${scope} under "${areaName}" in product "${product.name}". Improve its description, acceptance criteria, technical notes, and missing child structure.`, item);
           appendPlannerAction(actions, "Plan children for " + item.name, productId, item.node_kind === "product_area"
             ? `Add child capabilities under ${scope} in product "${product.name}". Include concise descriptions, acceptance criteria, and starter stories where helpful.`
             : `Add child nodes under "${item.name}" in product "${product.name}". Stage concrete features with clear descriptions and acceptance criteria.`, item);
           if (item.node_kind !== "product_area") appendPlannerAction(actions, "Plan stories for " + item.name, productId, `Add delivery stories and tasks under "${item.name}" in product "${product.name}". Make each story specific, testable, and scoped to this branch.`, item);
           section.insertBefore(actions, section.firstChild);
         }
-        for (const child of children || []) pending.push({ item: child.capability, children: child.children });
+        for (const child of children || []) pending.push({ item: child.capability, children: child.children, areaName });
       }
       for (const card of doc.querySelectorAll("[data-work-item-id]")) {
         const id = card.dataset.workItemId;
