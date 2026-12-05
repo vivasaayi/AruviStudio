@@ -3,6 +3,15 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Staging ingress fixture against the current branch image
+
+The infrastructure draft `codex/aruvi-compose-staging` at `aacd938` passed
+its disposable TLS proxy test against the deployed `c0cd297` image. The test
+covered a static asset, mobile and MCP authentication, and browser-origin
+rejection with synthetic credentials and a self-signed certificate. It did not
+contact or modify the VPS, apply ingress configuration, or establish a staging
+deployment. The host deployment remains gated on the merged, accepted revision.
+
 ## Real-model product-to-delivery recheck
 
 The deployed `c0cd297` image ran a disposable end-to-end workflow with the
