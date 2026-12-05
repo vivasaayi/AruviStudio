@@ -31,11 +31,11 @@ struct IndexEntry {
     kind_label: &'static str,
 }
 
-#[derive(Serialize)]
-struct TocItem {
-    id: String,
-    title: String,
-    level: usize,
+#[derive(Serialize, serde::Deserialize)]
+pub(super) struct TocItem {
+    pub id: String,
+    pub title: String,
+    pub level: usize,
 }
 
 struct TocFrame<'js> {
@@ -247,13 +247,24 @@ fn items_inner<'js>(
 }
 
 pub(super) fn items_native(
+    nodes: &[crate::domain::product::HierarchyTreeNode], has_work: bool, back_matter: bool,
+    docs: bool, limit: usize, deadline: Instant,
+) -> rquickjs::Result<String> {
+    let items = items_native_vec(nodes, has_work, back_matter, docs, limit, deadline)?;
+    let output = super::product_book_renderer::serialize_bounded(&items, limit)
+        .map_err(|_| failure("Product Book contents exceeds the renderer limit"))?;
+    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    Ok(output)
+}
+
+pub(super) fn items_native_vec(
     nodes: &[crate::domain::product::HierarchyTreeNode],
     has_work: bool,
     back_matter: bool,
     docs: bool,
     limit: usize,
     deadline: Instant,
-) -> rquickjs::Result<String> {
+) -> rquickjs::Result<Vec<TocItem>> {
     let mut result = Vec::<TocItem>::new();
     let mut total_bytes = 0_usize;
     fn add(
@@ -385,12 +396,10 @@ pub(super) fn items_native(
             )?;
         }
     }
-    let output = super::product_book_renderer::serialize_bounded(&result, limit)
+    super::product_book_renderer::check_serialized_size(&result, limit)
         .map_err(|_| failure("Product Book contents exceeds the renderer limit"))?;
-    if Instant::now() >= deadline {
-        return Err(failure("Product Book rendering timed out"));
-    }
-    Ok(output)
+    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    Ok(result)
 }
 
 pub(super) fn count_native(
@@ -443,6 +452,56 @@ pub(super) fn tree(items: Array<'_>, limit: usize, deadline: Instant) -> rquickj
         out.json(&id)?;
         out.raw(",\"title\":")?;
         out.json(&title)?;
+        out.raw(",\"level\":")?;
+        out.raw(&level.to_string())?;
+        out.raw(",\"children\":[")?;
+        open.push(level);
+    }
+    while open.pop().is_some() {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        out.raw("]}")?;
+    }
+    out.raw("]")?;
+    Ok(out.output)
+}
+
+pub(super) fn tree_native(items: &[TocItem], limit: usize, deadline: Instant) -> rquickjs::Result<String> {
+    if items.len() > 100_007 {
+        return Err(failure(
+            "Product Book contents exceeds the source row limit",
+        ));
+    }
+    let mut out = Writer {
+        output: String::new(),
+        limit,
+        deadline,
+        ticks: 0,
+    };
+    let mut open = Vec::<usize>::new();
+    out.raw("[")?;
+    for i in 0..items.len() {
+        if Instant::now() >= deadline {
+            return Err(failure("Product Book rendering timed out"));
+        }
+        let item = &items[i];
+        let level = item.level;
+        let id = &item.id;
+        let title = &item.title;
+        let mut closed = false;
+        while open.last().is_some_and(|previous| *previous >= level) {
+            out.raw("]}")?;
+            open.pop();
+            closed = true;
+        }
+        if closed {
+            out.raw(",")?;
+        }
+        out.raw("{\"id\":")?;
+        out.json(id)?;
+        out.raw(",\"title\":")?;
+        out.json(title)?;
         out.raw(",\"level\":")?;
         out.raw(&level.to_string())?;
         out.raw(",\"children\":[")?;
@@ -788,6 +847,14 @@ mod tests {
                 let expected = docs_items(values.clone(), has_work, 1024 * 1024, deadline).unwrap();
                 assert_eq!(items_native(&generated, has_work, false, true, 1024 * 1024, deadline).unwrap(), expected);
             }
+            let items = items_native_vec(&generated, true, true, false, 1024 * 1024, deadline).unwrap();
+            let item_values = ctx.json_parse(serde_json::to_string(&items).unwrap()).unwrap().into_array().unwrap();
+            let expected_tree = tree(item_values, 1024 * 1024, deadline).unwrap();
+            let typed_tree = tree_native(&items, 1024 * 1024, deadline).unwrap();
+            assert_eq!(typed_tree, expected_tree);
+            assert_eq!(tree_native(&items, typed_tree.len(), deadline).unwrap(), expected_tree);
+            assert!(tree_native(&items, typed_tree.len() - 1, deadline).is_err());
+            assert!(tree_native(&items, 1024 * 1024, Instant::now()).is_err());
             use icu_collator::{options::CollatorOptions, Collator};
             use icu_locale_core::Locale;
             for locale in ["en-US", "sv-SE", "tr-TR"] {

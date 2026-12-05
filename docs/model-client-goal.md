@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed table-of-contents preparation (in validation)
+
+Book and Docs now reuse typed table-of-contents items without round-tripping
+them through QuickJS; Book also builds the contents tree from those typed items.
+The final Book contents tree is still loaded into QuickJS for rendering.
+Focused comparisons cover hierarchy numbering, JSON output, deadlines and exact
+size boundaries. The full Rust suite passed 429 tests with nine ignored; the
+desktop export comparison and rebuilt-server browser preview also passed.
+Clean-image and deployment checks remain pending.
+
 ## Typed Book hierarchy index (in validation)
 
 The Book node index is now built from the typed Rust hierarchy. Its previous

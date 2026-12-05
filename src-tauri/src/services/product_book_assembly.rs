@@ -241,16 +241,17 @@ pub(super) fn render<'js>(
         .json_parse(index_json)?
         .into_array()
         .ok_or_else(|| failure("Product Book node index is invalid"))?;
-    let toc_json = if let Some(nodes) = native_roots {
-        super::product_book_toc::items_native(nodes, !direct_roots.is_empty(), include_back, false, limit, deadline)?
+    let (toc_json, toc_tree_json) = if let Some(nodes) = native_roots {
+        let items = super::product_book_toc::items_native_vec(nodes, !direct_roots.is_empty(), include_back, false, limit, deadline)?;
+        let toc_json = super::product_book_renderer::serialize_bounded(&items, limit).map_err(|_| failure("Product Book contents exceed the renderer limit"))?;
+        let tree = super::product_book_toc::tree_native(&items, limit, deadline)?;
+        (toc_json, tree)
     } else {
-        super::product_book_toc::items(roots.clone(), !direct_roots.is_empty(), include_back, limit, deadline)?
+        let toc_json = super::product_book_toc::items(roots.clone(), !direct_roots.is_empty(), include_back, limit, deadline)?;
+        let toc_items = context.json_parse(toc_json.as_str())?.into_array().ok_or_else(|| failure("Product Book contents are invalid"))?;
+        let tree = super::product_book_toc::tree(toc_items, limit, deadline)?;
+        (toc_json, tree)
     };
-    let toc_items = context
-        .json_parse(toc_json.as_str())?
-        .into_array()
-        .ok_or_else(|| failure("Product Book contents are invalid"))?;
-    let toc_tree_json = super::product_book_toc::tree(toc_items.clone(), limit, deadline)?;
     let toc_tree = context
         .json_parse(toc_tree_json)?
         .into_array()

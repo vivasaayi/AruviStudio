@@ -56,12 +56,7 @@ impl Writer {
         self.raw("</div>\n    </div>\n  ")
     }
 }
-#[derive(serde::Deserialize)]
-struct TocItem {
-    id: String,
-    title: String,
-    level: usize,
-}
+use super::product_book_toc::TocItem;
 fn toc(out: &mut Writer, items: &[TocItem]) -> rquickjs::Result<()> {
     let mut start = 0;
     while start < items.len() {
@@ -260,13 +255,12 @@ pub(super) fn render<'js>(
             book_refs.set(i, reference)?;
         }
     }
-    let toc_json = if let Some(nodes) = native_roots {
-        super::product_book_toc::items_native(nodes, has_direct_roots, false, true, limit, deadline)?
+    let items: Vec<TocItem> = if let Some(nodes) = native_roots {
+        super::product_book_toc::items_native_vec(nodes, has_direct_roots, false, true, limit, deadline)?
     } else {
-        super::product_book_toc::docs_items(roots.clone(), has_direct_roots, limit, deadline)?
+        let toc_json = super::product_book_toc::docs_items(roots.clone(), has_direct_roots, limit, deadline)?;
+        serde_json::from_str(&toc_json).map_err(|_| failure("Product Docs contents are invalid"))?
     };
-    let items: Vec<TocItem> = serde_json::from_str(&toc_json)
-        .map_err(|_| failure("Product Docs contents are invalid"))?;
     let description: Option<String> = product.get("description")?;
     let vision: Option<String> = product.get("vision")?;
     let goals: Array = product.get("goals")?;
