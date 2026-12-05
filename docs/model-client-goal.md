@@ -3,6 +3,15 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Specialized native browser recheck
+
+Disposable server fixtures passed agent grouping and bulk model binding, two
+Planner-action checks, four hierarchy-draft checks, Product Book preview and
+seven synthetic voice/draft interactions. The Planner, hierarchy, preview and
+voice groups also passed using the server-embedded HTML. Agent fixtures may
+inject current source HTML. These checks do not establish physical audio,
+container deployment or native desktop-window parity.
+
 ## Current source validation
 
 At `d18ed9b`, the native Rust library suite passed 431 tests with nine
