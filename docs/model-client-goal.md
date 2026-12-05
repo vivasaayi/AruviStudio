@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Local clean-image remote browser recheck
+
+The deployed `511ec373` image passed the disposable remote browser fixture on
+the Mac: 80 tests passed and two were skipped, followed by a PDF-renderer
+outage check that failed closed. Coverage includes Product Book preview and
+exports, work-item hierarchy and editing, Planner, workspace and draft guards.
+The first attempt was stopped because Playwright's bundled Chromium was absent;
+the passing run explicitly selected the installed Google Chrome. These are
+isolated browser fixtures, not complete native-window or physical-audio parity.
+The existing worktree remained healthy after the fixture.
+
 ## Two-worktree isolation recheck
 
 Two simultaneous worktrees ran the clean `511ec373` ARM64 image with separate
