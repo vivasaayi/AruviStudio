@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Current native Studio and Model Host recheck
+
+At Studio revision `c0cd297`, a disposable native Studio instance discovered
+the integration host's `qwen-05b-comparison` model and exercised buffered and
+streaming browser Chat, MCP coding and general Copilot, and synthetic Piper
+generation and Whisper transcription. The first Copilot attempt hit its
+256-token fixture limit; a retry with an explicit 1,024-token budget passed.
+The running integration host did not advertise `qwen25-coder-7b-q4` at this
+check. Its existing management-capable credential was used; this is not scoped
+credential, physical audio, quality, container-image or staging acceptance.
+The fixture now accepts `--general-max-tokens` to select the Copilot budget.
+
 ## Browser product edit draft protection (in validation)
 
 The product editor warns before its draft is discarded by closing the editor,
