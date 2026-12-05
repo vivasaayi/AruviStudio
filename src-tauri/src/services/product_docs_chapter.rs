@@ -1,6 +1,6 @@
 //! Native Docs product-area and capability chapters.
 use super::product_book_chapter::{
-    first_nonempty, kind_label, scope_refs, prepare_scoped_work, native_chapter_fields, NativeWork, ScopedWork, Groups, RefGroups,
+    first_nonempty, kind_label, scoped_references, prepare_scoped_work, native_chapter_fields, NativeWork, NativeReferences, ScopedReferences, ScopedWork, Groups, RefGroups,
 };
 use icu_collator::CollatorBorrowed;
 use rquickjs::{Array, Object};
@@ -129,43 +129,33 @@ impl Writer {
         }
         Ok(())
     }
-    fn refs(&mut self, refs: Array<'_>) -> rquickjs::Result<()> {
+    fn reference(&mut self, kind: &str, title: &str, content: &str, uri: &str) -> rquickjs::Result<()> {
+        self.raw("\n        <div class=\"note-card reference-card\">\n          <h4>")?;
+        let kind = super::product_book_references::kind_label(kind, self.limit.saturating_sub(self.output.len()), self.deadline)?;
+        self.escape(&kind)?; self.raw("</h4>\n          <p><strong>")?; self.escape(title)?; self.raw("</strong></p>\n          ")?;
+        if !content.is_empty() { self.raw("<p>")?; self.paragraph(content)?; self.raw("</p>")?; }
+        self.raw("\n          ")?;
+        let link = super::product_book_references::uri(uri, "web", self.limit.saturating_sub(self.output.len()), self.deadline)?;
+        self.raw(&link)?; self.raw("\n        </div>\n      ")
+    }
+    fn refs(&mut self, refs: ScopedReferences<'_, '_>) -> rquickjs::Result<()> {
         self.check()?;
-        if refs.is_empty() {
-            return Ok(());
-        }
+        let len = match &refs { ScopedReferences::Native(_, indices) => indices.len(), ScopedReferences::Value(values) => values.len() };
+        if len == 0 { return Ok(()); }
+        if len > 100_000 { return Err(failure("Product Docs references exceed the source row limit")); }
         self.raw("\n    <div class=\"reference-grid\">\n      ")?;
-        for i in 0..refs.len() {
+        for i in 0..len {
             self.check()?;
-            let r: Object = refs.get(i)?;
-            let kind: String = r.get("reference_kind")?;
-            let title: String = r.get("title")?;
-            let content: String = r.get("content")?;
-            let uri: String = r.get("uri")?;
-            self.raw("\n        <div class=\"note-card reference-card\">\n          <h4>")?;
-            let kind = super::product_book_references::kind_label(
-                &kind,
-                self.limit.saturating_sub(self.output.len()),
-                self.deadline,
-            )?;
-            self.escape(&kind)?;
-            self.raw("</h4>\n          <p><strong>")?;
-            self.escape(&title)?;
-            self.raw("</strong></p>\n          ")?;
-            if !content.is_empty() {
-                self.raw("<p>")?;
-                self.paragraph(&content)?;
-                self.raw("</p>")?;
+            match &refs {
+                ScopedReferences::Native(items, indices) => {
+                    let item = items.get(indices[i]).ok_or_else(|| failure("Product Docs references do not match the source snapshot"))?;
+                    self.reference(&item.reference_kind, &item.title, &item.content, &item.uri)?;
+                },
+                ScopedReferences::Value(values) => {
+                    let item: Object = values.get(i)?;
+                    self.reference(&item.get::<_, String>("reference_kind")?, &item.get::<_, String>("title")?, &item.get::<_, String>("content")?, &item.get::<_, String>("uri")?)?;
+                },
             }
-            self.raw("\n          ")?;
-            let link = super::product_book_references::uri(
-                &uri,
-                "web",
-                self.limit.saturating_sub(self.output.len()),
-                self.deadline,
-            )?;
-            self.raw(&link)?;
-            self.raw("\n        </div>\n      ")?;
         }
         self.raw("\n    </div>\n  ")
     }
@@ -302,7 +292,13 @@ struct Node<'js> {
 
 pub(super) fn render_refs(refs: Array<'_>, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
     let mut writer = Writer { output: String::new(), limit, deadline, ticks: 0 };
-    writer.refs(refs)?;
+    writer.refs(ScopedReferences::Value(refs))?;
+    Ok(writer.output)
+}
+
+pub(super) fn render_refs_native(items: &[crate::domain::product::ProductReference], indices: Vec<usize>, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
+    let mut writer = Writer { output: String::new(), limit, deadline, ticks: 0 };
+    writer.refs(ScopedReferences::Native(items, indices))?;
     Ok(writer.output)
 }
 
@@ -329,12 +325,12 @@ struct Frame {
 pub(super) fn render<'js>(
     input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
 ) -> rquickjs::Result<String> {
-    render_with_native(input, collator, limit, deadline, None)
+    render_with_native(input, collator, limit, deadline, None, None)
 }
 
 pub(super) fn render_with_native<'js>(
     input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
-    native_work: Option<NativeWork<'_>>,
+    native_work: Option<NativeWork<'_>>, native_refs: Option<NativeReferences<'_>>,
 ) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
@@ -473,9 +469,14 @@ pub(super) fn render_with_native<'js>(
     let mut refs_by_scope: RefGroups = HashMap::new();
     for i in 0..references.len() {
         out.check()?;
-        let reference: Object = references.get(i)?;
-        let scope: String = reference.get("scope_type")?;
-        let id: String = reference.get("scope_id")?;
+        let (scope, id) = if let Some((items, selected)) = native_refs {
+            let index = *selected.get(i).ok_or_else(|| failure("Product Docs references do not match the source snapshot"))?;
+            let item = items.get(index).ok_or_else(|| failure("Product Docs references do not match the source snapshot"))?;
+            (item.scope_type.clone(), item.scope_id.clone())
+        } else {
+            let item: Object = references.get(i)?;
+            (item.get::<_, String>("scope_type")?, item.get::<_, String>("scope_id")?)
+        };
         refs_by_scope.entry((scope, id)).or_default().push(i);
     }
     let direct_roots = prepare_scoped_work(
@@ -573,13 +574,7 @@ pub(super) fn render_with_native<'js>(
           </div>
           "####,
     )?;
-    out.refs(scope_refs(
-        &context,
-        &references,
-        &refs_by_scope,
-        "product_area",
-        &area_id,
-    )?)?;
+    out.refs(scoped_references(&context, &references, &refs_by_scope, "product_area", &area_id, native_refs)?)?;
     out.raw(
         r####"
           "####,
@@ -753,17 +748,7 @@ pub(super) fn render_with_native<'js>(
           </div>
           "####,
             )?;
-            out.refs(scope_refs(
-                &context,
-                &references,
-                &refs_by_scope,
-                if kind == "feature" {
-                    "feature"
-                } else {
-                    "capability"
-                },
-                &id,
-            )?)?;
+            out.refs(scoped_references(&context, &references, &refs_by_scope, if kind == "feature" { "feature" } else { "capability" }, &id, native_refs)?)?;
             out.raw(
                 r####"
 
@@ -819,6 +804,30 @@ mod tests {
     use icu_collator::{options::CollatorOptions, Collator};
     use icu_locale_core::Locale;
     use std::time::Duration;
+
+    #[test]
+    fn typed_docs_references_match_value_render_and_enforce_bounds() {
+        let source: serde_json::Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
+        let mut refs: Vec<crate::domain::product::ProductReference> = serde_json::from_value(source["references"].clone()).unwrap();
+        assert!(refs.len() >= 2);
+        refs[0].uri = "javascript:alert(1)".into(); refs[0].title = "Unsafe & <😀>".into();
+        refs[1].uri = "https://example.test/path".into(); refs[1].content = "Unicode & <detail>".into();
+        let selected = vec![1_usize, 0];
+        let ordered = selected.iter().map(|&index| refs[index].clone()).collect::<Vec<_>>();
+        let runtime = rquickjs::Runtime::new().unwrap(); let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let values = ctx.json_parse(serde_json::to_string(&ordered).unwrap()).unwrap().into_array().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let expected = render_refs(values, 1024 * 1024, deadline).unwrap();
+            let actual = render_refs_native(&refs, selected.clone(), 1024 * 1024, deadline).unwrap();
+            assert_eq!(actual, expected);
+            assert!(!actual.contains("href=\"javascript:"));
+            assert_eq!(render_refs_native(&refs, selected.clone(), actual.len(), deadline).unwrap(), expected);
+            assert!(render_refs_native(&refs, selected.clone(), actual.len() - 1, deadline).is_err());
+            assert!(render_refs_native(&refs, vec![refs.len()], 1024 * 1024, deadline).is_err());
+            assert!(render_refs_native(&refs, selected, 1024 * 1024, Instant::now()).is_err());
+        });
+    }
 
     #[test]
     fn typed_docs_work_matches_value_forest_and_enforces_bounds() {

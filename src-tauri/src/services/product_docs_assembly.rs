@@ -237,7 +237,8 @@ pub(super) fn render<'js>(
     let book_refs = Array::new(context.clone())?;
     let product_refs = Array::new(context.clone())?;
     let mut product_ref_count = 0;
-    for (i, index) in chosen.into_iter().enumerate() {
+    let mut product_ref_indices = Vec::new();
+    for (i, &index) in chosen.iter().enumerate() {
         out.check()?;
         let reference: Object = references.get(index)?;
         let is_product_ref = if let Some(items) = native_refs {
@@ -248,6 +249,7 @@ pub(super) fn render<'js>(
         if is_product_ref {
             product_refs.set(product_ref_count, reference.clone())?;
             product_ref_count += 1;
+            product_ref_indices.push(index);
         }
         book_refs.set(i, reference)?;
     }
@@ -277,7 +279,7 @@ pub(super) fn render<'js>(
             8 => out.raw("product-overview-top")?,
             10 => out.paragraph(description.as_deref().filter(|s| !s.is_empty()).unwrap_or("Add a product description in Aruvi Studio to anchor the book before coding starts."))?,
             11 => out.escape(&product.get::<_, String>("status")?)?,
-            12 => { let html = super::product_docs_chapter::render_refs(product_refs.clone(), out.remaining(), deadline)?; out.raw(&html)?; }
+            12 => { let html = if let Some(items) = native_refs { super::product_docs_chapter::render_refs_native(items, product_ref_indices.clone(), out.remaining(), deadline)? } else { super::product_docs_chapter::render_refs(product_refs.clone(), out.remaining(), deadline)? }; out.raw(&html)?; }
             13 => out.raw(&done.to_string())?,
             14 => out.raw(&total.to_string())?,
             15 | 16 => out.raw(&completion.to_string())?,
@@ -315,7 +317,7 @@ pub(super) fn render<'js>(
                     let args = Object::new(context.clone())?;
                     args.set("area", areas.get::<Object>(i)?)?; args.set("number", (i + 1) as u64)?;
                     args.set("work", sorted.clone())?; args.set("refs", book_refs.clone())?;
-                    let html = super::product_docs_chapter::render_with_native(args, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())))?; out.raw(&html)?;
+                    let html = super::product_docs_chapter::render_with_native(args, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())), native_refs.map(|items| (items, chosen.as_slice())))?; out.raw(&html)?;
                 }
             } else { out.raw("\n            <section class=\"section\">\n              <div class=\"section-header\">\n                <div class=\"eyebrow\">Product</div>\n                <h3>No Product Areas Yet</h3>\n                <p>Create the first product area in Aruvi Studio to turn the product into a navigable system map.</p>\n              </div>\n            </section>\n          ")?; },
             30 => out.escape(&generated)?,

@@ -3,12 +3,22 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Docs reference HTML (in validation)
+
+Docs product and chapter reference sections now group and render reference
+records from the typed Rust snapshot. The value-based comparison path remains,
+and reference values are still serialized into QuickJS for assembly. Focused
+checks compare scoped HTML and URI handling, including unsafe links, invalid
+indices, deadlines and output limits. The full Rust suite passed 428 tests with
+nine ignored; the desktop export comparison and native-server browser preview
+also passed. Clean-image and deployment checks remain pending.
+
 ## Typed Book reference HTML (in validation)
 
 Book front matter and product-area/capability reference sections now group and
 render references from the typed Rust snapshot. The value-based path remains
-for comparison; Docs reference rendering and other document values still use
-QuickJS. Focused tests compare web, print and EPUB HTML, scope selection,
+for comparison; Docs reference rendering was subsequently moved to typed
+records as described above, while other document values still use QuickJS. Focused tests compare web, print and EPUB HTML, scope selection,
 invalid indices, deadlines and output limits. The full Rust suite passed 427
 tests with nine ignored; the desktop export comparison and rebuilt-server
 browser preview also passed. Clean-image and deployment checks remain pending.
