@@ -58,6 +58,14 @@ web and MCP follow-up questions and reviewed patch proposal/application. The
 browser also discussed an unsaved Monaco buffer without saving it. These are
 specific fixture scenarios, not comprehensive model or IDE parity validation.
 
+On the deployed worktree, packaged browser manual recording, continuous voice
+and Chat inline recording passed using a synthetic Piper microphone input and
+real Model Host Whisper transcription. Each run transcribed the nine-word test
+sentence without errors; continuous voice also submitted a turn to the real
+local coding model, and Chat inserted the transcript into an existing draft.
+These use Chrome's fake microphone and do not validate physical audio capture,
+audible playback, other accents or broader recognition quality.
+
 ## Model gateway base URL validation
 
 The fallible OpenAI-compatible constructor and shared gateway factory now
