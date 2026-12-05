@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Unit, frontend and additional isolated acceptance
+
+At revision `140fbec`, `scripts/test unit` passed the terminology check, 429
+Rust library tests (nine ignored), and 143 frontend tests across 30 files.
+Disposable native-server browser/MCP fixtures additionally passed workflow
+automation, planner defaults, signed-webhook verification, Docker host provider
+draft, reverse-proxy origin, catalog settings, planner draft editing and
+hierarchy deletion. A simulated model provider passed the signed external
+channel scenario. Separate disposable bridge fixtures passed bind persistence,
+environment precedence and browser token rotation across restart. These are not
+acceptance of the latest container image or VPS staging.
+
 ## Additional native workspace acceptance
 
 At revision `ffceae5`, five additional isolated browser/MCP scenarios passed:
