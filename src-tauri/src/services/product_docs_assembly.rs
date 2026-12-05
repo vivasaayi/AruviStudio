@@ -288,7 +288,11 @@ pub(super) fn render<'js>(
             27 => out.raw(if book_refs.len() == 1 { "reference" } else { "references" })?,
             28 => if !direct_roots.is_empty() {
                 out.raw("\n          <section class=\"section\" id=\"product-delivery\">\n            <div class=\"section-header\">\n              <div class=\"eyebrow\">Product</div>\n              <h3>Product Delivery</h3>\n              <p>Cross-cutting work attached directly to the book rather than a single chapter or feature.</p>\n            </div>\n            <div class=\"section-body\">\n              ")?;
-                let html = super::product_docs_chapter::render_work(direct_roots.clone(), out.remaining(), deadline)?; out.raw(&html)?;
+                let html = if let Some(items) = native_work {
+                    super::product_docs_chapter::render_work_native((items, original_order.as_slice()), &direct, collator, out.remaining(), deadline)?
+                } else {
+                    super::product_docs_chapter::render_work(direct_roots.clone(), out.remaining(), deadline)?
+                }; out.raw(&html)?;
                 out.raw("\n            </div>\n          </section>\n        ")?;
             },
             29 => if !areas.is_empty() {

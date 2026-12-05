@@ -169,6 +169,62 @@ impl Writer {
         }
         self.raw("\n    </div>\n  ")
     }
+    fn work_item(&mut self, item: WorkFields<'_>, children: usize) -> rquickjs::Result<()> {
+        let excerpt = super::product_book_work_items::summarize(
+            [item.description, item.problem, item.acceptance].into_iter().find(|s| !s.is_empty()).unwrap_or("No delivery notes captured yet."),
+            220, self.deadline,
+        )?;
+        let (class, label) = match item.status {
+            "done" => ("is-done", "Done"),
+            "in_progress" | "in_planning" | "in_validation" | "waiting_human_review" | "ready_for_review" => ("is-wip", "WIP"),
+            "blocked" | "failed" => ("is-blocked", "Blocked"),
+            _ => ("is-tbd", "TBD"),
+        };
+        self.raw("\n    <article class=\"work-item ")?; self.raw(class)?;
+        self.raw("\" data-work-item-id=\"")?; self.escape(item.id)?;
+        self.raw("\">\n      <div class=\"work-item-header\">\n        <div>\n          <h5>")?; self.escape(item.title)?;
+        self.raw("</h5>\n          <div class=\"meta-row\" style=\"margin-top: 8px;\">\n            <span class=\"status-pill ")?; self.raw(class)?;
+        self.raw("\">")?; self.raw(label)?;
+        self.raw("</span>\n            <span class=\"meta-pill\">")?; self.escape(&item.work_type.replace('_', " "))?;
+        self.raw("</span>\n            <span class=\"meta-pill\">")?; self.escape(item.priority)?;
+        self.raw(" priority</span>\n            <span class=\"meta-pill\">")?; self.escape(&item.complexity.replace('_', " "))?;
+        self.raw("</span>\n            ")?;
+        if children != 0 {
+            self.raw("<span class=\"count-pill\">")?; self.number(children as u64)?; self.raw(" sub-item")?;
+            if children != 1 { self.raw("s")?; }
+            self.raw("</span>")?;
+        }
+        self.raw("\n          </div>\n        </div>\n      </div>\n      <p>")?; self.escape(&excerpt)?;
+        self.raw("</p>\n      ")
+    }
+
+    fn work_native(&mut self, (items, order): NativeWork<'_>, indices: &[usize], collator: &CollatorBorrowed<'_>) -> rquickjs::Result<()> {
+        let forest = super::product_book_work_items::native_forest(items, order, indices, collator, self.limit.saturating_sub(self.output.len()), self.deadline)?;
+        let super::product_book_work_items::NativeForest { selected, plan, mut children, roots } = forest;
+        struct Frame { nodes: Vec<usize>, index: usize, closes_parent: bool }
+        self.raw("<div class=\"work-item-list\">")?;
+        let mut stack = vec![Frame { nodes: roots, index: 0, closes_parent: false }];
+        while let Some(frame) = stack.last_mut() {
+            self.check()?;
+            if frame.index == frame.nodes.len() {
+                let close = frame.closes_parent; stack.pop(); self.raw("</div>")?;
+                if close { self.raw("</div>\n    </article>\n  ")?; }
+                continue;
+            }
+            let index = frame.nodes[frame.index]; frame.index += 1;
+            let item = items.get(selected[plan[index].0]).ok_or_else(|| failure("Product Docs work tree does not match the source snapshot"))?;
+            let status = item.status.to_string(); let work_type = item.work_item_type.to_string();
+            let priority = item.priority.to_string(); let complexity = item.complexity.to_string();
+            self.work_item(WorkFields { id: &item.id, title: &item.title, status: &status, description: &item.description, problem: &item.problem_statement, acceptance: &item.acceptance_criteria, work_type: &work_type, priority: &priority, complexity: &complexity }, children[index].len())?;
+            if children[index].is_empty() { self.raw("\n    </article>\n  ")?; }
+            else {
+                self.raw("<div class=\"work-item-children\"><div class=\"work-item-list\">")?;
+                stack.push(Frame { nodes: std::mem::take(&mut children[index]), index: 0, closes_parent: true });
+            }
+        }
+        Ok(())
+    }
+
     fn work<'js>(&mut self, roots: Array<'js>) -> rquickjs::Result<()> {
         struct Frame<'js> {
             nodes: Array<'js>,
@@ -208,53 +264,11 @@ impl Writer {
             let description: String = item.get("description")?;
             let problem: String = item.get("problem_statement")?;
             let acceptance: String = item.get("acceptance_criteria")?;
-            let excerpt = super::product_book_work_items::summarize(
-                &first_nonempty(
-                    &[description, problem, acceptance],
-                    "No delivery notes captured yet.",
-                ),
-                220,
-                self.deadline,
-            )?;
-            let (class, label) = match status.as_str() {
-                "done" => ("is-done", "Done"),
-                "in_progress"
-                | "in_planning"
-                | "in_validation"
-                | "waiting_human_review"
-                | "ready_for_review" => ("is-wip", "WIP"),
-                "blocked" | "failed" => ("is-blocked", "Blocked"),
-                _ => ("is-tbd", "TBD"),
-            };
-            self.raw("\n    <article class=\"work-item ")?;
-            self.raw(class)?;
-            self.raw("\" data-work-item-id=\"")?;
-            self.escape(&item.get::<_, String>("id")?)?;
-            self.raw("\">\n      <div class=\"work-item-header\">\n        <div>\n          <h5>")?;
-            self.escape(&title)?;
-            self.raw("</h5>\n          <div class=\"meta-row\" style=\"margin-top: 8px;\">\n            <span class=\"status-pill ")?;
-            self.raw(class)?;
-            self.raw("\">")?;
-            self.raw(label)?;
-            self.raw("</span>\n            <span class=\"meta-pill\">")?;
-            self.escape(&item.get::<_, String>("work_item_type")?.replace('_', " "))?;
-            self.raw("</span>\n            <span class=\"meta-pill\">")?;
-            self.escape(&item.get::<_, String>("priority")?)?;
-            self.raw(" priority</span>\n            <span class=\"meta-pill\">")?;
-            self.escape(&item.get::<_, String>("complexity")?.replace('_', " "))?;
-            self.raw("</span>\n            ")?;
-            if !children.is_empty() {
-                self.raw("<span class=\"count-pill\">")?;
-                self.number(children.len() as u64)?;
-                self.raw(" sub-item")?;
-                if children.len() != 1 {
-                    self.raw("s")?;
-                }
-                self.raw("</span>")?;
-            }
-            self.raw("\n          </div>\n        </div>\n      </div>\n      <p>")?;
-            self.escape(&excerpt)?;
-            self.raw("</p>\n      ")?;
+            let id: String = item.get("id")?;
+            let work_type: String = item.get("work_item_type")?;
+            let priority: String = item.get("priority")?;
+            let complexity: String = item.get("complexity")?;
+            self.work_item(WorkFields { id: &id, title: &title, status: &status, description: &description, problem: &problem, acceptance: &acceptance, work_type: &work_type, priority: &priority, complexity: &complexity }, children.len())?;
             if children.is_empty() {
                 self.raw("\n    </article>\n  ")?;
             } else {
@@ -269,6 +283,11 @@ impl Writer {
         Ok(())
     }
 }
+struct WorkFields<'a> {
+    id: &'a str, title: &'a str, status: &'a str, description: &'a str,
+    problem: &'a str, acceptance: &'a str, work_type: &'a str, priority: &'a str, complexity: &'a str,
+}
+
 struct Node<'js> {
     capability: Object<'js>,
     parent: Option<usize>,
@@ -286,6 +305,11 @@ pub(super) fn render_refs(refs: Array<'_>, limit: usize, deadline: Instant) -> r
 pub(super) fn render_work(roots: Array<'_>, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
     let mut writer = Writer { output: String::new(), limit, deadline, ticks: 0 };
     writer.work(roots)?;
+    Ok(writer.output)
+}
+pub(super) fn render_work_native(native: NativeWork<'_>, indices: &[usize], collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
+    let mut writer = Writer { output: String::new(), limit, deadline, ticks: 0 };
+    writer.work_native(native, indices, collator)?;
     Ok(writer.output)
 }
 struct Frame {
@@ -560,7 +584,8 @@ pub(super) fn render_with_native<'js>(
             </div>
             "####,
         )?;
-        out.work(direct_roots)?;
+        if let Some(native) = native_work { out.work_native(native, &direct, collator)?; }
+        else { out.work(direct_roots)?; }
         out.raw(
             r####"
           "####,
@@ -745,7 +770,8 @@ pub(super) fn render_with_native<'js>(
             </div>
             "####,
                 )?;
-                out.work(cap_roots)?;
+                if let (Some(native), Some(indices)) = (native_work, by_cap.get(&id)) { out.work_native(native, indices, collator)?; }
+                else { out.work(cap_roots)?; }
                 out.raw(
                     r####"
           "####,
@@ -785,6 +811,39 @@ mod tests {
     use icu_collator::{options::CollatorOptions, Collator};
     use icu_locale_core::Locale;
     use std::time::Duration;
+
+    #[test]
+    fn typed_docs_work_matches_value_forest_and_enforces_bounds() {
+        let fixture: serde_json::Value = serde_json::from_str(include_str!("../../tests/fixtures/product_book_source.json")).unwrap();
+        let mut row = fixture["work_items"][0].clone(); row["work_item_type"] = "story".into();
+        let base: crate::domain::work_item::WorkItem = serde_json::from_value(row).unwrap();
+        let mut items = Vec::new();
+        for i in 0..4 {
+            let mut item = base.clone(); item.id = format!("docs-{}<&", i);
+            item.title = format!("😀 & <{}>", i); item.description = if i == 2 { "".into() } else { "Text & \u{0}".into() };
+            item.problem_statement = "Fallback & detail".into();
+            item.parent_work_item_id = if i == 1 || i == 2 { Some("docs-0<&".into()) } else { None };
+            item.sort_order = (3 - i) as i32; items.push(item);
+        }
+        let order = [2, 0, 3, 1]; let selected = vec![0, 1, 3];
+        let sorted = order.iter().map(|&i| items[i].clone()).collect::<Vec<_>>();
+        let locale: Locale = "en-US".parse().unwrap();
+        let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        context.with(|ctx| {
+            let values = ctx.json_parse(serde_json::to_string(&sorted).unwrap()).unwrap().into_array().unwrap();
+            let deadline = Instant::now() + Duration::from_secs(5);
+            let roots = super::super::product_book_chapter::work_roots(&ctx, &values, Some(&selected), &collator, 1024 * 1024, deadline).unwrap();
+            let expected = render_work(roots, 1024 * 1024, deadline).unwrap();
+            let actual = render_work_native((&items, &order), &selected, &collator, 1024 * 1024, deadline).unwrap();
+            assert_eq!(actual, expected);
+            assert_eq!(render_work_native((&items, &order), &selected, &collator, actual.len(), deadline).unwrap(), expected);
+            assert!(render_work_native((&items, &order), &selected, &collator, actual.len() - 1, deadline).is_err());
+            assert!(render_work_native((&items, &order), &selected, &collator, 1024 * 1024, Instant::now()).is_err());
+            assert!(render_work_native((&items, &order), &[order.len()], &collator, 1024 * 1024, deadline).is_err());
+        });
+    }
 
     #[test]
     fn deep_docs_chapter_traversal_is_iterative() {

@@ -151,15 +151,17 @@ pub(super) fn render<'js>(
     Ok(out.output)
 }
 
-/// Render a selected work forest directly from the typed snapshot.
-pub(super) fn render_native(
-    native_work: &[crate::domain::work_item::WorkItem],
-    original_order: &[usize],
-    indices: &[usize],
-    collator: &icu_collator::CollatorBorrowed<'_>,
-    limit: usize,
-    deadline: Instant,
-) -> rquickjs::Result<String> {
+pub(super) struct NativeForest {
+    pub selected: Vec<usize>,
+    pub plan: Vec<(usize, Option<usize>)>,
+    pub children: Vec<Vec<usize>>,
+    pub roots: Vec<usize>,
+}
+
+pub(super) fn native_forest(
+    native_work: &[crate::domain::work_item::WorkItem], original_order: &[usize], indices: &[usize],
+    collator: &icu_collator::CollatorBorrowed<'_>, limit: usize, deadline: Instant,
+) -> rquickjs::Result<NativeForest> {
     let mut selected = Vec::with_capacity(indices.len());
     for &index in indices {
         if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
@@ -172,6 +174,20 @@ pub(super) fn render_native(
         if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
         if let Some(parent) = parent { children[*parent].push(i); } else { roots.push(i); }
     }
+    Ok(NativeForest { selected, plan, children, roots })
+}
+
+/// Render a selected work forest directly from the typed snapshot.
+pub(super) fn render_native(
+    native_work: &[crate::domain::work_item::WorkItem],
+    original_order: &[usize],
+    indices: &[usize],
+    collator: &icu_collator::CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<String> {
+    let NativeForest { selected, plan, mut children, roots } =
+        native_forest(native_work, original_order, indices, collator, limit, deadline)?;
     struct NativeFrame { nodes: Vec<usize>, index: usize, closes_parent: bool }
     let mut out = Writer { output: String::new(), limit, deadline, ticks: 0, legacy: false };
     out.raw("<div class=\"work-list\">")?;

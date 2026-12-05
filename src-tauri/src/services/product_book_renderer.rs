@@ -389,6 +389,12 @@ mod tests {
                 row["id"] = format!("scope-{i}-{scope}").into();
                 row["parent_work_item_id"] = if scope == 1 { format!("scope-{i}-0").into() } else if scope == 4 || scope == 5 { format!("scope-{i}-2").into() } else { Value::Null };
                 row["status"] = status.into();
+                row["work_item_type"] = ["story", "task", "setup", "bug", "refactor", "test", "review", "security_fix", "performance_improvement"][i % 9].into();
+                row["priority"] = ["critical", "high", "medium", "low"][i % 4].into();
+                row["complexity"] = ["trivial", "low", "medium", "high", "very_high"][i % 5].into();
+                row["title"] = format!("Scoped 😀 <{}> & \"quoted\"", i).into();
+                row["description"] = if scope == 3 { "".into() } else { "Unicode 😀 & <markup> \u{0}".into() };
+                row["problem_statement"] = "Fallback & <problem>".into();
                 row["product_area_id"] = Value::Null;
                 row["capability_id"] = Value::Null;
                 row["source_node_id"] = Value::Null;

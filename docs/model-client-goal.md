@@ -3,12 +3,24 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Docs work-item HTML (in validation)
+
+Docs work-item lists now render their content and nested HTML from the typed
+Rust snapshot in product, chapter and capability scopes. Book and Docs share
+the bounded native forest plan; the existing QuickJS tree still supplies
+document assembly and empty checks, and each renderer currently replans the
+selected forest. Differential fixtures cover nested order, work types,
+priorities, complexity, escaped text, deadlines and output limits. Focused
+checks passed. The full Rust library suite passed 425 tests with nine ignored,
+as did the desktop export comparison and browser preview against the rebuilt
+native server. Clean-image and deployment checks remain pending.
+
 ## Typed Book work-item HTML (in validation)
 
 Book work-item lists for product, chapter and capability scopes now render
 their fields and nested HTML directly from typed Rust records. Existing
 QuickJS trees are still built for document assembly and empty checks, and Docs
-work-item HTML remains on the value-container path. The new path replans the
+work-item HTML was subsequently moved to typed records as described above. The new path replans the
 selected forest for rendering; it is not yet a complete removal of QuickJS.
 Differential tests cover ordering, nested work, escaping, deadlines and output
 limits; 41 focused Product Book tests passed with six ignored. The full Rust
