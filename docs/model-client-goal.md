@@ -3,6 +3,24 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Real coding workflow and scoped-credential recheck — 2026-12-05
+
+A disposable Studio container using the deployed `c1d65ff` image completed a
+real local `qwen25-coder-7b-q4` workflow. MCP created the fixture; headless
+Chrome approved the plan and test gates. The enabled coding skill reached the
+model while the disabled one did not. Syntax and isolated behavioral checks
+passed, and the verified generated file appeared in the disposable Git remote.
+The fixture removed its container and volumes. This is one model sample, not
+proof of general coding quality or acceptance of later unbuilt revisions.
+
+The existing scoped-host candidate binary passed a separate disposable packaged
+quick-start fixture: an inference credential worked, and missing or
+management-capable credentials were rejected without fallback. The running
+native Model Host integration still has no configured inference-only token; its
+management-compatible probe works, but selecting inference fails closed. No
+running Model Host was reconfigured. The scoped candidate remains a separate
+draft PR and has not been merged or deployed.
+
 ## Independent model-client revalidation — 2026-12-05
 
 The packaged reusable client passed 67 tests offline and the separately pinned
