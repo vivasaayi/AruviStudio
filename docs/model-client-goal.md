@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## VPS staging operations checkout
+
+A clean `main` checkout was created under `dockerapps` at
+`/home/dockerapps/work/AruviStudio`, currently at
+`1edb9ddbb8f69620968c881f5da9158774d8de75`. A read-only staging plan resolved
+the isolated `aruvi-studio-staging` project. Existing native Studio endpoints
+and Model Host containers remained healthy. No Compose stack, ingress or data
+was changed. Refresh this checkout to the exact merged revision accepted on
+Mac integration before deploying; this preparation is not staging acceptance.
+
 ## VPS staging preflight recheck
 
 On 2026-12-05 UTC, read-only SSH checks found rootless Docker and Compose
@@ -10,7 +20,8 @@ available for `dockerapps`, the reserved Studio Compose staging port 20280
 unbound, and 155 GiB free on its filesystem. Existing native Studio staging
 and production health endpoints returned HTTP 200; the Model Host staging
 and production containers reported healthy. The shared environment contract
-is present, but the Studio operations checkout is still absent. No VPS files,
+is present; the Studio operations checkout was absent at that check and was
+subsequently created as recorded above. At the preflight, no VPS files,
 services, data or ingress were changed. A merged revision and Mac integration
 acceptance remain prerequisites for staging deployment.
 
