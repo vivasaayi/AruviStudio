@@ -48,6 +48,13 @@ Whisper and the local coding model passed. This is consistent with a fixture
 timing issue but does not prove the cause or validate physical microphone and
 speaker use.
 
+The deployed `cb964e1` image also completed a disposable product-to-delivery
+workflow with the real 7B coding model. MCP created the fixture, headless
+browser actions approved both gates, and syntax and independent behavior checks
+passed for the generated module. The enabled skill reached the model while a
+disabled skill did not; the fixture repository, container and volumes were
+removed. This samples one workflow and is not general model-quality acceptance.
+
 ## Browser chapter detail editing (in validation)
 
 The product hierarchy editor now exposes explanation, examples, implementation
