@@ -1750,6 +1750,39 @@ test("unsent planner, chat and voice drafts warn before reload", async ({ page }
   expect(await preventsUnload()).toBe(false);
 });
 
+test("voice preserves failed messages without overwriting a newer draft", async ({ page }) => {
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  }
+  let release, requestStarted;
+  const started = new Promise((resolve) => { requestStarted = resolve; });
+  const pending = new Promise((resolve) => { release = resolve; });
+  let count = 0;
+  await page.route("**/api/mobile/chat/completions", async (route) => {
+    if (++count === 2) { requestStarted(); await pending; }
+    await route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "Fixture provider unavailable" }) });
+  });
+  await page.goto("/remote");
+  await page.locator("#tokenInput").fill("voice-error-fixture");
+  await page.getByRole("button", { name: "Voice", exact: true }).click();
+  const composer = page.locator("#voiceComposer");
+  await composer.fill("A transcript to retry");
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await expect(composer).toHaveValue("A transcript to retry");
+  await expect(page.locator("#status")).toHaveClass(/error/);
+  await composer.fill("An earlier transcript");
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  try {
+    await started;
+    await composer.fill("A newer draft");
+  } finally { release(); }
+  await expect(page.getByRole("button", { name: "Submit", exact: true })).toBeEnabled();
+  await expect(page.locator("#status")).toHaveClass(/error/);
+  await expect(composer).toHaveValue("A newer draft");
+  expect(count).toBe(2);
+});
+
 test("voice records, reviews, and sends a transcribed message", async ({ page, request }) => {
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
     const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");

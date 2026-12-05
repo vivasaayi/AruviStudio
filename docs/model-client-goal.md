@@ -5,6 +5,11 @@ evidence named below; simulated providers do not prove real-provider behavior.
 
 ## Draft-loss protection (in validation)
 
+Failed Voice chat submissions now restore the transcript when the composer is
+still empty, just as Chat does. A newer draft typed during the request is kept
+instead of being overwritten. A simulated-provider browser fixture covers both
+cases; the updated image has not yet been deployed.
+
 The browser now asks before reload or navigation away from the page when the
 Planner, Chat or Voice composer has unsent text. Canceling the browser prompt
 keeps the draft, and clearing or sending it removes this reason for the warning.
