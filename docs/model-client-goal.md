@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Browser chapter detail editing (in validation)
+
+The product hierarchy editor now exposes explanation, examples, implementation
+notes and test guidance for areas and capabilities. The authenticated update
+checks supplied field snapshots atomically and retains omitted fields for older
+clients. A disposable browser/API fixture checked both node types, stale and
+cross-product requests, missing expected values, authorization, older-client
+preservation and unsaved drafts; Product Book preview also passed. The first
+browser attempt found a JavaScript syntax error and the corrected retry passed.
+Clean-image and deployed validation remain pending.
+
 ## Dependency audit refresh
 
 On 2026-12-05 UTC, `npm audit --audit-level=high` reported zero vulnerabilities.

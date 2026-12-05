@@ -3625,6 +3625,10 @@ test("hierarchy mutations preserve other unsaved forms", async ({ page, request 
     await capNode.locator(':scope > details[data-hierarchy-edit] > summary').click();
     await page.getByLabel('Edit name for Draft area').fill('Saved area');
     await page.getByLabel('Edit name for Draft capability').fill('Unsaved capability');
+    for (const field of ['explanation','examples','implementation notes','test guidance']) {
+      await page.getByLabel(`Edit ${field} for Draft area`).fill(`Area ${field}`);
+      await page.getByLabel(`Edit ${field} for Draft capability`).fill(`Capability ${field}`);
+    }
     await page.getByLabel('Move down Draft area').click();
     await expect(page.locator('#status')).toContainText('Hierarchy order saved; preserve unsaved tree changes');
     await expect(page.getByLabel('Edit name for Draft capability')).toHaveValue('Unsaved capability');
@@ -3638,7 +3642,18 @@ test("hierarchy mutations preserve other unsaved forms", async ({ page, request 
     await page.unroute(updatePath);
     await expect(page.getByLabel('Edit name for Draft capability')).toHaveValue('Newer capability');
     const response = await request.get(`/api/mobile/products/${product.id}/tree`,{headers:{Authorization:`Bearer ${token}`}});
-    expect((await response.json()).product_areas.find((entry) => entry.product_area.id === area.id).product_area.name).toBe('Saved area');
+    const savedArea = (await response.json()).product_areas.find((entry) => entry.product_area.id === area.id).product_area;
+    expect(savedArea).toMatchObject({name:'Saved area',explanation:'Area explanation',examples:'Area examples',implementation_notes:'Area implementation notes',test_guidance:'Area test guidance'});
+    const stale = await request.post(`/api/mobile/products/${product.id}/hierarchy/update`, {headers:{Authorization:`Bearer ${token}`},data:{node_type:'product_area',id:area.id,expected_name:'Saved area',expected_description:savedArea.description,name:'Saved area',description:savedArea.description,expected_explanation:'',explanation:'Overwrite'}});
+    expect(stale.status()).toBe(409);
+    const missingExpected = await request.post(`/api/mobile/products/${product.id}/hierarchy/update`, {headers:{Authorization:`Bearer ${token}`},data:{node_type:'product_area',id:area.id,expected_name:'Saved area',expected_description:savedArea.description,name:'Saved area',description:savedArea.description,examples:'Overwrite'}});
+    expect(missingExpected.status()).toBe(400);
+    const oldClientBody = {node_type:'product_area',id:area.id,expected_name:'Saved area',expected_description:savedArea.description,name:'Saved area',description:savedArea.description};
+    expect((await request.post(`/api/mobile/products/${product.id}/hierarchy/update`, {data:oldClientBody})).status()).toBe(401);
+    expect((await request.post('/api/mobile/products/wrong-product/hierarchy/update', {headers:{Authorization:`Bearer ${token}`},data:oldClientBody})).status()).toBe(409);
+    expect((await request.post(`/api/mobile/products/${product.id}/hierarchy/update`, {headers:{Authorization:`Bearer ${token}`},data:oldClientBody})).status()).toBe(200);
+    const afterOldClient = await (await request.get(`/api/mobile/products/${product.id}/tree`,{headers:{Authorization:`Bearer ${token}`}})).json();
+    expect(afterOldClient.product_areas.find((entry) => entry.product_area.id === area.id).product_area).toMatchObject({explanation:'Area explanation',examples:'Area examples',implementation_notes:'Area implementation notes',test_guidance:'Area test guidance'});
     await page.locator('#productEditSection > summary').click();
     await page.getByLabel('Product description').fill('Saved while hierarchy draft exists');
     await page.locator('#productEditSave').click();
@@ -3646,6 +3661,8 @@ test("hierarchy mutations preserve other unsaved forms", async ({ page, request 
     await expect(page.getByLabel('Edit name for Draft capability')).toHaveValue('Newer capability');
     await capNode.locator(':scope > details[data-hierarchy-edit]').getByRole('button',{name:'Save details'}).click();
     await expect(page.locator('#status')).toHaveText('Hierarchy details saved');
+    const savedTree = await (await request.get(`/api/mobile/products/${product.id}/tree`,{headers:{Authorization:`Bearer ${token}`}})).json();
+    expect(savedTree.product_areas.find((entry) => entry.product_area.id === area.id).features[0].capability).toMatchObject({explanation:'Capability explanation',examples:'Capability examples',implementation_notes:'Capability implementation notes',test_guidance:'Capability test guidance'});
     const refreshedArea = page.locator(`#productTree details[data-hierarchy-id="${area.id}"]`);
     const refreshedCap = page.locator(`#productTree details[data-hierarchy-id="${capability.id}"]`);
     await refreshedArea.locator(':scope > summary').click();

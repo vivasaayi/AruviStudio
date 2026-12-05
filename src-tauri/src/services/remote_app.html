@@ -3960,6 +3960,13 @@
             const technicalLabel = document.createElement("label"); technicalLabel.textContent = "Technical notes"; technicalLabel.appendChild(technicalInput);
             editForm.append(acceptanceLabel, technicalLabel);
           }
+          const chapterInputs = {};
+          for (const [key, label] of [["explanation", "Explanation"], ["examples", "Examples"], ["implementation_notes", "Implementation notes"], ["test_guidance", "Test guidance"]]) {
+            const input = document.createElement("textarea"); input.value = item[key] || "";
+            input.setAttribute("aria-label", "Edit " + label.toLowerCase() + " for " + item.name);
+            const wrapper = document.createElement("label"); wrapper.textContent = label; wrapper.appendChild(input);
+            editForm.appendChild(wrapper); chapterInputs[key] = input;
+          }
           editForm.append(save); editSection.append(editTitle, editForm); details.appendChild(editSection);
           editForm.addEventListener("submit", async (event) => {
             event.preventDefault(); save.disabled = true;
@@ -3969,7 +3976,8 @@
                 node_type: item.node_kind === "product_area" ? "product_area" : "capability", id: item.id,
                 expected_name: item.name, expected_description: item.description || "", name: nameInput.value, description: descriptionInput.value,
                 ...(acceptanceInput ? {expected_acceptance_criteria:item.acceptance_criteria || "", acceptance_criteria:acceptanceInput.value, expected_technical_notes:item.technical_notes || "", technical_notes:technicalInput.value} : {}),
-                ...(purposeInput ? {expected_purpose:item.purpose || "", purpose:purposeInput.value} : {})
+                ...(purposeInput ? {expected_purpose:item.purpose || "", purpose:purposeInput.value} : {}),
+                ...Object.fromEntries(Object.entries(chapterInputs).flatMap(([key, input]) => [["expected_" + key, item[key] || ""], [key, input.value]]))
               }});
               if (state.selectedProductId === productId) {
                 if (!canRefreshTreeAfterMutation(editForm, treeRevision, "Hierarchy details saved")) return;

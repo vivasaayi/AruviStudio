@@ -2230,6 +2230,14 @@ pub(crate) struct MobileUpdateHierarchyNode {
     acceptance_criteria: Option<String>,
     expected_technical_notes: Option<String>,
     technical_notes: Option<String>,
+    expected_explanation: Option<String>,
+    explanation: Option<String>,
+    expected_examples: Option<String>,
+    examples: Option<String>,
+    expected_implementation_notes: Option<String>,
+    implementation_notes: Option<String>,
+    expected_test_guidance: Option<String>,
+    test_guidance: Option<String>,
 }
 
 pub(crate) async fn mobile_update_hierarchy_node(State(state): State<WebhookState>, headers: HeaderMap, Path(product_id): Path<String>, Json(body): Json<MobileUpdateHierarchyNode>) -> impl IntoResponse {
@@ -2239,13 +2247,33 @@ pub(crate) async fn mobile_update_hierarchy_node(State(state): State<WebhookStat
     if body.expected_acceptance_criteria.is_some() != body.acceptance_criteria.is_some() || body.expected_technical_notes.is_some() != body.technical_notes.is_some() {
         return (StatusCode::BAD_REQUEST, "Expected values are required for capability details").into_response();
     }
+    for (expected, value) in [(&body.expected_explanation, &body.explanation), (&body.expected_examples, &body.examples), (&body.expected_implementation_notes, &body.implementation_notes), (&body.expected_test_guidance, &body.test_guidance)] {
+        if expected.is_some() != value.is_some() { return (StatusCode::BAD_REQUEST, "Expected values are required for chapter details").into_response(); }
+    }
+    let fields = [
+        ("explanation", &body.explanation, &body.expected_explanation),
+        ("examples", &body.examples, &body.expected_examples),
+        ("implementation_notes", &body.implementation_notes, &body.expected_implementation_notes),
+        ("test_guidance", &body.test_guidance, &body.expected_test_guidance),
+    ];
     let result = match body.node_type.as_str() {
-        "product_area" if body.acceptance_criteria.is_none() && body.technical_notes.is_none() =>
-            sqlx::query("UPDATE product_areas SET name=?,description=?,purpose=COALESCE(?,purpose),updated_at=datetime('now') WHERE id=? AND product_id=? AND name=? AND description=? AND (? IS NULL OR purpose=?)")
-                .bind(body.name.trim()).bind(&body.description).bind(&body.purpose).bind(&body.id).bind(&product_id).bind(&body.expected_name).bind(&body.expected_description).bind(&body.expected_purpose).bind(&body.expected_purpose).execute(&state.app_state.db).await,
-        "capability" if body.purpose.is_none() =>
-            sqlx::query("UPDATE capabilities SET name=?,description=?,acceptance_criteria=COALESCE(?,acceptance_criteria),technical_notes=COALESCE(?,technical_notes),updated_at=datetime('now') WHERE id=? AND product_area_id IN (SELECT id FROM product_areas WHERE product_id=?) AND name=? AND description=? AND (? IS NULL OR acceptance_criteria=?) AND (? IS NULL OR technical_notes=?)")
-                .bind(body.name.trim()).bind(&body.description).bind(&body.acceptance_criteria).bind(&body.technical_notes).bind(&body.id).bind(&product_id).bind(&body.expected_name).bind(&body.expected_description).bind(&body.expected_acceptance_criteria).bind(&body.expected_acceptance_criteria).bind(&body.expected_technical_notes).bind(&body.expected_technical_notes).execute(&state.app_state.db).await,
+        "product_area" | "capability" if (body.node_type == "product_area" && body.acceptance_criteria.is_none() && body.technical_notes.is_none()) || (body.node_type == "capability" && body.purpose.is_none()) => {
+            let area = body.node_type == "product_area";
+            let mut query = sqlx::QueryBuilder::<sqlx::Sqlite>::new(if area { "UPDATE product_areas SET name=" } else { "UPDATE capabilities SET name=" });
+            query.push_bind(body.name.trim()).push(", description=").push_bind(&body.description);
+            let specific = if area { vec![("purpose", &body.purpose, &body.expected_purpose)] } else { vec![("acceptance_criteria", &body.acceptance_criteria, &body.expected_acceptance_criteria), ("technical_notes", &body.technical_notes, &body.expected_technical_notes)] };
+            for (column, value, _) in specific.iter().chain(fields.iter()) {
+                if let Some(value) = value { query.push(", ").push(*column).push("=").push_bind(value); }
+            }
+            query.push(", updated_at=datetime('now') WHERE id=").push_bind(&body.id);
+            query.push(if area { " AND product_id=" } else { " AND product_area_id IN (SELECT id FROM product_areas WHERE product_id=" }).push_bind(&product_id);
+            if !area { query.push(")"); }
+            query.push(" AND name=").push_bind(&body.expected_name).push(" AND description=").push_bind(&body.expected_description);
+            for (column, _, expected) in specific.iter().chain(fields.iter()) {
+                if let Some(expected) = expected { query.push(" AND ").push(*column).push("=").push_bind(expected); }
+            }
+            query.build().execute(&state.app_state.db).await
+        },
         _ => return (StatusCode::BAD_REQUEST, "Unsupported hierarchy node type or details").into_response(),
     };
     match result {
