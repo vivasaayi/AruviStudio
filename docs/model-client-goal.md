@@ -15,6 +15,16 @@ lockfile had no advisory findings. Cargo Audit could not open the local registry
 index, so neither Rust audit established yanked-package status. Release review
 of the remaining advisories and warning applicability remains open.
 
+A separate 2026-12-05 direct crates.io sparse-index check fetched the entries
+for all 606 distinct registry package names in those lockfiles. It found no
+yanked versions or checksum mismatches across 863 locked entries (702 Studio,
+161 consumer); no fetches or version lookups failed. The check used the index
+`yanked` and `cksum` fields. Repeat with Python 3.11 or later using
+`python3 validation/check-yanked-crates.py`. Registry state can change and the
+requests did not form one atomic snapshot. Git dependencies and locally patched
+sources are outside this check, which supplements rather than replaces Cargo
+Audit's advisory scan and the vendor-provenance review.
+
 ## Bulk-binding guidance and source-page fixture
 
 The Models page now describes bulk model binding as one atomic update and
