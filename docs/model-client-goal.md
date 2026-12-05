@@ -19,9 +19,14 @@ and restart-persistence acceptance. Chrome checked 13 sections at phone and
 desktop widths. Real 7B coding and general Copilot through MCP, browser streaming
 Chat and synthetic Piper/Whisper round trip passed. The current worktree URL is
 `http://127.0.0.1:55058/remote`; its port may change. The later commits at this
-checkpoint change test diagnostics and documentation, not runtime source. AMD64
-image validation and full hosted CI were still running. These checks do not
-establish native-window parity, physical audio or staging acceptance.
+checkpoint change test diagnostics and documentation, not runtime source. A
+disposable fixture using the exact deployed image passed a real 7B new-module
+workflow with browser plan and test approvals, enabled/disabled skill checks,
+work-item workspace isolation, syntax and independent behavior assertions,
+and delivery to a disposable Git origin. Both ARM64 and AMD64 jobs in the
+clean-image run passed; full hosted CI was still running. These model samples do
+not establish general model reliability, native-window parity, physical audio or
+staging acceptance.
 
 ## Provider repository interface cleanup (2026-12-05)
 
