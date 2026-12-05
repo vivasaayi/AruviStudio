@@ -10,10 +10,10 @@ pub(super) async fn handle(state: &crate::state::AppState, payload: Value) -> Re
     match action.as_str() {
         "list_feedback" | "create_feedback" => {
             let id = args.optional_i64(&["id"])?.filter(|id| *id > 0).ok_or_else(|| AppError::Validation("A positive run ID is required".into()))?;
-            if action == "list_feedback" { return action_result(action, crate::commands::ci_commands::list_feedback(state, id).await.map_err(AppError::Validation)?); }
+            if action == "list_feedback" { return action_result(action, crate::services::ci_feedback::list_feedback(state, id).await.map_err(AppError::Validation)?); }
             let verdict = args.required_string(&["verdict"], "verdict")?;
             let notes = args.string_or_default(&["notes"], "")?;
-            return action_result(action, crate::commands::ci_commands::record_verified_feedback(state, id, verdict, notes).await.map_err(AppError::Validation)?);
+            return action_result(action, crate::services::ci_feedback::record_verified_feedback(state, id, verdict, notes).await.map_err(AppError::Validation)?);
         },
         "list_branches" => return action_result(action, crate::commands::ci_commands::list_repository_branches(state, &args.required_string(&["repository_id"], "repository_id")?).await.map_err(AppError::Validation)?),
         "list_commits" => return action_result(action, crate::commands::ci_commands::list_repository_commits(state, &args.required_string(&["repository_id"], "repository_id")?).await.map_err(AppError::Validation)?),

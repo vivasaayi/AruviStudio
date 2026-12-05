@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Shared CI feedback service (in validation)
+
+CI feedback persistence and passed-run verification now live in a backend
+service shared by desktop wrappers, web and MCP. The full Rust suite passed
+430 tests with nine ignored. A disposable native Studio/Aruvici fixture checked
+web-to-MCP and MCP-to-web feedback, run provenance, failed-run rejection and
+unauthenticated rejection; its browser artifact integrity check also passed.
+The CI service and run records were disposable fixtures, not a deployed build
+service. Clean-image and deployment checks remain pending.
+
 ## Shared local model management (in validation)
 
 Local speech model registration and managed installation now live in a

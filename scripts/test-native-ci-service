@@ -266,11 +266,33 @@ try:
                     (run_root / "relay.bin").write_bytes(relay_bytes)
                 with sqlite3.connect(state / "ci.sqlite") as database:
                     database.execute("INSERT INTO runs(id,target,commit_hash,plan_digest,dedupe_key,context,status) VALUES (1,?,?,?,?,?,?)", ("fixture", commit, plan["digest"], "original", json.dumps({"fixture": True}), "failed"))
+                    database.execute("INSERT INTO runs(id,target,commit_hash,plan_digest,dedupe_key,context,status) VALUES (77,?,?,?,?,?,?)", ("fixture", commit, plan["digest"], "feedback", json.dumps({"fixture": True}), "passed"))
                     database.execute("INSERT INTO artifacts(id,run_id,stage,kind,path,sha256,size) VALUES (1,1,?,?,?,?,?)", ("package", "package", str(artifact_path), hashlib.sha256(artifact_bytes).hexdigest(), len(artifact_bytes)))
                     if args.large_real_artifact:
                         database.execute("INSERT INTO artifacts(id,run_id,stage,kind,path,sha256,size) VALUES (2,1,?,?,?,?,?)", ("package", "package", str(run_root / "large.bin"), large_hash.hexdigest(), large_size))
                     if args.relay_artifact:
                         database.execute("INSERT INTO artifacts(id,run_id,stage,kind,path,sha256,size) VALUES (2,1,?,?,?,?,?)", ("package", "package", str(run_root / "relay.bin"), hashlib.sha256(relay_bytes).hexdigest(), len(relay_bytes)))
+                feedback_body = json.dumps({"verdict": "needs_changes", "notes": "Fixture review"}).encode()
+                try:
+                    opener.open(urllib.request.Request(address + "/api/mobile/ci/runs/77/feedback", data=feedback_body, headers={"Content-Type":"application/json"}), timeout=10)
+                    raise RuntimeError("Unauthenticated CI feedback was accepted")
+                except urllib.error.HTTPError as error:
+                    if error.code != 401: raise
+                if not mcp_result("aruvi_ci", "create_feedback", {"id":1,"verdict":"works"}).get("isError"):
+                    raise RuntimeError("Feedback for a failed CI run was accepted")
+                request = urllib.request.Request(address + "/api/mobile/ci/runs/77/feedback", data=feedback_body, headers={"Authorization":"Bearer " + token, "Content-Type":"application/json"})
+                with opener.open(request, timeout=10) as response: feedback = json.load(response)
+                if feedback.get("commit_sha") != commit or feedback.get("notes") != "Fixture review":
+                    raise RuntimeError("Browser feedback lost verified run provenance")
+                listed = call("aruvi_ci", "list_feedback", {"id":77})
+                if len(listed) != 1 or listed[0].get("id") != feedback.get("id"):
+                    raise RuntimeError("MCP did not read browser feedback")
+                via_mcp = call("aruvi_ci", "create_feedback", {"id":77,"verdict":"works","notes":"MCP review"})
+                request = urllib.request.Request(address + "/api/mobile/ci/runs/77/feedback", headers={"Authorization":"Bearer " + token})
+                with opener.open(request, timeout=10) as response: via_web = json.load(response)
+                if not any(entry.get("id") == via_mcp.get("id") and entry.get("commit_sha") == commit for entry in via_web):
+                    raise RuntimeError("Browser API did not read MCP feedback")
+                print("Browser and MCP feedback round trips passed; failed-run and unauthenticated feedback were rejected.")
                 readiness = call("aruvi_ci", "artifact_readiness", {"id": 1})
                 if readiness.get("sha256") != hashlib.sha256(artifact_bytes).hexdigest() or readiness.get("eligible") is not False:
                     raise RuntimeError("Unexpected artifact verification")

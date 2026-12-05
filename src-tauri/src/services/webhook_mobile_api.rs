@@ -680,14 +680,14 @@ pub(crate) struct CiFeedbackRequest { verdict: String, #[serde(default)] notes: 
 pub(crate) async fn mobile_ci_feedback_list(State(state): State<WebhookState>, headers: HeaderMap, Path(id): Path<i64>) -> impl IntoResponse {
     if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await { return response; }
     if id <= 0 { return (StatusCode::BAD_REQUEST, "Invalid run ID").into_response(); }
-    match crate::commands::ci_commands::list_feedback(&state.app_state, id).await {
+    match crate::services::ci_feedback::list_feedback(&state.app_state, id).await {
         Ok(value) => Json(value).into_response(), Err(error) => (StatusCode::BAD_REQUEST, error).into_response(),
     }
 }
 
 pub(crate) async fn mobile_ci_feedback_create(State(state): State<WebhookState>, headers: HeaderMap, Path(id): Path<i64>, Json(body): Json<CiFeedbackRequest>) -> impl IntoResponse {
     if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await { return response; }
-    match crate::commands::ci_commands::record_verified_feedback(&state.app_state, id, body.verdict, body.notes).await {
+    match crate::services::ci_feedback::record_verified_feedback(&state.app_state, id, body.verdict, body.notes).await {
         Ok(value) => Json(value).into_response(), Err(error) => (StatusCode::BAD_REQUEST, error).into_response(),
     }
 }
