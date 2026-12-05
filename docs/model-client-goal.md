@@ -13,17 +13,21 @@ package test generated a temporary lockfile that was removed after the run.
 This is protocol-fixture coverage; live cloud credentials and staging remain
 unverified.
 
-## Current ARM64 image artifact
+## Current clean image artifacts
 
-Hosted ARM64 image job `47486365014` passed for source `d18ed9b`; the hosted
-test job also passed, while the AMD64 job was still running at this checkpoint.
+Hosted ARM64 and AMD64 image jobs `47486365014` passed for source `d18ed9b`;
+the hosted test job also passed.
 The ARM64 archive is at `/private/tmp/aruvi-deploy-d18ed9b/aruvi-branch-arm64.tar.gz`;
 its SHA-256 is `c7e4a10ccb09339679dda2bb56506dddee61d4dd44544a795df58b6144232695`.
 The archive's checksum, configuration digest, eleven layer digests, Linux ARM64
 architecture and embedded source revision were verified. Later branch changes
 at this checkpoint only affect documentation and the native CLI test fixture.
-The artifact has not been imported or deployed; Docker has 4.6 GiB free and
-additional headroom is needed before changing the running worktree image.
+The AMD64 archive is at `/private/tmp/aruvi-deploy-d18ed9b-amd64/aruvi-branch-amd64.tar.gz`;
+its SHA-256 is `8fedde8e92dfe9435124ae6dfc2f48d41d29d33b5076fb8f50dc43f30206d698`.
+Its archive checksum, configuration and eleven layer digests, Linux AMD64
+architecture and embedded source revision were also verified. Neither artifact
+has been imported or deployed; Docker has 4.6 GiB free and additional headroom
+is needed before changing the running worktree image.
 
 ## Current real Model Host recheck
 
