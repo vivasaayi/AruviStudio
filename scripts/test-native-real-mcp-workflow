@@ -67,7 +67,8 @@ try:
         repo, origin = data / "repo", data / "origin.git"
         repo.mkdir()
         environment = {key: value for key, value in os.environ.items() if not key.startswith(("ARUVI_", "GIT_"))}
-        environment.update(HOME=str(data), XDG_CONFIG_HOME=str(data / "config"), GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+        environment.update(XDG_CONFIG_HOME=str(data / "config"), GIT_CONFIG_GLOBAL=os.devnull,
+                           GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
         git(environment, "-c", "init.templateDir=", "init", "-q", "-b", "main", repo)
         git(environment, "-c", "init.templateDir=", "init", "-q", "--bare", origin)
         git(environment, "-C", repo, "config", "user.name", "Isolated fixture")

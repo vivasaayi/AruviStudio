@@ -1,5 +1,18 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current native real-model MCP delivery
+
+A disposable native Studio server built from runtime source `4dd43ca4` used
+the running `qwen25-coder-7b-q4` Model Host through MCP to create a product,
+attach a temporary Git repository, configure agents and drive an approved work
+item through plan approval, code generation, test review and delivery. The
+generated JavaScript passed syntax and behavioral assertions in a disposable
+network-isolated Node container before the reviewed file was pushed to a
+temporary local Git origin. The fixture used raw MCP HTTP and an existing
+management-capable Model Host credential; it did not test live cloud providers,
+physical audio, the updated container or staging. The test isolates Git config
+using `GIT_CONFIG_GLOBAL` and `XDG_CONFIG_HOME` without changing `HOME`.
+
 ## Current native Model Host revalidation
 
 On 2026-12-05 a disposable native Studio server built from runtime source
