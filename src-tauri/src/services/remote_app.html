@@ -3560,11 +3560,18 @@
       finally { productBookExporting = false; el.productBookDownload.disabled = !state.productSummary; }
     });
 
-    let productEditSnapshot = null;
+    let productEditSnapshot = null, productEditBaseline = "";
     const productEditSection = document.getElementById("productEditSection");
     const productEditForm = document.getElementById("productEditForm");
+    const productEditValues = () => JSON.stringify(Array.from(new FormData(productEditForm).entries()));
+    const productEditDirty = () => !!productEditSnapshot && productEditValues() !== productEditBaseline;
+    for (const eventName of ["input", "change"]) productEditForm.addEventListener(eventName, () => { productTreeInputRevision++; });
     productEditSection.querySelector(":scope > summary").addEventListener("click", (event) => {
-      if (productEditSection.open) return;
+      if (productEditSection.open) {
+        if (productEditDirty() && !confirm("Discard unsaved product changes?")) { event.preventDefault(); return; }
+        productEditSnapshot = null; productEditBaseline = "";
+        return;
+      }
       const product = state.products.find((item) => item.id === state.selectedProductId);
       if (!product) { event.preventDefault(); setStatus("Select a product first", "error"); return; }
       productEditSnapshot = structuredClone(product);
@@ -3572,6 +3579,7 @@
       for (const key of ["name", "description", "vision", "lifecycle", "health", "roadmap", "evidence"]) f[key].value = product[key];
       f.goals.value = product.goals.join(", "); f.tags.value = product.tags.join(", ");
       f.owner.value = product.owner_label; f.investment.value = product.investment_status;
+      productEditBaseline = productEditValues();
     });
     productEditForm.addEventListener("submit", async (event) => {
       event.preventDefault(); const expected = productEditSnapshot;
@@ -3579,12 +3587,19 @@
       const f = productEditForm.elements;
       const list = (value) => value.split(",").map((item) => item.trim()).filter(Boolean);
       const fields = {...expected, name:f.name.value.trim(), description:f.description.value, vision:f.vision.value, goals:list(f.goals.value), tags:list(f.tags.value), lifecycle:f.lifecycle.value, health:f.health.value, owner_label:f.owner.value, investment_status:f.investment.value, roadmap:f.roadmap.value, evidence:f.evidence.value};
+      const submittedValues = productEditValues();
       const treeRevision = productTreeInputRevision;
       const save = document.getElementById("productEditSave"); save.disabled = true;
       try {
-        await request(`/api/mobile/products/${encodeURIComponent(expected.id)}/update`, {method:"POST", body:{expected, fields}});
-        if (state.selectedProductId !== expected.id) return;
-        productEditSection.open = false; productEditSnapshot = null;
+        const saved = await request(`/api/mobile/products/${encodeURIComponent(expected.id)}/update`, {method:"POST", body:{expected, fields}});
+        if (state.selectedProductId !== expected.id || productEditSnapshot !== expected) return;
+        if (productEditValues() !== submittedValues) {
+          productEditSnapshot = saved; productEditBaseline = submittedValues;
+          const index = state.products.findIndex((item) => item.id === saved.id);
+          if (index !== -1) state.products[index] = saved;
+          setStatus("Product saved; newer product edits remain unsaved", "warn"); return;
+        }
+        productEditSection.open = false; productEditSnapshot = null; productEditBaseline = "";
         if (!canRefreshTreeAfterMutation(null, treeRevision, "Product saved")) return;
         if (await loadProducts(() => canRefreshTreeAfterMutation(null, treeRevision, "Product saved"))) setStatus("Product saved", "ok");
       } catch (error) { setStatus(error.message || String(error), "error"); }
@@ -3593,7 +3608,7 @@
 
     async function loadProductSummary(productId) {
       clearProductBookPreview();
-      if (state.selectedProductId !== productId) { document.getElementById("productEditSection").open = false; productEditSnapshot = null; }
+      if (state.selectedProductId !== productId) { document.getElementById("productEditSection").open = false; productEditSnapshot = null; productEditBaseline = ""; }
       state.selectedProductId = productId;
       localStorage.setItem(storageKeys.selectedProduct, productId);
       renderProducts();
@@ -3738,13 +3753,14 @@
       return true;
     }
     function confirmDiscardProductTree() {
-      return !(productTreeDirty || referenceDrafts.size) || confirm("This action refreshes the product view and discards its unsaved form changes. Continue?");
+      return !(productTreeDirty || referenceDrafts.size || productEditDirty()) || confirm("This action refreshes the product view and discards its unsaved form changes. Continue?");
     }
     function prepareProductScopeChange(productId) {
       if (productId === state.selectedProductId) return true;
       if (!confirmDiscardWorkEdit()) return false;
       if (!confirmDiscardProductTree()) return false;
       cancelWorkEdit();
+      productEditSection.open = false; productEditSnapshot = null; productEditBaseline = "";
       clearProductBookPreview();
       el.productTree.replaceChildren(); document.getElementById("productReferences").replaceChildren();
       productTreeDirty = false; productTreeDirtyForms.clear(); referenceDrafts.clear(); productTreeInputRevision++;
@@ -7543,7 +7559,7 @@
       }
     });
     el.discardRepositoryFileButton.addEventListener("click", discardRepositoryFileEdits);
-    window.addEventListener("beforeunload", (event) => { if (productTreeDirty || referenceDrafts.size || workEditDirty() || openRepositoryFiles.some((file) => fileIsDirty(file)) || [el.composer, el.chatComposer, el.voiceComposer].some((box) => box.value.trim())) { event.preventDefault(); event.returnValue = ""; } });
+    window.addEventListener("beforeunload", (event) => { if (productTreeDirty || referenceDrafts.size || productEditDirty() || workEditDirty() || openRepositoryFiles.some((file) => fileIsDirty(file)) || [el.composer, el.chatComposer, el.voiceComposer].some((box) => box.value.trim())) { event.preventDefault(); event.returnValue = ""; } });
     el.repositoryForm.addEventListener("submit", registerWorkspace);
     el.repositoryAttachForm.addEventListener("submit", attachWorkspace);
     el.createWorkspaceForm.addEventListener("submit", createWorkspace);

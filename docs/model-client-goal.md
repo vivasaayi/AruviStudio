@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Browser product edit draft protection (in validation)
+
+The product editor warns before its draft is discarded by closing the editor,
+changing product scope or reloading the page. When a save finishes after a newer
+edit, it retains that edit and uses the saved server version as the baseline for
+the next checked save. Isolated native-server browser tests passed for the editor
+and Book preview, including conflict handling, a delayed save and a scope switch.
+The product-related native browser selection passed 20 scenarios with one skipped.
+Clean-image and deployment validation are pending.
+
 ## Typed Book back matter (in validation)
 
 The Book reference atlas and node index are deserialized into typed Rust rows

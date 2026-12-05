@@ -4333,6 +4333,7 @@ test("browser edits product details and preserves a conflicting draft", async ({
     const data = await response.json(); expect(data.result?.isError).not.toBeTruthy(); return data.result.structuredContent.result;
   }
   const product = await call('create_product',{name:`Product editor ${Date.now()}`});
+  const other = await call('create_product',{name:`Other product editor ${Date.now()}`});
   try {
     expect((await request.post(`/api/mobile/products/${product.id}/update`,{data:{expected:product,fields:product}})).status()).toBe(401);
     const headers = {Authorization:`Bearer ${token}`};
@@ -4349,6 +4350,15 @@ test("browser edits product details and preserves a conflicting draft", async ({
     await page.getByRole('button',{name:'Save product'}).click();
     await expect(page.locator('#status')).toContainText('Product changed');
     await expect(editor.getByLabel('Edit product name')).toHaveValue('Unsaved product');
+    expect(await page.evaluate(() => { const event = new Event('beforeunload', {cancelable:true}); window.dispatchEvent(event); return event.defaultPrevented; })).toBe(true);
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.locator('#productList').getByRole('button',{name:new RegExp(other.name)}).click();
+    await expect(editor.getByLabel('Edit product name')).toHaveValue('Unsaved product');
+    await expect(page.locator('#productStatus')).toHaveText(product.name);
+    page.once('dialog', dialog => dialog.dismiss());
+    await page.locator('#productEditSection summary').click();
+    await expect(editor.getByLabel('Edit product name')).toHaveValue('Unsaved product');
+    page.once('dialog', dialog => dialog.accept());
     await page.locator('#productEditSection summary').click();
     await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
     await page.locator('#productEditSection summary').click();
@@ -4361,9 +4371,25 @@ test("browser edits product details and preserves a conflicting draft", async ({
     await editor.getByLabel('Lifecycle').selectOption('active'); await editor.getByLabel('Health').selectOption('watch');
     await editor.getByLabel('Owner',{exact:true}).fill('Owner'); await editor.getByLabel('Investment').selectOption('invest');
     await editor.getByLabel('Roadmap').fill('Roadmap'); await editor.getByLabel('Evidence').fill('Evidence');
+    let releaseSave, notifySave;
+    const heldSave = new Promise(resolve => { notifySave = resolve; });
+    const updatePath = `**/api/mobile/products/${product.id}/update`;
+    await page.route(updatePath, async route => { await new Promise(resolve => { releaseSave = resolve; notifySave(); }); await route.continue(); });
+    await page.getByRole('button',{name:'Save product'}).click(); await heldSave;
+    await editor.getByLabel('Evidence').fill('Newer evidence');
+    releaseSave(); await expect(page.locator('#status')).toContainText('newer product edits remain unsaved');
+    await expect(editor.getByLabel('Evidence')).toHaveValue('Newer evidence');
+    await page.unroute(updatePath);
     await page.getByRole('button',{name:'Save product'}).click(); await expect(page.locator('#status')).toHaveText('Product saved');
-    expect(await call('get_product',{id:product.id})).toMatchObject({name:'Updated product',description:'Description',vision:'Vision',goals:['First','Second'],tags:['alpha','beta'],lifecycle:'active',health:'watch',owner_label:'Owner',investment_status:'invest',roadmap:'Roadmap',evidence:'Evidence'});
-  } finally { await call('archive_product',{id:product.id}); }
+    expect(await call('get_product',{id:product.id})).toMatchObject({name:'Updated product',description:'Description',vision:'Vision',goals:['First','Second'],tags:['alpha','beta'],lifecycle:'active',health:'watch',owner_label:'Owner',investment_status:'invest',roadmap:'Roadmap',evidence:'Newer evidence'});
+    await page.locator('#productEditSection summary').click();
+    await editor.getByLabel('Edit product name').fill('Discarded when changing scope');
+    page.once('dialog', dialog => dialog.accept());
+    await page.locator('#productList').getByRole('button',{name:new RegExp(other.name)}).click();
+    await expect(page.locator('#productStatus')).toHaveText(other.name);
+    await page.locator('#productEditSection summary').click();
+    await expect(editor.getByLabel('Edit product name')).toHaveValue(other.name);
+  } finally { await call('archive_product',{id:product.id}); await call('archive_product',{id:other.id}); }
 });
 
 test("browser displays product-scoped references on demand", async ({page,request}) => {
