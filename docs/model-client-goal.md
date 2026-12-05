@@ -3,6 +3,21 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Draft-loss protection (in validation)
+
+The browser now asks before reload or navigation away from the page when the
+Planner, Chat or Voice composer has unsent text. Canceling the browser prompt
+keeps the draft, and clearing or sending it removes this reason for the warning.
+This is a browser unload warning, not durable draft storage; browser behavior
+may suppress the prompt without a prior user gesture or on mobile termination.
+A focused native-server browser fixture exercises all three composers and an
+actual canceled Chat reload. The updated image and staging deployment remain
+pending.
+
+The staging ingress templates also passed three checks, and a disposable TLS
+proxy fixture passed mobile/MCP authentication, asset and origin checks against
+the deployed `c1d65ff` image. This did not deploy or contact the VPS.
+
 ## Worktree deployment of c1d65ff
 
 Clean-image run `47449201189` passed on ARM64 and AMD64. The downloaded ARM64
@@ -58,8 +73,10 @@ the browser. It also dropped the HTTP response after a successful server write:
 the browser warned that the outcome was uncertain and invalidated an affected
 clean tab while retaining an unrelated unsaved edit; direct reads confirmed the
 changes. The full Rust library suite
-passed 423 tests with nine ignored.
-Clean-image and deployed-worktree validation remain pending.
+passed 423 tests with nine ignored. The clean `c1d65ff` image passed the
+container browser/MCP workspace scenario, including the reviewed multi-file
+patch paths. The deployed worktree passed a separate workspace edit check;
+the destructive multi-file fixture ran only in disposable containers.
 
 Before loading the next worktree image, Docker had about 6.1 GiB free. An old
 unshared, reclaimable build-cache chain rooted in an AruviStudio server COPY

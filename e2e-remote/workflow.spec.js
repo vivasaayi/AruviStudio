@@ -1717,6 +1717,39 @@ test("browser voice can send a scoped transcript to the planner", async ({ page,
   await expect(stock).toBeVisible();
 });
 
+test("unsent planner, chat and voice drafts warn before reload", async ({ page }) => {
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
+  }
+  await page.goto("/remote");
+  const preventsUnload = () => page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(await preventsUnload()).toBe(false);
+  for (const [tab, selector] of [["Planner", "#composer"], ["Chat", "#chatComposer"], ["Voice", "#voiceComposer"]]) {
+    await page.getByRole("button", { name: tab, exact: true }).click();
+    await page.locator(selector).fill("Unsent " + tab + " draft");
+    expect(await preventsUnload()).toBe(true);
+    await page.locator(selector).fill("");
+    expect(await preventsUnload()).toBe(false);
+  }
+  await page.getByRole("button", { name: "Chat", exact: true }).click();
+  await page.locator("#chatComposer").fill("Unsent transcript");
+  const dialogPromise = page.waitForEvent("dialog");
+  const reload = page.reload({ timeout: 5000 }).catch(() => null);
+  const dialog = await dialogPromise;
+  expect(dialog.type()).toBe("beforeunload");
+  await dialog.dismiss();
+  await reload;
+  await expect(page.locator("#chatComposer")).toHaveValue("Unsent transcript");
+  await page.locator("#chatComposer").fill("");
+  await page.reload();
+  expect(await preventsUnload()).toBe(false);
+});
+
 test("voice records, reviews, and sends a transcribed message", async ({ page, request }) => {
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
     const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
@@ -1786,7 +1819,6 @@ test("voice records, reviews, and sends a transcribed message", async ({ page, r
   await expect(page.getByLabel("Transcription provider", { exact: true })).toHaveValue(provider.id);
   await expect(page.getByLabel("Transcription model", { exact: true })).toHaveValue("synthetic-stt-model");
   await page.getByRole("button", { name: "Chat", exact: true }).click();
-  await page.locator("#chatComposer").fill("Existing chat draft");
   // Reload on Chat so the saved voice provider must work before the Voice tab
   // has populated its provider selector.
   await page.reload();
