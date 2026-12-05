@@ -229,7 +229,9 @@ its disposable TLS proxy test against the deployed `c0cd297` image. The test
 covered a static asset, mobile and MCP authentication, and browser-origin
 rejection with synthetic credentials and a self-signed certificate. It did not
 contact or modify the VPS, apply ingress configuration, or establish a staging
-deployment. The host deployment remains gated on the merged, accepted revision.
+deployment. The same three template checks and disposable TLS proxy test later
+passed against the `cb964e1` worktree image. The host deployment remains gated
+on the merged, accepted revision.
 
 ## Real-model product-to-delivery recheck
 
