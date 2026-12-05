@@ -150,7 +150,12 @@ pub async fn update_provider(
     auth_secret_ref: Option<&str>,
     enabled: Option<bool>,
 ) -> Result<ModelProvider, AppError> {
-    let existing = get_provider(pool, id).await?;
+    // Serialize the read and write across Studio processes sharing the database.
+    // Otherwise simultaneous partial updates can restore each other's old fields.
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let existing = sqlx::query_as::<_, ModelProvider>("SELECT id,name,provider_type,protocol,completion_profile,base_url,auth_secret_ref,enabled,created_at,updated_at FROM model_providers WHERE id=?")
+        .bind(id).fetch_optional(&mut *tx).await?
+        .ok_or_else(|| AppError::NotFound(format!("Provider {id} not found")))?;
     let next_name = name.unwrap_or(&existing.name);
     let existing_provider_type = existing.provider_type.as_str().to_string();
     let next_provider_type = provider_type.unwrap_or(&existing_provider_type);
@@ -167,7 +172,7 @@ pub async fn update_provider(
     let next_auth_secret_ref = auth_secret_ref.or(existing.auth_secret_ref.as_deref());
     let next_enabled = enabled.unwrap_or(existing.enabled);
 
-    sqlx::query_as::<_, ModelProvider>(
+    let updated = sqlx::query_as::<_, ModelProvider>(
         "UPDATE model_providers
          SET name=?, provider_type=?, protocol=?, completion_profile=?, base_url=?, auth_secret_ref=?, enabled=?, updated_at=datetime('now')
          WHERE id=?
@@ -181,9 +186,10 @@ pub async fn update_provider(
     .bind(next_auth_secret_ref)
     .bind(next_enabled)
     .bind(id)
-    .fetch_one(pool)
-    .await
-    .map_err(|e| e.into())
+    .fetch_one(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(updated)
 }
 
 pub async fn delete_provider(pool: &SqlitePool, id: &str) -> Result<(), AppError> {
@@ -289,6 +295,66 @@ pub async fn delete_model_definition(pool: &SqlitePool, id: &str) -> Result<(), 
 #[cfg(test)]
 mod provider_validation_tests {
     use super::*;
+
+    #[tokio::test]
+    async fn provider_partial_updates_preserve_a_concurrent_committed_change() {
+        let directory = tempfile::tempdir().unwrap();
+        let db = crate::persistence::db::create_pool(&format!(
+            "sqlite:{}",
+            directory.path().join("concurrent-provider.db").display()
+        ))
+        .await
+        .unwrap();
+        create_provider(
+            &db,
+            "provider",
+            "Original",
+            "openai_compatible",
+            "http://localhost:1234/v1",
+            None,
+        )
+        .await
+        .unwrap();
+
+        // Hold a write transaction while another connection attempts a partial update.
+        // In WAL mode, an unguarded read can see the old name during this interval.
+        let mut writer = db.begin_with("BEGIN IMMEDIATE").await.unwrap();
+        sqlx::query("UPDATE model_providers SET name='Renamed' WHERE id='provider'")
+            .execute(&mut *writer)
+            .await
+            .unwrap();
+        let other = db.clone();
+        let (started, entered) = tokio::sync::oneshot::channel();
+        let update = tokio::spawn(async move {
+            let _ = started.send(());
+            update_provider(
+                &other,
+                "provider",
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                Some(false),
+            )
+            .await
+        });
+        entered.await.unwrap();
+        tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+        assert!(
+            !update.is_finished(),
+            "the competing write must wait for the first transaction"
+        );
+        writer.commit().await.unwrap();
+        let result = update.await.unwrap().unwrap();
+        assert_eq!(result.name, "Renamed");
+        assert!(!result.enabled);
+        let persisted = get_provider(&db, "provider").await.unwrap();
+        assert_eq!(persisted.name, "Renamed");
+        assert!(!persisted.enabled);
+        db.close().await;
+    }
 
     #[tokio::test]
     async fn completion_profile_persists_and_rejects_incompatible_updates() {

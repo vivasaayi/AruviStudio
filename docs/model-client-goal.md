@@ -1,5 +1,21 @@
 # Shared model client and Aruvi Model Host integration
 
+## Concurrent provider edits
+
+Provider updates previously read the existing provider outside the write, so
+two concurrent partial updates could each write stale values for fields the
+other request changed. The shared persistence operation now takes an SQLite
+`BEGIN IMMEDIATE` transaction before reading, validating and writing the
+provider. Desktop, browser and MCP paths using that operation therefore
+serialize cooperating writes to the same SQLite database. A two-connection
+WAL fixture holds a rename in one transaction while another disables the
+provider and verifies both changes persist; validation failure and legacy
+URL tests also pass. The full headless Rust library suite passed 393 tests
+with eight ignored. Simultaneous writes to the same field still use the last
+committed value, and other writers that bypass this operation are not protected
+from overwriting data. Browser/MCP concurrent editing and deployment acceptance
+for this change remain to be verified.
+
 ## Real Studio target planning for Aruvici
 
 On 2026-12-05, no Aruvici-named service or container was found on the Mac or
