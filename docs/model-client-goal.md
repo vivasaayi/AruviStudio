@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Current source validation
+
+At `d18ed9b`, the native Rust library suite passed 431 tests with nine
+ignored; 143 frontend tests, the frontend production build and terminology
+check passed. The isolated native browser suite passed 56 scenarios with 26
+specialized scenarios skipped. Earlier hosted builds and tests for `5659090`
+passed on both Linux architectures; hosted results for `d18ed9b`, deployment
+and the skipped specialized scenarios are not established by this checkpoint.
+The branch included the latest `origin/main` at the time of validation.
+
 ## Model setup reload warning (in validation)
 
 The browser now warns before reload when provider, model or local speech-model
