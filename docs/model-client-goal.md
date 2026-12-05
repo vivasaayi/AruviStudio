@@ -3,6 +3,20 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Real-model native MCP workflow
+
+A disposable Tauri-free native Studio server completed the product-to-delivery
+workflow twice with the real `qwen25-coder-7b-q4` Model Host model. Both runs
+reached plan and test approval, verified the temporary origin was unchanged
+before approval, syntax-checked the generated JavaScript without executing it
+on the host, and ran behavior assertions in an unprivileged, network-disabled,
+read-only container. The reviewed file matched the file delivered to the
+temporary bare Git origin. The second run included ownership-checked cleanup for
+the review container. The fixture uses the host's existing management-capable
+credential; this is a model sample, not general model-quality, deployed-image,
+physical-audio or staging acceptance. `scripts/test native-real-mcp-workflow`
+provides the repeatable check.
+
 ## Native MCP workflow lifecycle recheck
 
 A disposable Tauri-free native server with a simulated model passed the MCP
@@ -25,10 +39,20 @@ the extracted server binary SHA-256 is
 A read-only Linux `ldd` inspection showed only the standard C/C++ runtime and
 zlib, with no GTK or WebKit library linked. The headless build graph excludes
 Tauri. The Dockerfile now omits the explicit Tauri desktop build/runtime
-packages; Chromium retains its own PDF-rendering dependencies. Clean builds
-and PDF/browser checks for this reduced package set are pending on both
-architectures, as are two-worktree isolation and deployment. The inspected
-artifact predates the stdio framing change and has not been deployed.
+packages; Chromium retains its own PDF-rendering dependencies. Hosted clean
+ARM64 and AMD64 builds for `cb5a19f` passed workflow, remote-browser, CI, PDF
+isolation/outage and TLS/MCP proxy checks. Their downloaded archives, image
+configurations and eleven layer digests were verified:
+
+- ARM64: `/private/tmp/aruvi-reduced-cb5a19f-arm64/aruvi-branch-arm64.tar.gz`,
+  SHA-256 `98dbe7497a9f002c73da43a3ebdeece0b4381eb55966c470aa94f48a98f05ea1`.
+- AMD64: `/private/tmp/aruvi-reduced-cb5a19f-amd64/aruvi-branch-amd64.tar.gz`,
+  SHA-256 `1b0684133a173a903f4bbd7a8789392c564e56efe439e6cdcdd38756a7daed4e`.
+
+These artifacts include the stdio framing change. Later changes at this
+checkpoint affect documentation and test fixtures. Neither image has been
+imported or deployed. Two-worktree isolation, integration and staging remain
+pending; Docker reports 4.6 GiB free.
 
 ## Official HTTP MCP client recheck
 

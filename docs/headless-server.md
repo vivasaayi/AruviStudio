@@ -649,6 +649,23 @@ ARUVI_TEST_MCP_SDK_DIR=/tmp/aruvi-mcp-sdk/node_modules/@modelcontextprotocol/sdk
 The stdio run also requires the standalone MCP binary built by
 `bash scripts/build-mcp.sh`. Both processes use the fixture's temporary database.
 
+For a real local coding-model workflow, the following fixture uses a disposable
+native server, database and Git origin. It requires a running Model Host
+worktree, Node on the Mac, and a locally available `node:22-bookworm-slim`
+image. The workflow gate runs only `node --check` on the host; the generated
+code is executed for independent behavioral assertions in a network-disabled,
+read-only, unprivileged container before approval and delivery.
+
+```sh
+bash scripts/test native-real-mcp-workflow \
+  src-tauri/target/debug/aruvi-studio-server ../aruvi-model-host-studio-validation \
+  --model qwen25-coder-7b-q4
+```
+
+This fixture uses the host worktree credential and changes only temporary Studio
+data and repositories. A passing sample does not prove general model quality,
+physical audio behavior, or deployed-container and staging acceptance.
+
 To edit a registered workspace through MCP, first call
 `aruvi_repositories.list_repositories` and pass the complete returned repository
 as `expected` to `update_repository`, along with its `id`, `name`, `local_path`,
