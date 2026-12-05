@@ -87,7 +87,9 @@ cause. A repeat completed plan and test review, checked generated JavaScript
 behavior in an isolated container, and delivered the reviewed file to a
 disposable Git origin. The fixture now reports the action and a redacted error
 category. The first failure remains unexplained; a successful retry does not
-establish consistent model behavior. Strict all-target Clippy still fails: the repository cleanup
+establish consistent model behavior. One additional isolated SDK workflow run
+also passed plan approval, generated-code syntax and behavioral assertions, and
+delivery; it did not reproduce the failure. Strict all-target Clippy still fails: the repository cleanup
 reduced its findings from 14 to 12 for the library and from 18 to 16 for the
 library test target. The headless build also emits 13 warnings. Formatting and
 the focused checks passed, but the modified Rust source has not yet passed a
