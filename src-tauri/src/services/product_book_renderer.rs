@@ -93,10 +93,10 @@ fn render_product_book_with_locale(source: &ProductBookSource, format: ProductBo
     // work-item payload a second time in the QuickJS heap.
     validate_input_size(&RenderRequest { source, format, render_mode, trim_preset }, MAX_INPUT_BYTES)?;
     let request = serialize_bounded(&LeanRenderRequest {
-        source: LeanSource { tree: &source.tree, work_items: &[], references: &source.references },
+        source: LeanSource { tree: &source.tree, work_items: &[], references: &[] },
         format, render_mode, trim_preset,
     }, MAX_INPUT_BYTES)?;
-    render_request_direct(&request, locale, Some(&source.work_items), true, Some(&source.references), Some(&source.tree.roots))
+    render_request_direct(&request, locale, Some(&source.work_items), true, Some(&source.references), Some(&source.tree.roots), true)
 }
 
 struct InputCounter { count: usize, limit: usize, exceeded: bool }
@@ -181,7 +181,7 @@ fn render_request_with_locale_and_assembly(request: &str, locale: Option<&str>, 
         return Err(AppError::Validation("Product Book source exceeds the renderer input limit".into()));
     }
     if native_assembly {
-        return render_request_direct(request, locale, None, false, None, None);
+        return render_request_direct(request, locale, None, false, None, None, false);
     }
     #[cfg(test)]
     { render_request_oracle(request, locale) }
@@ -315,7 +315,7 @@ fn render_request_oracle(request: &str, locale: Option<&str>) -> Result<Value, A
 
 // Assemble directly in Rust. QuickJS remains as the bounded value container
 // used by the existing assembly code; the desktop renderer is test-only.
-fn render_request_direct(request: &str, locale: Option<&str>, native_work: Option<&[crate::domain::work_item::WorkItem]>, work_values_omitted: bool, native_refs: Option<&[crate::domain::product::ProductReference]>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>) -> Result<Value, AppError> {
+fn render_request_direct(request: &str, locale: Option<&str>, native_work: Option<&[crate::domain::work_item::WorkItem]>, work_values_omitted: bool, native_refs: Option<&[crate::domain::product::ProductReference]>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, refs_values_omitted: bool) -> Result<Value, AppError> {
     let collator = book_collator(locale)?;
     let runtime = Runtime::new().map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
     runtime.set_memory_limit(MAX_RUNTIME_BYTES);
@@ -339,6 +339,7 @@ fn render_request_direct(request: &str, locale: Option<&str>, native_work: Optio
         input.set("workItems", work)?;
         input.set("workValuesOmitted", work_values_omitted)?;
         input.set("references", references)?;
+        input.set("referenceValuesOmitted", refs_values_omitted)?;
         input.set("generatedAt", format_generation_time(chrono::Local::now()))?;
         match format.as_str() {
             "docs" => {
@@ -411,11 +412,11 @@ mod tests {
         for locale in ["en-US", "sv-SE", "tr-TR"] {
             for format in ["docs", "book"] {
                 let request = serde_json::json!({"source":source,"format":format,"renderMode":"web"}).to_string();
-                let typed = render_request_direct(&request, Some(locale), Some(&items), false, None, None).unwrap();
-                let legacy = render_request_direct(&request, Some(locale), None, false, None, None).unwrap();
+                let typed = render_request_direct(&request, Some(locale), Some(&items), false, None, None, false).unwrap();
+                let legacy = render_request_direct(&request, Some(locale), None, false, None, None, false).unwrap();
                 assert_eq!(remove_generation_time(typed["html"].as_str().unwrap(), format), remove_generation_time(legacy["html"].as_str().unwrap(), format));
                 if format == "book" { assert_eq!(typed["tocItems"], legacy["tocItems"]); }
-                assert!(render_request_direct(&request, Some(locale), Some(&items[..items.len()-1]), false, None, None).is_err());
+                assert!(render_request_direct(&request, Some(locale), Some(&items[..items.len()-1]), false, None, None, false).is_err());
             }
         }
         // Cover each current status and combinations of empty, absent and
@@ -452,8 +453,8 @@ mod tests {
         source["work_items"] = serde_json::to_value(&scoped).unwrap();
         for (format, mode) in [("docs", "web"), ("book", "web"), ("book", "print"), ("book", "epub")] {
             let request = serde_json::json!({"source":source,"format":format,"renderMode":mode}).to_string();
-            let typed = render_request_direct(&request, Some("en-US"), Some(&scoped), false, None, None).unwrap();
-            let legacy = render_request_direct(&request, Some("en-US"), None, false, None, None).unwrap();
+            let typed = render_request_direct(&request, Some("en-US"), Some(&scoped), false, None, None, false).unwrap();
+            let legacy = render_request_direct(&request, Some("en-US"), None, false, None, None, false).unwrap();
             assert_eq!(remove_generation_time(typed["html"].as_str().unwrap(), format), remove_generation_time(legacy["html"].as_str().unwrap(), format));
             if format == "book" { assert_eq!(typed["tocItems"], legacy["tocItems"]); }
         }
@@ -478,8 +479,8 @@ mod tests {
         source["work_items"] = serde_json::to_value(&cyclic).unwrap();
         for format in ["docs", "book"] {
             let request = serde_json::json!({"source":source,"format":format,"renderMode":"web"}).to_string();
-            let typed = render_request_direct(&request, Some("en-US"), Some(&cyclic), false, None, None).unwrap();
-            let legacy = render_request_direct(&request, Some("en-US"), None, false, None, None).unwrap();
+            let typed = render_request_direct(&request, Some("en-US"), Some(&cyclic), false, None, None, false).unwrap();
+            let legacy = render_request_direct(&request, Some("en-US"), None, false, None, None, false).unwrap();
             assert_eq!(remove_generation_time(typed["html"].as_str().unwrap(), format), remove_generation_time(legacy["html"].as_str().unwrap(), format));
         }
         let mut large = Vec::new();
@@ -493,11 +494,11 @@ mod tests {
         source["work_items"] = serde_json::to_value(&large).unwrap();
         for format in ["docs", "book"] {
             let request = serde_json::json!({"source":source,"format":format,"renderMode":"web"}).to_string();
-            let typed = render_request_direct(&request, Some("sv-SE"), Some(&large), false, None, None).unwrap();
-            let legacy = render_request_direct(&request, Some("sv-SE"), None, false, None, None).unwrap();
+            let typed = render_request_direct(&request, Some("sv-SE"), Some(&large), false, None, None, false).unwrap();
+            let legacy = render_request_direct(&request, Some("sv-SE"), None, false, None, None, false).unwrap();
             let mut lean_source = source.clone(); lean_source["work_items"] = serde_json::json!([]);
             let lean_request = serde_json::json!({"source":lean_source,"format":format,"renderMode":"web"}).to_string();
-            let lean = render_request_direct(&lean_request, Some("sv-SE"), Some(&large), true, None, None).unwrap();
+            let lean = render_request_direct(&lean_request, Some("sv-SE"), Some(&large), true, None, None, false).unwrap();
             assert_eq!(remove_generation_time(typed["html"].as_str().unwrap(), format), remove_generation_time(legacy["html"].as_str().unwrap(), format));
             assert_eq!(remove_generation_time(lean["html"].as_str().unwrap(), format), remove_generation_time(legacy["html"].as_str().unwrap(), format));
         }
@@ -518,17 +519,23 @@ mod tests {
         assert!(validate_input_size(&source, size).is_ok());
         assert!(matches!(validate_input_size(&source, size - 1), Err(AppError::Validation(_))));
         let mut lean = source.clone(); lean["work_items"] = serde_json::json!([]);
+        let mut lean_refs = lean.clone(); lean_refs["references"] = serde_json::json!([]);
         for (format, mode) in [("docs", "web"), ("book", "web"), ("book", "print"), ("book", "epub")] {
             let full_request = serde_json::json!({"source":source,"format":format,"renderMode":mode}).to_string();
             let lean_request = serde_json::json!({"source":lean,"format":format,"renderMode":mode}).to_string();
-            let expected = render_request_direct(&full_request, Some("en-US"), Some(&items), false, None, None).unwrap();
-            let actual = render_request_direct(&lean_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots)).unwrap();
+            let lean_refs_request = serde_json::json!({"source":lean_refs,"format":format,"renderMode":mode}).to_string();
+            let expected = render_request_direct(&full_request, Some("en-US"), Some(&items), false, None, None, false).unwrap();
+            let actual = render_request_direct(&lean_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), false).unwrap();
             assert_eq!(remove_generation_time(actual["html"].as_str().unwrap(), format), remove_generation_time(expected["html"].as_str().unwrap(), format));
-            assert!(render_request_direct(&lean_request, Some("en-US"), Some(&items), true, Some(&refs[..refs.len()-1]), None).is_err());
-            assert!(render_request_direct(&lean_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots[..native_roots.len()-1])).is_err());
-            if format == "book" { assert_eq!(actual["tocItems"], expected["tocItems"]); }
-            assert!(render_request_direct(&full_request, Some("en-US"), Some(&items), true, None, None).is_err());
-            assert!(render_request_direct(&lean_request, Some("en-US"), None, true, None, None).is_err());
+            let without_refs = render_request_direct(&lean_refs_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true).unwrap();
+            assert_eq!(remove_generation_time(without_refs["html"].as_str().unwrap(), format), remove_generation_time(expected["html"].as_str().unwrap(), format));
+            assert!(render_request_direct(&lean_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true).is_err());
+            assert!(render_request_direct(&lean_refs_request, Some("en-US"), Some(&items), true, None, Some(&native_roots), true).is_err());
+            assert!(render_request_direct(&lean_request, Some("en-US"), Some(&items), true, Some(&refs[..refs.len()-1]), None, false).is_err());
+            assert!(render_request_direct(&lean_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots[..native_roots.len()-1]), false).is_err());
+            if format == "book" { assert_eq!(actual["tocItems"], expected["tocItems"]); assert_eq!(without_refs["tocItems"], expected["tocItems"]); }
+            assert!(render_request_direct(&full_request, Some("en-US"), Some(&items), true, None, None, false).is_err());
+            assert!(render_request_direct(&lean_request, Some("en-US"), None, true, None, None, false).is_err());
         }
     }
 

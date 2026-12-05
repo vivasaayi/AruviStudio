@@ -132,9 +132,13 @@ pub(super) fn render<'js>(
     let tree: Object = input.get("tree")?;
     let work: Array = input.get("workItems")?;
     let references: Array = input.get("references")?;
-    if native_refs.is_some_and(|items| items.len() != references.len()) {
-        return Err(failure("Product Docs references do not match the source snapshot"));
-    }
+    let refs_omitted = input.get::<_, Option<bool>>("referenceValuesOmitted")?.unwrap_or(false);
+    let reference_count = match native_refs {
+        Some(items) if refs_omitted && references.is_empty() => items.len(),
+        Some(items) if !refs_omitted && items.len() == references.len() => items.len(),
+        None if !refs_omitted => references.len(),
+        _ => return Err(failure("Product Docs references do not match the source snapshot")),
+    };
     static STYLES: OnceLock<String> = OnceLock::new();
     let styles = STYLES.get_or_init(|| {
         serde_json::from_str(include_str!("../../resources/product_docs_styles.json"))
@@ -155,7 +159,7 @@ pub(super) fn render<'js>(
         None if !omitted => work.len(),
         _ => return Err(failure("Product Docs work tree does not match the source snapshot")),
     };
-    if work_count.saturating_add(references.len()) > 100_000 {
+    if work_count.saturating_add(reference_count) > 100_000 {
         return Err(failure(
             "Product Docs assembly exceeds the source row limit",
         ));
@@ -240,18 +244,16 @@ pub(super) fn render<'js>(
     let mut product_ref_indices = Vec::new();
     for (i, &index) in chosen.iter().enumerate() {
         out.check()?;
-        let reference: Object = references.get(index)?;
-        let is_product_ref = if let Some(items) = native_refs {
-            items[index].scope_type == "product" && items[index].scope_id == id
+        if let Some(items) = native_refs {
+            let item = items.get(index).ok_or_else(|| failure("Product Docs references do not match the source snapshot"))?;
+            if item.scope_type == "product" && item.scope_id == id { product_ref_indices.push(index); }
         } else {
-            reference.get::<_, String>("scope_type")? == "product" && reference.get::<_, String>("scope_id")? == id
-        };
-        if is_product_ref {
-            product_refs.set(product_ref_count, reference.clone())?;
-            product_ref_count += 1;
-            product_ref_indices.push(index);
+            let reference: Object = references.get(index)?;
+            if reference.get::<_, String>("scope_type")? == "product" && reference.get::<_, String>("scope_id")? == id {
+                product_refs.set(product_ref_count, reference.clone())?; product_ref_count += 1;
+            }
+            book_refs.set(i, reference)?;
         }
-        book_refs.set(i, reference)?;
     }
     let toc_json = super::product_book_toc::docs_items(
         roots.clone(),
@@ -299,8 +301,8 @@ pub(super) fn render<'js>(
                     out.raw(if index == 24 { "</ul>" } else { "</div>" })?;
                 }
             }
-            26 => out.raw(&book_refs.len().to_string())?,
-            27 => out.raw(if book_refs.len() == 1 { "reference" } else { "references" })?,
+            26 => out.raw(&chosen.len().to_string())?,
+            27 => out.raw(if chosen.len() == 1 { "reference" } else { "references" })?,
             28 => if has_direct_roots {
                 out.raw("\n          <section class=\"section\" id=\"product-delivery\">\n            <div class=\"section-header\">\n              <div class=\"eyebrow\">Product</div>\n              <h3>Product Delivery</h3>\n              <p>Cross-cutting work attached directly to the book rather than a single chapter or feature.</p>\n            </div>\n            <div class=\"section-body\">\n              ")?;
                 let html = match direct_roots.take().ok_or_else(|| failure("Product Docs work forest is unavailable"))? {

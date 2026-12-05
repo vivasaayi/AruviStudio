@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Reference values omitted from QuickJS (in validation)
+
+The production Book and Docs renderers no longer serialize work-item or
+reference records into QuickJS. The full original request still passes the
+same bounded serialized-size check, and native records supply reference
+counts, grouping, atlas data and HTML. Hierarchy and document values still use
+QuickJS, so this is not yet a complete value-container migration. Focused
+comparisons cover Docs and all Book modes, counts, missing/mismatched data and
+the input budget. The full Rust suite passed 428 tests with nine ignored, as did
+the desktop export comparison and rebuilt-server browser preview. Clean-image
+and deployment checks remain pending.
+
 ## Typed Docs reference HTML (in validation)
 
 Docs product and chapter reference sections now group and render reference

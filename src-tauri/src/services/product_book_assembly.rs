@@ -98,9 +98,13 @@ pub(super) fn render<'js>(
     let tree: Object = input.get("tree")?;
     let work: Array = input.get("workItems")?;
     let references: Array = input.get("references")?;
-    if native_refs.is_some_and(|items| items.len() != references.len()) {
-        return Err(failure("Product Book references do not match the source snapshot"));
-    }
+    let refs_omitted = input.get::<_, Option<bool>>("referenceValuesOmitted")?.unwrap_or(false);
+    let reference_count = match native_refs {
+        Some(items) if refs_omitted && references.is_empty() => items.len(),
+        Some(items) if !refs_omitted && items.len() == references.len() => items.len(),
+        None if !refs_omitted => references.len(),
+        _ => return Err(failure("Product Book references do not match the source snapshot")),
+    };
     let trim: Object = input.get("trimPreset")?;
     let mode: String = input.get("renderMode")?;
     let generated_at: String = input.get("generatedAt")?;
@@ -120,7 +124,7 @@ pub(super) fn render<'js>(
         None if !omitted => work.len(),
         _ => return Err(failure("Product Book work tree does not match the source snapshot")),
     };
-    if work_count.saturating_add(references.len()) > 100_000 {
+    if work_count.saturating_add(reference_count) > 100_000 {
         return Err(failure(
             "Product Book assembly exceeds the source row limit",
         ));
@@ -208,9 +212,11 @@ pub(super) fn render<'js>(
         serde_json::from_str(&selected_json).map_err(|_| failure("Product Book reference selection is invalid"))?
     };
     let book_refs = Array::new(context.clone())?;
-    for (i, &index) in selected.iter().enumerate() {
-        out.check()?;
-        book_refs.set(i, references.get::<Object>(index)?)?;
+    if native_refs.is_none() {
+        for (i, &index) in selected.iter().enumerate() {
+            out.check()?;
+            book_refs.set(i, references.get::<Object>(index)?)?;
+        }
     }
     let atlas_json = if let Some(items) = native_refs {
         super::product_book_references::atlas_native(&product_id, &name, roots.clone(), native_roots, items, &selected, limit, deadline)?

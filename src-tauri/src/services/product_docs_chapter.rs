@@ -350,7 +350,8 @@ pub(super) fn render_with_native<'js>(
     let kind = kind.unwrap_or_default();
     let features: Array = area_tree.get("features")?;
     let work_count = native_work.map_or(all_work.len(), |(_, order)| order.len());
-    if work_count.saturating_add(references.len()) > 100_000 {
+    let reference_count = native_refs.map_or(references.len(), |(_, selected)| selected.len());
+    if work_count.saturating_add(reference_count) > 100_000 {
         return Err(failure("Product Docs chapter exceeds the source row limit"));
     }
     let mut nodes: Vec<Node> = Vec::new();
@@ -467,7 +468,7 @@ pub(super) fn render_with_native<'js>(
         }
     }
     let mut refs_by_scope: RefGroups = HashMap::new();
-    for i in 0..references.len() {
+    for i in 0..reference_count {
         out.check()?;
         let (scope, id) = if let Some((items, selected)) = native_refs {
             let index = *selected.get(i).ok_or_else(|| failure("Product Docs references do not match the source snapshot"))?;

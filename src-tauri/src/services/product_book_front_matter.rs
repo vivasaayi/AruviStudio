@@ -95,14 +95,15 @@ pub(super) fn render_with_work_count(
     let toc: Array = input.get("tocTree")?;
     let goals: Array = product.get("goals")?;
     let mode: String = input.get("renderMode")?;
-    if references.len().saturating_add(goals.len()) > 100_000 {
+    let reference_count = native_refs.map_or(references.len(), |(_, selected)| selected.len());
+    if reference_count.saturating_add(goals.len()) > 100_000 {
         return Err(failure(
             "Product Book front matter exceeds the source row limit",
         ));
     }
     let scoped = Array::new(input.ctx().clone())?;
     let mut scoped_indices = Vec::new();
-    for i in 0..references.len() {
+    for i in 0..reference_count {
         out.check()?;
         if let Some((items, selected)) = native_refs {
             let index = *selected.get(i).ok_or_else(|| failure("Product Book references do not match the source snapshot"))?;
@@ -149,7 +150,7 @@ pub(super) fn render_with_work_count(
         r####"</div>
         <div class="meta-item"><strong>References</strong>"####,
     )?;
-    out.number(references.len() as u64)?;
+    out.number(reference_count as u64)?;
     out.raw(
         r####"</div>
         <div class="meta-item"><strong>Delivery</strong>"####,
@@ -203,9 +204,9 @@ pub(super) fn render_with_work_count(
           <h3>Evidence</h3>
           <div class="index-copy">"####,
     )?;
-    out.number(references.len() as u64)?;
+    out.number(reference_count as u64)?;
     out.raw(r####" scoped "####)?;
-    out.raw(if references.len() == 1 {
+    out.raw(if reference_count == 1 {
         "reference"
     } else {
         "references"
