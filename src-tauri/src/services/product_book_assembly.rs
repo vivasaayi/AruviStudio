@@ -125,19 +125,19 @@ pub(super) fn render<'js>(
     for (i, (original, _)) in sorted_plan.into_iter().enumerate() {
         out.check()?;
         let item: Object = work.get(original)?;
-        let cap: Option<String> = item.get("capability_id")?;
-        let area: Option<String> = item.get("product_area_id")?;
-        let source_id: Option<String> = item.get("source_node_id")?;
-        let source_type: Option<String> = item.get("source_node_type")?;
-        let has_source = source_id.as_deref().is_some_and(|s| !s.is_empty())
-            && source_type.as_deref().is_some_and(|s| !s.is_empty());
-        if !has_source
-            && cap.as_deref().is_none_or(str::is_empty)
-            && area.as_deref().is_none_or(str::is_empty)
-        {
-            direct.push(i);
-        }
-        let status: String = item.get("status")?;
+        let (is_direct, status) = if let Some(items) = native_work {
+            super::product_book_work_tree::native_scope_and_status(&items[original])
+        } else {
+            let cap: Option<String> = item.get("capability_id")?;
+            let area: Option<String> = item.get("product_area_id")?;
+            let source_id: Option<String> = item.get("source_node_id")?;
+            let source_type: Option<String> = item.get("source_node_type")?;
+            let has_source = source_id.as_deref().is_some_and(|s| !s.is_empty())
+                && source_type.as_deref().is_some_and(|s| !s.is_empty());
+            (!has_source && cap.as_deref().is_none_or(str::is_empty)
+                && area.as_deref().is_none_or(str::is_empty), item.get::<_, String>("status")?)
+        };
+        if is_direct { direct.push(i); }
         match status.as_str() {
             "done" => done += 1,
             "in_progress"

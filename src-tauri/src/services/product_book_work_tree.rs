@@ -19,6 +19,18 @@ fn failure(message: &'static str) -> rquickjs::Error {
     rquickjs::Error::new_from_js_message("Product Book work tree", "plan", message)
 }
 
+/// Read scope and status from the typed snapshot while legacy value-container
+/// assembly is being retired. Empty scope IDs have the same meaning as absent
+/// IDs in the existing renderer.
+pub(super) fn native_scope_and_status(item: &crate::domain::work_item::WorkItem) -> (bool, String) {
+    let has_source = item.source_node_id.as_deref().is_some_and(|id| !id.is_empty())
+        && item.source_node_type.is_some();
+    let direct = !has_source
+        && item.capability_id.as_deref().is_none_or(str::is_empty)
+        && item.product_area_id.as_deref().is_none_or(str::is_empty);
+    (direct, item.status.to_string())
+}
+
 /// Plan directly from the persisted Rust snapshot, without reading work-item
 /// fields back from the temporary JavaScript value container.
 pub(super) fn plan_native(

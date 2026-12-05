@@ -378,6 +378,39 @@ mod tests {
                 assert!(render_request_direct(&request, Some(locale), Some(&items[..items.len()-1])).is_err());
             }
         }
+        // Cover each current status and combinations of empty, absent and
+        // populated scope IDs, including an incomplete source pair.
+        let mut scoped = Vec::new();
+        for (i, status) in ["draft", "ready_for_review", "approved", "in_planning",
+            "in_progress", "in_validation", "waiting_human_review", "done",
+            "blocked", "failed", "cancelled"].into_iter().enumerate() {
+            for scope in 0..5 {
+                let mut row = serde_json::to_value(&items[0]).unwrap();
+                row["id"] = format!("scope-{i}-{scope}").into();
+                row["parent_work_item_id"] = Value::Null;
+                row["status"] = status.into();
+                row["product_area_id"] = Value::Null;
+                row["capability_id"] = Value::Null;
+                row["source_node_id"] = Value::Null;
+                row["source_node_type"] = Value::Null;
+                match scope {
+                    1 => row["product_area_id"] = "".into(),
+                    2 => row["capability_id"] = "capability-fixture".into(),
+                    3 => { row["source_node_id"] = "node-fixture".into(); row["source_node_type"] = "capability".into(); },
+                    4 => row["source_node_id"] = "unpaired-source".into(),
+                    _ => (),
+                }
+                scoped.push(serde_json::from_value::<crate::domain::work_item::WorkItem>(row).unwrap());
+            }
+        }
+        source["work_items"] = serde_json::to_value(&scoped).unwrap();
+        for (format, mode) in [("docs", "web"), ("book", "web"), ("book", "print"), ("book", "epub")] {
+            let request = serde_json::json!({"source":source,"format":format,"renderMode":mode}).to_string();
+            let typed = render_request_direct(&request, Some("en-US"), Some(&scoped)).unwrap();
+            let legacy = render_request_direct(&request, Some("en-US"), None).unwrap();
+            assert_eq!(remove_generation_time(typed["html"].as_str().unwrap(), format), remove_generation_time(legacy["html"].as_str().unwrap(), format));
+            if format == "book" { assert_eq!(typed["tocItems"], legacy["tocItems"]); }
+        }
         let mut large = Vec::new();
         for i in 0..2102 {
             let mut item = items[i % items.len()].clone();

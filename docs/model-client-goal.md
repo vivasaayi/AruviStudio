@@ -3,6 +3,20 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Product Book work-item classification (in validation)
+
+Product Book and Docs assembly now read work-item scope and status directly
+from the typed Rust snapshot when one is available, instead of extracting
+those fields from the temporary QuickJS value container. The sorted values are
+still passed through that container for later assembly; this does not remove
+QuickJS or complete the renderer migration. A differential Rust test compares
+typed and value-container output across every current status, absent/empty and
+scoped IDs, Docs plus three Book modes, and a 2,102-item hierarchy. The full
+Rust library suite passed 423 tests with nine ignored. The desktop mocked-Tauri
+export and renderer comparison passed with installed Chrome, as did a browser
+preview fixture against a rebuilt native server. Clean-image checks and
+deployment remain pending.
+
 ## Draft-loss protection (in validation)
 
 Failed Voice chat submissions now restore the transcript when the composer is
