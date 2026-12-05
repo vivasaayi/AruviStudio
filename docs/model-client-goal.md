@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Independent client test recheck
+
+The reusable client passed 67 offline tests, and the Git-pinned independent
+consumer passed 32 offline tests. Pin verification confirmed the README,
+consumer manifest and lockfile select `484cce1f698be34c7ae901717640e6ad299deb95`
+and that the current client manifest, license and sources match it. The client
+package test generated a temporary lockfile that was removed after the run.
+This is protocol-fixture coverage; live cloud credentials and staging remain
+unverified.
+
 ## Current ARM64 image artifact
 
 Hosted ARM64 image job `47486365014` passed for source `d18ed9b`; the hosted
