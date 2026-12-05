@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Independent client real-host recheck
+
+The README, consumer manifest and lockfile still agree on client revision
+`484cce1f698be34c7ae901717640e6ad299deb95`, whose manifest, license and source
+match this branch. The independent native consumer passed discovery, completion,
+streaming and token-limit handling against the running 7B coding host. Against
+the integration host it passed those text checks with `qwen-05b-comparison`
+and a synthetic `piper-ljspeech`/`whisper-tiny-metal` speech round trip. These
+use existing management-capable credentials and do not establish live cloud
+providers, physical audio or staging acceptance.
+
 ## VPS staging operations checkout
 
 A clean `main` checkout was created under `dockerapps` at
