@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Shared CI target bindings (in validation)
+
+CI target bindings, repository matching and guarded queueing now live in a
+backend service called by desktop wrappers, browser and MCP. The full Rust
+suite passed 431 tests with nine ignored, and the headless server built. A
+disposable Studio/Aruvici fixture verified browser/MCP binding agreement,
+deletion and recreation, branch and commit listing, and rejection of
+unapproved, unbound and invalid revision requests. It also checked feedback,
+artifact integrity and browser download; the CI worker stayed locked and no
+build was executed. Clean-image and deployment checks remain pending.
+
 ## Shared CI repository revisions (in validation)
 
 Git branch and commit inspection and revision validation now live in a backend

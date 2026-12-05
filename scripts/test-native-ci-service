@@ -242,10 +242,31 @@ try:
             else:
                 print("Target repository metadata and binding are supported.")
             if args.exercise_protocol:
+                bindings = call("aruvi_ci", "list_bindings")
+                if len(bindings) != 1 or bindings[0]["target_id"] != "fixture":
+                    raise RuntimeError("MCP did not list the saved CI binding")
+                request = urllib.request.Request(address + "/api/mobile/ci/bindings", headers={"Authorization": "Bearer " + token})
+                with opener.open(request, timeout=10) as response:
+                    if json.load(response) != bindings: raise RuntimeError("Browser and MCP bindings differ")
+                call("aruvi_ci", "delete_binding", {"id": bindings[0]["id"]})
+                if call("aruvi_ci", "list_bindings"):
+                    raise RuntimeError("Deleted CI binding was still listed")
+                call("aruvi_ci", "save_binding", {"product_id": product["id"], "repository_id": repo["id"], "target_id": "fixture"})
                 cli = [str(aruvici), "ci", "--platform", str(platform)]
                 plan = json.loads(subprocess.run(cli + ["plan", "fixture"], check=True, capture_output=True, text=True).stdout)
                 if plan["issues"]: raise RuntimeError("Disposable target is not buildable")
+                queue_args = {"target_id": "fixture", "repository_id": repo["id"], "product_id": product["id"], "commit": commit}
+                if not mcp_result("aruvi_ci", "queue_build", queue_args).get("isError"):
+                    raise RuntimeError("Unapproved CI target was queued")
                 subprocess.run(cli + ["approve", "fixture", "--digest", plan["digest"]], check=True, capture_output=True, text=True)
+                for invalid in [dict(queue_args, commit="invalid"), dict(queue_args, commit=commit, branch="missing"), dict(queue_args, target_id="unbound")]:
+                    if not mcp_result("aruvi_ci", "queue_build", invalid).get("isError"):
+                        raise RuntimeError("Invalid or unbound CI target was queued")
+                branches = call("aruvi_ci", "list_branches", {"repository_id": repo["id"]})
+                commits = call("aruvi_ci", "list_commits", {"repository_id": repo["id"]})
+                if not any(branch["commit"]["sha"] == commit for branch in branches) or not any(item["sha"] == commit for item in commits):
+                    raise RuntimeError("MCP did not list the registered Git revision")
+                print("MCP revision listing and queue approval, binding and revision guards passed.")
                 artifact_bytes = bytes(range(256)) * 300
                 run_root = state / "ci-runs" / "1"
                 run_root.mkdir(parents=True)

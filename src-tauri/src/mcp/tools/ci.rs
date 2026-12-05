@@ -17,22 +17,22 @@ pub(super) async fn handle(state: &crate::state::AppState, payload: Value) -> Re
         },
         "list_branches" => return action_result(action, crate::services::ci_repository::list_repository_branches(state, &args.required_string(&["repository_id"], "repository_id")?).await.map_err(AppError::Validation)?),
         "list_commits" => return action_result(action, crate::services::ci_repository::list_repository_commits(state, &args.required_string(&["repository_id"], "repository_id")?).await.map_err(AppError::Validation)?),
-        "list_bindings" => return action_result(action, crate::commands::ci_commands::list_target_bindings(state).await.map_err(AppError::Validation)?),
+        "list_bindings" => return action_result(action, crate::services::ci_targets::list_target_bindings(state).await.map_err(AppError::Validation)?),
         "save_binding" => {
-            let binding = crate::commands::ci_commands::SaveCiTargetBinding {
+            let binding = crate::services::ci_targets::SaveCiTargetBinding {
                 product_id: args.required_string(&["product_id"], "product_id")?,
                 repository_id: args.required_string(&["repository_id"], "repository_id")?,
                 target_id: args.required_string(&["target_id"], "target_id")?,
                 auto_preview: args.bool_or_default(&["auto_preview"], false)?,
             };
-            return action_result(action, crate::commands::ci_commands::save_target_binding(state, binding).await.map_err(AppError::Validation)?);
+            return action_result(action, crate::services::ci_targets::save_target_binding(state, binding).await.map_err(AppError::Validation)?);
         }
         "delete_binding" => {
-            crate::commands::ci_commands::delete_target_binding(state, args.required_string(&["id"], "id")?).await.map_err(AppError::Validation)?;
+            crate::services::ci_targets::delete_target_binding(state, args.required_string(&["id"], "id")?).await.map_err(AppError::Validation)?;
             return action_result(action, json!({"ok":true}));
         }
         "queue_build" => {
-            let result = crate::commands::ci_commands::queue_target_reference(state,
+            let result = crate::services::ci_targets::queue_target_reference(state,
                 args.required_string(&["target_id"], "target_id")?, args.required_string(&["repository_id"], "repository_id")?,
                 args.optional_string(&["branch"])? , args.optional_string(&["commit"])? , args.required_string(&["product_id"], "product_id")?).await.map_err(AppError::Validation)?;
             return action_result(action, result);

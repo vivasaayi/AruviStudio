@@ -694,7 +694,7 @@ pub(crate) async fn mobile_ci_feedback_create(State(state): State<WebhookState>,
 
 pub(crate) async fn mobile_ci_bindings(State(state): State<WebhookState>, headers: HeaderMap) -> impl IntoResponse {
     if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await { return response; }
-    match crate::commands::ci_commands::list_target_bindings(&state.app_state).await {
+    match crate::services::ci_targets::list_target_bindings(&state.app_state).await {
         Ok(value) => Json(value).into_response(), Err(error) => (StatusCode::BAD_REQUEST, error).into_response(),
     }
 }
