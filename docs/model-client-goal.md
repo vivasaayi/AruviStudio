@@ -3,6 +3,19 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Independent model-client revalidation — 2026-12-05
+
+The packaged reusable client passed 67 tests offline and the separately pinned
+consumer passed 32. Pin verification confirmed that the README, consumer
+manifest and lockfile select `484cce1f698be34c7ae901717640e6ad299deb95`
+and that the client manifest, license and sources match that revision. The
+native consumer probe also passed discovery, completion, streaming and token
+limit handling against Model Host integration using `qwen-05b-comparison`,
+plus synthetic `piper-ljspeech` / `whisper-tiny-metal` generation and
+transcription. The host used its configured management-capable credential;
+this does not establish physical audio, production credential scoping, live
+third-party provider behavior, or VPS staging acceptance.
+
 ## Dependency audit refresh — 2026-12-05
 
 At branch revision `0c9ebc2`, npm reported zero vulnerabilities for both the
