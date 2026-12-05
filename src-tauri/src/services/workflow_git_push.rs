@@ -31,7 +31,7 @@ async fn queue_automatic_preview(
         sqlx::query("INSERT INTO ci_dispatches(id,binding_id,work_item_id,workflow_run_id,commit_sha) VALUES(?,?,?,?,?) ON CONFLICT(binding_id,commit_sha) DO NOTHING")
             .bind(&dispatch_id).bind(&binding_id).bind(work_item_id).bind(workflow_run_id).bind(commit_sha).execute(db).await?;
         let payload = serde_json::json!({"method":"enqueue","target":target_id,"commit":commit_sha,"key":format!("studio-{workflow_run_id}-{target_id}-{commit_sha}"),"context":{"trigger":"workflow-checkpoint","product_id":product_id,"repository_id":repository_id,"work_item_id":work_item_id,"workflow_run_id":workflow_run_id}});
-        match crate::commands::ci_commands::request(payload) {
+        match crate::services::ci_transport::request(payload) {
             Ok(result) => {
                 sqlx::query("UPDATE ci_dispatches SET status='queued',ci_run_id=?,error_message=NULL,updated_at=datetime('now') WHERE binding_id=? AND commit_sha=?")
                     .bind(result["run_id"].as_i64()).bind(&binding_id).bind(commit_sha).execute(db).await?;

@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Shared CI transport extraction (in validation)
+
+The bounded Aruvici Unix-socket and relay transport now lives in a backend
+service used directly by web, MCP, workflow dispatch and desktop commands,
+instead of requiring those callers to use the desktop command module. This is
+one step toward separating the headless server from Tauri; other command-module
+dependencies and Tauri itself remain. The full Rust suite passed 429 tests
+with nine ignored. A disposable native Studio and Aruvici candidate passed MCP
+health, targets, runs, guarded retry and artifact integrity; a browser fixture
+downloaded an artifact and rejected changed bytes. Clean-image and deployment
+checks remain pending.
+
 ## Independent client real-host recheck
 
 The README, consumer manifest and lockfile still agree on client revision

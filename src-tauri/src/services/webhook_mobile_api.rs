@@ -633,7 +633,7 @@ pub(crate) async fn mobile_ci_read(State(state): State<WebhookState>, headers: H
         "runs" => "runs",
         _ => return (StatusCode::NOT_FOUND, "Unknown CI view").into_response(),
     };
-    match tokio::task::spawn_blocking(move || crate::commands::ci_commands::request(serde_json::json!({"method": method}))).await {
+    match tokio::task::spawn_blocking(move || crate::services::ci_transport::request(serde_json::json!({"method": method}))).await {
         Ok(Ok(value)) => Json(value).into_response(),
         Ok(Err(error)) => (StatusCode::SERVICE_UNAVAILABLE, error).into_response(),
         Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "CI request failed").into_response(),
@@ -644,7 +644,7 @@ pub(crate) async fn mobile_ci_read(State(state): State<WebhookState>, headers: H
 pub(crate) struct CiLogQuery { stage: String, offset: Option<u64> }
 
 async fn ci_request(payload: serde_json::Value) -> axum::response::Response {
-    match tokio::task::spawn_blocking(move || crate::commands::ci_commands::request(payload)).await {
+    match tokio::task::spawn_blocking(move || crate::services::ci_transport::request(payload)).await {
         Ok(Ok(value)) => Json(value).into_response(),
         Ok(Err(error)) => (StatusCode::SERVICE_UNAVAILABLE, error).into_response(),
         Err(_) => (StatusCode::INTERNAL_SERVER_ERROR, "CI request failed").into_response(),

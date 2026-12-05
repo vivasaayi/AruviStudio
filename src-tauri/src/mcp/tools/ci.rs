@@ -66,7 +66,7 @@ pub(super) async fn handle(state: &crate::state::AppState, payload: Value) -> Re
         },
         _ => return Err(AppError::Validation(format!("Unknown CI action: {action}"))),
     };
-    let result = tokio::task::spawn_blocking(move || crate::commands::ci_commands::request(payload))
+    let result = tokio::task::spawn_blocking(move || crate::services::ci_transport::request(payload))
         .await.map_err(|error| AppError::Internal(error.to_string()))?
         .map_err(AppError::Internal)?;
     action_result(action, result)
