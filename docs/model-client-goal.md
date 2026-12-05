@@ -1,5 +1,37 @@
 # Shared model client and Aruvi Model Host integration
 
+## Merged-client worktree deployment (2026-12-05)
+
+Hosted clean-image run `47574755297` passed ARM64 and AMD64 browser, MCP,
+workflow and CI fixtures for revision `79bfbdead4e9009b39565f38dad365bc53401ee6`.
+The ARM64 archive SHA-256 was
+`5572085f6189c03d72fc2979423ca02d68e13c1b86530ba8b58920dc988eb964` and
+config digest `sha256:3da18c3b56e0cf52dacad436431a8302ed5b044b5fd585a2fb4ec86a00dc4556`;
+the archive revision, configuration and all 11 layers were verified against
+the imported image. The worktree runs image
+`sha256:00dc34aefcc5d95611f5f4c0df5252b8d646cd2260dcdc64cb9745998e3d54b8`.
+A fresh online backup at `/private/tmp/aruvi-deploy-79bfbdea/final-predeploy.db`
+passed `quick_check` with SHA-256
+`95d10cd20d4587e161d731ef3cadeef276079de016d9efc1ed13f2010691d940`;
+no active or unknown worktree runs were observed before the switch. The
+previous image is retained as `aruvi-studio-worktree-backup:pre-79bfbdea`.
+
+The deployed image passed product creation, MCP/mobile authorization,
+published-origin, PDF and persistence checks across restart, plus browser
+layout checks for 13 sections at phone and desktop sizes. Real local-model MCP
+coding and Copilot, synthetic Piper/Whisper speech through MCP, browser
+streaming chat, and continuous browser voice with a nine-word synthetic fixture
+passed. A separate native server built from the current source used the official
+MCP SDK and real coding model to complete a reviewed product-to-delivery
+workflow; generated code passed syntax and isolated behavioral checks before
+being pushed to a disposable Git origin. A separate disposable workflow using
+the exact container image passed both browser approval gates, real-model coding,
+enabled/disabled skill checks, workspace isolation, syntax and independent
+behavioral checks, and delivery. Studio full CI run `47574759574` completed
+successfully. The current dynamic worktree address was
+`http://127.0.0.1:55046/remote`. These samples do not prove all desktop
+features, physical audio, live cloud-provider behavior or staging acceptance.
+
 ## Merged standalone client pin in Studio (2026-12-05)
 
 The standalone client formatting and lint PR was reviewed and merged to its
