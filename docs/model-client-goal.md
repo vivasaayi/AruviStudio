@@ -16,8 +16,11 @@ committed value, and other writers that bypass this operation are not protected
 from overwriting data. A separate in-process browser HTTP handler and MCP
 dispatch fixture held a concurrent rename, verified the MCP disable preserved
 it, rejected the stale browser draft with HTTP 409 and rejected an unauthenticated
-browser request. This does not exercise a physical browser; clean-image and
-deployment acceptance for the change remain to be verified.
+browser request. A disposable native server and headless Chrome subsequently
+opened a provider draft, changed the provider through MCP, and verified the
+browser displayed the HTTP 409 conflict and retained its draft while the MCP
+change persisted. This was a sequential stale-draft scenario, not a simultaneous
+physical-browser race. Clean-image and deployment acceptance remain unverified.
 
 ## Real Studio target planning for Aruvici
 
