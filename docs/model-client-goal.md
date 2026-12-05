@@ -6,15 +6,18 @@ Provider updates previously read the existing provider outside the write, so
 two concurrent partial updates could each write stale values for fields the
 other request changed. The shared persistence operation now takes an SQLite
 `BEGIN IMMEDIATE` transaction before reading, validating and writing the
-provider. Desktop, browser and MCP paths using that operation therefore
-serialize cooperating writes to the same SQLite database. A two-connection
+provider. Desktop and MCP use that operation; the browser uses a separate
+snapshot-checked SQL update. Both cooperate through SQLite's write lock. A two-connection
 WAL fixture holds a rename in one transaction while another disables the
 provider and verifies both changes persist; validation failure and legacy
 URL tests also pass. The full headless Rust library suite passed 393 tests
 with eight ignored. Simultaneous writes to the same field still use the last
 committed value, and other writers that bypass this operation are not protected
-from overwriting data. Browser/MCP concurrent editing and deployment acceptance
-for this change remain to be verified.
+from overwriting data. A separate in-process browser HTTP handler and MCP
+dispatch fixture held a concurrent rename, verified the MCP disable preserved
+it, rejected the stale browser draft with HTTP 409 and rejected an unauthenticated
+browser request. This does not exercise a physical browser; clean-image and
+deployment acceptance for the change remain to be verified.
 
 ## Real Studio target planning for Aruvici
 

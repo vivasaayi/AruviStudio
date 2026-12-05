@@ -975,6 +975,80 @@ async fn remote_product_creation_requires_authentication_and_a_name() {
 }
 
 #[tokio::test]
+async fn browser_provider_edit_conflicts_while_mcp_partial_update_preserves_concurrent_change() {
+    let state = make_test_state("concurrent_provider_interfaces").await;
+    settings_repo::set_setting(&state.db, "mobile.api_token", "provider-test-token")
+        .await
+        .unwrap();
+    crate::persistence::model_repo::create_provider(
+        &state.db,
+        "shared-provider",
+        "Original",
+        "openai_compatible",
+        "http://localhost:1234/v1",
+        None,
+    )
+    .await
+    .unwrap();
+    let router = build_webhook_router(state.clone());
+    let expected = json!({"name":"Original", "base_url":"http://localhost:1234/v1", "enabled":true,
+        "protocol":"openai_compatible", "completion_profile":"standard"});
+    let browser_body = json!({"id":"shared-provider", "expected":expected, "fields":{
+        "name":"Browser draft", "base_url":"http://localhost:1234/v1", "enabled":true,
+        "protocol":"openai_compatible", "completion_profile":"standard"}});
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            "/api/mobile/providers/update",
+            None,
+            Some(browser_body.clone())
+        )
+        .await
+        .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let mut writer = state.db.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    sqlx::query("UPDATE model_providers SET name='Concurrent rename' WHERE id='shared-provider'")
+        .execute(&mut *writer)
+        .await
+        .unwrap();
+    let mcp_state = state.clone();
+    let mcp = tokio::spawn(async move {
+        crate::mcp::dispatch_tool(
+            &mcp_state,
+            "aruvi_models",
+            json!({"action":"update_provider",
+            "arguments":{"id":"shared-provider", "enabled":false}}),
+        )
+        .await
+    });
+    let web_router = router.clone();
+    let browser = tokio::spawn(async move {
+        send_json(
+            &web_router,
+            Method::POST,
+            "/api/mobile/providers/update",
+            Some("provider-test-token"),
+            Some(browser_body),
+        )
+        .await
+    });
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    assert!(!mcp.is_finished());
+    writer.commit().await.unwrap();
+    let updated = mcp.await.unwrap().unwrap();
+    assert_eq!(updated["result"]["name"], "Concurrent rename");
+    assert_eq!(updated["result"]["enabled"], false);
+    assert_eq!(browser.await.unwrap().0, StatusCode::CONFLICT);
+    let saved = crate::persistence::model_repo::get_provider(&state.db, "shared-provider")
+        .await
+        .unwrap();
+    assert_eq!(saved.name, "Concurrent rename");
+    assert!(!saved.enabled);
+}
+
+#[tokio::test]
 async fn remote_model_setup_requires_auth_and_rejects_credential_urls() {
     let state = make_test_state("remote_model_setup").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "model-test-token")
