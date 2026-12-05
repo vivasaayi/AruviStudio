@@ -39,6 +39,15 @@ through Studio MCP. The dynamic loopback port is currently 55202; Docker had
 about 4.6 GiB free after import. This is worktree acceptance, not native-window,
 merged integration or VPS staging acceptance.
 
+On that image, browser speech generation loaded a real Model Host WAV, and an
+MCP Piper-to-Whisper round trip passed. A synthetic browser microphone test
+initially missed the start of the sentence; an unchanged retry passed. The
+fixture now includes more startup silence and a longer manual recording; three
+repeats, Chat inline and draft, Planner review, and continuous voice through real
+Whisper and the local coding model passed. This is consistent with a fixture
+timing issue but does not prove the cause or validate physical microphone and
+speaker use.
+
 ## Browser chapter detail editing (in validation)
 
 The product hierarchy editor now exposes explanation, examples, implementation

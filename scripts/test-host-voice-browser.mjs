@@ -37,8 +37,8 @@ try {
   const path = join(directory, "fixture.wav");
   let wav = Buffer.from(audio.audio_bytes_base64, "base64");
   {
-    // Chrome loops fake microphone files. Pad this short command with silence
-    // so the five-second recording contains the command only once.
+    // Chrome starts the fake device before the recorder is ready and loops the
+    // file. Leave startup silence and enough tail to avoid clipping or repeats.
     wav = execFileSync("python3", ["-c", `import io, sys, wave
 source = wave.open(io.BytesIO(sys.stdin.buffer.read()), 'rb')
 channels, width, rate, frames = source.getnchannels(), source.getsampwidth(), source.getframerate(), source.getnframes()
@@ -50,7 +50,7 @@ samples += bytes(max(0, rate * 7 - frames) * channels * width)
 out = io.BytesIO()
 with wave.open(out, 'wb') as writer:
     writer.setnchannels(channels); writer.setsampwidth(width); writer.setframerate(rate); writer.writeframes(samples)
-sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "2" : plannerMode ? "0" : "0.5"], { input: wav, maxBuffer: 4 * 1024 * 1024 });
+sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "2" : plannerMode ? "0" : "1.5"], { input: wav, maxBuffer: 4 * 1024 * 1024 });
   }
   writeFileSync(path, wav, { mode: 0o600 });
   browser = await chromium.launch({ executablePath: process.env.ARUVI_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true,
@@ -96,7 +96,7 @@ sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "2" : plannerMode ? "
     await page.locator("#chatComposer").fill("Existing draft");
     await page.getByRole("button", { name: "Record for Chat" }).click();
     await page.getByRole("button", { name: "Stop recording" }).waitFor();
-    await page.waitForTimeout(5000);
+    await page.waitForTimeout(6000);
     await page.getByRole("button", { name: "Stop recording" }).click();
     await page.locator("#chatVoiceMeta").getByText("Transcript added to Chat draft.").waitFor({ timeout: 120000 });
     const draft = await page.locator("#chatComposer").inputValue();
@@ -122,7 +122,7 @@ sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "2" : plannerMode ? "
   } else {
   await page.getByRole("button", { name: "Record", exact: true }).click();
   await page.getByRole("button", { name: "Stop", exact: true }).waitFor();
-  await page.waitForTimeout(5000);
+  await page.waitForTimeout(6000);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await page.locator("#voiceMeta").getByText("Transcript ready.", { exact: true }).waitFor({ timeout: 120000 });
   const text = (await page.locator("#voiceComposer").inputValue()).toLowerCase();
