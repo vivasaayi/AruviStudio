@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Container workflow duplicate-patch regression
+
+The deployed `4f1a221e` image passed an isolated MCP workflow in which a
+scripted provider writes a file and then attempts the same creation-style patch.
+The coding trace records the duplicate guard's error, the file remains a single
+copy, and the workflow subsequently completes and delivers the reviewed file to
+a temporary Git origin. The full local container workflow fixture passed 71
+tests and its post-run checks. This deterministically exercises the observed
+sequence; it does not establish general model quality or all duplicate patterns.
+
 ## Agent guard worktree deployment and real workflow
 
 The clean `4f1a221e` ARM64 and AMD64 image validations passed in hosted run
