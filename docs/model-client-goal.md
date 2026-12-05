@@ -3,6 +3,14 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Model setup reload warning (in validation)
+
+The browser now warns before reload when provider, model or local speech-model
+setup forms contain a draft. An isolated native browser test canceled a reload
+for each form and verified the draft remained, then confirmed an empty form did
+not warn. The model-save and bridge-bind regressions passed in the same run.
+The headless server built; clean-image and deployment checks remain open.
+
 ## Model setup draft protection (in validation)
 
 Provider creation, model creation and local speech-model registration now

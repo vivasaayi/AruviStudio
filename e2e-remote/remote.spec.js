@@ -4883,3 +4883,27 @@ test("model setup retains newer drafts while requests are pending", async ({ pag
   await expect(page.locator("#localModelName")).toHaveValue("next-speech");
   await speech.remove();
 });
+
+
+test("model setup drafts warn before browser reload", async ({ page }) => {
+  test.skip(!token, "Requires a disposable authenticated server");
+  await page.goto("/remote");
+  await page.locator("#tokenInput").fill(token);
+  await page.locator("#saveButton").click();
+  await page.getByRole("button", { name: "Models", exact: true }).click();
+  for (const [selector, value] of [["#providerName", "Provider draft"], ["#newModelName", "model-draft"], ["#localModelPath", "/tmp/speech-draft.bin"]]) {
+    await page.locator(selector).fill(value);
+    const warning = page.waitForEvent("dialog");
+    const reload = page.reload({ timeout: 5000 }).catch(() => null);
+    const dialog = await warning;
+    expect(dialog.type()).toBe("beforeunload");
+    await dialog.dismiss();
+    await reload;
+    await expect(page.locator(selector)).toHaveValue(value);
+    await page.locator(selector).fill("");
+  }
+  let unexpectedDialog = false;
+  page.on("dialog", async (event) => { unexpectedDialog = true; await event.accept(); });
+  await page.reload();
+  expect(unexpectedDialog).toBe(false);
+});

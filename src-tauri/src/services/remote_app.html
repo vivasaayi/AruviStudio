@@ -7629,7 +7629,11 @@
       }
     });
     el.discardRepositoryFileButton.addEventListener("click", discardRepositoryFileEdits);
-    window.addEventListener("beforeunload", (event) => { if (bridgeBindDirty || productTreeDirty || referenceDrafts.size || productEditDirty() || workEditDirty() || openRepositoryFiles.some((file) => fileIsDirty(file)) || [el.composer, el.chatComposer, el.voiceComposer].some((box) => box.value.trim())) { event.preventDefault(); event.returnValue = ""; } });
+    function modelSetupHasDraft() {
+      return el.providerProtocol.value !== "openai_compatible" ||
+        [el.providerName, el.providerUrl, el.providerKey, el.newModelName, el.newModelContext, el.newModelTags, el.newModelNotes, el.localProviderName, el.localModelName, el.localModelPath].some((input) => input.value !== "");
+    }
+    window.addEventListener("beforeunload", (event) => { if (modelSetupHasDraft() || bridgeBindDirty || productTreeDirty || referenceDrafts.size || productEditDirty() || workEditDirty() || openRepositoryFiles.some((file) => fileIsDirty(file)) || [el.composer, el.chatComposer, el.voiceComposer].some((box) => box.value.trim())) { event.preventDefault(); event.returnValue = ""; } });
     el.repositoryForm.addEventListener("submit", registerWorkspace);
     el.repositoryAttachForm.addEventListener("submit", attachWorkspace);
     el.createWorkspaceForm.addEventListener("submit", createWorkspace);
