@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Additional native browser and MCP recheck
+
+A disposable native server passed seven further inspection scenarios covering
+bridge binding, workflow and planner settings, pagination and example catalog
+conflicts. A separate isolated hierarchy-deletion test passed with its related
+records and a disposable Git repository. The opt-in native fixture now creates
+that repository automatically; the larger checkout-dependent tests require their
+own populated fixture. The full workspace lifecycle fixture also passed using a
+temporary staged Git checkout, simulated model provider and PDF support. These
+checks used native headless Chrome, not the deployed container or native window.
+
 ## Native browser parity recheck
 
 The native server built from `5659090` passed 54 general browser scenarios;

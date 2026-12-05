@@ -32,6 +32,14 @@ try {
       await Promise.all(Object.entries({ 'first.js': 'const first = 1;\n', 'second.js': 'const second = 2;\n', 'mixed.js': 'one\r\ntwo\n', 'windows.js': 'one\r\ntwo\r\n' }).map(([name, content]) => writeFile(join(path, name), content)));
       env.ARUVI_TEST_CODE_EDITOR_PATH = path;
     }
+    // The hierarchy fixture is intentionally opt-in: other repository tests
+    // require a populated checkout with staged changes and binary files.
+    if (env.ARUVI_TEST_HIERARCHY_REPOSITORY === '1' && !env.ARUVI_TEST_REPOSITORY_PATH) {
+      const path = join(parent, 'hierarchy');
+      await mkdir(path);
+      execFileSync('git', ['init', '-q', path]);
+      env.ARUVI_TEST_REPOSITORY_PATH = path;
+    }
     env.ARUVI_TEST_WORKSPACE_PARENT ||= parent;
   }
   // Match the packaged image's optional editor when its local assets exist.
