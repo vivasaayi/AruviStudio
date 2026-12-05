@@ -76,6 +76,15 @@ The temporary VPS probe was removed. This used the existing management-capable
 credential and may have recorded normal inference telemetry. It is not Studio
 staging acceptance, a coding-model quality check or native AMD64 speech testing.
 
+The `d24df681` image passed the isolated remote browser suite locally (80
+passed, two skipped) and the PDF-renderer outage check. Captured Product Book
+PDFs had the expected A5, 6×9 and US Letter dimensions. An eight-page A5 render
+and the image-bearing PDF's first page were inspected for visible layout and
+image placement. The plain and image EPUB archives passed ZIP integrity, first
+uncompressed mimetype and XML parsing checks. The fixture output is retained
+under `/private/tmp/aruvi-book-d24`; this small sample does not establish EPUB
+reader compatibility, physical desktop rendering or full visual parity.
+
 ## Model gateway base URL validation
 
 The fallible OpenAI-compatible constructor and shared gateway factory now
