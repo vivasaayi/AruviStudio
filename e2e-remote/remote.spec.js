@@ -1227,6 +1227,11 @@ test("product and work actions prepare scoped planner requests without losing dr
     await page.getByRole("button",{name:"Products",exact:true}).click();
     await page.locator("#productTree summary").filter({hasText:"Planning capability"}).click();
     page.once("dialog", dialog => dialog.accept());
+    await page.getByRole("button",{name:"Improve Planning capability",exact:true}).click();
+    await expect(page.locator("#composer")).toHaveValue(`Enhance capability "Planning capability" under "Planning area" in product "${product.name}". Improve its description, acceptance criteria, technical notes, and missing child structure.`);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("aruvi.remote.selected_node"))).toBe(capability.id);
+    await page.getByRole("button",{name:"Products",exact:true}).click();
+    page.once("dialog", dialog => dialog.accept());
     await page.getByRole("button",{name:"Plan stories for Planning capability",exact:true}).click();
     await expect(page.locator("#composer")).toHaveValue(/Planning capability/);
     await expect.poll(() => page.evaluate(() => localStorage.getItem("aruvi.remote.selected_node"))).toBe(capability.id);

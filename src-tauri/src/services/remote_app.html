@@ -3875,7 +3875,7 @@
           el.productTree.textContent = "No product areas yet.";
           return true;
         }
-        const addNode = (parent, item, children, areaId, siblingIds, parentId) => {
+        const addNode = (parent, item, children, areaId, siblingIds, parentId, areaName) => {
           const details = document.createElement("details");
           details.dataset.hierarchyId = item.id;
           const title = document.createElement("summary");
@@ -3896,7 +3896,7 @@
             const scope = area ? `product area "${item.name}"` : `${(item.node_kind || "capability").replaceAll("_", " ")} "${item.name}"`;
             const improve = area
               ? `Enhance ${scope} in product "${product.name}". Add or revise child capabilities, features, stories, and tasks so this branch is execution-ready.`
-              : `Enhance ${scope} in product "${product.name}". Improve its description, acceptance criteria, technical notes, and missing child structure.`;
+              : `Enhance ${scope} under "${areaName}" in product "${product.name}". Improve its description, acceptance criteria, technical notes, and missing child structure.`;
             appendPlannerAction(actions, "Improve " + item.name, productId, improve, item);
             appendPlannerAction(actions, "Plan children for " + item.name, productId, area
               ? `Add child capabilities under ${scope} in product "${product.name}". Include concise descriptions, acceptance criteria, and starter stories where helpful.`
@@ -3933,7 +3933,7 @@
             details.appendChild(controls);
           }
           const childIds = children.map((child) => child.capability.id);
-          children.forEach((child) => addNode(details, child.capability, child.children || [], areaId, childIds, item.node_kind === "product_area" ? null : item.id));
+          children.forEach((child) => addNode(details, child.capability, child.children || [], areaId, childIds, item.node_kind === "product_area" ? null : item.id, areaName));
           details.appendChild(referenceSection(productId, item.node_kind, item.id));
           const editSection = document.createElement("details");
           editSection.dataset.hierarchyEdit = "";
@@ -4037,7 +4037,7 @@
           parent.appendChild(details);
         };
         const areaIds = areas.map((area) => area.product_area.id);
-        areas.forEach((area) => addNode(el.productTree, area.product_area, area.features || [], area.product_area.id, areaIds, null));
+        areas.forEach((area) => addNode(el.productTree, area.product_area, area.features || [], area.product_area.id, areaIds, null, area.product_area.name));
         return true;
       } catch (error) {
         if (state.selectedProductId !== productId) return;
