@@ -10,9 +10,11 @@ backend service called by desktop wrappers, browser and MCP. The full Rust
 suite passed 431 tests with nine ignored, and the headless server built. A
 disposable Studio/Aruvici fixture verified browser/MCP binding agreement,
 deletion and recreation, branch and commit listing, and rejection of
-unapproved, unbound and invalid revision requests. It also checked feedback,
-artifact integrity and browser download; the CI worker stayed locked and no
-build was executed. Clean-image and deployment checks remain pending.
+unapproved, unbound and invalid revision requests. A subsequent run also
+queued an approved target through MCP and verified the recorded target, commit
+and product provenance. It checked feedback, artifact integrity and browser
+download; the CI worker stayed locked and no build was executed. Clean-image
+and deployment checks remain pending.
 
 ## Shared CI repository revisions (in validation)
 

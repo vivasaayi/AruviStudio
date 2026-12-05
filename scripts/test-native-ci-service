@@ -386,7 +386,13 @@ try:
                 retried = call("aruvi_ci", "get_run", {"id": retry["run_id"]})
                 if retried.get("status") != "queued" or retried.get("commit") != commit or retried.get("context") != {"fixture": True}:
                     raise RuntimeError("Retry lost its provenance or was executed")
-                print("MCP artifact integrity and guarded retry passed; worker execution remained locked.")
+                queued = call("aruvi_ci", "queue_build", queue_args)
+                queued_run = call("aruvi_ci", "get_run", {"id": queued["run_id"]})
+                if queued_run.get("status") != "queued" or queued_run.get("target") != "fixture" or queued_run.get("commit") != commit:
+                    raise RuntimeError("Guarded MCP queue lost its target or revision")
+                if queued_run.get("context", {}).get("product_id") != product["id"]:
+                    raise RuntimeError("Guarded MCP queue lost its product provenance")
+                print("MCP artifact integrity, guarded queue and retry passed; worker execution remained locked.")
             if args.execute_build:
                 cli = [str(aruvici), "ci", "--platform", str(platform)]
                 plan = json.loads(subprocess.run(cli + ["plan", "fixture"], check=True, capture_output=True, text=True).stdout)
