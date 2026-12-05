@@ -29,6 +29,16 @@ existing management-capable credentials. The dynamic worktree endpoint after
 restart was `http://127.0.0.1:55026/remote`. This is not physical-audio, complete
 desktop parity, merged integration or VPS staging acceptance.
 
+A further disposable workflow using the same image and real 7B model passed
+browser plan and test approvals, verified that the enabled coding skill and
+duplicate-definition guidance reached the model while the disabled skill did
+not, and checked syntax, behavior and duplicate declarations before delivery
+to a temporary Git origin. The generated file matched the verified file. This
+is one model sample; the model did not attempt the duplicate-patch case in this
+run. Hosted test run `47556255579` for the image revision also passed in full,
+including the official SDK stdio workflow. The separate hosted test run
+`47556259696` was still in progress at this checkpoint.
+
 ## Model gateway base URL validation
 
 The fallible OpenAI-compatible constructor and shared gateway factory now
