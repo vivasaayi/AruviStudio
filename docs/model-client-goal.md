@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Current-image inference-scoped host check
+
+A disposable candidate Model Host and the current `9f746e88` Studio image
+passed discovery, MCP completion, browser API streaming and headless browser
+streaming using an inference-only credential with the real `qwen-05b-comparison`
+model. The same credential was denied a host management request. This used a
+separate candidate process and temporary host state; it did not change or prove
+the authorization of the deployed Model Host, which still uses its existing
+credential configuration. It is a small-model connectivity sample, not a
+general coding-quality or physical-audio check.
+
 ## Current-image Aruvici relay and browser check
 
 The deployed `9f746e88` image and current native headless server were exercised
