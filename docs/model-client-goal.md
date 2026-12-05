@@ -7,7 +7,10 @@ patch structures; the desktop and MCP request shapes and existing validation
 and transactional update behavior are unchanged. The full native Rust library
 suite passed, including provider protocol, URL and concurrent-update checks.
 A freshly built headless server passed the isolated browser/MCP stale-provider
-update fixture. Strict all-target Clippy still fails: the repository cleanup
+update fixture. The same native server also used the real 7B coding-validation
+host for MCP coding and general Copilot, and for buffered and streaming browser
+Chat and general Copilot. These samples used the separate validation host, not
+the stable shared host. Strict all-target Clippy still fails: the repository cleanup
 reduced its findings from 14 to 12 for the library and from 18 to 16 for the
 library test target. The headless build also emits 13 warnings. Formatting and
 the focused checks passed, but the modified Rust source has not yet passed a
