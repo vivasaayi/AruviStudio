@@ -24,6 +24,10 @@ yanked versions or checksum mismatches across 863 locked entries (702 Studio,
 requests did not form one atomic snapshot. Git dependencies and locally patched
 sources are outside this check, which supplements rather than replaces Cargo
 Audit's advisory scan and the vendor-provenance review.
+Offline unit checks also exercise sparse-index path rules, yanked versions,
+missing or mismatched records, duplicate versions and failed fetches; the
+refactored checker was rerun against the live index with the same 863-entry
+result.
 
 ## Bulk-binding guidance and source-page fixture
 

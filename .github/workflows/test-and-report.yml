@@ -27,6 +27,7 @@ jobs:
       - name: Verify shared model client pin
         run: |
           set -euo pipefail
+          python3 -m unittest discover -s validation -p test_check_yanked_crates.py
           revision=$(python3 -c 'import pathlib,tomllib; print(tomllib.loads(pathlib.Path("validation/model-client-consumer/Cargo.toml").read_text())["dependencies"]["aruvi-model-client"]["rev"])')
           [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
           if ! git cat-file -e "${revision}^{commit}" 2>/dev/null; then
