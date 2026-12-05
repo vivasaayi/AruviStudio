@@ -72,6 +72,14 @@ pub(super) fn render_with_native(
     deadline: Instant,
     native: Option<(&[super::product_book_references::AtlasEntry], &[super::product_book_toc::IndexEntry])>,
 ) -> rquickjs::Result<String> {
+    render_with_product(input, limit, deadline, native, None)
+}
+
+pub(super) fn render_with_product(
+    input: Object<'_>, limit: usize, deadline: Instant,
+    native: Option<(&[super::product_book_references::AtlasEntry], &[super::product_book_toc::IndexEntry])>,
+    native_product: Option<&crate::domain::product::Product>,
+) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
         limit,
@@ -79,7 +87,7 @@ pub(super) fn render_with_native(
         ticks: 0,
     };
     out.check()?;
-    let product: Object = input.get("product")?;
+    let product = super::product_book_chapter::ProductFields::from_input(&input, native_product)?;
     let trim: Object = input.get("trimPreset")?;
     let metrics: Object = input.get("metrics")?;
     let atlas: Option<Array> = if native.is_some() {
@@ -291,7 +299,7 @@ pub(super) fn render_with_native(
           <h3>Catalog Snapshot</h3>
           <div class="index-copy">"####,
     )?;
-    out.escape(&product.get::<_, String>("name")?)?;
+    out.escape(&product.string("name")?)?;
     out.raw(r####" exported with "####)?;
     out.raw(&input.get::<_, u64>("totalNodeCount")?.to_string())?;
     out.raw(r####" semantic nodes on "####)?;

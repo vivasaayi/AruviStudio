@@ -81,6 +81,15 @@ pub(super) fn render_with_work_count(
     native_refs: Option<super::product_book_chapter::NativeReferences<'_>>,
     native_toc: Option<(&[super::product_book_toc::TocItem], &super::product_book_toc::TocForest)>,
 ) -> rquickjs::Result<String> {
+    render_with_product(input, limit, deadline, native_work_count, native_refs, native_toc, None)
+}
+
+pub(super) fn render_with_product(
+    input: Object<'_>, limit: usize, deadline: Instant, native_work_count: Option<usize>,
+    native_refs: Option<super::product_book_chapter::NativeReferences<'_>>,
+    native_toc: Option<(&[super::product_book_toc::TocItem], &super::product_book_toc::TocForest)>,
+    native_product: Option<&crate::domain::product::Product>,
+) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
         limit,
@@ -88,13 +97,13 @@ pub(super) fn render_with_work_count(
         ticks: 0,
     };
     out.check()?;
-    let product: Object = input.get("product")?;
-    let product_id: String = product.get("id")?;
+    let product = super::product_book_chapter::ProductFields::from_input(&input, native_product)?;
+    let product_id = product.string("id")?;
     let metrics: Object = input.get("metrics")?;
     let references: Array = input.get("references")?;
     let work_count = if let Some(count) = native_work_count { count } else { input.get::<_, Array>("productLevelWorkItems")?.len() };
     let toc: Option<Array> = if native_toc.is_some() { None } else { Some(input.get("tocTree")?) };
-    let goals: Array = product.get("goals")?;
+    let goals = product.list("goals")?;
     let mode: String = input.get("renderMode")?;
     let reference_count = native_refs.map_or(references.len(), |(_, selected)| selected.len());
     if reference_count.saturating_add(goals.len()) > 100_000 {
@@ -127,13 +136,13 @@ pub(super) fn render_with_work_count(
       <div class="kicker">Aruvi Studio Book</div>
       <h1>"####,
     )?;
-    out.escape(&product.get::<_, String>("name")?)?;
+    out.escape(&product.string("name")?)?;
     out.raw(
         r####"</h1>
       <div class="deck">"####,
     )?;
     out.rich(
-        &product.get::<_, String>("description")?,
+        &product.string("description")?,
         "A durable product narrative generated from Aruvi Studio.",
     )?;
     out.raw(
@@ -229,7 +238,7 @@ pub(super) fn render_with_work_count(
           <h3>Vision</h3>
           <div class="body-copy">"####)?;
     out.rich(
-        &product.get::<_, String>("vision")?,
+        &product.string("vision")?,
         "No product vision recorded yet.",
     )?;
     out.raw(
@@ -244,7 +253,7 @@ pub(super) fn render_with_work_count(
         for i in 0..goals.len() {
             out.check()?;
             out.raw("<li>")?;
-            out.inline(&goals.get::<String>(i)?)?;
+            out.inline(&goals.get(i)?)?;
             out.raw("</li>")?;
         }
         out.raw("</ol>")?;

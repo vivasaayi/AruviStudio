@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Product metadata omitted from QuickJS (in validation)
+
+Book and Docs assembly and Book front/back matter now read product metadata
+from the typed Rust snapshot. Production no longer copies the product object
+into QuickJS; the complete original source still receives the input-size check.
+Differential tests cover Docs and all Book modes, metadata, contents and
+missing or inconsistent inputs. The focused renderer suite passed 44 tests
+with six ignored; the full Rust suite passed 429 tests with nine ignored. The
+desktop export comparison and rebuilt-server browser preview passed. QuickJS
+still holds assembly parameters, metrics and trim values; clean-image and
+deployment checks remain pending.
+
 ## Hierarchy roots omitted from QuickJS (in validation)
 
 The production Book and Docs request now also omits hierarchy roots; typed

@@ -213,6 +213,53 @@ fn work_roots_from_plan<'js>(
     }
     Ok(roots)
 }
+pub(super) enum ProductFields<'js, 'a> {
+    Value(Object<'js>),
+    Native(&'a crate::domain::product::Product),
+}
+pub(super) enum ProductList<'js, 'a> {
+    Value(Array<'js>),
+    Native(&'a [String]),
+}
+impl ProductList<'_, '_> {
+    pub(super) fn len(&self) -> usize { match self { Self::Value(values) => values.len(), Self::Native(values) => values.len() } }
+    pub(super) fn is_empty(&self) -> bool { self.len() == 0 }
+    pub(super) fn get(&self, index: usize) -> rquickjs::Result<String> {
+        match self {
+            Self::Value(values) => values.get(index),
+            Self::Native(values) => values.get(index).cloned().ok_or_else(|| failure("Product Book product list is invalid")),
+        }
+    }
+}
+impl<'js, 'a> ProductFields<'js, 'a> {
+    pub(super) fn from_input(input: &Object<'js>, native: Option<&'a crate::domain::product::Product>) -> rquickjs::Result<Self> {
+        match native { Some(product) => Ok(Self::Native(product)), None => Ok(Self::Value(input.get("product")?)) }
+    }
+    pub(super) fn optional(&self, key: &str) -> rquickjs::Result<Option<String>> {
+        match self {
+            Self::Value(product) => product.get(key),
+            Self::Native(product) => Ok(Some(match key {
+                "id" => product.id.clone(), "name" => product.name.clone(),
+                "description" => product.description.clone(), "vision" => product.vision.clone(),
+                "status" => product.status.to_string(),
+                _ => return Err(failure("Unknown typed product field")),
+            })),
+        }
+    }
+    pub(super) fn string(&self, key: &str) -> rquickjs::Result<String> {
+        self.optional(key)?.ok_or_else(|| failure("Product Book product field is missing"))
+    }
+    pub(super) fn list(&self, key: &str) -> rquickjs::Result<ProductList<'js, 'a>> {
+        match self {
+            Self::Value(product) => Ok(ProductList::Value(product.get(key)?)),
+            Self::Native(product) => Ok(ProductList::Native(match key {
+                "goals" => &product.goals, "tags" => &product.tags,
+                _ => return Err(failure("Unknown typed product list")),
+            })),
+        }
+    }
+}
+
 #[derive(Clone)]
 pub(super) enum Fields<'js, 'a> {
     Value(Object<'js>),

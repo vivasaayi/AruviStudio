@@ -117,6 +117,15 @@ pub(super) fn render_with_areas<'js>(
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
     native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
 ) -> rquickjs::Result<String> {
+    render_with_product(input, collator, limit, deadline, native_work, native_refs, native_roots, native_areas, None)
+}
+
+pub(super) fn render_with_product<'js>(
+    input: Object<'js>, collator: &CollatorBorrowed<'static>, limit: usize, deadline: Instant,
+    native_work: Option<&[crate::domain::work_item::WorkItem]>, native_refs: Option<&[crate::domain::product::ProductReference]>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
+    native_product: Option<&crate::domain::product::Product>,
+) -> rquickjs::Result<String> {
     static PARTS: OnceLock<Vec<String>> = OnceLock::new();
     let parts = PARTS.get_or_init(|| {
         serde_json::from_str(include_str!("../../resources/product_docs_template.json"))
@@ -133,7 +142,7 @@ pub(super) fn render_with_areas<'js>(
     };
     out.check()?;
     let context = input.ctx().clone();
-    let product: Object = input.get("product")?;
+    let product = super::product_book_chapter::ProductFields::from_input(&input, native_product)?;
     let tree: Object = input.get("tree")?;
     let work: Array = input.get("workItems")?;
     let references: Array = input.get("references")?;
@@ -150,8 +159,8 @@ pub(super) fn render_with_areas<'js>(
             .expect("valid shared Product Docs styles")
     });
     let generated: String = input.get("generatedAt")?;
-    let name: String = product.get("name")?;
-    let id: String = product.get("id")?;
+    let name = product.string("name")?;
+    let id = product.string("id")?;
     let roots: Array = tree.get("roots")?;
     let roots_omitted = input.get::<_, Option<bool>>("rootValuesOmitted")?.unwrap_or(false);
     let root_count = match native_roots {
@@ -282,10 +291,10 @@ pub(super) fn render_with_areas<'js>(
         let toc_json = super::product_book_toc::docs_items(roots.clone(), has_direct_roots, limit, deadline)?;
         serde_json::from_str(&toc_json).map_err(|_| failure("Product Docs contents are invalid"))?
     };
-    let description: Option<String> = product.get("description")?;
-    let vision: Option<String> = product.get("vision")?;
-    let goals: Array = product.get("goals")?;
-    let tags: Array = product.get("tags")?;
+    let description = product.optional("description")?;
+    let vision = product.optional("vision")?;
+    let goals = product.list("goals")?;
+    let tags = product.list("tags")?;
     for index in 0..31 {
         out.check()?;
         out.raw(&parts[index])?;
@@ -299,7 +308,7 @@ pub(super) fn render_with_areas<'js>(
             }
             8 => out.raw("product-overview-top")?,
             10 => out.paragraph(description.as_deref().filter(|s| !s.is_empty()).unwrap_or("Add a product description in Aruvi Studio to anchor the book before coding starts."))?,
-            11 => out.escape(&product.get::<_, String>("status")?)?,
+            11 => out.escape(&product.string("status")?)?,
             12 => { let html = if let Some(items) = native_refs { super::product_docs_chapter::render_refs_native(items, product_ref_indices.clone(), out.remaining(), deadline)? } else { super::product_docs_chapter::render_refs(product_refs.clone(), out.remaining(), deadline)? }; out.raw(&html)?; }
             13 => out.raw(&done.to_string())?,
             14 => out.raw(&total.to_string())?,
@@ -316,7 +325,7 @@ pub(super) fn render_with_areas<'js>(
                 if values.is_empty() { out.raw(if index == 24 { "<p>No goals recorded yet.</p>" } else { "<p>No product tags recorded yet.</p>" })?; }
                 else {
                     out.raw(if index == 24 { "<ul>" } else { "<div class=\"tag-row\">" })?;
-                    for i in 0..values.len() { out.check()?; out.raw(if index == 24 { "<li>" } else { "<span class=\"tag\">" })?; out.escape(&values.get::<String>(i)?)?; out.raw(if index == 24 { "</li>" } else { "</span>" })?; }
+                    for i in 0..values.len() { out.check()?; out.raw(if index == 24 { "<li>" } else { "<span class=\"tag\">" })?; out.escape(&values.get(i)?)?; out.raw(if index == 24 { "</li>" } else { "</span>" })?; }
                     out.raw(if index == 24 { "</ul>" } else { "</div>" })?;
                 }
             }

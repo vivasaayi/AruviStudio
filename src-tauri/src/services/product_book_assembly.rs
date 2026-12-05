@@ -108,6 +108,15 @@ pub(super) fn render_with_areas<'js>(
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
     native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
 ) -> rquickjs::Result<ResultData> {
+    render_with_product(input, collator, limit, deadline, native_work, native_refs, native_roots, native_areas, None)
+}
+
+pub(super) fn render_with_product<'js>(
+    input: Object<'js>, collator: &CollatorBorrowed<'static>, limit: usize, deadline: Instant,
+    native_work: Option<&[crate::domain::work_item::WorkItem]>, native_refs: Option<&[crate::domain::product::ProductReference]>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
+    native_product: Option<&crate::domain::product::Product>,
+) -> rquickjs::Result<ResultData> {
     let mut out = Writer {
         output: String::new(),
         limit,
@@ -116,7 +125,7 @@ pub(super) fn render_with_areas<'js>(
     };
     out.check()?;
     let context = input.ctx().clone();
-    let product: Object = input.get("product")?;
+    let product = super::product_book_chapter::ProductFields::from_input(&input, native_product)?;
     let tree: Object = input.get("tree")?;
     let work: Array = input.get("workItems")?;
     let references: Array = input.get("references")?;
@@ -138,8 +147,8 @@ pub(super) fn render_with_areas<'js>(
     let generated_at: String = input.get("generatedAt")?;
     let include_front: bool = input.get("includeFrontMatter")?;
     let include_back: bool = input.get("includeBackMatter")?;
-    let name: String = product.get("name")?;
-    let product_id: String = product.get("id")?;
+    let name = product.string("name")?;
+    let product_id = product.string("id")?;
     let roots: Array = tree.get("roots")?;
     let roots_omitted = input.get::<_, Option<bool>>("rootValuesOmitted")?.unwrap_or(false);
     let root_count = match native_roots {
@@ -421,7 +430,7 @@ pub(super) fn render_with_areas<'js>(
 
     if include_front {
         let front = Object::new(context.clone())?;
-        front.set("product", product.clone())?;
+        if let super::product_book_chapter::ProductFields::Value(value) = &product { front.set("product", value.clone())?; }
         front.set("metrics", metrics.clone())?;
         front.set("rootSectionCount", root_count as u64)?;
         front.set("totalNodeCount", total_nodes)?;
@@ -432,7 +441,7 @@ pub(super) fn render_with_areas<'js>(
             front.set("tocTree", tree.clone())?;
         }
         front.set("renderMode", mode.clone())?;
-        let html = super::product_book_front_matter::render_with_work_count(
+        let html = super::product_book_front_matter::render_with_product(
             front,
             out.remaining(),
             deadline,
@@ -441,6 +450,7 @@ pub(super) fn render_with_areas<'js>(
             native_toc
                 .as_ref()
                 .map(|(items, forest)| (items.as_slice(), forest)),
+            native_product,
         )?;
         out.raw(&html)?;
     }
@@ -521,7 +531,7 @@ pub(super) fn render_with_areas<'js>(
 
     if include_back {
         let back = Object::new(context.clone())?;
-        back.set("product", product.clone())?;
+        if let super::product_book_chapter::ProductFields::Value(value) = &product { back.set("product", value.clone())?; }
         back.set("generatedAt", generated_at.clone())?;
         back.set("trimPreset", trim)?;
         back.set("totalNodeCount", total_nodes)?;
@@ -534,11 +544,12 @@ pub(super) fn render_with_areas<'js>(
         }
         back.set("renderMode", mode)?;
         let typed = typed_atlas.as_deref().zip(typed_index.as_deref());
-        let html = super::product_book_back_matter::render_with_native(
+        let html = super::product_book_back_matter::render_with_product(
             back,
             out.remaining(),
             deadline,
             typed,
+            native_product,
         )?;
         out.raw(&html)?;
     }

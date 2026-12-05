@@ -49,7 +49,7 @@ struct RenderRequest<'a> {
 
 #[derive(Serialize)]
 struct LeanTree<'a> {
-    product: &'a crate::domain::product::Product,
+    product: Option<&'a crate::domain::product::Product>,
     product_areas: &'a [crate::domain::product::ProductAreaTree],
     roots: &'a [crate::domain::product::HierarchyTreeNode],
 }
@@ -99,10 +99,10 @@ fn render_product_book_with_locale(source: &ProductBookSource, format: ProductBo
     // work-item payload a second time in the QuickJS heap.
     validate_input_size(&RenderRequest { source, format, render_mode, trim_preset }, MAX_INPUT_BYTES)?;
     let request = serialize_bounded(&LeanRenderRequest {
-        source: LeanSource { tree: LeanTree { product: &source.tree.product, product_areas: &[], roots: &[] }, work_items: &[], references: &[] },
+        source: LeanSource { tree: LeanTree { product: None, product_areas: &[], roots: &[] }, work_items: &[], references: &[] },
         format, render_mode, trim_preset,
     }, MAX_INPUT_BYTES)?;
-    render_request_direct_with_areas(&request, locale, Some(&source.work_items), true, Some(&source.references), Some(&source.tree.roots), true, Some(&source.tree.product_areas), true, true)
+    render_request_direct_with_product(&request, locale, Some(&source.work_items), true, Some(&source.references), Some(&source.tree.roots), true, Some(&source.tree.product_areas), true, true, Some(&source.tree.product), true)
 }
 
 struct InputCounter { count: usize, limit: usize, exceeded: bool }
@@ -326,6 +326,10 @@ fn render_request_direct(request: &str, locale: Option<&str>, native_work: Optio
 }
 
 fn render_request_direct_with_areas(request: &str, locale: Option<&str>, native_work: Option<&[crate::domain::work_item::WorkItem]>, work_values_omitted: bool, native_refs: Option<&[crate::domain::product::ProductReference]>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, refs_values_omitted: bool, native_areas: Option<&[crate::domain::product::ProductAreaTree]>, area_values_omitted: bool, root_values_omitted: bool) -> Result<Value, AppError> {
+    render_request_direct_with_product(request, locale, native_work, work_values_omitted, native_refs, native_roots, refs_values_omitted, native_areas, area_values_omitted, root_values_omitted, None, false)
+}
+
+fn render_request_direct_with_product(request: &str, locale: Option<&str>, native_work: Option<&[crate::domain::work_item::WorkItem]>, work_values_omitted: bool, native_refs: Option<&[crate::domain::product::ProductReference]>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, refs_values_omitted: bool, native_areas: Option<&[crate::domain::product::ProductAreaTree]>, area_values_omitted: bool, root_values_omitted: bool, native_product: Option<&crate::domain::product::Product>, product_values_omitted: bool) -> Result<Value, AppError> {
     let collator = book_collator(locale)?;
     let runtime = Runtime::new().map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
     runtime.set_memory_limit(MAX_RUNTIME_BYTES);
@@ -339,12 +343,15 @@ fn render_request_direct_with_areas(request: &str, locale: Option<&str>, native_
         let request = ctx.json_parse(request.to_owned())?.into_object().ok_or_else(|| rquickjs::Error::new_from_js_message("request", "Product Book", "Expected an object"))?;
         let source: Object = request.get("source")?;
         let tree: Object = source.get("tree")?;
-        let product: Object = tree.get("product")?;
+        let product: Option<Object> = tree.get("product")?;
+        if (product_values_omitted && (product.is_some() || native_product.is_none())) || (!product_values_omitted && product.is_none()) {
+            return Err(rquickjs::Error::new_from_js_message("product", "Product Book", "Product does not match the source snapshot"));
+        }
         let work: rquickjs::Array = source.get("work_items")?;
         let references: rquickjs::Array = source.get("references")?;
         let format: String = request.get("format")?;
         let input = Object::new(ctx.clone())?;
-        input.set("product", product)?;
+        if let Some(product) = product { input.set("product", product)?; }
         input.set("tree", tree)?;
         input.set("workItems", work)?;
         input.set("workValuesOmitted", work_values_omitted)?;
@@ -355,7 +362,7 @@ fn render_request_direct_with_areas(request: &str, locale: Option<&str>, native_
         input.set("generatedAt", format_generation_time(chrono::Local::now()))?;
         match format.as_str() {
             "docs" => {
-                let html = super::product_docs_assembly::render_with_areas(input, &collator, MAX_RUNTIME_BYTES, deadline, native_work, native_refs, native_roots, native_areas)?;
+                let html = super::product_docs_assembly::render_with_product(input, &collator, MAX_RUNTIME_BYTES, deadline, native_work, native_refs, native_roots, native_areas, native_product)?;
                 Ok(serde_json::json!({"html": html}))
             }
             "book" => {
@@ -367,7 +374,7 @@ fn render_request_direct_with_areas(request: &str, locale: Option<&str>, native_
                 input.set("renderMode", mode.as_deref().unwrap_or("web"))?;
                 input.set("includeFrontMatter", true)?;
                 input.set("includeBackMatter", true)?;
-                let rendered = super::product_book_assembly::render_with_areas(input, &collator, MAX_RUNTIME_BYTES, deadline, native_work, native_refs, native_roots, native_areas)?;
+                let rendered = super::product_book_assembly::render_with_product(input, &collator, MAX_RUNTIME_BYTES, deadline, native_work, native_refs, native_roots, native_areas, native_product)?;
                 let mut result = serde_json::Map::new();
                 result.insert("html".into(), Value::String(rendered.html));
                 result.insert("tocItems".into(), rendered.toc_items);
@@ -526,6 +533,7 @@ mod tests {
         let refs: Vec<crate::domain::product::ProductReference> = serde_json::from_value(source["references"].clone()).unwrap();
         let native_roots: Vec<crate::domain::product::HierarchyTreeNode> = serde_json::from_value(source["tree"]["roots"].clone()).unwrap();
         let native_areas: Vec<crate::domain::product::ProductAreaTree> = serde_json::from_value(source["tree"]["product_areas"].clone()).unwrap();
+        let native_product: crate::domain::product::Product = serde_json::from_value(source["tree"]["product"].clone()).unwrap();
         assert!(!refs.is_empty());
         assert!(!native_roots.is_empty());
         assert!(!native_areas.is_empty());
@@ -536,12 +544,14 @@ mod tests {
         let mut lean_refs = lean.clone(); lean_refs["references"] = serde_json::json!([]);
         let mut lean_areas = lean_refs.clone(); lean_areas["tree"]["product_areas"] = serde_json::json!([]);
         let mut lean_roots = lean_areas.clone(); lean_roots["tree"]["roots"] = serde_json::json!([]);
+        let mut lean_product = lean_roots.clone(); lean_product["tree"]["product"] = serde_json::Value::Null;
         for (format, mode) in [("docs", "web"), ("book", "web"), ("book", "print"), ("book", "epub")] {
             let full_request = serde_json::json!({"source":source,"format":format,"renderMode":mode}).to_string();
             let lean_request = serde_json::json!({"source":lean,"format":format,"renderMode":mode}).to_string();
             let lean_refs_request = serde_json::json!({"source":lean_refs,"format":format,"renderMode":mode}).to_string();
             let lean_areas_request = serde_json::json!({"source":lean_areas,"format":format,"renderMode":mode}).to_string();
             let lean_roots_request = serde_json::json!({"source":lean_roots,"format":format,"renderMode":mode}).to_string();
+            let lean_product_request = serde_json::json!({"source":lean_product,"format":format,"renderMode":mode}).to_string();
             let expected = render_request_direct(&full_request, Some("en-US"), Some(&items), false, None, None, false).unwrap();
             let actual = render_request_direct(&lean_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), false).unwrap();
             assert_eq!(remove_generation_time(actual["html"].as_str().unwrap(), format), remove_generation_time(expected["html"].as_str().unwrap(), format));
@@ -556,6 +566,11 @@ mod tests {
                 let roots_omitted = render_request_direct_with_areas(&lean_roots_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true, Some(&native_areas), true, true).unwrap();
                 assert_eq!(remove_generation_time(roots_omitted["html"].as_str().unwrap(), format), remove_generation_time(expected["html"].as_str().unwrap(), format));
                 if format == "book" { assert_eq!(roots_omitted["tocItems"], expected["tocItems"]); }
+                let product_omitted = render_request_direct_with_product(&lean_product_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true, Some(&native_areas), true, true, Some(&native_product), true).unwrap();
+                assert_eq!(remove_generation_time(product_omitted["html"].as_str().unwrap(), format), remove_generation_time(expected["html"].as_str().unwrap(), format));
+                if format == "book" { assert_eq!(product_omitted["tocItems"], expected["tocItems"]); }
+                assert!(render_request_direct_with_product(&lean_roots_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true, Some(&native_areas), true, true, Some(&native_product), true).is_err());
+                assert!(render_request_direct_with_product(&lean_product_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true, Some(&native_areas), true, true, None, true).is_err());
                 assert!(render_request_direct_with_areas(&lean_refs_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true, Some(&native_areas[..native_areas.len()-1]), false, false).is_err());
                 assert!(render_request_direct_with_areas(&lean_refs_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true, Some(&native_areas), true, false).is_err());
                 assert!(render_request_direct_with_areas(&lean_areas_request, Some("en-US"), Some(&items), true, Some(&refs), Some(&native_roots), true, None, true, false).is_err());
