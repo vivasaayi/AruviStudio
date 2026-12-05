@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Current-image real coding workflow: review rejection
+
+On the deployed `9f746e88` image, a disposable `qwen25-coder-7b-q4` workflow
+reached test review with browser plan approval. The enabled coding skill was
+present in model requests, the disabled skill was absent, and the generated
+file contained the required skill marker. Its syntax and behavioral checks
+passed, but the independent fixture review detected duplicate named function
+declarations and rejected the result before test approval. The temporary Git
+origin remained unchanged. This run did not deliver; it demonstrates a model
+quality limitation and the fixture's task-specific review guard, not a general
+JavaScript lint guarantee or a complete application safety check.
+
 ## Current-image real chat and speech check
 
 The deployed `9f746e88` image passed a disposable packaged browser quick start
