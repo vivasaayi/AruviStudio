@@ -3,6 +3,33 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Worktree deployment of c0cd297
+
+Clean-image run `47466320832` passed ARM64 and AMD64 acceptance. The ARM64
+archive checksum was `3b613d020ff5c39350cdb23fdedba1a1516ebf0745e564460fed60f093facca1`.
+Its source revision, configuration digest and 11 filesystem layers matched the
+imported image `sha256:67c754a1fe2ede4cc340bfc95f10f64fd4ca646ce24f7d2e08eb1857806df3c3`.
+Docker Desktop reports the imported manifest ID; the CI configuration ID was
+`sha256:ef7b2b47f7291592be003c3350317d3cfca4de015a86ea57e98297e9aca05dd6`.
+Both worktree services run the imported image. Later commits through `c416181`
+change test scripts and checkpoint documentation, not application runtime code.
+
+Before the switch there were no nonterminal workflow, agent, CLI or import
+jobs. The online SQLite backup at `/private/tmp/aruvi-deploy-c0cd297/predeploy.db`
+passed `quick_check` with SHA-256
+`5cd707949dcee7f1828c8482e53343b4d592dcc7d95c47d47668a31e9236b2cc`;
+the previous image is tagged `aruvi-studio-worktree-backup:pre-c0cd297`.
+After restart, product persistence, MCP and mobile authorization, origin
+protection and PDF export passed. Browser tests on the running image passed
+Product Book preview and product-editor draft/conflict scenarios. A real 7B
+model passed MCP coding, token-limit handling and streaming browser Chat;
+synthetic Piper/Whisper passed through MCP. Layout checks covered 13 sections
+at phone and desktop sizes. The current loopback port is 55198 and may change
+on restart. Docker reported about 6.9 GiB free after import. The first browser
+attempt used the wrong Chrome environment variable and never launched; the
+configured retry passed. Physical audio, native-window parity, merged Mac
+integration and VPS staging remain unverified.
+
 ## Full native workspace scenario
 
 At revision `9a5df3b`, the browser/MCP workspace scenario passed against a
@@ -644,13 +671,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures, actual local-model samples and remaining differences. | Finish the complete action-level comparison, resolve outstanding differences and validate the native window and physical audio. The Mac console was locked at the latest check. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; renderer comparison, EPUB and PDF fixtures are recorded below. | Inline desktop document interactions, broad visual and reader checks, and remaining runtime value-container migration are not complete. |
-| Builds, tests and security | Deployed runtime `4474a91` passed both clean Linux architectures and the recorded worktree checks above. The current Rust suite passed 413 tests (nine ignored), and the independent client package and consumer passed 67 and 32 tests. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
+| Builds, tests and security | Deployed runtime `c0cd297` passed both clean Linux architectures and the recorded worktree checks above. The current Rust suite passed 429 tests (nine ignored), and the independent client package and consumer passed 67 and 32 tests. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `4474a91` is deployed and validated in the Mac
+  merged revision. Runtime `c0cd297` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
