@@ -1,5 +1,24 @@
 # Shared model client and Aruvi Model Host integration
 
+## Stable Model Host coding-capability recheck (2026-12-05)
+
+The stable native Model Host integration endpoint advertised
+`qwen-05b-comparison`, Piper and Whisper, but not the 7B or 15B coding models;
+those were advertised by the separate coding-validation worktree. A disposable
+native Studio server connected to the stable integration endpoint. Registered
+browser Chat returned buffered and streaming responses, and MCP returned a
+response containing the requested JavaScript function name. This latter check
+did not execute the generated code. The same run's general Copilot request
+reached its 512-token limit; a separate retry with a 2,048-token budget also
+reached the limit. These outcomes do not establish that the comparison model
+is suitable for coding. The validated 7B workflows still use the separate
+worktree endpoint, whose dynamic port may change after restart. The stable host
+was configured for an 8,192 MiB model budget, and its live capacity snapshot
+showed 2,048 MiB reserved; the existing 7B definition requests 7,168 MiB, so
+loading it there could require evicting other resident models. No shared host
+configuration or model installation was changed. Selecting or installing a
+suitable coding model on the stable host and validating it there remains open.
+
 ## Large hierarchy worktree deployment (2026-12-05)
 
 Clean-image run `47578318068` passed browser, MCP, workflow and CI fixtures for
