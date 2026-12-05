@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Two-worktree isolation recheck
+
+Two simultaneous worktrees ran the clean `511ec373` ARM64 image with separate
+Compose projects, loopback ports, credentials and named volumes. An MCP product
+created in the temporary worktree appeared there but not in the existing
+worktree; the temporary credential was rejected by the existing worktree. The
+temporary project's containers, volumes, network, image tag and Git worktree
+were removed, and the original worktree remained healthy afterward. The shared
+environment configuration record remains as prescribed by the environment
+contract. This verifies this isolation scenario, not merged integration or
+staging acceptance.
+
 ## Clean 511ec373 worktree deployment
 
 After increasing Docker Desktop's disk allocation, the full clean ARM64 image
