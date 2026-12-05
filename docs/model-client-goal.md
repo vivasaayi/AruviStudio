@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Hierarchy parity evidence and native-window recheck
+
+Hosted clean-image run `47565288976` passed the hierarchy-draft browser/MCP
+fixture on both ARM64 and AMD64, including hierarchy field edits, preservation
+of other drafts, rendered details and stale-write checks. This confirms the
+packaged browser path; it does not establish native-window interaction.
+
+A separate copied debug desktop fixture was started with an isolated data
+directory, keychain service, database and loopback Vite server. The process
+started, but the computer-use interface returned `cgWindowNotFound` for both
+the app path and its isolated bundle identifier, so no UI comparison was made.
+The fixture and Vite server were stopped. The debug binary predates the current
+branch; a current native-window comparison remains open.
+
 ## Standalone model-client candidate
 
 A local standalone Git repository now exists at
