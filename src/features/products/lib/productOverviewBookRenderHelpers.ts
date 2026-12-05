@@ -57,7 +57,7 @@ function renderBookContentsNode(node: HierarchyTreeNode, numbering: string): str
   return `
     <div class="toc-group">
       <div class="toc-product_area">
-        <a href="#${getHierarchyNodeSectionId(node)}" class="inline-link">${escapeHtml(numbering)}. ${escapeHtml(node.name)}</a>
+        <a href="#${escapeHtml(getHierarchyNodeSectionId(node))}" class="inline-link">${escapeHtml(numbering)}. ${escapeHtml(node.name)}</a>
         <span>${node.children.length > 0 ? node.children.length : ""}</span>
       </div>
       ${childrenMarkup}
@@ -75,7 +75,7 @@ export function renderBookProductAreaHtml(productAreaTree: ProductAreaTree, chap
   const childCountLabel = productAreaTree.features.length === 1 ? "child node" : "child nodes";
 
   return `
-    <section class="page page-break" id="${getProductAreaSectionId(productAreaTree.product_area)}">
+    <section class="page page-break" id="${escapeHtml(getProductAreaSectionId(productAreaTree.product_area))}">
       <div class="chapter-kicker">${escapeHtml(rootKindLabel)} ${chapterNumber}</div>
       <h2 class="chapter-title">${escapeHtml(productAreaTree.product_area.name)}</h2>
       <div class="chapter-intro">${toHtmlParagraph(productAreaTree.product_area.description || productAreaTree.product_area.purpose || "This chapter describes the product area's role inside the product.")}</div>
@@ -136,7 +136,7 @@ function renderBookCapabilityHtml(capabilityTree: CapabilityTree, numbering: str
   );
 
   return `
-    <section class="capability" id="${getCapabilitySectionId(capabilityTree.capability)}">
+    <section class="capability" id="${escapeHtml(getCapabilitySectionId(capabilityTree.capability))}">
       <div class="section-kicker">${capabilityType} ${escapeHtml(numbering)}</div>
       <h3 class="capability-title">${escapeHtml(capabilityTree.capability.name)}</h3>
       <div class="body-copy" style="margin-top: 10px;">${toHtmlParagraph(capabilityTree.capability.description || `This ${capabilityType.toLowerCase()} needs a fuller narrative in Aruvi Studio.`)}</div>
@@ -195,6 +195,8 @@ function renderBookCapabilityHtml(capabilityTree: CapabilityTree, numbering: str
 }
 
 export function renderBookWorkItemList(nodes: WorkItemNode[]): string {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_work_items?: (nodes: WorkItemNode[], legacy: boolean) => string }).__aruvi_product_book_work_items;
+  if (native) return native(nodes, true);
   return `<div class="work-list">${nodes.map((node) => renderBookWorkItem(node)).join("")}</div>`;
 }
 
@@ -209,7 +211,7 @@ function renderBookWorkItem(node: WorkItemNode): string {
   );
 
   return `
-    <div class="work-item">
+    <div class="work-item" data-work-item-id="${escapeHtml(node.workItem.id)}">
       <div class="work-head">
         <div class="work-title">${escapeHtml(node.workItem.title)}</div>
         <div class="work-status ${presentation.toneClass}">${presentation.label}</div>

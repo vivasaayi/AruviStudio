@@ -99,10 +99,13 @@ async fn start_workflow_closes_orphaned_coordinator_review_and_creates_fresh_run
     .await
     .expect("failed to disable auto test review");
 
-    AgentService::set_test_model_outputs_for_any_workflow(vec![
-        "requirement analysis complete".to_string(),
-        "planning complete".to_string(),
-    ]);
+    AgentService::set_test_model_outputs_for_any_workflow(
+        &pool,
+        vec![
+            "requirement analysis complete".to_string(),
+            "planning complete".to_string(),
+        ],
+    );
 
     let fresh_run = workflow_service
         .start_work_item_workflow(&work_item.id)
@@ -129,7 +132,7 @@ async fn start_workflow_closes_orphaned_coordinator_review_and_creates_fresh_run
     assert_eq!(refreshed_fresh.current_stage, "pending_plan_approval");
     assert_eq!(refreshed_fresh.status, "running");
 
-    AgentService::set_test_model_outputs_for_any_workflow(Vec::new());
+    AgentService::set_test_model_outputs_for_any_workflow(&pool, Vec::new());
     let _ = std::fs::remove_dir_all(temp_root);
 }
 
@@ -160,7 +163,10 @@ async fn repository_preflight_failure_marks_the_current_stage_failed() {
     );
     let workflow = WorkflowService::new(db, Arc::new(Mutex::new(agents)));
     assert!(workflow
-        .execute_stage("preflight-run", crate::domain::workflow::WorkflowStage::Coding)
+        .execute_stage(
+            "preflight-run",
+            crate::domain::workflow::WorkflowStage::Coding
+        )
         .await
         .is_err());
     let run = crate::persistence::workflow_repo::get_workflow_run(&pool, "preflight-run")

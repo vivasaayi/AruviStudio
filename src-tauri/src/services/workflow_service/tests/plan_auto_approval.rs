@@ -71,32 +71,35 @@ async fn planning_auto_approval_continues_directly_to_coding_by_default() {
     let workflow_service =
         WorkflowService::new(Arc::clone(&db_arc), Arc::new(Mutex::new(agent_service)));
 
-    AgentService::set_test_model_outputs_for_any_workflow(vec![
-        "requirement analysis complete".to_string(),
-        "planning complete".to_string(),
-        json!({
-            "type": "tool_call",
-            "tool": "repo.write_file",
-            "reason": "implement approved plan",
-            "arguments": {
-                "path": "src/generated.rs",
-                "content": "pub fn generated() -> &'static str { \"ok\" }\n"
-            }
-        })
-        .to_string(),
-        json!({
-            "type": "final",
-            "summary": "coding complete",
-            "result": "implemented"
-        })
-        .to_string(),
-        "unit test generation complete".to_string(),
-        "integration test generation complete".to_string(),
-        "ui test planning complete".to_string(),
-        "qa validation complete".to_string(),
-        "security review complete".to_string(),
-        "performance review complete".to_string(),
-    ]);
+    AgentService::set_test_model_outputs_for_any_workflow(
+        &pool,
+        vec![
+            "requirement analysis complete".to_string(),
+            "planning complete".to_string(),
+            json!({
+                "type": "tool_call",
+                "tool": "repo.write_file",
+                "reason": "implement approved plan",
+                "arguments": {
+                    "path": "src/generated.rs",
+                    "content": "pub fn generated() -> &'static str { \"ok\" }\n"
+                }
+            })
+            .to_string(),
+            json!({
+                "type": "final",
+                "summary": "coding complete",
+                "result": "implemented"
+            })
+            .to_string(),
+            "unit test generation complete".to_string(),
+            "integration test generation complete".to_string(),
+            "ui test planning complete".to_string(),
+            "qa validation complete".to_string(),
+            "security review complete".to_string(),
+            "performance review complete".to_string(),
+        ],
+    );
 
     let workflow_run = workflow_service
         .start_work_item_workflow(&work_item.id)
@@ -108,8 +111,13 @@ async fn planning_auto_approval_continues_directly_to_coding_by_default() {
         .await
         .expect("failed to load workflow after auto plan approval");
     assert_eq!(after_planning.current_stage, "pending_test_review");
-    let artifacts = artifact_repo::list_work_item_artifacts(&pool, &work_item.id).await.unwrap();
-    assert!(artifacts.iter().any(|artifact| artifact.artifact_type == "workflow_test_result" && artifact.summary.contains("not run")));
+    let artifacts = artifact_repo::list_work_item_artifacts(&pool, &work_item.id)
+        .await
+        .unwrap();
+    assert!(artifacts
+        .iter()
+        .any(|artifact| artifact.artifact_type == "workflow_test_result"
+            && artifact.summary.contains("not run")));
 
     let approvals = crate::persistence::approval_repo::list_approvals(&pool, &work_item.id)
         .await
@@ -136,6 +144,6 @@ async fn planning_auto_approval_continues_directly_to_coding_by_default() {
         "missing auto-approved pending_plan_approval -> coding transition"
     );
 
-    AgentService::set_test_model_outputs_for_any_workflow(Vec::new());
+    AgentService::set_test_model_outputs_for_any_workflow(&pool, Vec::new());
     let _ = std::fs::remove_dir_all(temp_root);
 }

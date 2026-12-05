@@ -100,8 +100,11 @@ var AruviProductBook = (() => {
     return kind.split("_").map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
   }
 
+  // src-tauri/resources/product_docs_styles.json
+  var product_docs_styles_default = ':root{color-scheme:light;--bg:#f4f7fb;--panel:#ffffff;--panel-alt:#eef3fb;--text:#142033;--muted:#5d6c80;--border:#d8e1ee;--border-strong:#c2d0e3;--accent:#2e6ae6;--accent-soft:#e9f1ff;--shadow:0 14px 34px rgba(30,47,83,0.08);--done:#2e8b57;--wip:#b07a08;--tbd:#2f70cc;--blocked:#be4049}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.page{max-width:1480px;margin:0 auto;display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh;transition:grid-template-columns 180ms ease}body.sidebar-collapsed .page{grid-template-columns:minmax(0,1fr)}.sidebar{padding:28px 22px;border-right:1px solid var(--border);background:rgba(255,255,255,0.74);backdrop-filter:blur(16px);transition:opacity 180ms ease,transform 180ms ease;min-height:100vh}body.sidebar-collapsed .sidebar{display:none}.sidebar-panel{position:sticky;top:22px;display:flex;flex-direction:column;gap:22px;height:calc(100vh - 44px);min-height:0}.brand{display:flex;flex-direction:column;gap:6px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent)}.brand h1{margin:0;font-size:22px;line-height:1.15}.brand p{margin:0;font-size:13px;line-height:1.55;color:var(--muted)}.toc{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}.toc-scroll{overflow-y:auto;padding-right:4px;display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}.toc-title{font-size:12px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)}.toc a{display:block;padding:8px 10px;border-radius:10px;font-size:13px;line-height:1.4;color:#31445e}.toc a:hover{background:var(--accent-soft);text-decoration:none}.toc-group{border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,0.78);overflow:hidden}.toc-group summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;color:#31445e;font-size:13px;font-weight:700}.toc-group summary::-webkit-details-marker{display:none}.toc-group-children{display:flex;flex-direction:column;gap:3px;padding:0 6px 8px}.toc a[data-level="1"]{padding-left:22px;font-size:12px}.toc a[data-level="2"]{padding-left:34px;font-size:12px}.toc a[data-level="3"]{padding-left:46px;font-size:12px}.legend{display:grid;gap:8px}.legend-row{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}.legend-dot{width:10px;height:10px;border-radius:999px}.content{min-width:0;overflow-wrap:anywhere;padding:28px 34px 80px}.topbar{margin-bottom:16px;display:flex;justify-content:flex-end}.sidebar-toggle{appearance:none;border:1px solid var(--border-strong);background:rgba(255,255,255,0.88);color:var(--text);border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:var(--shadow)}.sidebar-toggle:hover{background:#ffffff}.hero{margin-bottom:24px;padding:28px;border-radius:24px;background:radial-gradient(circle at top right,rgba(135,174,255,0.32),transparent 34%),linear-gradient(140deg,#173056 0%,#132946 52%,#0f2138 100%);color:#f7fbff;box-shadow:0 24px 48px rgba(17,35,63,0.22)}.hero-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}.hero-header h2{margin:0;font-size:34px;line-height:1.05}.hero-header p{max-width:760px;margin:10px 0 0;font-size:15px;line-height:1.65;color:rgba(232,242,255,0.88)}.hero-chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:8px 12px;background:rgba(255,255,255,0.12);color:#f6fbff;font-size:12px;font-weight:700}.progress-panel{margin-top:22px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12)}.progress-label{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:rgba(232,242,255,0.84)}.progress-track{margin-top:10px;width:100%;height:10px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,0.14)}.progress-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#69d391 0%,#8ef1b9 100%)}.metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin-top:18px}.metric{padding:14px;border-radius:16px;background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.12)}.metric-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:rgba(240,247,255,0.7)}.metric-value{margin-top:6px;font-size:28px;font-weight:800}.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:20px}.summary-card{padding:18px;border-radius:18px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}.summary-card h3,.section-header h3,.chapter-header h3,.capability-title{margin:0}.section-header{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}.section-header p{margin:0;color:var(--muted);line-height:1.55}.summary-card p,.section-body p{margin:0;line-height:1.7;color:var(--muted)}.summary-card ul{margin:10px 0 0;padding-left:18px;color:var(--muted)}.summary-card li{margin-top:8px}.tag-row,.meta-row,.count-row{display:flex;flex-wrap:wrap;gap:8px}.tag,.meta-pill,.count-pill,.status-pill{display:inline-flex;align-items:center;border-radius:999px;padding:6px 10px;font-size:12px}.tag,.meta-pill{background:var(--accent-soft);color:#2550a8}.count-pill{background:#f0f4fa;color:#39506b;border:1px solid var(--border)}.status-pill{font-weight:700;border:1px solid currentColor;background:rgba(255,255,255,0.65)}.status-pill.is-done{color:var(--done)}.status-pill.is-wip{color:var(--wip)}.status-pill.is-tbd{color:var(--tbd)}.status-pill.is-blocked{color:var(--blocked)}.section,.chapter,.capability{margin-top:18px}.section,.chapter-body,.capability-body{padding:20px;border-radius:20px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}.chapter details,.capability details{border-radius:20px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}.chapter summary,.capability summary{cursor:pointer;list-style:none}.chapter summary::-webkit-details-marker,.capability summary::-webkit-details-marker{display:none}.chapter-header,.capability-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px}.chapter-header p,.capability-header p{margin:8px 0 0;color:var(--muted);line-height:1.6}.chapter-kicker{font-size:11px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent)}.chapter-body,.capability-body{margin-top:1px;border-top-left-radius:0;border-top-right-radius:0}.info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.note-card{padding:14px 15px;border-radius:16px;background:var(--panel-alt);border:1px solid var(--border)}.note-card h4{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)}.note-card p{margin:0;color:var(--muted);line-height:1.65}.reference-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px}.reference-card a{display:block;margin-top:8px;color:var(--accent);word-break:break-word}.reference-card span.reference-uri{display:block;margin-top:8px;color:var(--muted);overflow-wrap:anywhere}.muted-line{margin:0;color:var(--muted);line-height:1.6}.work-item-list{display:flex;flex-direction:column;gap:12px}.work-item{padding:14px 15px;border-radius:16px;border:1px solid var(--border-strong);border-left:5px solid var(--accent);background:#fff}.work-item.is-done{border-left-color:var(--done)}.work-item.is-wip{border-left-color:var(--wip)}.work-item.is-tbd{border-left-color:var(--tbd)}.work-item.is-blocked{border-left-color:var(--blocked)}.work-item-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.work-item-header h5{margin:0;font-size:15px}.work-item p{margin:8px 0 0;color:var(--muted);line-height:1.6}.work-item-children{margin-top:12px;margin-left:14px;padding-left:14px;border-left:2px solid var(--border)}.export-note{margin-top:24px;font-size:12px;color:var(--muted)}@media (max-width:980px){.page{grid-template-columns:minmax(0,1fr)}.sidebar{min-height:0;border-right:none;border-bottom:1px solid var(--border)}.sidebar-panel{position:relative;top:0;height:auto}.content{padding:20px}.hero,.section,.chapter-body,.capability-body{padding:18px}.chapter-header,.capability-header,.hero-header{flex-direction:column}}';
+
   // src/features/products/lib/productOverviewStyles.ts
-  var PRODUCT_OVERVIEW_DOCUMENT_STYLES = ':root{color-scheme:light;--bg:#f4f7fb;--panel:#ffffff;--panel-alt:#eef3fb;--text:#142033;--muted:#5d6c80;--border:#d8e1ee;--border-strong:#c2d0e3;--accent:#2e6ae6;--accent-soft:#e9f1ff;--shadow:0 14px 34px rgba(30,47,83,0.08);--done:#2e8b57;--wip:#b07a08;--tbd:#2f70cc;--blocked:#be4049}*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:var(--accent);text-decoration:none}a:hover{text-decoration:underline}.page{max-width:1480px;margin:0 auto;display:grid;grid-template-columns:280px minmax(0,1fr);min-height:100vh;transition:grid-template-columns 180ms ease}body.sidebar-collapsed .page{grid-template-columns:minmax(0,1fr)}.sidebar{padding:28px 22px;border-right:1px solid var(--border);background:rgba(255,255,255,0.74);backdrop-filter:blur(16px);transition:opacity 180ms ease,transform 180ms ease;min-height:100vh}body.sidebar-collapsed .sidebar{display:none}.sidebar-panel{position:sticky;top:22px;display:flex;flex-direction:column;gap:22px;height:calc(100vh - 44px);min-height:0}.brand{display:flex;flex-direction:column;gap:6px}.eyebrow{font-size:11px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent)}.brand h1{margin:0;font-size:22px;line-height:1.15}.brand p{margin:0;font-size:13px;line-height:1.55;color:var(--muted)}.toc{display:flex;flex-direction:column;gap:8px;min-height:0;flex:1}.toc-scroll{overflow-y:auto;padding-right:4px;display:flex;flex-direction:column;gap:6px;flex:1;min-height:0}.toc-title{font-size:12px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)}.toc a{display:block;padding:8px 10px;border-radius:10px;font-size:13px;line-height:1.4;color:#31445e}.toc a:hover{background:var(--accent-soft);text-decoration:none}.toc-group{border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,0.78);overflow:hidden}.toc-group summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;color:#31445e;font-size:13px;font-weight:700}.toc-group summary::-webkit-details-marker{display:none}.toc-group-children{display:flex;flex-direction:column;gap:3px;padding:0 6px 8px}.toc a[data-level="1"]{padding-left:22px;font-size:12px}.toc a[data-level="2"]{padding-left:34px;font-size:12px}.toc a[data-level="3"]{padding-left:46px;font-size:12px}.legend{display:grid;gap:8px}.legend-row{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}.legend-dot{width:10px;height:10px;border-radius:999px}.content{padding:28px 34px 80px}.topbar{margin-bottom:16px;display:flex;justify-content:flex-end}.sidebar-toggle{appearance:none;border:1px solid var(--border-strong);background:rgba(255,255,255,0.88);color:var(--text);border-radius:999px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:var(--shadow)}.sidebar-toggle:hover{background:#ffffff}.hero{margin-bottom:24px;padding:28px;border-radius:24px;background:radial-gradient(circle at top right,rgba(135,174,255,0.32),transparent 34%),linear-gradient(140deg,#173056 0%,#132946 52%,#0f2138 100%);color:#f7fbff;box-shadow:0 24px 48px rgba(17,35,63,0.22)}.hero-header{display:flex;justify-content:space-between;align-items:flex-start;gap:18px}.hero-header h2{margin:0;font-size:34px;line-height:1.05}.hero-header p{max-width:760px;margin:10px 0 0;font-size:15px;line-height:1.65;color:rgba(232,242,255,0.88)}.hero-chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:8px 12px;background:rgba(255,255,255,0.12);color:#f6fbff;font-size:12px;font-weight:700}.progress-panel{margin-top:22px;padding:14px 16px;border-radius:16px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.12)}.progress-label{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:rgba(232,242,255,0.84)}.progress-track{margin-top:10px;width:100%;height:10px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,0.14)}.progress-track span{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#69d391 0%,#8ef1b9 100%)}.metric-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:12px;margin-top:18px}.metric{padding:14px;border-radius:16px;background:rgba(255,255,255,0.09);border:1px solid rgba(255,255,255,0.12)}.metric-label{font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.08em;color:rgba(240,247,255,0.7)}.metric-value{margin-top:6px;font-size:28px;font-weight:800}.summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:20px}.summary-card{padding:18px;border-radius:18px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}.summary-card h3,.section-header h3,.chapter-header h3,.capability-title{margin:0}.section-header{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}.section-header p{margin:0;color:var(--muted);line-height:1.55}.summary-card p,.section-body p{margin:0;line-height:1.7;color:var(--muted)}.summary-card ul{margin:10px 0 0;padding-left:18px;color:var(--muted)}.summary-card li{margin-top:8px}.tag-row,.meta-row,.count-row{display:flex;flex-wrap:wrap;gap:8px}.tag,.meta-pill,.count-pill,.status-pill{display:inline-flex;align-items:center;border-radius:999px;padding:6px 10px;font-size:12px}.tag,.meta-pill{background:var(--accent-soft);color:#2550a8}.count-pill{background:#f0f4fa;color:#39506b;border:1px solid var(--border)}.status-pill{font-weight:700;border:1px solid currentColor;background:rgba(255,255,255,0.65)}.status-pill.is-done{color:var(--done)}.status-pill.is-wip{color:var(--wip)}.status-pill.is-tbd{color:var(--tbd)}.status-pill.is-blocked{color:var(--blocked)}.section,.chapter,.capability{margin-top:18px}.section,.chapter-body,.capability-body{padding:20px;border-radius:20px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}.chapter details,.capability details{border-radius:20px;background:var(--panel);border:1px solid var(--border);box-shadow:var(--shadow)}.chapter summary,.capability summary{cursor:pointer;list-style:none}.chapter summary::-webkit-details-marker,.capability summary::-webkit-details-marker{display:none}.chapter-header,.capability-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:20px}.chapter-header p,.capability-header p{margin:8px 0 0;color:var(--muted);line-height:1.6}.chapter-kicker{font-size:11px;font-weight:800;letter-spacing:0.14em;text-transform:uppercase;color:var(--accent)}.chapter-body,.capability-body{margin-top:1px;border-top-left-radius:0;border-top-right-radius:0}.info-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}.note-card{padding:14px 15px;border-radius:16px;background:var(--panel-alt);border:1px solid var(--border)}.note-card h4{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted)}.note-card p{margin:0;color:var(--muted);line-height:1.65}.reference-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px}.reference-card a{display:block;margin-top:8px;color:var(--accent);word-break:break-word}.muted-line{margin:0;color:var(--muted);line-height:1.6}.work-item-list{display:flex;flex-direction:column;gap:12px}.work-item{padding:14px 15px;border-radius:16px;border:1px solid var(--border-strong);border-left:5px solid var(--accent);background:#fff}.work-item.is-done{border-left-color:var(--done)}.work-item.is-wip{border-left-color:var(--wip)}.work-item.is-tbd{border-left-color:var(--tbd)}.work-item.is-blocked{border-left-color:var(--blocked)}.work-item-header{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.work-item-header h5{margin:0;font-size:15px}.work-item p{margin:8px 0 0;color:var(--muted);line-height:1.6}.work-item-children{margin-top:12px;margin-left:14px;padding-left:14px;border-left:2px solid var(--border)}.export-note{margin-top:24px;font-size:12px;color:var(--muted)}@media (max-width:980px){.page{grid-template-columns:1fr}.sidebar{border-right:none;border-bottom:1px solid var(--border)}.sidebar-panel{position:relative;top:0}.content{padding:20px}.hero,.section,.chapter-body,.capability-body{padding:18px}.chapter-header,.capability-header,.hero-header{flex-direction:column}}';
+  var PRODUCT_OVERVIEW_DOCUMENT_STYLES = product_docs_styles_default;
 
   // src/features/products/lib/productOverviewModel.ts
   var PRODUCT_OVERVIEW_TOP_ID = "product-overview-top";
@@ -112,6 +115,17 @@ var AruviProductBook = (() => {
     );
   }
   function buildScopedWorkItemTree(workItems) {
+    const native = globalThis.__aruvi_product_book_work_tree;
+    if (native) {
+      const plan = JSON.parse(native(workItems));
+      const nodes = plan.map(([index]) => ({ workItem: workItems[index], children: [] }));
+      const roots2 = [];
+      plan.forEach(([, parent], index) => {
+        if (parent === null) roots2.push(nodes[index]);
+        else nodes[parent].children.push(nodes[index]);
+      });
+      return roots2;
+    }
     if (workItems.length === 0) {
       return [];
     }
@@ -213,6 +227,8 @@ var AruviProductBook = (() => {
     return `capability-${capability.id}`;
   }
   function buildProductOverviewToc(tree, hasProductLevelWorkItems) {
+    const native = globalThis.__aruvi_product_docs_toc_items;
+    if (native) return JSON.parse(native(tree?.roots ?? [], hasProductLevelWorkItems));
     const items = [{ id: PRODUCT_OVERVIEW_TOP_ID, title: "Overview", level: 0 }];
     if (hasProductLevelWorkItems) {
       items.push({ id: PRODUCT_DELIVERY_ID, title: "Product Delivery", level: 0 });
@@ -267,408 +283,10 @@ var AruviProductBook = (() => {
     return options.plural ? labels.plural : labels.singular;
   }
 
-  // src/features/products/lib/productOverviewRenderHelpers.ts
-  function groupTocItems(items) {
-    const groups = [];
-    items.forEach((item) => {
-      if (item.level === 0) {
-        groups.push({ item, children: [] });
-        return;
-      }
-      const currentGroup = groups[groups.length - 1];
-      if (currentGroup) {
-        currentGroup.children.push(item);
-      }
-    });
-    return groups;
-  }
-  function collectCapabilityIds(capabilities) {
-    const ids = /* @__PURE__ */ new Set();
-    capabilities.forEach((capabilityTree) => {
-      ids.add(capabilityTree.capability.id);
-      collectCapabilityIds(capabilityTree.children).forEach((id) => ids.add(id));
-    });
-    return ids;
-  }
-  function getProductAreaScopedWorkItems(productAreaTree, allWorkItems) {
-    const capabilityIds = collectCapabilityIds(productAreaTree.features);
-    return allWorkItems.filter(
-      (workItem) => workItem.product_area_id === productAreaTree.product_area.id || (workItem.capability_id ? capabilityIds.has(workItem.capability_id) : false)
-    );
-  }
-  function getCapabilityScopedWorkItems(capabilityTree, allWorkItems) {
-    const capabilityIds = collectCapabilityIds([capabilityTree]);
-    return allWorkItems.filter((workItem) => workItem.capability_id ? capabilityIds.has(workItem.capability_id) : false);
-  }
-  function renderProductAreaHtml(productAreaTree, chapterNumber, allWorkItems, references) {
-    const productAreaScopedItems = getProductAreaScopedWorkItems(productAreaTree, allWorkItems);
-    const productAreaMetrics = buildWorkItemMetrics(productAreaScopedItems);
-    const directProductAreaWorkItems = buildScopedWorkItemTree(
-      allWorkItems.filter((workItem) => workItem.product_area_id === productAreaTree.product_area.id && !workItem.capability_id)
-    );
-    const rootKindLabel = getHierarchyNodeKindLabel(productAreaTree.product_area.node_kind);
-    const productAreaReferences = filterReferencesForScope(references, getProductAreaReferenceScope(productAreaTree.product_area.id));
-    return `
-    <section class="chapter" id="${getProductAreaSectionId(productAreaTree.product_area)}">
-      <details open>
-        <summary>
-          <div class="chapter-header">
-            <div>
-              <div class="chapter-kicker">${escapeHtml(rootKindLabel)} ${chapterNumber}</div>
-              <h3>${escapeHtml(productAreaTree.product_area.name)}</h3>
-              <p>${toHtmlParagraph(productAreaTree.product_area.description || productAreaTree.product_area.purpose || "Document this product area so the product architecture remains readable.")}</p>
-            </div>
-            <div class="count-row">
-              <span class="count-pill">${productAreaTree.features.length} ${productAreaTree.features.length === 1 ? "child node" : "child nodes"}</span>
-              ${renderMetricSummaryPills(productAreaMetrics)}
-            </div>
-          </div>
-        </summary>
-        <div class="chapter-body">
-          <div class="info-grid">
-            ${renderNoteCardHtml("Purpose", productAreaTree.product_area.purpose)}
-            ${renderNoteCardHtml("Explanation", productAreaTree.product_area.explanation)}
-            ${renderNoteCardHtml("Examples", productAreaTree.product_area.examples)}
-            ${renderNoteCardHtml("Implementation Notes", productAreaTree.product_area.implementation_notes)}
-            ${renderNoteCardHtml("Test Guidance", productAreaTree.product_area.test_guidance)}
-          </div>
-          ${renderReferenceListHtml(productAreaReferences)}
-          ${directProductAreaWorkItems.length > 0 ? `
-            <div class="section-header" style="margin-bottom: 12px;">
-              <div class="eyebrow">Direct Work</div>
-              <h3 style="font-size: 20px;">Chapter Delivery</h3>
-            </div>
-            ${renderWorkItemTreeHtml(directProductAreaWorkItems)}
-          ` : ""}
-          ${productAreaTree.features.length > 0 ? productAreaTree.features.map((capabilityTree, index) => renderCapabilityHtml(capabilityTree, `${chapterNumber}.${index + 1}`, allWorkItems, references)).join("") : `<p class="muted-line">No capabilities defined for this product area yet.</p>`}
-        </div>
-      </details>
-    </section>
-  `;
-  }
-  function renderCapabilityHtml(capabilityTree, numbering, allWorkItems, references) {
-    const capabilityType = getHierarchyNodeKindLabel(capabilityTree.capability.node_kind);
-    const scopedItems = getCapabilityScopedWorkItems(capabilityTree, allWorkItems);
-    const directWorkItems = buildScopedWorkItemTree(
-      allWorkItems.filter((workItem) => workItem.capability_id === capabilityTree.capability.id)
-    );
-    const metrics = buildWorkItemMetrics(scopedItems);
-    const capabilityReferences = filterReferencesForScope(references, getCapabilityReferenceScope(capabilityTree.capability));
-    return `
-    <section class="capability" id="${getCapabilitySectionId(capabilityTree.capability)}">
-      <details>
-        <summary>
-          <div class="capability-header">
-            <div>
-              <div class="chapter-kicker">${capabilityType} ${escapeHtml(numbering)}</div>
-              <h4 class="capability-title">${escapeHtml(capabilityTree.capability.name)}</h4>
-              <p>${toHtmlParagraph(capabilityTree.capability.description || `Document what this ${capabilityType.toLowerCase()} is responsible for.`)}</p>
-            </div>
-            <div class="count-row">
-              <span class="meta-pill">${escapeHtml(capabilityTree.capability.status.replace(/_/g, " "))}</span>
-              <span class="meta-pill">${escapeHtml(capabilityTree.capability.priority)} priority</span>
-              <span class="meta-pill">${escapeHtml(capabilityTree.capability.risk)} risk</span>
-              ${renderMetricSummaryPills(metrics)}
-            </div>
-          </div>
-        </summary>
-        <div class="capability-body">
-          <div class="info-grid">
-            ${renderNoteCardHtml("Acceptance Criteria", capabilityTree.capability.acceptance_criteria)}
-            ${renderNoteCardHtml("Explanation", capabilityTree.capability.explanation)}
-            ${renderNoteCardHtml("Examples", capabilityTree.capability.examples)}
-            ${renderNoteCardHtml("Technical Notes", capabilityTree.capability.technical_notes)}
-            ${renderNoteCardHtml("Implementation Notes", capabilityTree.capability.implementation_notes)}
-            ${renderNoteCardHtml("Test Guidance", capabilityTree.capability.test_guidance)}
-          </div>
-          ${renderReferenceListHtml(capabilityReferences)}
-
-          ${directWorkItems.length > 0 ? `
-            <div class="section-header" style="margin: 18px 0 12px;">
-              <div class="eyebrow">Delivery</div>
-              <h3 style="font-size: 20px;">Stories</h3>
-            </div>
-            ${renderWorkItemTreeHtml(directWorkItems)}
-          ` : `<p class="muted-line" style="margin-top: 16px;">No stories attached to this ${capabilityType.toLowerCase()} yet.</p>`}
-
-          ${capabilityTree.children.length > 0 ? capabilityTree.children.map((child, index) => renderCapabilityHtml(child, `${numbering}.${index + 1}`, allWorkItems, references)).join("") : ""}
-        </div>
-      </details>
-    </section>
-  `;
-  }
-  function renderNoteCardHtml(label, value) {
-    if (!value.trim()) {
-      return "";
-    }
-    return `
-    <div class="note-card">
-      <h4>${escapeHtml(label)}</h4>
-      <p>${toHtmlParagraph(value)}</p>
-    </div>
-  `;
-  }
-  function renderReferenceListHtml(references) {
-    if (references.length === 0) {
-      return "";
-    }
-    return `
-    <div class="reference-grid">
-      ${references.map((reference) => `
-        <div class="note-card reference-card">
-          <h4>${escapeHtml(getReferenceKindLabel(reference.reference_kind))}</h4>
-          <p><strong>${escapeHtml(reference.title)}</strong></p>
-          ${reference.content ? `<p>${toHtmlParagraph(reference.content)}</p>` : ""}
-          ${reference.uri ? `<a href="${escapeHtml(reference.uri)}">${escapeHtml(reference.uri)}</a>` : ""}
-        </div>
-      `).join("")}
-    </div>
-  `;
-  }
-  function renderWorkItemTreeHtml(nodes) {
-    return `<div class="work-item-list">${nodes.map((node) => renderWorkItemNodeHtml(node)).join("")}</div>`;
-  }
-  function renderWorkItemNodeHtml(node) {
-    const presentation = getWorkItemPresentation(node.workItem.status);
-    const excerpt = summarizeText(node.workItem.description || node.workItem.problem_statement || node.workItem.acceptance_criteria || "No delivery notes captured yet.");
-    return `
-    <article class="work-item ${presentation.toneClass}">
-      <div class="work-item-header">
-        <div>
-          <h5>${escapeHtml(node.workItem.title)}</h5>
-          <div class="meta-row" style="margin-top: 8px;">
-            <span class="status-pill ${presentation.toneClass}">${presentation.label}</span>
-            <span class="meta-pill">${escapeHtml(node.workItem.work_item_type.replace(/_/g, " "))}</span>
-            <span class="meta-pill">${escapeHtml(node.workItem.priority)} priority</span>
-            <span class="meta-pill">${escapeHtml(node.workItem.complexity.replace(/_/g, " "))}</span>
-            ${node.children.length > 0 ? `<span class="count-pill">${node.children.length} sub-item${node.children.length === 1 ? "" : "s"}</span>` : ""}
-          </div>
-        </div>
-      </div>
-      <p>${escapeHtml(excerpt)}</p>
-      ${node.children.length > 0 ? `<div class="work-item-children">${renderWorkItemTreeHtml(node.children)}</div>` : ""}
-    </article>
-  `;
-  }
-  function renderMetricHtml(label, value) {
-    return `
-    <div class="metric">
-      <div class="metric-label">${escapeHtml(label)}</div>
-      <div class="metric-value">${value}</div>
-    </div>
-  `;
-  }
-  function renderTocGroupHtml(group) {
-    if (group.children.length === 0) {
-      return `<a href="#${group.item.id}" data-level="${group.item.level}">${escapeHtml(group.item.title)}</a>`;
-    }
-    return `
-    <details class="toc-group" open>
-      <summary>
-        <span>${escapeHtml(group.item.title)}</span>
-        <span>${group.children.length}</span>
-      </summary>
-      <div class="toc-group-children">
-        <a href="#${group.item.id}" data-level="0">Section overview</a>
-        ${group.children.map((item) => `<a href="#${item.id}" data-level="${item.level}">${escapeHtml(item.title)}</a>`).join("")}
-      </div>
-    </details>
-  `;
-  }
-  function renderMetricSummaryPills(metrics) {
-    if (metrics.total === 0) {
-      return `<span class="count-pill">No stories</span>`;
-    }
-    return [
-      metrics.done > 0 ? `<span class="status-pill is-done">${metrics.done} done</span>` : "",
-      metrics.wip > 0 ? `<span class="status-pill is-wip">${metrics.wip} WIP</span>` : "",
-      metrics.tbd > 0 ? `<span class="status-pill is-tbd">${metrics.tbd} TBD</span>` : "",
-      metrics.blocked > 0 ? `<span class="status-pill is-blocked">${metrics.blocked} blocked</span>` : ""
-    ].filter(Boolean).join("");
-  }
-  function renderLegendRow(label, color) {
-    return `<div class="legend-row"><span class="legend-dot" style="background: ${color};"></span>${escapeHtml(label)}</div>`;
-  }
-  function summarizeText(text, maxLength = 220) {
-    const normalized = text.replace(/\s+/g, " ").trim();
-    if (normalized.length <= maxLength) {
-      return normalized;
-    }
-    return `${normalized.slice(0, maxLength - 1).trimEnd()}\u2026`;
-  }
-  function toHtmlParagraph(text) {
-    return escapeHtml(text).replace(/\n/g, "<br />");
-  }
-  function escapeHtml(value) {
-    return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
-  }
-
-  // src/features/products/lib/productOverview.ts
-  function buildProductOverviewHtml({
-    product,
-    tree,
-    workItems = [],
-    references = []
-  }) {
-    const allWorkItems = sortWorkItems(workItems);
-    const metrics = buildWorkItemMetrics(allWorkItems);
-    const rootSectionCount = tree?.roots.length ?? 0;
-    const totalNodeCount = tree ? countHierarchyNodes(tree.roots) : 0;
-    const leafNodeCount = tree ? countLeafNodes(tree.roots) : 0;
-    const activeWorkItemCount = allWorkItems.filter((workItem) => workItem.status !== "done" && workItem.status !== "cancelled").length;
-    const productLevelWorkItems = buildScopedWorkItemTree(getProductDirectWorkItems(allWorkItems));
-    const bookReferences = filterReferencesForProductBook(product.id, tree, references);
-    const productReferences = filterReferencesForScope(bookReferences, { scopeType: "product", scopeId: product.id });
-    const tocItems = buildProductOverviewToc(tree, productLevelWorkItems.length > 0);
-    const tocGroups = groupTocItems(tocItems);
-    const generatedAt = (/* @__PURE__ */ new Date()).toLocaleString();
-    return `<!DOCTYPE html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${escapeHtml(product.name)} - Product Overview</title>
-    <style>
-      ${PRODUCT_OVERVIEW_DOCUMENT_STYLES}
-    </style>
-  </head>
-  <body>
-    <div class="page">
-      <aside class="sidebar">
-        <div class="sidebar-panel">
-          <div class="brand">
-            <div class="eyebrow">Aruvi Studio</div>
-            <h1>${escapeHtml(product.name)}</h1>
-            <p>Generated product documentation with product areas, capabilities, features, stories, and tasks in one readable view.</p>
-          </div>
-          <div class="toc">
-            <div class="toc-title">On this page</div>
-            <div class="toc-scroll">
-              ${tocGroups.map((group) => renderTocGroupHtml(group)).join("")}
-            </div>
-          </div>
-          <div class="legend">
-            <div class="toc-title">Work status</div>
-            ${renderLegendRow("Done", "var(--done)")}
-            ${renderLegendRow("WIP", "var(--wip)")}
-            ${renderLegendRow("TBD", "var(--tbd)")}
-            ${renderLegendRow("Blocked", "var(--blocked)")}
-          </div>
-        </div>
-      </aside>
-      <main class="content">
-        <div class="topbar">
-          <button type="button" class="sidebar-toggle" id="sidebar-toggle">Hide Sidebar</button>
-        </div>
-        <section class="hero" id="${PRODUCT_OVERVIEW_TOP_ID}">
-          <div class="eyebrow">Product Book</div>
-          <div class="hero-header">
-            <div>
-              <h2>${escapeHtml(product.name)}</h2>
-              <p>${toHtmlParagraph(product.description || "Add a product description in Aruvi Studio to anchor the book before coding starts.")}</p>
-            </div>
-            <div class="hero-chip">${escapeHtml(product.status)}</div>
-          </div>
-          ${renderReferenceListHtml(productReferences)}
-          <div class="progress-panel">
-            <div class="progress-label">
-              <span>${metrics.done} of ${metrics.total} stories complete</span>
-              <strong>${metrics.completion}% complete</strong>
-            </div>
-            <div class="progress-track"><span style="width: ${metrics.completion}%"></span></div>
-          </div>
-          <div class="metric-grid">
-            ${renderMetricHtml("Product Areas", rootSectionCount)}
-            ${renderMetricHtml("Total Nodes", totalNodeCount)}
-            ${renderMetricHtml("Leaf Nodes", leafNodeCount)}
-            ${renderMetricHtml("Active Stories", activeWorkItemCount)}
-            ${renderMetricHtml("Done", metrics.done)}
-            ${renderMetricHtml("Blocked", metrics.blocked)}
-          </div>
-        </section>
-
-        <div class="summary-grid">
-          <section class="summary-card">
-            <div class="section-header">
-              <div class="eyebrow">Direction</div>
-              <h3>Vision</h3>
-            </div>
-            <p>${toHtmlParagraph(product.vision || "No product vision recorded yet.")}</p>
-          </section>
-          <section class="summary-card">
-            <div class="section-header">
-              <div class="eyebrow">Intent</div>
-              <h3>Goals</h3>
-            </div>
-            ${product.goals.length > 0 ? `<ul>${product.goals.map((goal) => `<li>${escapeHtml(goal)}</li>`).join("")}</ul>` : `<p>No goals recorded yet.</p>`}
-          </section>
-          <section class="summary-card">
-            <div class="section-header">
-              <div class="eyebrow">Metadata</div>
-              <h3>Tags</h3>
-            </div>
-            ${product.tags.length > 0 ? `<div class="tag-row">${product.tags.map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`).join("")}</div>` : `<p>No product tags recorded yet.</p>`}
-          </section>
-          <section class="summary-card">
-            <div class="section-header">
-              <div class="eyebrow">Evidence</div>
-              <h3>References</h3>
-            </div>
-            <p>${bookReferences.length} scoped ${bookReferences.length === 1 ? "reference" : "references"} attached to this product book.</p>
-          </section>
-        </div>
-
-        ${productLevelWorkItems.length > 0 ? `
-          <section class="section" id="${PRODUCT_DELIVERY_ID}">
-            <div class="section-header">
-              <div class="eyebrow">Product</div>
-              <h3>Product Delivery</h3>
-              <p>Cross-cutting work attached directly to the book rather than a single chapter or feature.</p>
-            </div>
-            <div class="section-body">
-              ${renderWorkItemTreeHtml(productLevelWorkItems)}
-            </div>
-          </section>
-        ` : ""}
-
-        ${(tree?.product_areas ?? []).length > 0 ? (tree?.product_areas ?? []).map((productAreaTree, index) => renderProductAreaHtml(productAreaTree, index + 1, allWorkItems, bookReferences)).join("") : `
-            <section class="section">
-              <div class="section-header">
-                <div class="eyebrow">Product</div>
-                <h3>No Product Areas Yet</h3>
-                <p>Create the first product area in Aruvi Studio to turn the product into a navigable system map.</p>
-              </div>
-            </section>
-          `}
-
-        <div class="export-note">Generated by Aruvi Studio on ${escapeHtml(generatedAt)}.</div>
-      </main>
-    </div>
-    <script>
-      (function () {
-        const button = document.getElementById("sidebar-toggle");
-        if (!button) return;
-
-        const syncLabel = function () {
-          button.textContent = document.body.classList.contains("sidebar-collapsed")
-            ? "Show Sidebar"
-            : "Hide Sidebar";
-        };
-
-        button.addEventListener("click", function () {
-          document.body.classList.toggle("sidebar-collapsed");
-          syncLabel();
-        });
-
-        syncLabel();
-      })();
-    </script>
-  </body>
-</html>`;
-  }
-
   // src/features/products/lib/bookExportTextRendering.ts
   function renderRichTextHtml(text) {
+    const native = globalThis.__aruvi_product_book_rich_text;
+    if (native) return native(text);
     const normalized = text.replace(/\r\n/g, "\n").trim();
     if (!normalized) {
       return "";
@@ -696,8 +314,8 @@ var AruviProductBook = (() => {
         }
         blocks.push(`
         <figure class="book-code">
-          <pre><code>${escapeHtml2(codeLines.join("\n"))}</code></pre>
-          ${language ? `<figcaption>${escapeHtml2(language)} snippet</figcaption>` : ""}
+          <pre><code>${escapeHtml(codeLines.join("\n"))}</code></pre>
+          ${language ? `<figcaption>${escapeHtml(language)} snippet</figcaption>` : ""}
         </figure>
       `);
         continue;
@@ -753,7 +371,9 @@ var AruviProductBook = (() => {
     return blocks.join("");
   }
   function renderInlineRichText(text) {
-    return escapeHtml2(text).replace(/`([^`]+)`/g, (_match, code) => `<code class="book-inline-code">${escapeHtml2(code)}</code>`);
+    const native = globalThis.__aruvi_product_book_inline;
+    if (native) return native(text);
+    return escapeHtml(text).replace(/`([^`]+)`/g, (_match, code) => `<code class="book-inline-code">${escapeHtml(code)}</code>`);
   }
   function renderFigureBlock(line) {
     const match = line.match(/^!\[(.*?)\]\((\S+?)(?:\s+"(.*)")?\)$/);
@@ -764,8 +384,8 @@ var AruviProductBook = (() => {
     const caption = title || alt || "Figure";
     return `
     <figure class="book-figure">
-      <img src="${escapeHtml2(src)}" alt="${escapeHtml2(alt || caption)}" />
-      <figcaption>${escapeHtml2(caption)}</figcaption>
+      <img src="${escapeHtml(src)}" alt="${escapeHtml(alt || caption)}" />
+      <figcaption>${escapeHtml(caption)}</figcaption>
     </figure>
   `;
   }
@@ -799,15 +419,488 @@ var AruviProductBook = (() => {
   function isTableLine(line) {
     return line.startsWith("|") && line.endsWith("|");
   }
+  function summarizeText(text, maxLength = 220) {
+    const normalized = text.replace(/\s+/g, " ").trim();
+    if (normalized.length <= maxLength) {
+      return normalized;
+    }
+    const excerpt = normalized.slice(0, maxLength - 1).trimEnd().replace(/[\uD800-\uDBFF]$/, "\uFFFD");
+    return `${excerpt}\u2026`;
+  }
+  function escapeHtml(value) {
+    return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "\uFFFD").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+  }
+
+  // src/features/products/lib/bookExportReferences.ts
+  function renderReferenceUri(uri, renderMode) {
+    const native = globalThis.__aruvi_product_book_reference_uri;
+    if (native) return native(uri, renderMode);
+    if (!uri) return "";
+    const escaped = escapeHtml(uri);
+    const safeExternal = /^(?:https?:\/\/|mailto:|tel:)/i.test(uri) && !/[\u0000-\u0020\u007f]/.test(uri);
+    const safeRelative = !/^(?:[a-z][a-z0-9+.-]*:|\/\/|\\)/i.test(uri) && !/[\u0000-\u0020\u007f]/.test(uri);
+    return safeExternal || renderMode !== "epub" && safeRelative ? `<a class="reference-uri" href="${escaped}">${escaped}</a>` : `<span class="reference-uri">${escaped}</span>`;
+  }
+  function renderBookReferencesHtml(references, renderMode) {
+    const native = globalThis.__aruvi_product_book_references;
+    if (native) return native(references, renderMode);
+    if (references.length === 0) {
+      return "";
+    }
+    return `
+    <div class="reference-list">
+      ${references.map((reference) => `
+        <div class="reference-item">
+          <div class="meta-label">${escapeHtml(getReferenceKindLabel(reference.reference_kind))}</div>
+          <h3 style="margin-top: 6px;">${escapeHtml(reference.title)}</h3>
+          ${reference.content ? `<div class="note-copy">${renderRichTextHtml(reference.content)}</div>` : ""}
+          ${renderReferenceUri(reference.uri, renderMode)}
+        </div>
+      `).join("")}
+    </div>
+  `;
+  }
+  function filterBookReferences(product, tree, references) {
+    const native = globalThis.__aruvi_product_book_filter_references;
+    if (native) return JSON.parse(native(product.id, tree?.roots ?? [], references)).map((index) => references[index]);
+    const scopeLabels = buildReferenceScopeLabels(product, tree);
+    return references.filter((reference) => scopeLabels.has(getReferenceScopeKey(reference)));
+  }
+  function buildReferenceAtlas(product, tree, references) {
+    const native = globalThis.__aruvi_product_book_reference_atlas;
+    if (native) return JSON.parse(native(product.id, product.name, tree?.roots ?? [], references));
+    const scopeLabels = buildReferenceScopeLabels(product, tree);
+    return references.map((reference) => ({
+      id: reference.id,
+      kindLabel: getReferenceKindLabel(reference.reference_kind),
+      pathLabel: scopeLabels.get(getReferenceScopeKey(reference)) ?? `${reference.scope_type} / ${reference.scope_id}`,
+      title: reference.title,
+      summary: reference.content,
+      uri: reference.uri
+    }));
+  }
+  function buildReferenceScopeLabels(product, tree) {
+    const scopeLabels = /* @__PURE__ */ new Map();
+    scopeLabels.set(`product:${product.id}`, product.name);
+    const visit = (node) => {
+      if (node.node_type === "product_area") {
+        scopeLabels.set(`product_area:${node.id}`, node.path.join(" / "));
+      } else if (node.capability_id) {
+        const scopeType = node.node_kind === "feature" ? "feature" : "capability";
+        scopeLabels.set(`${scopeType}:${node.capability_id}`, node.path.join(" / "));
+      }
+      node.children.forEach(visit);
+    };
+    (tree?.roots ?? []).forEach(visit);
+    return scopeLabels;
+  }
+  function getReferenceScopeKey(reference) {
+    return `${reference.scope_type}:${reference.scope_id}`;
+  }
+
+  // src/features/products/lib/productOverviewRenderHelpers.ts
+  function groupTocItems(items) {
+    const groups = [];
+    items.forEach((item) => {
+      if (item.level === 0) {
+        groups.push({ item, children: [] });
+        return;
+      }
+      const currentGroup = groups[groups.length - 1];
+      if (currentGroup) {
+        currentGroup.children.push(item);
+      }
+    });
+    return groups;
+  }
+  function collectCapabilityIds(capabilities) {
+    const ids = /* @__PURE__ */ new Set();
+    capabilities.forEach((capabilityTree) => {
+      ids.add(capabilityTree.capability.id);
+      collectCapabilityIds(capabilityTree.children).forEach((id) => ids.add(id));
+    });
+    return ids;
+  }
+  function getProductAreaScopedWorkItems(productAreaTree, allWorkItems) {
+    const capabilityIds = collectCapabilityIds(productAreaTree.features);
+    return allWorkItems.filter(
+      (workItem) => workItem.product_area_id === productAreaTree.product_area.id || (workItem.capability_id ? capabilityIds.has(workItem.capability_id) : false)
+    );
+  }
+  function getCapabilityScopedWorkItems(capabilityTree, allWorkItems) {
+    const capabilityIds = collectCapabilityIds([capabilityTree]);
+    return allWorkItems.filter((workItem) => workItem.capability_id ? capabilityIds.has(workItem.capability_id) : false);
+  }
+  function renderProductAreaHtml(productAreaTree, chapterNumber, allWorkItems, references) {
+    const native = globalThis.__aruvi_product_docs_chapter;
+    if (native) return native({ area: productAreaTree, number: chapterNumber, work: allWorkItems, refs: references });
+    const productAreaScopedItems = getProductAreaScopedWorkItems(productAreaTree, allWorkItems);
+    const productAreaMetrics = buildWorkItemMetrics(productAreaScopedItems);
+    const directProductAreaWorkItems = buildScopedWorkItemTree(
+      allWorkItems.filter((workItem) => workItem.product_area_id === productAreaTree.product_area.id && !workItem.capability_id)
+    );
+    const rootKindLabel = getHierarchyNodeKindLabel(productAreaTree.product_area.node_kind);
+    const productAreaReferences = filterReferencesForScope(references, getProductAreaReferenceScope(productAreaTree.product_area.id));
+    return `
+    <section class="chapter" id="${escapeHtml2(getProductAreaSectionId(productAreaTree.product_area))}">
+      <details open>
+        <summary>
+          <div class="chapter-header">
+            <div>
+              <div class="chapter-kicker">${escapeHtml2(rootKindLabel)} ${chapterNumber}</div>
+              <h3>${escapeHtml2(productAreaTree.product_area.name)}</h3>
+              <p>${toHtmlParagraph(productAreaTree.product_area.description || productAreaTree.product_area.purpose || "Document this product area so the product architecture remains readable.")}</p>
+            </div>
+            <div class="count-row">
+              <span class="count-pill">${productAreaTree.features.length} ${productAreaTree.features.length === 1 ? "child node" : "child nodes"}</span>
+              ${renderMetricSummaryPills(productAreaMetrics)}
+            </div>
+          </div>
+        </summary>
+        <div class="chapter-body">
+          <div class="info-grid">
+            ${renderNoteCardHtml("Purpose", productAreaTree.product_area.purpose)}
+            ${renderNoteCardHtml("Explanation", productAreaTree.product_area.explanation)}
+            ${renderNoteCardHtml("Examples", productAreaTree.product_area.examples)}
+            ${renderNoteCardHtml("Implementation Notes", productAreaTree.product_area.implementation_notes)}
+            ${renderNoteCardHtml("Test Guidance", productAreaTree.product_area.test_guidance)}
+          </div>
+          ${renderReferenceListHtml(productAreaReferences)}
+          ${directProductAreaWorkItems.length > 0 ? `
+            <div class="section-header" style="margin-bottom: 12px;">
+              <div class="eyebrow">Direct Work</div>
+              <h3 style="font-size: 20px;">Chapter Delivery</h3>
+            </div>
+            ${renderWorkItemTreeHtml(directProductAreaWorkItems)}
+          ` : ""}
+          ${productAreaTree.features.length > 0 ? productAreaTree.features.map((capabilityTree, index) => renderCapabilityHtml(capabilityTree, `${chapterNumber}.${index + 1}`, allWorkItems, references)).join("") : `<p class="muted-line">No capabilities defined for this product area yet.</p>`}
+        </div>
+      </details>
+    </section>
+  `;
+  }
+  function renderCapabilityHtml(capabilityTree, numbering, allWorkItems, references) {
+    const capabilityType = getHierarchyNodeKindLabel(capabilityTree.capability.node_kind);
+    const scopedItems = getCapabilityScopedWorkItems(capabilityTree, allWorkItems);
+    const directWorkItems = buildScopedWorkItemTree(
+      allWorkItems.filter((workItem) => workItem.capability_id === capabilityTree.capability.id)
+    );
+    const metrics = buildWorkItemMetrics(scopedItems);
+    const capabilityReferences = filterReferencesForScope(references, getCapabilityReferenceScope(capabilityTree.capability));
+    return `
+    <section class="capability" id="${escapeHtml2(getCapabilitySectionId(capabilityTree.capability))}">
+      <details>
+        <summary>
+          <div class="capability-header">
+            <div>
+              <div class="chapter-kicker">${capabilityType} ${escapeHtml2(numbering)}</div>
+              <h4 class="capability-title">${escapeHtml2(capabilityTree.capability.name)}</h4>
+              <p>${toHtmlParagraph(capabilityTree.capability.description || `Document what this ${capabilityType.toLowerCase()} is responsible for.`)}</p>
+            </div>
+            <div class="count-row">
+              <span class="meta-pill">${escapeHtml2(capabilityTree.capability.status.replace(/_/g, " "))}</span>
+              <span class="meta-pill">${escapeHtml2(capabilityTree.capability.priority)} priority</span>
+              <span class="meta-pill">${escapeHtml2(capabilityTree.capability.risk)} risk</span>
+              ${renderMetricSummaryPills(metrics)}
+            </div>
+          </div>
+        </summary>
+        <div class="capability-body">
+          <div class="info-grid">
+            ${renderNoteCardHtml("Acceptance Criteria", capabilityTree.capability.acceptance_criteria)}
+            ${renderNoteCardHtml("Explanation", capabilityTree.capability.explanation)}
+            ${renderNoteCardHtml("Examples", capabilityTree.capability.examples)}
+            ${renderNoteCardHtml("Technical Notes", capabilityTree.capability.technical_notes)}
+            ${renderNoteCardHtml("Implementation Notes", capabilityTree.capability.implementation_notes)}
+            ${renderNoteCardHtml("Test Guidance", capabilityTree.capability.test_guidance)}
+          </div>
+          ${renderReferenceListHtml(capabilityReferences)}
+
+          ${directWorkItems.length > 0 ? `
+            <div class="section-header" style="margin: 18px 0 12px;">
+              <div class="eyebrow">Delivery</div>
+              <h3 style="font-size: 20px;">Stories</h3>
+            </div>
+            ${renderWorkItemTreeHtml(directWorkItems)}
+          ` : `<p class="muted-line" style="margin-top: 16px;">No stories attached to this ${capabilityType.toLowerCase()} yet.</p>`}
+
+          ${capabilityTree.children.length > 0 ? capabilityTree.children.map((child, index) => renderCapabilityHtml(child, `${numbering}.${index + 1}`, allWorkItems, references)).join("") : ""}
+        </div>
+      </details>
+    </section>
+  `;
+  }
+  function renderNoteCardHtml(label, value) {
+    if (!value.trim()) {
+      return "";
+    }
+    return `
+    <div class="note-card">
+      <h4>${escapeHtml2(label)}</h4>
+      <p>${toHtmlParagraph(value)}</p>
+    </div>
+  `;
+  }
+  function renderReferenceListHtml(references) {
+    if (references.length === 0) {
+      return "";
+    }
+    return `
+    <div class="reference-grid">
+      ${references.map((reference) => `
+        <div class="note-card reference-card">
+          <h4>${escapeHtml2(getReferenceKindLabel(reference.reference_kind))}</h4>
+          <p><strong>${escapeHtml2(reference.title)}</strong></p>
+          ${reference.content ? `<p>${toHtmlParagraph(reference.content)}</p>` : ""}
+          ${renderReferenceUri(reference.uri, "web")}
+        </div>
+      `).join("")}
+    </div>
+  `;
+  }
+  function renderWorkItemTreeHtml(nodes) {
+    return `<div class="work-item-list">${nodes.map((node) => renderWorkItemNodeHtml(node)).join("")}</div>`;
+  }
+  function renderWorkItemNodeHtml(node) {
+    const presentation = getWorkItemPresentation(node.workItem.status);
+    const excerpt = summarizeText2(node.workItem.description || node.workItem.problem_statement || node.workItem.acceptance_criteria || "No delivery notes captured yet.");
+    return `
+    <article class="work-item ${presentation.toneClass}" data-work-item-id="${escapeHtml2(node.workItem.id)}">
+      <div class="work-item-header">
+        <div>
+          <h5>${escapeHtml2(node.workItem.title)}</h5>
+          <div class="meta-row" style="margin-top: 8px;">
+            <span class="status-pill ${presentation.toneClass}">${presentation.label}</span>
+            <span class="meta-pill">${escapeHtml2(node.workItem.work_item_type.replace(/_/g, " "))}</span>
+            <span class="meta-pill">${escapeHtml2(node.workItem.priority)} priority</span>
+            <span class="meta-pill">${escapeHtml2(node.workItem.complexity.replace(/_/g, " "))}</span>
+            ${node.children.length > 0 ? `<span class="count-pill">${node.children.length} sub-item${node.children.length === 1 ? "" : "s"}</span>` : ""}
+          </div>
+        </div>
+      </div>
+      <p>${escapeHtml2(excerpt)}</p>
+      ${node.children.length > 0 ? `<div class="work-item-children">${renderWorkItemTreeHtml(node.children)}</div>` : ""}
+    </article>
+  `;
+  }
+  function renderMetricHtml(label, value) {
+    return `
+    <div class="metric">
+      <div class="metric-label">${escapeHtml2(label)}</div>
+      <div class="metric-value">${value}</div>
+    </div>
+  `;
+  }
+  function renderTocGroupHtml(group) {
+    if (group.children.length === 0) {
+      return `<a href="#${escapeHtml2(group.item.id)}" data-level="${group.item.level}">${escapeHtml2(group.item.title)}</a>`;
+    }
+    return `
+    <details class="toc-group" open>
+      <summary>
+        <span>${escapeHtml2(group.item.title)}</span>
+        <span>${group.children.length}</span>
+      </summary>
+      <div class="toc-group-children">
+        <a href="#${escapeHtml2(group.item.id)}" data-level="0">Section overview</a>
+        ${group.children.map((item) => `<a href="#${escapeHtml2(item.id)}" data-level="${item.level}">${escapeHtml2(item.title)}</a>`).join("")}
+      </div>
+    </details>
+  `;
+  }
+  function renderMetricSummaryPills(metrics) {
+    if (metrics.total === 0) {
+      return `<span class="count-pill">No stories</span>`;
+    }
+    return [
+      metrics.done > 0 ? `<span class="status-pill is-done">${metrics.done} done</span>` : "",
+      metrics.wip > 0 ? `<span class="status-pill is-wip">${metrics.wip} WIP</span>` : "",
+      metrics.tbd > 0 ? `<span class="status-pill is-tbd">${metrics.tbd} TBD</span>` : "",
+      metrics.blocked > 0 ? `<span class="status-pill is-blocked">${metrics.blocked} blocked</span>` : ""
+    ].filter(Boolean).join("");
+  }
+  function renderLegendRow(label, color) {
+    return `<div class="legend-row"><span class="legend-dot" style="background: ${color};"></span>${escapeHtml2(label)}</div>`;
+  }
   function summarizeText2(text, maxLength = 220) {
     const normalized = text.replace(/\s+/g, " ").trim();
     if (normalized.length <= maxLength) {
       return normalized;
     }
-    return `${normalized.slice(0, maxLength - 1).trimEnd()}\u2026`;
+    const excerpt = normalized.slice(0, maxLength - 1).trimEnd().replace(/[\uD800-\uDBFF]$/, "\uFFFD");
+    return `${excerpt}\u2026`;
+  }
+  function toHtmlParagraph(text) {
+    return escapeHtml2(text).replace(/\n/g, "<br />");
   }
   function escapeHtml2(value) {
-    return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "\uFFFD").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+    return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+  }
+
+  // src/features/products/lib/productOverview.ts
+  function buildProductOverviewHtml({
+    product,
+    tree,
+    workItems = [],
+    references = []
+  }) {
+    const native = globalThis.__aruvi_product_docs_assembly;
+    if (native && tree) return native({ product, tree, workItems, references, generatedAt: (/* @__PURE__ */ new Date()).toLocaleString() });
+    const allWorkItems = sortWorkItems(workItems);
+    const metrics = buildWorkItemMetrics(allWorkItems);
+    const rootSectionCount = tree?.roots.length ?? 0;
+    const totalNodeCount = tree ? countHierarchyNodes(tree.roots) : 0;
+    const leafNodeCount = tree ? countLeafNodes(tree.roots) : 0;
+    const activeWorkItemCount = allWorkItems.filter((workItem) => workItem.status !== "done" && workItem.status !== "cancelled").length;
+    const productLevelWorkItems = buildScopedWorkItemTree(getProductDirectWorkItems(allWorkItems));
+    const bookReferences = filterReferencesForProductBook(product.id, tree, references);
+    const productReferences = filterReferencesForScope(bookReferences, { scopeType: "product", scopeId: product.id });
+    const tocItems = buildProductOverviewToc(tree, productLevelWorkItems.length > 0);
+    const tocGroups = groupTocItems(tocItems);
+    const generatedAt = (/* @__PURE__ */ new Date()).toLocaleString();
+    return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtml2(product.name)} - Product Overview</title>
+    <style>
+      ${PRODUCT_OVERVIEW_DOCUMENT_STYLES}
+    </style>
+  </head>
+  <body>
+    <div class="page">
+      <aside class="sidebar">
+        <div class="sidebar-panel">
+          <div class="brand">
+            <div class="eyebrow">Aruvi Studio</div>
+            <h1>${escapeHtml2(product.name)}</h1>
+            <p>Generated product documentation with product areas, capabilities, features, stories, and tasks in one readable view.</p>
+          </div>
+          <div class="toc">
+            <div class="toc-title">On this page</div>
+            <div class="toc-scroll">
+              ${tocGroups.map((group) => renderTocGroupHtml(group)).join("")}
+            </div>
+          </div>
+          <div class="legend">
+            <div class="toc-title">Work status</div>
+            ${renderLegendRow("Done", "var(--done)")}
+            ${renderLegendRow("WIP", "var(--wip)")}
+            ${renderLegendRow("TBD", "var(--tbd)")}
+            ${renderLegendRow("Blocked", "var(--blocked)")}
+          </div>
+        </div>
+      </aside>
+      <main class="content">
+        <div class="topbar">
+          <button type="button" class="sidebar-toggle" id="sidebar-toggle">Hide Sidebar</button>
+        </div>
+        <section class="hero" id="${PRODUCT_OVERVIEW_TOP_ID}">
+          <div class="eyebrow">Product Book</div>
+          <div class="hero-header">
+            <div>
+              <h2>${escapeHtml2(product.name)}</h2>
+              <p>${toHtmlParagraph(product.description || "Add a product description in Aruvi Studio to anchor the book before coding starts.")}</p>
+            </div>
+            <div class="hero-chip">${escapeHtml2(product.status)}</div>
+          </div>
+          ${renderReferenceListHtml(productReferences)}
+          <div class="progress-panel">
+            <div class="progress-label">
+              <span>${metrics.done} of ${metrics.total} stories complete</span>
+              <strong>${metrics.completion}% complete</strong>
+            </div>
+            <div class="progress-track"><span style="width: ${metrics.completion}%"></span></div>
+          </div>
+          <div class="metric-grid">
+            ${renderMetricHtml("Product Areas", rootSectionCount)}
+            ${renderMetricHtml("Total Nodes", totalNodeCount)}
+            ${renderMetricHtml("Leaf Nodes", leafNodeCount)}
+            ${renderMetricHtml("Active Stories", activeWorkItemCount)}
+            ${renderMetricHtml("Done", metrics.done)}
+            ${renderMetricHtml("Blocked", metrics.blocked)}
+          </div>
+        </section>
+
+        <div class="summary-grid">
+          <section class="summary-card">
+            <div class="section-header">
+              <div class="eyebrow">Direction</div>
+              <h3>Vision</h3>
+            </div>
+            <p>${toHtmlParagraph(product.vision || "No product vision recorded yet.")}</p>
+          </section>
+          <section class="summary-card">
+            <div class="section-header">
+              <div class="eyebrow">Intent</div>
+              <h3>Goals</h3>
+            </div>
+            ${product.goals.length > 0 ? `<ul>${product.goals.map((goal) => `<li>${escapeHtml2(goal)}</li>`).join("")}</ul>` : `<p>No goals recorded yet.</p>`}
+          </section>
+          <section class="summary-card">
+            <div class="section-header">
+              <div class="eyebrow">Metadata</div>
+              <h3>Tags</h3>
+            </div>
+            ${product.tags.length > 0 ? `<div class="tag-row">${product.tags.map((tag) => `<span class="tag">${escapeHtml2(tag)}</span>`).join("")}</div>` : `<p>No product tags recorded yet.</p>`}
+          </section>
+          <section class="summary-card">
+            <div class="section-header">
+              <div class="eyebrow">Evidence</div>
+              <h3>References</h3>
+            </div>
+            <p>${bookReferences.length} scoped ${bookReferences.length === 1 ? "reference" : "references"} attached to this product book.</p>
+          </section>
+        </div>
+
+        ${productLevelWorkItems.length > 0 ? `
+          <section class="section" id="${PRODUCT_DELIVERY_ID}">
+            <div class="section-header">
+              <div class="eyebrow">Product</div>
+              <h3>Product Delivery</h3>
+              <p>Cross-cutting work attached directly to the book rather than a single chapter or feature.</p>
+            </div>
+            <div class="section-body">
+              ${renderWorkItemTreeHtml(productLevelWorkItems)}
+            </div>
+          </section>
+        ` : ""}
+
+        ${(tree?.product_areas ?? []).length > 0 ? (tree?.product_areas ?? []).map((productAreaTree, index) => renderProductAreaHtml(productAreaTree, index + 1, allWorkItems, bookReferences)).join("") : `
+            <section class="section">
+              <div class="section-header">
+                <div class="eyebrow">Product</div>
+                <h3>No Product Areas Yet</h3>
+                <p>Create the first product area in Aruvi Studio to turn the product into a navigable system map.</p>
+              </div>
+            </section>
+          `}
+
+        <div class="export-note">Generated by Aruvi Studio on ${escapeHtml2(generatedAt)}.</div>
+      </main>
+    </div>
+    <script>
+      (function () {
+        const button = document.getElementById("sidebar-toggle");
+        if (!button) return;
+
+        const syncLabel = function () {
+          button.textContent = document.body.classList.contains("sidebar-collapsed")
+            ? "Show Sidebar"
+            : "Hide Sidebar";
+        };
+
+        button.addEventListener("click", function () {
+          document.body.classList.toggle("sidebar-collapsed");
+          syncLabel();
+        });
+
+        syncLabel();
+      })();
+    </script>
+  </body>
+</html>`;
   }
 
   // src/features/products/lib/bookExportContentStyles.ts
@@ -1508,13 +1601,15 @@ var AruviProductBook = (() => {
 
   // src/features/products/lib/bookExportToc.ts
   function renderBookContentsHtml2(tocTree) {
+    const native = globalThis.__aruvi_product_book_contents;
+    if (native) return native(tocTree);
     return tocTree.map((node) => renderBookContentsNode(node)).join("");
   }
   function renderBookContentsNode(node) {
     return `
     <div class="toc-group">
       <div class="toc-${node.level === 0 ? "product_area" : "capability"}">
-        <a class="inline-link" href="#${node.id}">${escapeHtml2(node.title)}</a>
+        <a class="inline-link" href="#${escapeHtml(node.id)}">${escapeHtml(node.title)}</a>
         <span>${node.children.length > 0 ? `${node.children.length} sections` : ""}</span>
       </div>
       ${node.children.length > 0 ? `<div class="toc-children">${node.children.map((child) => renderBookContentsNode(child)).join("")}</div>` : ""}
@@ -1522,6 +1617,8 @@ var AruviProductBook = (() => {
   `;
   }
   function collectNodeIndex(nodes) {
+    const native = globalThis.__aruvi_product_book_index;
+    if (native) return JSON.parse(native(nodes));
     const entries = [];
     const visit = (node) => {
       entries.push({
@@ -1536,6 +1633,8 @@ var AruviProductBook = (() => {
     return entries.sort((left, right) => left.title.localeCompare(right.title));
   }
   function buildBookTocItems(tree, hasProductLevelWorkItems, includeBackMatter) {
+    const native = globalThis.__aruvi_product_book_toc_items;
+    if (native) return JSON.parse(native(tree?.roots ?? [], hasProductLevelWorkItems, includeBackMatter));
     const items = [
       { id: PRODUCT_OVERVIEW_TOP_ID, title: "Title Page", level: 0 },
       { id: BOOK_PUBLISHING_DETAILS_ID, title: "Publishing Details", level: 0 },
@@ -1567,6 +1666,8 @@ var AruviProductBook = (() => {
     return node.node_type === "product_area" ? `product-area-${node.id}` : `capability-${node.capability_id ?? node.id}`;
   }
   function buildBookTocTree(items) {
+    const native = globalThis.__aruvi_product_book_toc_tree;
+    if (native) return JSON.parse(native(items));
     const roots = [];
     const stack = [];
     items.forEach((item) => {
@@ -1584,11 +1685,13 @@ var AruviProductBook = (() => {
     return roots;
   }
   function renderWebSidebar(productName, tocTree) {
+    const native = globalThis.__aruvi_product_book_sidebar;
+    if (native) return native(productName, tocTree);
     return `
     <aside class="book-sidebar">
       <div class="book-sidebar-inner">
         <div class="book-sidebar-kicker">Book Navigation</div>
-        <div class="book-sidebar-title">${escapeHtml2(productName)}</div>
+        <div class="book-sidebar-title">${escapeHtml(productName)}</div>
         <div class="book-sidebar-note">Jump through front matter, chapters, and back matter from a persistent outline rather than a centered single-column preview.</div>
         <nav class="book-sidebar-nav">
           ${tocTree.map((node) => renderWebSidebarNode(node)).join("")}
@@ -1600,73 +1703,16 @@ var AruviProductBook = (() => {
   function renderWebSidebarNode(node) {
     return `
     <div class="book-sidebar-node">
-      <a class="book-sidebar-link" href="#${node.id}">${escapeHtml2(node.title)}</a>
+      <a class="book-sidebar-link" href="#${escapeHtml(node.id)}">${escapeHtml(node.title)}</a>
       ${node.children.length > 0 ? `<div class="book-sidebar-children">${node.children.map((child) => renderWebSidebarNode(child)).join("")}</div>` : ""}
     </div>
   `;
   }
 
-  // src/features/products/lib/bookExportReferences.ts
-  function renderReferenceUri(uri, renderMode) {
-    if (!uri) return "";
-    const escaped = escapeHtml2(uri);
-    const safeExternal = /^(?:https?:\/\/|mailto:|tel:)/i.test(uri) && !/[\u0000-\u0020\u007f]/.test(uri);
-    const safeRelative = !/^(?:[a-z][a-z0-9+.-]*:|\/\/|\\)/i.test(uri) && !/[\u0000-\u0020\u007f]/.test(uri);
-    return safeExternal || renderMode !== "epub" && safeRelative ? `<a class="reference-uri" href="${escaped}">${escaped}</a>` : `<span class="reference-uri">${escaped}</span>`;
-  }
-  function renderBookReferencesHtml(references, renderMode) {
-    if (references.length === 0) {
-      return "";
-    }
-    return `
-    <div class="reference-list">
-      ${references.map((reference) => `
-        <div class="reference-item">
-          <div class="meta-label">${escapeHtml2(getReferenceKindLabel(reference.reference_kind))}</div>
-          <h3 style="margin-top: 6px;">${escapeHtml2(reference.title)}</h3>
-          ${reference.content ? `<div class="note-copy">${renderRichTextHtml(reference.content)}</div>` : ""}
-          ${renderReferenceUri(reference.uri, renderMode)}
-        </div>
-      `).join("")}
-    </div>
-  `;
-  }
-  function filterBookReferences(product, tree, references) {
-    const scopeLabels = buildReferenceScopeLabels(product, tree);
-    return references.filter((reference) => scopeLabels.has(getReferenceScopeKey(reference)));
-  }
-  function buildReferenceAtlas(product, tree, references) {
-    const scopeLabels = buildReferenceScopeLabels(product, tree);
-    return references.map((reference) => ({
-      id: reference.id,
-      kindLabel: getReferenceKindLabel(reference.reference_kind),
-      pathLabel: scopeLabels.get(getReferenceScopeKey(reference)) ?? `${reference.scope_type} / ${reference.scope_id}`,
-      title: reference.title,
-      summary: reference.content,
-      uri: reference.uri
-    }));
-  }
-  function buildReferenceScopeLabels(product, tree) {
-    const scopeLabels = /* @__PURE__ */ new Map();
-    scopeLabels.set(`product:${product.id}`, product.name);
-    const visit = (node) => {
-      if (node.node_type === "product_area") {
-        scopeLabels.set(`product_area:${node.id}`, node.path.join(" / "));
-      } else if (node.capability_id) {
-        const scopeType = node.node_kind === "feature" ? "feature" : "capability";
-        scopeLabels.set(`${scopeType}:${node.capability_id}`, node.path.join(" / "));
-      }
-      node.children.forEach(visit);
-    };
-    (tree?.roots ?? []).forEach(visit);
-    return scopeLabels;
-  }
-  function getReferenceScopeKey(reference) {
-    return `${reference.scope_type}:${reference.scope_id}`;
-  }
-
   // src/features/products/lib/bookExportChapters.ts
   function renderBookProductAreaHtml2(productAreaTree, chapterNumber, allWorkItems, references, renderMode) {
+    const native = globalThis.__aruvi_product_book_chapter;
+    if (native) return native({ area: productAreaTree, number: chapterNumber, work: allWorkItems, refs: references, mode: renderMode });
     const productAreaScopedItems = allWorkItems.filter((workItem) => workItem.product_area_id === productAreaTree.product_area.id);
     const metrics = buildWorkItemMetrics(productAreaScopedItems);
     const directProductAreaWorkItems = buildScopedWorkItemTree(
@@ -1676,9 +1722,9 @@ var AruviProductBook = (() => {
     const childCountLabel = productAreaTree.features.length === 1 ? "child node" : "child nodes";
     const productAreaReferences = filterReferencesForScope(references, getProductAreaReferenceScope(productAreaTree.product_area.id));
     return `
-    <section class="page" id="${getProductAreaSectionId(productAreaTree.product_area)}">
-      <div class="chapter-kicker">${escapeHtml2(rootKindLabel)} ${chapterNumber}</div>
-      <h2 class="chapter-title">${escapeHtml2(productAreaTree.product_area.name)}</h2>
+    <section class="page" id="${escapeHtml(getProductAreaSectionId(productAreaTree.product_area))}">
+      <div class="chapter-kicker">${escapeHtml(rootKindLabel)} ${chapterNumber}</div>
+      <h2 class="chapter-title">${escapeHtml(productAreaTree.product_area.name)}</h2>
       <div class="chapter-intro">${renderRichTextHtml(productAreaTree.product_area.description || productAreaTree.product_area.purpose || "This chapter describes the product area's role inside the product.")}</div>
       <div class="chapter-stats">
         <span class="stat-pill">${productAreaTree.features.length} ${childCountLabel}</span>
@@ -1710,14 +1756,14 @@ var AruviProductBook = (() => {
     );
     const capabilityReferences = filterReferencesForScope(references, getCapabilityReferenceScope(capabilityTree.capability));
     return `
-    <section class="capability" id="${getCapabilitySectionId(capabilityTree.capability)}">
-      <div class="section-kicker">${escapeHtml2(capabilityType)} ${escapeHtml2(numbering)}</div>
-      <h3 class="capability-title">${escapeHtml2(capabilityTree.capability.name)}</h3>
+    <section class="capability" id="${escapeHtml(getCapabilitySectionId(capabilityTree.capability))}">
+      <div class="section-kicker">${escapeHtml(capabilityType)} ${escapeHtml(numbering)}</div>
+      <h3 class="capability-title">${escapeHtml(capabilityTree.capability.name)}</h3>
       <div class="body-copy" style="margin-top: 10px;">${renderRichTextHtml(capabilityTree.capability.description || `This ${capabilityType.toLowerCase()} needs a fuller narrative in Aruvi Studio.`)}</div>
       <div class="capability-meta">
-        <span class="meta-chip">${escapeHtml2(capabilityTree.capability.status.replace(/_/g, " "))}</span>
-        <span class="meta-chip">${escapeHtml2(capabilityTree.capability.priority)} priority</span>
-        <span class="meta-chip">${escapeHtml2(capabilityTree.capability.risk)} risk</span>
+        <span class="meta-chip">${escapeHtml(capabilityTree.capability.status.replace(/_/g, " "))}</span>
+        <span class="meta-chip">${escapeHtml(capabilityTree.capability.priority)} priority</span>
+        <span class="meta-chip">${escapeHtml(capabilityTree.capability.risk)} risk</span>
       </div>
       ${renderNoteBlock("Acceptance", capabilityTree.capability.acceptance_criteria)}
       ${renderNoteBlock("Explanation", capabilityTree.capability.explanation)}
@@ -1737,21 +1783,23 @@ var AruviProductBook = (() => {
   `;
   }
   function renderBookWorkItemList2(nodes) {
+    const native = globalThis.__aruvi_product_book_work_items;
+    if (native) return native(nodes, false);
     return `<div class="work-list">${nodes.map((node) => renderBookWorkItem(node)).join("")}</div>`;
   }
   function renderBookWorkItem(node) {
     const presentation = getWorkItemPresentation(node.workItem.status);
-    const excerpt = summarizeText2(
+    const excerpt = summarizeText(
       node.workItem.description || node.workItem.problem_statement || node.workItem.acceptance_criteria || "No delivery notes captured yet.",
       280
     );
     return `
-    <div class="work-item">
+    <div class="work-item" data-work-item-id="${escapeHtml(node.workItem.id)}">
       <div class="work-head">
-        <div class="work-title">${escapeHtml2(node.workItem.title)}</div>
+        <div class="work-title">${escapeHtml(node.workItem.title)}</div>
         <div class="work-status ${presentation.toneClass}">${presentation.label}</div>
       </div>
-      <div class="work-copy">${escapeHtml2(excerpt)}</div>
+      <div class="work-copy">${escapeHtml(excerpt)}</div>
       ${node.children.length > 0 ? `<div class="child-work">${renderBookWorkItemList2(node.children)}</div>` : ""}
     </div>
   `;
@@ -1762,7 +1810,7 @@ var AruviProductBook = (() => {
     }
     return `
     <div class="note-block">
-      <div class="note-label">${escapeHtml2(label)}</div>
+      <div class="note-label">${escapeHtml(label)}</div>
       <div class="note-copy">${renderRichTextHtml(text)}</div>
     </div>
   `;
@@ -1779,6 +1827,11 @@ var AruviProductBook = (() => {
     const renderMode = options.renderMode ?? "web";
     const includeFrontMatter = options.includeFrontMatter ?? true;
     const includeBackMatter = options.includeBackMatter ?? true;
+    const native = globalThis.__aruvi_product_book_assembly;
+    if (native) {
+      const assembled = JSON.parse(native({ product, tree, workItems, references, trimPreset, renderMode, includeFrontMatter, includeBackMatter, generatedAt: (/* @__PURE__ */ new Date()).toLocaleString() }));
+      return { ...assembled, trimPreset };
+    }
     const allWorkItems = sortWorkItems(workItems);
     const metrics = buildWorkItemMetrics(allWorkItems);
     const rootSectionCount = tree?.roots.length ?? 0;
@@ -1802,7 +1855,7 @@ var AruviProductBook = (() => {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${escapeHtml2(product.name)} - Book</title>
+    <title>${escapeHtml(product.name)} - Book</title>
     <style>
 ${renderBookExportStyles({ trimPreset, renderMode })}
     </style>
@@ -1868,18 +1921,20 @@ ${renderBookExportStyles({ trimPreset, renderMode })}
     tocTree,
     renderMode
   }) {
+    const native = globalThis.__aruvi_product_book_front_matter;
+    if (native) return native({ product, metrics, rootSectionCount, totalNodeCount, productLevelWorkItems, references, generatedAt, tocTree, renderMode });
     const productReferences = filterReferencesForScope(references, { scopeType: "product", scopeId: product.id });
     return `
     <section class="page title-page" id="${PRODUCT_OVERVIEW_TOP_ID}">
       <div class="kicker">Aruvi Studio Book</div>
-      <h1>${escapeHtml2(product.name)}</h1>
+      <h1>${escapeHtml(product.name)}</h1>
       <div class="deck">${renderRichTextHtml(product.description || "A durable product narrative generated from Aruvi Studio.")}</div>
       <div class="book-meta">
         <div class="meta-item"><strong>Product Areas</strong>${rootSectionCount}</div>
         <div class="meta-item"><strong>Total Nodes</strong>${totalNodeCount}</div>
         <div class="meta-item"><strong>References</strong>${references.length}</div>
         <div class="meta-item"><strong>Delivery</strong>${metrics.done} done, ${metrics.wip} active, ${metrics.tbd} planned</div>
-        <div class="meta-item"><strong>Generated</strong>${escapeHtml2(generatedAt)}</div>
+        <div class="meta-item"><strong>Generated</strong>${escapeHtml(generatedAt)}</div>
       </div>
     </section>
 
@@ -1893,7 +1948,7 @@ ${renderBookExportStyles({ trimPreset, renderMode })}
         </div>
         <div class="panel">
           <h3>Edition</h3>
-          <div class="index-copy">Prepared on ${escapeHtml2(generatedAt)} from the current live product structure and attached delivery stories.</div>
+          <div class="index-copy">Prepared on ${escapeHtml(generatedAt)} from the current live product structure and attached delivery stories.</div>
         </div>
         <div class="panel">
           <h3>Catalog Shape</h3>
@@ -1936,6 +1991,8 @@ ${renderBookExportStyles({ trimPreset, renderMode })}
     nodeIndex,
     renderMode
   }) {
+    const native = globalThis.__aruvi_product_book_back_matter;
+    if (native) return native({ product, generatedAt, trimPreset, totalNodeCount, metrics, referenceAtlas, nodeIndex, renderMode });
     return `
     <section class="page" id="${BOOK_REFERENCE_ATLAS_ID}">
       <div class="chapter-kicker">Back Matter</div>
@@ -1944,10 +2001,10 @@ ${renderBookExportStyles({ trimPreset, renderMode })}
       ${referenceAtlas.length > 0 ? `
         <div class="reference-list">
           ${referenceAtlas.map((entry) => `
-            <div class="reference-item" id="reference-${entry.id}">
-              <div class="meta-label">${escapeHtml2(entry.kindLabel)}</div>
-              <h3 style="margin-top: 6px;">${escapeHtml2(entry.title)}</h3>
-              <div class="reference-path">${escapeHtml2(entry.pathLabel)}</div>
+            <div class="reference-item" id="reference-${escapeHtml(entry.id)}">
+              <div class="meta-label">${escapeHtml(entry.kindLabel)}</div>
+              <h3 style="margin-top: 6px;">${escapeHtml(entry.title)}</h3>
+              <div class="reference-path">${escapeHtml(entry.pathLabel)}</div>
               <div class="note-copy">${renderRichTextHtml(entry.summary || "No summary recorded yet.")}</div>
               ${renderReferenceUri(entry.uri, renderMode)}
             </div>
@@ -1963,8 +2020,8 @@ ${renderBookExportStyles({ trimPreset, renderMode })}
       <div class="index-list">
         ${nodeIndex.map((entry) => `
           <div class="index-item">
-            <a href="#${entry.id}" class="inline-link"><strong>${escapeHtml2(entry.title)}</strong></a>
-            <div class="index-path">${escapeHtml2(entry.kindLabel)} \xB7 ${escapeHtml2(entry.pathLabel)}</div>
+            <a href="#${escapeHtml(entry.id)}" class="inline-link"><strong>${escapeHtml(entry.title)}</strong></a>
+            <div class="index-path">${escapeHtml(entry.kindLabel)} \xB7 ${escapeHtml(entry.pathLabel)}</div>
           </div>
         `).join("")}
       </div>
@@ -1976,7 +2033,7 @@ ${renderBookExportStyles({ trimPreset, renderMode })}
       <div class="back-grid">
         <div class="panel">
           <h3>Trim Preset</h3>
-          <div class="index-copy">${escapeHtml2(trimPreset.label)}. ${escapeHtml2(trimPreset.description)}</div>
+          <div class="index-copy">${escapeHtml(trimPreset.label)}. ${escapeHtml(trimPreset.description)}</div>
         </div>
         <div class="panel">
           <h3>Delivery Snapshot</h3>
@@ -1984,7 +2041,7 @@ ${renderBookExportStyles({ trimPreset, renderMode })}
         </div>
         <div class="panel">
           <h3>Catalog Snapshot</h3>
-          <div class="index-copy">${escapeHtml2(product.name)} exported with ${totalNodeCount} semantic nodes on ${escapeHtml2(generatedAt)}.</div>
+          <div class="index-copy">${escapeHtml(product.name)} exported with ${totalNodeCount} semantic nodes on ${escapeHtml(generatedAt)}.</div>
         </div>
       </div>
     </section>

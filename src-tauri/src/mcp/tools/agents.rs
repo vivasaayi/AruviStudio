@@ -11,6 +11,44 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
     let args = tool_action.args();
 
     match tool_action.action.as_str() {
+        "list_prompt_templates" => action_result(
+            "list_prompt_templates",
+            crate::persistence::prompt_template_repo::list(&state.db).await?,
+        ),
+        "create_prompt_template" => {
+            let name = args.required_string(&["name"], "name")?;
+            let role = args.string_or_default(&["role"], "*")?;
+            let text = args.required_string(&["template_text", "templateText"], "template_text")?;
+            action_result(
+                "create_prompt_template",
+                crate::persistence::prompt_template_repo::create(&state.db, &name, &role, &text)
+                    .await?,
+            )
+        }
+        "update_prompt_template" => {
+            let id = args.required_string(&["id"], "id")?;
+            let version = args
+                .optional_i64(&["expected_version", "expectedVersion"])?
+                .ok_or_else(|| AppError::Validation("expected_version is required".into()))?;
+            let name = args.required_string(&["name"], "name")?;
+            let role = args.required_string(&["role"], "role")?;
+            let text = args.required_string(&["template_text", "templateText"], "template_text")?;
+            action_result(
+                "update_prompt_template",
+                crate::persistence::prompt_template_repo::update(
+                    &state.db, &id, version, &name, &role, &text,
+                )
+                .await?,
+            )
+        }
+        "delete_prompt_template" => {
+            let id = args.required_string(&["id"], "id")?;
+            let version = args
+                .optional_i64(&["expected_version", "expectedVersion"])?
+                .ok_or_else(|| AppError::Validation("expected_version is required".into()))?;
+            crate::persistence::prompt_template_repo::delete(&state.db, &id, version).await?;
+            Ok(action_ok("delete_prompt_template"))
+        }
         "list_agent_definitions" => action_result(
             "list_agent_definitions",
             agent_repo::list_agent_definitions(&state.db).await?,
@@ -21,7 +59,27 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
         ),
         "inspect_agent_model" => {
             let agent_id = args.required_string(&["agent_id", "agentId"], "agent_id")?;
-            action_result("inspect_agent_model", crate::services::agent_model_selection::inspect_agent_model(&state.db, &agent_id).await?)
+            action_result(
+                "inspect_agent_model",
+                crate::services::agent_model_selection::inspect_agent_model(&state.db, &agent_id)
+                    .await?,
+            )
+        }
+        "set_agent_group_model_binding" => {
+            let model_id = args.required_string(&["model_id", "modelId"], "model_id")?;
+            let group = args.required_string(&["group"], "group")?;
+            let expected_ids =
+                args.optional_string_list(&["expected_agent_ids", "expectedAgentIds"])?;
+            action_result(
+                "set_agent_group_model_binding",
+                agent_repo::replace_group_agent_model_bindings(
+                    &state.db,
+                    &model_id,
+                    &group,
+                    expected_ids,
+                )
+                .await?,
+            )
         }
         "set_primary_agent_model_binding" => {
             let agent_id = args.required_string(&["agent_id", "agentId"], "agent_id")?;

@@ -31,6 +31,9 @@ export const createWorkItem = (data: {
     },
   });
 
+export type WorkflowReadinessReport = { mode: "start" | "resume"; blockers: string[]; warnings: string[]; checks: string[]; suggested_steps: string[] };
+export const inspectWorkflowReadiness = (workItemId: string) => invoke<WorkflowReadinessReport>("inspect_workflow_readiness", { workItemId });
+
 export const getWorkItem = (id: string) => invoke<WorkItem>("get_work_item", { id });
 export const listProductExportWorkItems = (productId: string) =>
   invoke<WorkItem[]>("list_product_export_work_items", { productId });

@@ -1,6 +1,6 @@
 use crate::persistence::{model_repo, planner_repo};
-use crate::services::model_service::create_gateway;
 use crate::providers::types::ChatMessage;
+use crate::services::model_service::create_gateway;
 use crate::services::webhook_bridge::ensure_mobile_api_authorized;
 use crate::services::webhook_mobile_model::{
     resolve_mobile_chat_model_name, resolve_mobile_chat_provider_id,
@@ -48,11 +48,16 @@ pub(crate) async fn mobile_create_planner_chat_session(
     if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await {
         return response;
     }
-    let provider_id =
-        match resolve_mobile_chat_provider_id(&state.app_state, body.provider_id, body.model_name.as_deref()).await {
-            Ok(provider_id) => provider_id,
-            Err(error) => return (StatusCode::BAD_REQUEST, error).into_response(),
-        };
+    let provider_id = match resolve_mobile_chat_provider_id(
+        &state.app_state,
+        body.provider_id,
+        body.model_name.as_deref(),
+    )
+    .await
+    {
+        Ok(provider_id) => provider_id,
+        Err(error) => return (StatusCode::BAD_REQUEST, error).into_response(),
+    };
     let model_name =
         match resolve_mobile_chat_model_name(&state.app_state, &provider_id, body.model_name).await
         {
@@ -128,11 +133,16 @@ pub(crate) async fn mobile_submit_planner_chat_turn(
             .into_response();
     };
 
-    let provider_id =
-        match resolve_mobile_chat_provider_id(&state.app_state, body.provider_id, body.model_name.as_deref()).await {
-            Ok(provider_id) => provider_id,
-            Err(error) => return (StatusCode::BAD_REQUEST, error).into_response(),
-        };
+    let provider_id = match resolve_mobile_chat_provider_id(
+        &state.app_state,
+        body.provider_id,
+        body.model_name.as_deref(),
+    )
+    .await
+    {
+        Ok(provider_id) => provider_id,
+        Err(error) => return (StatusCode::BAD_REQUEST, error).into_response(),
+    };
     let model_name =
         match resolve_mobile_chat_model_name(&state.app_state, &provider_id, body.model_name).await
         {

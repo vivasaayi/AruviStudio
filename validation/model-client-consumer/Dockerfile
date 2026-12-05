@@ -2,9 +2,11 @@
 # without network access. Consumers should commit their own Cargo.lock.
 FROM rust:1-bookworm@sha256:e6f2cff35d0f309acf8433b4f05878ed77092602c5065cc81801177da0bb3a9c AS test
 WORKDIR /consumer
-COPY Cargo.toml Cargo.lock ./
-COPY src ./src
-RUN mkdir -p .cargo && cargo vendor --locked vendor > .cargo/config.toml
+COPY validation/model-client-consumer/Cargo.toml validation/model-client-consumer/Cargo.lock ./
+COPY validation/model-client-consumer/src ./src
+COPY .cargo/config.toml .cargo/config.toml
+COPY vendor/private-client vendor/private-client
+RUN cargo vendor --locked --respect-source-config vendor-all > .cargo/config.generated.toml && mv .cargo/config.generated.toml .cargo/config.toml
 RUN --network=none cargo test --locked --offline
 
 FROM test AS probe

@@ -4,10 +4,34 @@ use std::path::{Component, Path};
 use crate::domain::repository::RepositoryTreeNode;
 use crate::error::AppError;
 pub use crate::services::repo_file_service::{
-    apply_repository_patch, apply_reviewed_repository_patch, get_repository_file_sha256, preview_repository_patch, read_repository_file,
+    apply_repository_patch, apply_reviewed_repository_patch, apply_reviewed_repository_patches,
+    get_repository_file_sha256, preview_repository_patch, read_repository_file,
     write_repository_file,
 };
 use crate::services::repo_path_service::canonicalize_repo_root;
+use crate::state::AppState;
+
+// Hold the SQLite write reservation while checking the registered root and
+// performing filesystem I/O, so cooperating Studio processes cannot redirect
+// the workspace during a guarded operation.
+pub(crate) async fn lock_repository_root<'a>(
+    state: &'a AppState,
+    repository_id: &str,
+    expected_root: Option<&str>,
+) -> Result<(sqlx::Transaction<'a, sqlx::Sqlite>, String), AppError> {
+    let mut transaction = state.db.begin_with("BEGIN IMMEDIATE").await?;
+    let root: Option<String> = sqlx::query_scalar("SELECT local_path FROM repositories WHERE id=?")
+        .bind(repository_id)
+        .fetch_optional(&mut *transaction)
+        .await?;
+    let root = root.ok_or_else(|| AppError::NotFound("Workspace not found".into()))?;
+    if expected_root.is_some_and(|expected| expected != root) {
+        return Err(AppError::Validation(
+            "Workspace path changed. Reopen the workspace before writing".into(),
+        ));
+    }
+    Ok((transaction, root))
+}
 
 const MAX_TREE_DEPTH: usize = 12;
 const MAX_TREE_ENTRIES: usize = 10_000;

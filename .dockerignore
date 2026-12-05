@@ -6,3 +6,5 @@ test-results
 playwright-report
 .env
 .env.*
+
+validation/model-client-consumer/target

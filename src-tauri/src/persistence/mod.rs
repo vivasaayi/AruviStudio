@@ -41,6 +41,7 @@ pub mod product_plan_reset_repo;
 pub mod product_reference_repo;
 pub mod product_repo;
 pub mod product_tree_repo;
+pub mod prompt_template_repo;
 pub mod repository_repo;
 pub mod settings_repo;
 pub mod strategy_repo;

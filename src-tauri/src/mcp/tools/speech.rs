@@ -1,12 +1,13 @@
 use crate::error::AppError;
 use crate::persistence::{model_repo, settings_repo};
 use crate::services::speech_service::{
-    compatible_speech_model_default, configured_transcription_mode, default_transcription_model, resolve_transcription_defaults, speak_text_natively, synthesize_remote_speech, transcribe_audio_with_provider_mode,
-    SpeechToTextRequest, TextToSpeechRequest,
+    compatible_speech_model_default, configured_transcription_mode, default_transcription_model,
+    resolve_transcription_defaults, speak_text_natively, synthesize_remote_speech,
+    transcribe_audio_with_provider_mode, SpeechToTextRequest, TextToSpeechRequest,
 };
 use crate::state::AppState;
-use serde_json::Value;
 use base64::Engine;
+use serde_json::Value;
 
 use super::action_args::ToolAction;
 use super::{action_ok, action_result};
@@ -17,18 +18,31 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
 
     match tool_action.action.as_str() {
         "generate_speech" => {
-            let provider_id = args.required_string(&["provider_id", "providerId"], "provider_id")?;
+            let provider_id =
+                args.required_string(&["provider_id", "providerId"], "provider_id")?;
             let provider = model_repo::get_provider(&state.db, &provider_id).await?;
-            let audio = synthesize_remote_speech(&provider,
+            let audio = synthesize_remote_speech(
+                &provider,
                 args.required_string(&["model", "model_name", "modelName"], "model")?,
                 args.required_string(&["text", "input"], "text")?,
-                args.optional_string(&["voice"])?, args.optional_f64(&["speed"])?.map(|value| value as f32)).await?;
-            action_result("generate_speech", serde_json::json!({"mime_type":"audio/wav", "audio_bytes_base64":base64::engine::general_purpose::STANDARD.encode(audio)}))
+                args.optional_string(&["voice"])?,
+                args.optional_f64(&["speed"])?.map(|value| value as f32),
+            )
+            .await?;
+            action_result(
+                "generate_speech",
+                serde_json::json!({"mime_type":"audio/wav", "audio_bytes_base64":base64::engine::general_purpose::STANDARD.encode(audio)}),
+            )
         }
         "transcribe_audio" => {
-            let (provider_setting, model_setting, locale_setting) = resolve_transcription_defaults(&state.db).await?;
+            let (provider_setting, model_setting, locale_setting) =
+                resolve_transcription_defaults(&state.db).await?;
             let requested_provider = args.optional_string(&["provider_id", "providerId"])?;
-            let default_model = compatible_speech_model_default(requested_provider.as_deref(), provider_setting.as_deref(), model_setting);
+            let default_model = compatible_speech_model_default(
+                requested_provider.as_deref(),
+                provider_setting.as_deref(),
+                model_setting,
+            );
             let provider_id = requested_provider
                 .filter(|value| !value.trim().is_empty())
                 .or(provider_setting.filter(|value| !value.trim().is_empty()))

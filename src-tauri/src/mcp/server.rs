@@ -24,9 +24,9 @@ impl McpServer {
         let mut reader = BufReader::new(stdin.lock());
         let mut writer = stdout.lock();
 
-        while let Some(body) = protocol::read_message(&mut reader)? {
+        while let Some((body, framing)) = protocol::read_message(&mut reader)? {
             if let Some(response) = runtime.block_on(self.handle_body(&body)) {
-                protocol::write_message(&mut writer, &response)?;
+                protocol::write_message(&mut writer, &response, framing)?;
             }
         }
 

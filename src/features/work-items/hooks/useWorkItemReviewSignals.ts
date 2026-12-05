@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 
-import { listExternalCliRunEvents } from "../../../lib/tauri";
+import { inspectWorkflowReadiness, listExternalCliRunEvents } from "../../../lib/tauri";
 import type {
   AgentDefinition,
   AgentModelBinding,
@@ -38,7 +38,6 @@ import {
   isWorkflowRunStale,
   summarizeModelUsage,
 } from "../lib/workItemListPageHelpers";
-import { buildWorkItemWorkflowReadiness } from "../lib/workItemWorkflowReadiness";
 
 type WorkItemReviewSignalsInput = {
   selectedArtifactStage: string | null;
@@ -207,29 +206,15 @@ export function useWorkItemReviewSignals({
       .sort((a, b) => b[1] - a[1])
       .slice(0, 3);
   }, [artifacts]);
-  const workflowReadiness = useMemo(() => buildWorkItemWorkflowReadiness({
-    selectedWorkItem,
-    teamAssignments,
-    agentTeams,
-    teamMemberships,
-    agentDefinitions,
-    workflowPolicies,
-    modelBindings,
-    modelDefinitions,
-    providers,
-    resolvedRepository,
-  }), [
-    selectedWorkItem,
-    teamAssignments,
-    agentTeams,
-    teamMemberships,
-    agentDefinitions,
-    workflowPolicies,
-    modelBindings,
-    modelDefinitions,
-    providers,
-    resolvedRepository,
-  ]);
+  const readinessQuery = useQuery({
+    queryKey: ["workflow-readiness", selectedWorkItem?.id, selectedWorkItem?.status, teamAssignments, agentTeams, teamMemberships, agentDefinitions, workflowPolicies, modelBindings, modelDefinitions, providers, resolvedRepository],
+    queryFn: () => inspectWorkflowReadiness(selectedWorkItem!.id),
+    enabled: !!selectedWorkItem?.id,
+    refetchInterval: 5000,
+  });
+  const workflowReadiness = readinessQuery.isError
+    ? { blockers: ["Could not load workflow readiness. Check the connection and retry."], warnings: [], checks: [], suggested_steps: [] }
+    : readinessQuery.data ?? { blockers: ["Checking workflow readiness..."], warnings: [], checks: [], suggested_steps: [] };
 
   return {
     selectedDagNodeId,

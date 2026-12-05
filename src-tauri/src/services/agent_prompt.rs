@@ -26,6 +26,12 @@ pub(crate) fn build_agent_prompt(
         ));
     }
 
+    if let Some(instructions) = context.get("prompt_template_instructions") {
+        prompt.push_str("\nAgent template instructions:\n");
+        prompt.push_str(instructions);
+        prompt.push_str("\n\n");
+    }
+
     append_stage_instructions(&mut prompt, stage_name);
     append_context(&mut prompt, context, stage_name);
     append_boundaries(&mut prompt, boundaries);
@@ -155,7 +161,9 @@ fn append_context(prompt: &mut String, context: &HashMap<String, String>, stage_
     } else {
         prompt.push_str("Context:\n");
         for (key, value) in context {
-            prompt.push_str(&format!("{}: {}\n", key, value));
+            if key != "prompt_template_instructions" {
+                prompt.push_str(&format!("{}: {}\n", key, value));
+            }
         }
     }
 }
@@ -165,17 +173,24 @@ fn append_context(prompt: &mut String, context: &HashMap<String, String>, stage_
 pub(crate) fn coding_task_recap(context: &HashMap<String, String>) -> String {
     let mut recap = String::new();
     for (key, limit) in [
-        ("work_item_title", 200), ("work_item_type", 40),
-        ("work_item_problem_statement", 300), ("work_item_description", 350),
-        ("work_item_acceptance_criteria", 550), ("work_item_constraints", 450),
-        ("implementation_plan", 500), ("skill_instructions", 300),
+        ("prompt_template_instructions", 1_000),
+        ("work_item_title", 200),
+        ("work_item_type", 40),
+        ("work_item_problem_statement", 300),
+        ("work_item_description", 350),
+        ("work_item_acceptance_criteria", 550),
+        ("work_item_constraints", 450),
+        ("implementation_plan", 500),
+        ("skill_instructions", 300),
     ] {
         if let Some(value) = context.get(key).filter(|value| !value.is_empty()) {
             recap.push_str(key);
             recap.push_str(": ");
             let mut chars = value.chars();
             recap.extend(chars.by_ref().take(limit));
-            if chars.next().is_some() { recap.push_str(" [truncated]"); }
+            if chars.next().is_some() {
+                recap.push_str(" [truncated]");
+            }
             recap.push('\n');
         }
     }
@@ -230,15 +245,31 @@ mod skill_prompt_tests {
         let mut prompt = String::new();
         append_context(&mut prompt, &context, "coding");
         assert_eq!(prompt.matches('é').count(), 1_000);
-        assert_eq!(prompt.lines().find(|line| line.starts_with("work_item_constraints: ")).unwrap().split_once(": ").unwrap().1.len(), 800);
+        assert_eq!(
+            prompt
+                .lines()
+                .find(|line| line.starts_with("work_item_constraints: "))
+                .unwrap()
+                .split_once(": ")
+                .unwrap()
+                .1
+                .len(),
+            800
+        );
     }
 
     #[test]
     fn coding_recap_reserves_space_for_requirements_with_large_multiline_context() {
         let mut context = HashMap::new();
         context.insert("work_item_description".into(), "long\n".repeat(1_000));
-        context.insert("work_item_acceptance_criteria".into(), format!("ACCEPTANCE_START\n{}", "é".repeat(1_000)));
-        context.insert("work_item_constraints".into(), "CONSTRAINT_START\n".to_owned() + &"x".repeat(1_000));
+        context.insert(
+            "work_item_acceptance_criteria".into(),
+            format!("ACCEPTANCE_START\n{}", "é".repeat(1_000)),
+        );
+        context.insert(
+            "work_item_constraints".into(),
+            "CONSTRAINT_START\n".to_owned() + &"x".repeat(1_000),
+        );
         context.insert("implementation_plan".into(), "plan".repeat(1_000));
         let recap = coding_task_recap(&context);
         assert!(recap.contains("ACCEPTANCE_START\n"));

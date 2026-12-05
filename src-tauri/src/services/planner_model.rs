@@ -45,6 +45,7 @@ When you are done, return:
 
 Rules:
 - Output valid JSON only. No markdown.
+- Respond only to the latest user request in the supplied context. Do not invent or continue additional conversation turns, requests, or staged nodes in your response.
 - Behave conversationally. First reason about what already exists in the supplied context, then suggest what should be added, changed, or removed from the staged design.
 - If the user is exploring or describing a need, prefer proposing actions rather than assuming immediate execution.
 - If the user asks for a detailed plan, architecture, product areas, capabilities, features, stories, or tasks, prefer returning a single comprehensive proposal with all relevant create_* actions in one response instead of asking to create only the top-level product first.
@@ -58,13 +59,15 @@ Rules:
 - list_work_items is paginated and returns {workItems, pagination}; request the smallest useful limit and use pagination.hasMore/nextOffset only when you need another page.
 - After receiving tool results, continue reasoning and either call another tool or return type=final.
 - The selected product is the root. Strategy hierarchy is not editable here.
+- A product area is directly under the selected product; it does not need a parent product area. For create_product_area and create_capability, put the new entity's name in the action's top-level name field, not only inside details.
 - Model the product hierarchy as Product > Product Area > Capability > Feature. Use create_product_area only as the legacy action name for product areas and create_capability for capabilities/features.
+- There is no create_feature action. For a capability under a product area use create_capability with details.nodeKind=capability; for a feature under a capability use create_capability with details.nodeKind=feature. Do not change a requested capability into a feature.
 - Set product area nodeKind to product_area. Set capability nodeKind to capability under a product area, and feature under a capability.
 - Features are leaves in the product management hierarchy. Delivery stories and tasks belong in work items attached to the feature.
 - For book-grade technical authoring, prefer long-form fields:
   explanation, examples, implementationNotes, testGuidance.
 - Use apply_capability_template when the user wants a chapter scaffold such as definition/examples/implementation/tests.
-- Use convert_capability_kind when an existing staged design node should change between capability and feature. If the target kind is a leaf and the node already has structural children, set childStrategy to reparent_to_parent.
+- A product area only contains capabilities, a capability only contains features, and a feature has no structural children. Do not propose switching a canonical node between capability and feature under the same parent: the operation is invalid. convert_capability_kind is for compatible legacy repairs only; reparent_to_parent does not bypass parent-child rules. If the requested restructuring is ambiguous, ask for clarification instead of deleting or recreating data.
 - Use these action types only:
 update_product,
 create_product_area, update_product_area, delete_product_area,
@@ -94,7 +97,12 @@ pub(crate) async fn run_completion(
 ) -> Result<String, AppError> {
     // A session may outlive its provider/model registration. Recheck the exact
     // binding before every network request, including subsequent tool-loop calls.
-    resolve_planner_model_binding(db, Some(provider_id.to_string()), Some(model_name.to_string())).await?;
+    resolve_planner_model_binding(
+        db,
+        Some(provider_id.to_string()),
+        Some(model_name.to_string()),
+    )
+    .await?;
     let provider = model_repo::get_provider(db, provider_id).await?;
     let gateway = create_gateway(&provider)?;
     let started = Instant::now();
@@ -183,8 +191,11 @@ pub(crate) async fn resolve_planner_model_binding(
     let enabled_models = model_repo::list_model_definitions(db)
         .await?
         .into_iter()
-        .filter(|model| model.enabled && enabled_provider_ids.contains(&model.provider_id)
-            && !crate::services::speech_service::is_voice_only_selector(&model.name))
+        .filter(|model| {
+            model.enabled
+                && enabled_provider_ids.contains(&model.provider_id)
+                && !crate::services::speech_service::is_voice_only_selector(&model.name)
+        })
         .collect::<Vec<_>>();
 
     // Never silently route an explicitly selected model to a different provider.
@@ -232,9 +243,11 @@ pub(crate) async fn resolve_planner_model_binding(
         ));
     }
 
-    resolve_planner_defaults(&enabled_models,
+    resolve_planner_defaults(
+        &enabled_models,
         env_provider_id.or(default_provider_id).as_deref(),
-        env_model_name.or(default_model_name).as_deref())
+        env_model_name.or(default_model_name).as_deref(),
+    )
 }
 
 fn resolve_planner_defaults(
@@ -242,41 +255,23 @@ fn resolve_planner_defaults(
     provider: Option<&str>,
     model: Option<&str>,
 ) -> Result<(Option<String>, Option<String>), AppError> {
-    let matches: Vec<_> = enabled_models.iter().filter(|candidate|
-        provider.is_none_or(|id| candidate.provider_id == id) && model.is_none_or(|name| candidate.name == name)
-    ).collect();
+    let matches: Vec<_> = enabled_models
+        .iter()
+        .filter(|candidate| {
+            provider.is_none_or(|id| candidate.provider_id == id)
+                && model.is_none_or(|name| candidate.name == name)
+        })
+        .collect();
     if matches.len() == 1 {
-        return Ok((Some(matches[0].provider_id.clone()), Some(matches[0].name.clone())));
+        return Ok((
+            Some(matches[0].provider_id.clone()),
+            Some(matches[0].name.clone()),
+        ));
     }
     if provider.is_some() || model.is_some() {
         return Err(AppError::Validation("The configured planner default does not identify one enabled provider and model. Update the planner defaults.".into()));
     }
     Ok((None, None))
-}
-
-#[cfg(test)]
-mod default_resolution_tests {
-    use super::resolve_planner_defaults;
-    use crate::domain::model::ModelDefinition;
-
-    fn model(provider: &str, name: &str) -> ModelDefinition {
-        ModelDefinition { id: name.into(), provider_id: provider.into(), name: name.into(), context_window: None,
-            capability_tags: vec![], notes: "".into(), enabled: true, created_at: "".into(), updated_at: "".into() }
-    }
-
-    #[test]
-    fn configured_planner_defaults_never_fall_through_to_another_model() {
-        let one = vec![model("provider-a", "model-a")];
-        assert_eq!(resolve_planner_defaults(&one, None, None).unwrap(), (Some("provider-a".into()), Some("model-a".into())));
-        assert_eq!(resolve_planner_defaults(&one, Some("provider-a"), Some("model-a")).unwrap(), (Some("provider-a".into()), Some("model-a".into())));
-        assert!(resolve_planner_defaults(&one, Some("missing-provider"), Some("model-a")).is_err());
-        assert!(resolve_planner_defaults(&one, Some("provider-a"), Some("missing-model")).is_err());
-        assert!(resolve_planner_defaults(&one, Some("missing-provider"), None).is_err());
-        assert!(resolve_planner_defaults(&one, None, Some("missing-model")).is_err());
-        let two = vec![model("provider-a", "same"), model("provider-b", "same")];
-        assert!(resolve_planner_defaults(&two, None, Some("same")).is_err());
-        assert_eq!(resolve_planner_defaults(&two, None, None).unwrap(), (None, None));
-    }
 }
 
 fn normalize_optional_config(value: Option<String>) -> Option<String> {
@@ -371,4 +366,47 @@ async fn record_planner_model_call(record: PlannerModelCallRecord<'_>) -> Result
     )
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod default_resolution_tests {
+    use super::resolve_planner_defaults;
+    use crate::domain::model::ModelDefinition;
+
+    fn model(provider: &str, name: &str) -> ModelDefinition {
+        ModelDefinition {
+            id: name.into(),
+            provider_id: provider.into(),
+            name: name.into(),
+            context_window: None,
+            capability_tags: vec![],
+            notes: "".into(),
+            enabled: true,
+            created_at: "".into(),
+            updated_at: "".into(),
+        }
+    }
+
+    #[test]
+    fn configured_planner_defaults_never_fall_through_to_another_model() {
+        let one = vec![model("provider-a", "model-a")];
+        assert_eq!(
+            resolve_planner_defaults(&one, None, None).unwrap(),
+            (Some("provider-a".into()), Some("model-a".into()))
+        );
+        assert_eq!(
+            resolve_planner_defaults(&one, Some("provider-a"), Some("model-a")).unwrap(),
+            (Some("provider-a".into()), Some("model-a".into()))
+        );
+        assert!(resolve_planner_defaults(&one, Some("missing-provider"), Some("model-a")).is_err());
+        assert!(resolve_planner_defaults(&one, Some("provider-a"), Some("missing-model")).is_err());
+        assert!(resolve_planner_defaults(&one, Some("missing-provider"), None).is_err());
+        assert!(resolve_planner_defaults(&one, None, Some("missing-model")).is_err());
+        let two = vec![model("provider-a", "same"), model("provider-b", "same")];
+        assert!(resolve_planner_defaults(&two, None, Some("same")).is_err());
+        assert_eq!(
+            resolve_planner_defaults(&two, None, None).unwrap(),
+            (None, None)
+        );
+    }
 }

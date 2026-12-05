@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# macOS PDFKit validates the text of a large disposable database export.
+set -euo pipefail
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+temp_dir="$(mktemp -d "${TMPDIR:-/tmp}/aruvi-large-pdf.XXXXXX")"
+trap 'rm -rf "$temp_dir"' EXIT
+cd "$root"
+export ARUVI_TEST_PDF_OUTPUT="$temp_dir/book.pdf"
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib large_product_book_pdf_generates -- --ignored
+swift - "$ARUVI_TEST_PDF_OUTPUT" <<'SWIFT'
+import Foundation
+import PDFKit
+let url = URL(fileURLWithPath: CommandLine.arguments[1])
+guard let pdf = PDFDocument(url: url), let text = pdf.string else {
+    fatalError("Unable to read generated PDF text")
+}
+let lines = Set(text.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) })
+let missing = (1...2101).filter { !lines.contains("PDF Story \($0) TBD") }
+guard missing.isEmpty, lines.contains("PDF Child task TBD"), !text.contains("Other product private PDF story") else {
+    fatalError("Large PDF is missing work or contains another product's work")
+}
+print("Verified 2,101 stories and child task in \(pdf.pageCount) PDF pages")
+SWIFT

@@ -53,6 +53,8 @@ export function buildProductOverviewHtml({
   workItems?: WorkItem[];
   references?: ProductReference[];
 }) {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_docs_assembly?: (input: unknown) => string }).__aruvi_product_docs_assembly;
+  if (native && tree) return native({ product, tree, workItems, references, generatedAt: new Date().toLocaleString() });
   const allWorkItems = sortWorkItems(workItems);
   const metrics = buildWorkItemMetrics(allWorkItems);
   const rootSectionCount = tree?.roots.length ?? 0;

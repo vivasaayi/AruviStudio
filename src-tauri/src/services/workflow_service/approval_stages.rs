@@ -1,7 +1,7 @@
 use super::WorkflowService;
 use crate::domain::workflow::{TransitionTrigger, WorkflowStage};
 use crate::error::AppError;
-use crate::persistence::{settings_repo, workflow_repo};
+use crate::persistence::settings_repo;
 use crate::services::{workflow_agent_stage, workflow_approval_gate};
 use tracing::info;
 
@@ -24,16 +24,6 @@ impl WorkflowService {
         .await?
         {
             if workflow_approval_gate::is_auto_plan_approval_enabled(self.db.as_ref()).await? {
-                let workflow_run =
-                    workflow_repo::get_workflow_run(&self.db, workflow_run_id).await?;
-                workflow_approval_gate::record_plan_approval(
-                    self.db.as_ref(),
-                    workflow_run_id,
-                    &workflow_run.work_item_id,
-                    "approved",
-                    "Plan auto-approved by workflow setting",
-                )
-                .await?;
                 self.transition_stage(
                     workflow_run_id,
                     WorkflowStage::PendingPlanApproval,
@@ -78,15 +68,6 @@ impl WorkflowService {
             .as_deref()
                 == Some("passed")
         {
-            let workflow_run = workflow_repo::get_workflow_run(&self.db, workflow_run_id).await?;
-            workflow_approval_gate::record_test_review_approval(
-                self.db.as_ref(),
-                workflow_run_id,
-                &workflow_run.work_item_id,
-                "approved",
-                "Test review auto-approved by workflow setting",
-            )
-            .await?;
             self.transition_stage(
                 workflow_run_id,
                 WorkflowStage::PendingTestReview,

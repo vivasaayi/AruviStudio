@@ -1,3 +1,5 @@
+use serde_json::json;
+
 use super::super::definitions::{
     boolean_property, empty_object_schema, enum_property, first_class_tool, integer_property,
     object_schema, string_property, ToolDefinition,
@@ -9,6 +11,12 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
             "repositories.list",
             "List Repositories",
             "List registered repositories.",
+            empty_object_schema(),
+        ),
+        first_class_tool(
+            "repositories.attachments.list_all",
+            "List All Repository Attachments",
+            "List repository attachments across product and product area scopes.",
             empty_object_schema(),
         ),
         first_class_tool(
@@ -81,6 +89,20 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
                     ("productId", string_property("Optional product id.")),
                     ("productAreaId", string_property("Optional product area id.")),
                     ("workItemId", string_property("Optional work item id.")),
+                    ("expected", json!({
+                        "type":"object",
+                        "description":"Optional snapshot for work-item creation; pass null for absent fields to reject concurrent changes.",
+                        "properties":{
+                            "product_id":{"type":["string","null"]},
+                            "product_area_id":{"type":["string","null"]},
+                            "resolved_repository_id":{"type":["string","null"]},
+                            "repo_override_id":{"type":["string","null"]},
+                            "active_repo_id":{"type":["string","null"]},
+                            "branch_name":{"type":["string","null"]}
+                        },
+                        "required":["product_id","product_area_id","resolved_repository_id","repo_override_id","active_repo_id","branch_name"],
+                        "additionalProperties":false
+                    })),
                     (
                         "preferredPath",
                         string_property("Optional preferred workspace path."),
@@ -113,6 +135,20 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
                         "relativePath",
                         string_property("Repository-relative file path."),
                     ),
+                    ("expectedRoot", string_property("Optional workspace root captured earlier; reject if it changed.")),
+                ],
+                &["repositoryId", "relativePath"],
+            ),
+        ),
+        first_class_tool(
+            "repositories.files.read_binary",
+            "Read Binary Repository File",
+            "Read a saved file up to 8 MiB as base64; optionally reject a changed workspace root.",
+            object_schema(
+                vec![
+                    ("repositoryId", string_property("The repository id.")),
+                    ("relativePath", string_property("Repository-relative file path.")),
+                    ("expectedRoot", string_property("Optional workspace root captured when browsing.")),
                 ],
                 &["repositoryId", "relativePath"],
             ),
@@ -129,6 +165,7 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
                         string_property("Repository-relative file path."),
                     ),
                     ("content", string_property("New file content.")),
+                    ("expectedRoot", string_property("Optional workspace root captured earlier; reject if it changed.")),
                 ],
                 &["repositoryId", "relativePath", "content"],
             ),
@@ -136,7 +173,7 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
         first_class_tool(
             "repositories.files.get_sha256",
             "Get Repository File SHA256",
-            "Get the SHA256 of a repository file.",
+            "Get a repository file's SHA256 and workspace root from the same guarded snapshot.",
             object_schema(
                 vec![
                     ("repositoryId", string_property("The repository id.")),
@@ -144,6 +181,7 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
                         "relativePath",
                         string_property("Repository-relative file path."),
                     ),
+                    ("expectedRoot", string_property("Optional workspace root captured earlier; reject if it changed.")),
                 ],
                 &["repositoryId", "relativePath"],
             ),
@@ -164,8 +202,57 @@ pub(super) fn definitions() -> Vec<ToolDefinition> {
                         "baseSha256",
                         string_property("Optional expected base SHA256 for optimistic locking."),
                     ),
+                    ("expectedRoot", string_property("Optional workspace root captured earlier; reject if it changed.")),
                 ],
                 &["repositoryId", "relativePath", "patch"],
+            ),
+        ),
+        first_class_tool(
+            "repositories.files.preview_patch",
+            "Preview Repository Patch",
+            "Preview a patch against a captured workspace root without writing. Retain the returned workspace_root, base_sha256 and exists values for reviewed application.",
+            object_schema(
+                vec![
+                    ("repositoryId", string_property("The repository id.")),
+                    ("relativePath", string_property("Repository-relative file path.")),
+                    ("patch", string_property("Unified patch text to preview.")),
+                    ("baseSha256", string_property("Optional expected base SHA256.")),
+                    ("expectedRoot", string_property("Workspace root captured when reading the file.")),
+                ],
+                &["repositoryId", "relativePath", "patch", "expectedRoot"],
+            ),
+        ),
+        first_class_tool(
+            "repositories.files.apply_reviewed_patch",
+            "Apply Reviewed Repository Patch",
+            "Apply a previously previewed patch only if its workspace root and file baseline still match.",
+            object_schema(
+                vec![
+                    ("repositoryId", string_property("The repository id.")),
+                    ("relativePath", string_property("Repository-relative file path.")),
+                    ("patch", string_property("The reviewed unified patch.")),
+                    ("baseSha256", string_property("Base SHA256 returned by preview.")),
+                    ("expectedExists", boolean_property("File existence returned by preview.")),
+                    ("expectedRoot", string_property("Workspace root returned by preview.")),
+                ],
+                &["repositoryId", "relativePath", "patch", "baseSha256", "expectedExists", "expectedRoot"],
+            ),
+        ),
+        first_class_tool(
+            "repositories.files.apply_reviewed_patches",
+            "Apply Reviewed Repository Patches",
+            "Checks every reviewed target before writing. Files are written sequentially; a later failure can leave earlier files and the failed file changed. Inspect applied, error and failed_path in the result, and inspect all targets after a lost response.",
+            object_schema(
+                vec![
+                    ("repositoryId", string_property("The repository id.")),
+                    ("expectedRoot", string_property("Workspace root returned by preview.")),
+                    ("patches", json!({"type":"array", "minItems":1, "maxItems":20, "items": {
+                        "type":"object", "additionalProperties":false,
+                        "properties": {"path":{"type":"string"}, "patch":{"type":"string"}, "baseSha256":{"type":"string"}, "expectedExists":{"type":"boolean"}},
+                        "required":["path","patch","baseSha256","expectedExists"]
+                    }})),
+                ],
+                &["repositoryId", "expectedRoot", "patches"],
             ),
         ),
         first_class_tool(

@@ -78,7 +78,7 @@ pub(crate) async fn resolve_mobile_planner_product_context(
             })
             .cloned()
             .collect::<Vec<_>>();
-        matches.sort_by(|left, right| right.name.len().cmp(&left.name.len()));
+        matches.sort_by_key(|item| std::cmp::Reverse(item.name.len()));
         if let Some(product) = matches.into_iter().next() {
             return Ok(Some(product));
         }

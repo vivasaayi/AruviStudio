@@ -264,3 +264,13 @@ test("portfolio manage tab edits strategy hierarchy with modals and double-confi
   await page.getByRole("button", { name: "Delete Node" }).click();
   await expect(page.getByText("Wearable Computing", { exact: true })).toHaveCount(0);
 });
+
+test("desktop work detail requests backend workflow readiness", async ({ page }) => {
+  await page.goto("/work-items");
+  await page.getByText("Publish keyboard shortcuts guide", { exact: true }).click();
+  await expect(page.getByText("Workflow Readiness Check")).toBeVisible();
+  await expect(page.getByText("Advisory snapshot.")).toBeVisible();
+  await expect(page.getByText("Suggested Execution Steps")).toBeVisible();
+  await expect(page.getByText("Confirm requirements, constraints, and acceptance criteria are complete.")).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__ARUVI_E2E__.getInvokeCalls("inspect_workflow_readiness").some((call) => call.args.workItemId === "work-item-calc-product-docs"))).toBe(true);
+});

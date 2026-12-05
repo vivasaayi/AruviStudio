@@ -91,7 +91,10 @@ pub(super) fn repository_git_diff(local_path: &str, max_bytes: i64) -> Result<Va
     let head_tree = repo.head().ok().and_then(|head| head.peel_to_tree().ok());
     let staged = repo.diff_tree_to_index(head_tree.as_ref(), None, None)?;
     let mut options = git2::DiffOptions::new();
-    options.include_untracked(true).recurse_untracked_dirs(true).show_untracked_content(true);
+    options
+        .include_untracked(true)
+        .recurse_untracked_dirs(true)
+        .show_untracked_content(true);
     let unstaged = repo.diff_index_to_workdir(None, Some(&mut options))?;
     let limit = max_bytes.clamp(1_024, 2_000_000) as usize;
     let mut bytes = Vec::with_capacity(limit.min(32 * 1024));
@@ -101,7 +104,10 @@ pub(super) fn repository_git_diff(local_path: &str, max_bytes: i64) -> Result<Va
         target.extend_from_slice(&part[..part.len().min(remaining)]);
         *truncated |= part.len() > remaining;
     }
-    for (title, diff) in [("--- Staged changes ---\n", &staged), ("\n--- Working tree changes ---\n", &unstaged)] {
+    for (title, diff) in [
+        ("--- Staged changes ---\n", &staged),
+        ("\n--- Working tree changes ---\n", &unstaged),
+    ] {
         append_bounded(&mut bytes, title.as_bytes(), limit, &mut truncated);
         diff.print(git2::DiffFormat::Patch, |_delta, _hunk, line| {
             if matches!(line.origin(), '+' | '-' | ' ') {

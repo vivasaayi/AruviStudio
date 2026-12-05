@@ -95,17 +95,35 @@ mod tests {
 
     #[test]
     fn provider_http_error_retains_text_and_adds_status_without_other_error_metadata() {
-        let provider = crate::error::AppError::from(aruvi_model_client::ClientError::Http { status: 429, message: "API error 429".into() });
+        let provider = crate::error::AppError::from(aruvi_model_client::ClientError::Http {
+            status: 429,
+            message: "API error 429".into(),
+        });
         let result = error_tool_result("aruvi_models", &provider);
         assert_eq!(result["isError"], true);
         assert_eq!(result["structuredContent"]["provider_http_status"], 429);
-        assert!(result["content"][0]["text"].as_str().unwrap().contains("Provider error: API error 429"));
-        let local = error_tool_result("aruvi_models", &crate::error::AppError::Validation("invalid".into()));
+        assert!(result["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Provider error: API error 429"));
+        let local = error_tool_result(
+            "aruvi_models",
+            &crate::error::AppError::Validation("invalid".into()),
+        );
         assert!(local.get("structuredContent").is_none());
-        let transport = crate::error::AppError::from(aruvi_model_client::ClientError::Transport { kind: aruvi_model_client::TransportErrorKind::Timeout, message: "timed out".into() });
+        let transport = crate::error::AppError::from(aruvi_model_client::ClientError::Transport {
+            kind: aruvi_model_client::TransportErrorKind::Timeout,
+            message: "timed out".into(),
+        });
         let result = error_tool_result("aruvi_models", &transport);
-        assert_eq!(result["structuredContent"]["provider_transport_kind"], "timeout");
-        assert!(result["content"][0]["text"].as_str().unwrap().contains("Provider error: timed out"));
+        assert_eq!(
+            result["structuredContent"]["provider_transport_kind"],
+            "timeout"
+        );
+        assert!(result["content"][0]["text"]
+            .as_str()
+            .unwrap()
+            .contains("Provider error: timed out"));
     }
 
     #[test]
