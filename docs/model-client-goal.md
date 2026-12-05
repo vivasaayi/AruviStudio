@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Full native workspace scenario
+
+At revision `9a5df3b`, the browser/MCP workspace scenario passed against a
+disposable native server, temporary Git repositories and a simulated provider.
+It covered product-scoped Book exports, workspace attachment, repository file
+operations and Copilot paths. The first attempt used a macOS temporary path
+whose symlinked spelling differed from the server's canonical workspace root;
+the rerun used its canonical path and passed. The clean `1491854` image also
+passed its hosted ARM64 and AMD64 acceptance; the newer image containing the
+product editor draft fix remains in acceptance, and neither was deployed by
+this check.
+
 ## Unit, frontend and additional isolated acceptance
 
 At revision `140fbec`, `scripts/test unit` passed the terminology check, 429
