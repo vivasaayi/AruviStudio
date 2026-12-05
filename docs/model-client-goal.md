@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Book hierarchy index (in validation)
+
+The Book node index is now built from the typed Rust hierarchy. Its previous
+value-based implementation remains as a comparison path. Focused tests compare
+index output and stable ordering for English, Swedish and Turkish, including
+repeated names, paths, deadline and size limits. The full Rust suite passed
+429 tests with nine ignored, and the desktop export comparison and rebuilt-server
+browser preview passed. Clean-image and deployment checks remain pending; other
+document values still use QuickJS.
+
 ## Typed hierarchy counts and contents (in validation)
 
 Book and Docs now count hierarchy nodes and construct table-of-contents items

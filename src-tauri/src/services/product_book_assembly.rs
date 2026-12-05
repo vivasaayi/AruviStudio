@@ -232,7 +232,11 @@ pub(super) fn render<'js>(
         .json_parse(atlas_json)?
         .into_array()
         .ok_or_else(|| failure("Product Book reference atlas is invalid"))?;
-    let index_json = super::product_book_toc::index(roots.clone(), collator, limit, deadline)?;
+    let index_json = if let Some(nodes) = native_roots {
+        super::product_book_toc::index_native(nodes, collator, limit, deadline)?
+    } else {
+        super::product_book_toc::index(roots.clone(), collator, limit, deadline)?
+    };
     let node_index = context
         .json_parse(index_json)?
         .into_array()

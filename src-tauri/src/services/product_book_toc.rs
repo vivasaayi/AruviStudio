@@ -586,6 +586,49 @@ pub(super) fn index<'js>(
     Ok(output)
 }
 
+/// Build the Book index directly from the typed hierarchy snapshot.
+pub(super) fn index_native(
+    nodes: &[crate::domain::product::HierarchyTreeNode], collator: &CollatorBorrowed<'static>,
+    limit: usize, deadline: Instant,
+) -> rquickjs::Result<String> {
+    use crate::domain::product::{HierarchyNodeKind, HierarchyNodeType};
+    let mut stack = vec![(nodes, 0_usize)];
+    let mut entries = Vec::<IndexEntry>::new();
+    let mut total_bytes = 0_usize;
+    while let Some((nodes, index)) = stack.last_mut() {
+        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+        if *index == nodes.len() { stack.pop(); continue; }
+        if entries.len() >= 100_000 { return Err(failure("Product Book index exceeds the source row limit")); }
+        let node = &nodes[*index]; *index += 1;
+        let id = if node.node_type == HierarchyNodeType::ProductArea { format!("product-area-{}", node.id) }
+            else { format!("capability-{}", node.capability_id.as_deref().unwrap_or(&node.id)) };
+        let title = node.name.clone();
+        let kind_label = match node.node_kind {
+            HierarchyNodeKind::ProductArea => "Product Area",
+            HierarchyNodeKind::Capability => "Capability",
+            HierarchyNodeKind::Feature => "Feature",
+        };
+        let mut path_label = String::new();
+        for (i, part) in node.path.iter().enumerate() {
+            if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+            if i > 0 { super::product_book_inline::push(&mut path_label, " / ", limit).map_err(failure)?; }
+            super::product_book_inline::push(&mut path_label, part, limit).map_err(failure)?;
+        }
+        total_bytes = total_bytes.checked_add(id.len()).and_then(|n| n.checked_add(title.len()))
+            .and_then(|n| n.checked_add(path_label.len())).and_then(|n| n.checked_add(kind_label.len()))
+            .ok_or_else(|| failure("Product Book index exceeds the renderer limit"))?;
+        if total_bytes > limit { return Err(failure("Product Book index exceeds the renderer limit")); }
+        entries.push(IndexEntry { id, title, path_label, kind_label });
+        if !node.children.is_empty() { stack.push((&node.children, 0)); }
+    }
+    let order = stable_order(&entries, collator, deadline)?;
+    let ordered: Vec<&IndexEntry> = order.into_iter().map(|i| &entries[i]).collect();
+    let output = super::product_book_renderer::serialize_bounded(&ordered, limit)
+        .map_err(|_| failure("Product Book index exceeds the renderer limit"))?;
+    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    Ok(output)
+}
+
 fn stable_order(
     entries: &[IndexEntry],
     collator: &CollatorBorrowed<'static>,
@@ -725,7 +768,8 @@ mod tests {
         let roots: Vec<HierarchyTreeNode> = serde_json::from_value(source["tree"]["roots"].clone()).unwrap();
         let mut generated = Vec::new();
         for i in 0..24 {
-            let mut node = roots[0].clone(); node.id = format!("node-{i}"); node.name = format!("Name 😀 & {i}");
+            let mut node = roots[0].clone(); node.id = format!("node-{i}"); node.name = ["Ångström", "Zebra", "İstanbul", "😀 & <" ][i % 4].into();
+            node.path = vec!["Root &".into(), format!("Path {i} 😀")];
             node.node_type = if i % 3 == 0 { HierarchyNodeType::ProductArea } else { HierarchyNodeType::Capability };
             node.node_kind = if i % 2 == 0 { HierarchyNodeKind::Feature } else { HierarchyNodeKind::Capability };
             node.capability_id = if i % 4 == 0 { None } else { Some(format!("cap-{i}")) };
@@ -743,6 +787,18 @@ mod tests {
                 }
                 let expected = docs_items(values.clone(), has_work, 1024 * 1024, deadline).unwrap();
                 assert_eq!(items_native(&generated, has_work, false, true, 1024 * 1024, deadline).unwrap(), expected);
+            }
+            use icu_collator::{options::CollatorOptions, Collator};
+            use icu_locale_core::Locale;
+            for locale in ["en-US", "sv-SE", "tr-TR"] {
+                let locale: Locale = locale.parse().unwrap();
+                let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+                let expected = index(values.clone(), &collator, 1024 * 1024, deadline).unwrap();
+                let actual = index_native(&generated, &collator, 1024 * 1024, deadline).unwrap();
+                assert_eq!(actual, expected);
+                assert_eq!(index_native(&generated, &collator, actual.len(), deadline).unwrap(), expected);
+                assert!(index_native(&generated, &collator, actual.len() - 1, deadline).is_err());
+                assert!(index_native(&generated, &collator, 1024 * 1024, Instant::now()).is_err());
             }
             assert_eq!(count_native(&generated, deadline).unwrap(), (24, 23));
             assert!(count_native(&generated, Instant::now()).is_err());
