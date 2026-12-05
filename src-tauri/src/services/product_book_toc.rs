@@ -24,11 +24,11 @@ struct Writer {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct IndexEntry {
-    id: String,
-    title: String,
-    path_label: String,
-    kind_label: &'static str,
+pub(super) struct IndexEntry {
+    pub id: String,
+    pub title: String,
+    pub path_label: String,
+    pub kind_label: &'static str,
 }
 
 #[derive(Serialize, serde::Deserialize)]
@@ -715,6 +715,17 @@ pub(super) fn index_native(
     nodes: &[crate::domain::product::HierarchyTreeNode], collator: &CollatorBorrowed<'static>,
     limit: usize, deadline: Instant,
 ) -> rquickjs::Result<String> {
+    let entries = index_native_vec(nodes, collator, limit, deadline)?;
+    let output = super::product_book_renderer::serialize_bounded(&entries, limit)
+        .map_err(|_| failure("Product Book index exceeds the renderer limit"))?;
+    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    Ok(output)
+}
+
+pub(super) fn index_native_vec(
+    nodes: &[crate::domain::product::HierarchyTreeNode], collator: &CollatorBorrowed<'static>,
+    limit: usize, deadline: Instant,
+) -> rquickjs::Result<Vec<IndexEntry>> {
     use crate::domain::product::{HierarchyNodeKind, HierarchyNodeType};
     let mut stack = vec![(nodes, 0_usize)];
     let mut entries = Vec::<IndexEntry>::new();
@@ -746,11 +757,17 @@ pub(super) fn index_native(
         if !node.children.is_empty() { stack.push((&node.children, 0)); }
     }
     let order = stable_order(&entries, collator, deadline)?;
-    let ordered: Vec<&IndexEntry> = order.into_iter().map(|i| &entries[i]).collect();
-    let output = super::product_book_renderer::serialize_bounded(&ordered, limit)
+    let ordered: Vec<&IndexEntry> = order.iter().map(|&i| &entries[i]).collect();
+    super::product_book_renderer::validate_input_size(&ordered, limit)
         .map_err(|_| failure("Product Book index exceeds the renderer limit"))?;
     if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-    Ok(output)
+    let mut entries: Vec<Option<IndexEntry>> = entries.into_iter().map(Some).collect();
+    let mut result = Vec::with_capacity(order.len());
+    for index in order {
+        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+        result.push(entries[index].take().ok_or_else(|| failure("Product Book index ordering is invalid"))?);
+    }
+    Ok(result)
 }
 
 fn stable_order(
@@ -937,6 +954,9 @@ mod tests {
                 let expected = index(values.clone(), &collator, 1024 * 1024, deadline).unwrap();
                 let actual = index_native(&generated, &collator, 1024 * 1024, deadline).unwrap();
                 assert_eq!(actual, expected);
+                let typed = index_native_vec(&generated, &collator, actual.len(), deadline).unwrap();
+                assert_eq!(serde_json::to_string(&typed).unwrap(), expected);
+                assert!(index_native_vec(&generated, &collator, actual.len() - 1, deadline).is_err());
                 assert_eq!(index_native(&generated, &collator, actual.len(), deadline).unwrap(), expected);
                 assert!(index_native(&generated, &collator, actual.len() - 1, deadline).is_err());
                 assert!(index_native(&generated, &collator, 1024 * 1024, Instant::now()).is_err());

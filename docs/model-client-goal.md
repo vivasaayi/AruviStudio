@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Direct typed Book atlas and index (in validation)
+
+The production Book back matter now consumes the typed reference atlas and
+sorted node index directly, without serializing and reparsing them. A counting
+serializer preserves their exact previous JSON-size limits, and the value-based
+comparison path remains. Focused tests compared output, locale ordering, exact
+size boundaries and deadlines; 44 passed with six ignored. The full Rust suite
+passed 429 tests with nine ignored; the desktop export comparison and rebuilt
+native-server browser preview passed. The first desktop browser attempt lacked
+its Chrome executable setting; the configured retry passed. Other document
+values still use QuickJS, and clean-image and deployment checks are pending.
+
 ## Staging ingress fixture against the current branch image
 
 The infrastructure draft `codex/aruvi-compose-staging` at `aacd938` passed

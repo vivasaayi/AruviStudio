@@ -58,25 +58,6 @@ impl Writer {
     }
 }
 
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct AtlasRow {
-    pub id: String,
-    pub kind_label: String,
-    pub path_label: String,
-    pub title: String,
-    pub summary: String,
-    pub uri: String,
-}
-#[derive(serde::Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct IndexRow {
-    pub id: String,
-    pub title: String,
-    pub path_label: String,
-    pub kind_label: String,
-}
-
 pub(super) fn render(
     input: Object<'_>,
     limit: usize,
@@ -89,7 +70,7 @@ pub(super) fn render_with_native(
     input: Object<'_>,
     limit: usize,
     deadline: Instant,
-    native: Option<(&[AtlasRow], &[IndexRow])>,
+    native: Option<(&[super::product_book_references::AtlasEntry], &[super::product_book_toc::IndexEntry])>,
 ) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
@@ -233,7 +214,7 @@ pub(super) fn render_with_native(
             (
                 entry.id.clone(),
                 entry.title.clone(),
-                entry.kind_label.clone(),
+                entry.kind_label.to_owned(),
                 entry.path_label.clone(),
             )
         } else {

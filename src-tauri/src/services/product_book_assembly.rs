@@ -276,51 +276,40 @@ pub(super) fn render<'js>(
             book_refs.set(i, references.get::<Object>(index)?)?;
         }
     }
-    let atlas_json = if let Some(items) = native_refs {
-        super::product_book_references::atlas_native(
-            &product_id,
-            &name,
-            roots.clone(),
-            native_roots,
-            items,
-            &selected,
-            limit,
-            deadline,
-        )?
-    } else {
-        super::product_book_references::atlas(
-            &product_id,
-            &name,
-            roots.clone(),
-            book_refs.clone(),
-            limit,
-            deadline,
-        )?
-    };
     let native_back = native_refs.is_some() && native_roots.is_some();
     let (atlas, typed_atlas) = if native_back {
-        let rows: Vec<super::product_book_back_matter::AtlasRow> =
-            serde_json::from_str(&atlas_json)
-                .map_err(|_| failure("Product Book reference atlas is invalid"))?;
+        let rows = super::product_book_references::atlas_native_vec(
+            &product_id, &name, roots.clone(), native_roots,
+            native_refs.ok_or_else(|| failure("Product Book references are unavailable"))?,
+            &selected, limit, deadline,
+        )?;
         (None, Some(rows))
     } else {
+        let atlas_json = if let Some(items) = native_refs {
+            super::product_book_references::atlas_native(
+                &product_id, &name, roots.clone(), native_roots, items, &selected, limit, deadline,
+            )?
+        } else {
+            super::product_book_references::atlas(
+                &product_id, &name, roots.clone(), book_refs.clone(), limit, deadline,
+            )?
+        };
         let values = context
             .json_parse(atlas_json)?
             .into_array()
             .ok_or_else(|| failure("Product Book reference atlas is invalid"))?;
         (Some(values), None)
     };
-    let index_json = if let Some(nodes) = native_roots {
-        super::product_book_toc::index_native(nodes, collator, limit, deadline)?
-    } else {
-        super::product_book_toc::index(roots.clone(), collator, limit, deadline)?
-    };
     let (node_index, typed_index) = if native_back {
-        let rows: Vec<super::product_book_back_matter::IndexRow> =
-            serde_json::from_str(&index_json)
-                .map_err(|_| failure("Product Book node index is invalid"))?;
+        let nodes = native_roots.ok_or_else(|| failure("Product Book hierarchy is unavailable"))?;
+        let rows = super::product_book_toc::index_native_vec(nodes, collator, limit, deadline)?;
         (None, Some(rows))
     } else {
+        let index_json = if let Some(nodes) = native_roots {
+            super::product_book_toc::index_native(nodes, collator, limit, deadline)?
+        } else {
+            super::product_book_toc::index(roots.clone(), collator, limit, deadline)?
+        };
         let values = context
             .json_parse(index_json)?
             .into_array()

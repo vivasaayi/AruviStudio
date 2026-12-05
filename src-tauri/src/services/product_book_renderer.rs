@@ -111,7 +111,7 @@ impl Write for InputCounter {
     }
     fn flush(&mut self) -> io::Result<()> { Ok(()) }
 }
-fn validate_input_size<T: Serialize>(value: &T, limit: usize) -> Result<(), AppError> {
+pub(super) fn validate_input_size<T: Serialize>(value: &T, limit: usize) -> Result<(), AppError> {
     let mut writer = InputCounter { count: 0, limit, exceeded: false };
     if let Err(error) = serde_json::to_writer(&mut writer, value) {
         return if writer.exceeded { Err(AppError::Validation("Product Book source exceeds the renderer input limit".into())) } else { Err(error.into()) };

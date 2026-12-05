@@ -17,13 +17,13 @@ struct Writer {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct AtlasEntry {
-    id: String,
-    kind_label: String,
-    path_label: String,
-    title: String,
-    summary: String,
-    uri: String,
+pub(super) struct AtlasEntry {
+    pub id: String,
+    pub kind_label: String,
+    pub path_label: String,
+    pub title: String,
+    pub summary: String,
+    pub uri: String,
 }
 
 fn failure(message: &'static str) -> rquickjs::Error {
@@ -414,6 +414,17 @@ pub(super) fn atlas_native(
     product_id: &str, name: &str, nodes: Array<'_>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, references: &[crate::domain::product::ProductReference],
     selected: &[usize], limit: usize, deadline: Instant,
 ) -> rquickjs::Result<String> {
+    let entries = atlas_native_vec(product_id, name, nodes, native_roots, references, selected, limit, deadline)?;
+    let output = super::product_book_renderer::serialize_bounded(&entries, limit)
+        .map_err(|_| failure("Product Book reference atlas exceeds the renderer limit"))?;
+    if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+    Ok(output)
+}
+
+pub(super) fn atlas_native_vec(
+    product_id: &str, name: &str, nodes: Array<'_>, native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, references: &[crate::domain::product::ProductReference],
+    selected: &[usize], limit: usize, deadline: Instant,
+) -> rquickjs::Result<Vec<AtlasEntry>> {
     let labels = if let Some(roots) = native_roots { scopes_native(product_id, name, roots, limit, deadline)? } else { scopes(product_id, name, nodes, limit, deadline)? };
     if selected.len() > 100_000 { return Err(failure("Product Book references exceed the source row limit")); }
     let mut entries = Vec::<AtlasEntry>::new();
@@ -430,10 +441,10 @@ pub(super) fn atlas_native(
         if total > limit { return Err(failure("Product Book reference atlas exceeds the renderer limit")); }
         entries.push(AtlasEntry { id: reference.id.clone(), kind_label, path_label, title: reference.title.clone(), summary: reference.content.clone(), uri: reference.uri.clone() });
     }
-    let result = super::product_book_renderer::serialize_bounded(&entries, limit)
+    super::product_book_renderer::validate_input_size(&entries, limit)
         .map_err(|_| failure("Product Book reference atlas exceeds the renderer limit"))?;
     if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-    Ok(result)
+    Ok(entries)
 }
 
 pub(super) fn atlas(
@@ -553,6 +564,10 @@ mod tests {
             let expected = atlas(product, "Product", roots.clone(), chosen, 1024 * 1024, deadline).unwrap();
             assert_eq!(actual, expected);
             assert_eq!(atlas_native(product, "Product", roots.clone(), Some(&native_roots), &refs, &selected, 1024 * 1024, deadline).unwrap(), expected);
+            let typed = atlas_native_vec(product, "Product", roots.clone(), Some(&native_roots), &refs, &selected, expected.len(), deadline).unwrap();
+            assert_eq!(serde_json::to_string(&typed).unwrap(), expected);
+            assert!(atlas_native_vec(product, "Product", roots.clone(), Some(&native_roots), &refs, &selected, expected.len() - 1, deadline).is_err());
+            assert!(atlas_native_vec(product, "Product", roots.clone(), Some(&native_roots), &refs, &selected, 1024 * 1024, Instant::now()).is_err());
             assert!(filter_native(product, roots.clone(), None, &refs, 0, deadline).is_err());
             assert!(filter_native(product, roots.clone(), None, &refs, 1024 * 1024, Instant::now()).is_err());
             assert!(atlas_native(product, "Product", roots, None, &refs, &[refs.len()], 1024 * 1024, deadline).is_err());
