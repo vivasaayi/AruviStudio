@@ -1,5 +1,33 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current AMD64 image against VPS Model Host
+
+On 2026-12-05, the clean hosted Linux AMD64 image for source revision
+`7974146d11a43946db1dea6e37d476f6bfc868e4` was tested on the VPS in a
+disposable rootless Studio container. The artifact passed ZIP and SHA-256
+verification; the imported image configuration and root filesystem layers
+matched the archive. The archive configuration ID was
+`sha256:f8b451b7cac2e20dd28cb2c4c49f10b8e5317666189eafac68bdf06ec3b81497`;
+the local imported image ID was
+`sha256:8c7c5199a406e8b654c4743cc983a9fb430cf4da5134830a4573638517d9bb79`.
+
+The temporary container used tmpfs data and a loopback-only port. It denied
+unauthenticated and cross-origin MCP requests, discovered `smol-test` through
+the existing staging Model Host HTTPS endpoint, returned a nonempty MCP chat
+completion and delivered a mobile API stream ending successfully (41 events).
+The fixture used the host's management-capable staging token; it did not test
+a scoped deployed token, a coding model, a physical browser, PDF, or persistent
+Studio staging. The container, temporary artifact and newly imported image were
+removed. Native Studio staging and production remained active and both Model
+Host containers were healthy afterward. Inference can generate normal host
+telemetry. This is candidate evidence, not a stable staging deployment or
+acceptance of full desktop parity.
+
+Docker Desktop reported approximately 114 GiB free inside its enlarged VM;
+the Mac filesystem reported approximately 6 GiB free, so future Docker growth
+remains constrained by physical storage. The worktree app and PDF service were
+healthy on the current branch image.
+
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
