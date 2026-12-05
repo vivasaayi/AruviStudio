@@ -3918,7 +3918,7 @@
             details.appendChild(actions);
           }
           const index = siblingIds.indexOf(item.id);
-          if (siblingIds.length > 1 && siblingIds.length <= 1000) {
+          if (siblingIds.length > 1) {
             const controls = document.createElement("div");
             for (const [label, delta] of [["Move up", -1], ["Move down", 1]]) {
               const move = document.createElement("button"); move.type = "button"; move.className = "secondary";
@@ -3930,7 +3930,13 @@
                 const ordered = siblingIds.slice(); [ordered[index], ordered[index + delta]] = [ordered[index + delta], ordered[index]];
                 const treeRevision = productTreeInputRevision;
                 try {
-                  await request("/api/mobile/products/" + encodeURIComponent(productId) + "/hierarchy/reorder", { method:"POST", body:{ area_id:item.node_kind === "product_area" ? null : areaId, parent_id:parentId, expected_order:siblingIds, ordered_ids:ordered } });
+                  const path = "/api/mobile/products/" + encodeURIComponent(productId) + "/hierarchy/";
+                  const scope = { area_id:item.node_kind === "product_area" ? null : areaId, parent_id:parentId };
+                  if (siblingIds.length <= 1000) {
+                    await request(path + "reorder", { method:"POST", body:{ ...scope, expected_order:siblingIds, ordered_ids:ordered } });
+                  } else {
+                    await request(path + "move-adjacent", { method:"POST", body:{ ...scope, item_id:item.id, neighbor_id:siblingIds[index + delta], direction:delta < 0 ? "up" : "down" } });
+                  }
                   if (state.selectedProductId === productId) {
                     if (!canRefreshTreeAfterMutation(null, treeRevision, "Hierarchy order saved")) {
                       controls.querySelectorAll("button").forEach((entry, buttonIndex) => { entry.disabled = buttonIndex === 0 ? index === 0 : index === siblingIds.length - 1; }); return;

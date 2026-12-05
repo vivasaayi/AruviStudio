@@ -1,5 +1,28 @@
 # Shared model client and Aruvi Model Host integration
 
+## Large hierarchy reordering parity (in validation)
+
+The browser no longer hides hierarchy move controls for groups above 1,000
+siblings. For those groups, a new authenticated endpoint and the MCP action
+`catalog.hierarchy.move_adjacent` submit only an item, its expected neighbor,
+direction and scope. A SQLite write transaction checks that the pair is still
+adjacent in the selected product/area/parent and renumbers the group atomically.
+Changes elsewhere do not invalidate the move if the pair remains adjacent; this
+is a narrower conflict check than the complete-order snapshot used for smaller
+groups. The transaction currently updates every sibling, so very large groups
+may take longer and hold the SQLite write lock for the duration.
+
+A Mac Rust fixture with 1,001 areas passed authorization, product scope, stale
+neighbor, invalid direction, trigger-induced rollback and simultaneous MCP
+move checks, plus equal-order root capabilities and nested features. A
+headless Chrome test against an isolated native server imported 1,001 areas,
+moved one through the browser, verified its position and rejected a stale
+browser request after an MCP move. The complete macOS Rust library suite passed
+438 tests with nine ignored; the headless Rust library suite passed 396 tests
+with eight ignored. Formatting, terminology, tool-discovery and client-pin checks
+passed. Clean ARM64/AMD64 images and deployed-worktree acceptance are still
+required for this change.
+
 ## Merged-client worktree deployment (2026-12-05)
 
 Hosted clean-image run `47574755297` passed ARM64 and AMD64 browser, MCP,

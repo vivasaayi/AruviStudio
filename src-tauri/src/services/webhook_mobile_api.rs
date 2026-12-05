@@ -5059,6 +5059,50 @@ pub(crate) async fn mobile_reorder_hierarchy(
 }
 
 #[derive(Debug, Deserialize)]
+pub(crate) struct MobileMoveHierarchyAdjacent {
+    area_id: Option<String>,
+    parent_id: Option<String>,
+    item_id: String,
+    neighbor_id: String,
+    direction: String,
+}
+
+pub(crate) async fn mobile_move_hierarchy_adjacent(
+    State(state): State<WebhookState>,
+    headers: HeaderMap,
+    Path(product_id): Path<String>,
+    Json(body): Json<MobileMoveHierarchyAdjacent>,
+) -> impl IntoResponse {
+    if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await {
+        return response;
+    }
+    use crate::persistence::product_tree_repo::{
+        move_hierarchy_adjacent_checked, AdjacentHierarchyMove,
+    };
+    match move_hierarchy_adjacent_checked(
+        &state.app_state.db,
+        AdjacentHierarchyMove {
+            product_id: &product_id,
+            area_id: body.area_id.as_deref(),
+            parent_id: body.parent_id.as_deref(),
+            item_id: &body.item_id,
+            neighbor_id: &body.neighbor_id,
+            direction: &body.direction,
+        },
+    )
+    .await
+    {
+        Ok(true) => Json(serde_json::json!({"ok":true})).into_response(),
+        Ok(false) => (
+            StatusCode::CONFLICT,
+            "Hierarchy changed or belongs to another product. Refresh before reordering.",
+        )
+            .into_response(),
+        Err(error) => (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
+    }
+}
+
+#[derive(Debug, Deserialize)]
 pub(crate) struct MobileDeleteHierarchyNode {
     node_type: String,
     id: String,

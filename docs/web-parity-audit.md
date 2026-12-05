@@ -260,11 +260,17 @@ transaction; see the goal checkpoint for validation and limits.
 The browser product tree now offers move-up and move-down controls for product
 areas and for capability or feature siblings. Its authenticated reorder call
 checks the complete displayed order and product scope, then updates the group
-atomically; the guarded MCP actions provide the same operation. Groups above
-1,000 items have no browser reorder controls. Older desktop and MCP reorder
-actions retain their previous last-write behavior. A native browser test covered
-all three hierarchy levels and a concurrent MCP reorder; see the goal
-checkpoint for validation and remaining limits.
+atomically; the guarded MCP actions provide the same operation. For sibling
+groups above 1,000, the browser and MCP use a bounded adjacent-move request:
+the server verifies the expected neighbor under a write lock and renumbers the
+scoped group atomically. Changes elsewhere in the group are permitted when the
+two items remain adjacent; unlike the smaller-group operation, this does not
+compare the complete displayed order. A native-server browser test moved an
+item in a 1,001-area group and rejected a stale request after an MCP move; a
+backend fixture covered scope, rollback, concurrent moves, tied positions and
+nested features. Older desktop and MCP reorder actions retain their previous
+last-write behavior. Clean-image and deployed validation of this change remain
+open; see the goal checkpoint.
 
 Web work-item review now displays the same scoped findings available to desktop
 and MCP, including severity, category, status and blocking state. A disposable

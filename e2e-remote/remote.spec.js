@@ -3868,6 +3868,55 @@ test("browser builds a product hierarchy", async ({ page, request }) => {
   }
 });
 
+test("browser moves a large hierarchy group and rejects a stale MCP change", async ({page, request}) => {
+  test.skip(process.env.ARUVI_TEST_INSPECT !== "1" || !token || !mcpToken, "Requires a disposable remote fixture");
+  test.setTimeout(180000);
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  const productId = `large-move-${suffix}`;
+  const prefix = `large-area-${suffix}-`;
+  const areaId = (index) => prefix + String(index).padStart(4, "0");
+  const areaName = (index) => `Large area ${String(index).padStart(4, "0")}`;
+  const headers = {Authorization:`Bearer ${token}`};
+  const rpcHeaders = {Authorization:`Bearer ${mcpToken}`};
+  const call = async (name, args) => {
+    const response = await request.post("/api/mcp", {headers:rpcHeaders,data:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name,arguments:args}}});
+    const body = await response.json();
+    expect(body.result.isError, JSON.stringify(body.result)).not.toBeTruthy();
+    return body.result.structuredContent.result;
+  };
+  let submitted = false;
+  try {
+    const content = JSON.stringify({product:{id:productId,name:`Large move ${suffix}`},productAreas:Array.from({length:1001},(_,i)=>({id:areaId(i),name:areaName(i)}))});
+    const response = await request.post("/api/mobile/bulk-import", {headers,data:{format:"json",content}});
+    expect(response.status(),await response.text()).toBe(202);
+    const job = await response.json(); submitted = true;
+    await expect.poll(async () => (await (await request.get(`/api/mobile/bulk-import/${encodeURIComponent(job.id)}`,{headers})).json()).job.status,{timeout:60000}).toBe("completed");
+    await page.goto("/remote"); await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
+    await page.getByRole("button",{name:"Products",exact:true}).click();
+    await page.locator("#productList").getByRole("button",{name:new RegExp(`Large move ${suffix}`)}).click();
+    await page.getByRole("button",{name:"Load product tree"}).click();
+    const tree = page.locator("#productTree > details");
+    await expect(tree).toHaveCount(1001,{timeout:60000});
+    await tree.nth(500).locator(":scope > summary").click();
+    const move = page.waitForResponse((r)=>r.url().endsWith("/hierarchy/move-adjacent") && r.request().method()==="POST",{timeout:60000});
+    await page.getByRole("button",{name:`Move up ${areaName(500)}`}).click();
+    expect((await move).status()).toBe(200);
+    await expect(page.locator("#status")).toHaveText("Hierarchy order saved",{timeout:60000});
+    let actual = await (await request.get(`/api/mobile/products/${productId}/tree`,{headers})).json();
+    expect(actual.product_areas.slice(499,501).map((entry)=>entry.product_area.id)).toEqual([areaId(500),areaId(499)]);
+    await call("catalog.hierarchy.move_adjacent",{productId,itemId:areaId(500),neighborId:areaId(499),direction:"down"});
+    await tree.nth(499).locator(":scope > summary").click();
+    const stale = page.waitForResponse((r)=>r.url().endsWith("/hierarchy/move-adjacent") && r.request().method()==="POST",{timeout:60000});
+    await page.getByRole("button",{name:`Move down ${areaName(500)}`}).click();
+    expect((await stale).status()).toBe(409);
+    await expect(page.locator("#status")).toContainText("Hierarchy changed");
+    actual = await (await request.get(`/api/mobile/products/${productId}/tree`,{headers})).json();
+    expect(actual.product_areas.slice(499,501).map((entry)=>entry.product_area.id)).toEqual([areaId(499),areaId(500)]);
+  } finally {
+    if (submitted) await call("aruvi_catalog",{action:"archive_product",arguments:{id:productId}});
+  }
+});
+
 test("browser reorders product hierarchy with concurrent MCP protection", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Requires mobile and MCP tokens");
   async function catalog(action, arguments_) {

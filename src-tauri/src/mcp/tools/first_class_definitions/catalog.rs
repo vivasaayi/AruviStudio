@@ -8,6 +8,19 @@ mod product_design;
 pub(super) fn definitions() -> Vec<ToolDefinition> {
     let mut definitions = vec![
         first_class_tool(
+            "catalog.hierarchy.move_adjacent",
+            "Move Hierarchy Item",
+            "Atomically move an item across its expected adjacent sibling. Changes elsewhere in the group are allowed.",
+            object_schema(vec![
+                ("productId", string_property("Product owning the sibling group.")),
+                ("areaId", string_property("Product area containing the capabilities, if applicable.")),
+                ("parentId", string_property("Parent capability, if moving its children.")),
+                ("itemId", string_property("Item to move.")),
+                ("neighborId", string_property("Expected adjacent sibling in the requested direction.")),
+                ("direction", enum_property("Move direction.", &["up", "down"])),
+            ], &["productId", "itemId", "neighborId", "direction"]),
+        ),
+        first_class_tool(
             "catalog.hierarchy.reorder_checked",
             "Reorder Hierarchy",
             "Atomically reorder all siblings if their displayed order is unchanged. Omit areaId for product areas, or supply areaId and optionally parentId for capabilities and features.",

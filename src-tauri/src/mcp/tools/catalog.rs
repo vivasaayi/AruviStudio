@@ -355,6 +355,37 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             product_repo::delete_product_area(&state.db, &id).await?;
             Ok(action_ok(action))
         }
+        "move_hierarchy_adjacent" => {
+            use crate::persistence::product_tree_repo::{
+                move_hierarchy_adjacent_checked, AdjacentHierarchyMove,
+            };
+            let product_id = args.required_string(&["product_id", "productId"], "product_id")?;
+            let area_id = args.optional_string(&["area_id", "areaId"])?;
+            let parent_id = args.optional_string(&["parent_id", "parentId"])?;
+            let item_id = args.required_string(&["item_id", "itemId"], "item_id")?;
+            let neighbor_id =
+                args.required_string(&["neighbor_id", "neighborId"], "neighbor_id")?;
+            let direction = args.required_string(&["direction"], "direction")?;
+            if !move_hierarchy_adjacent_checked(
+                &state.db,
+                AdjacentHierarchyMove {
+                    product_id: &product_id,
+                    area_id: area_id.as_deref(),
+                    parent_id: parent_id.as_deref(),
+                    item_id: &item_id,
+                    neighbor_id: &neighbor_id,
+                    direction: &direction,
+                },
+            )
+            .await?
+            {
+                return Err(AppError::Validation(
+                    "Hierarchy changed or belongs to another product. Refresh before reordering."
+                        .into(),
+                ));
+            }
+            Ok(action_ok("move_hierarchy_adjacent"))
+        }
         "reorder_hierarchy_checked" => {
             let product_id = args.required_string(&["product_id", "productId"], "product_id")?;
             let area_id = args.optional_string(&["area_id", "areaId"])?;

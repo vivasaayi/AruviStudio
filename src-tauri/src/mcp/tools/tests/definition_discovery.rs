@@ -266,3 +266,20 @@ fn workspace_creation_discloses_optional_conflict_snapshot() {
     }
     assert_eq!(expected["additionalProperties"], false);
 }
+
+#[test]
+fn discovery_exposes_guarded_adjacent_hierarchy_move() {
+    let definitions = definitions();
+    let tool = definitions
+        .iter()
+        .find(|tool| tool.name == "catalog.hierarchy.move_adjacent")
+        .expect("catalog.hierarchy.move_adjacent");
+    let required = tool.input_schema["required"].as_array().unwrap();
+    for name in ["productId", "itemId", "neighborId", "direction"] {
+        assert!(required.iter().any(|value| value == name), "missing {name}");
+    }
+    assert_eq!(
+        tool.input_schema["properties"]["direction"]["enum"],
+        json!(["up", "down"])
+    );
+}

@@ -216,6 +216,254 @@ async fn send_json(
 }
 
 #[tokio::test]
+async fn adjacent_hierarchy_moves_handle_large_groups_and_conflicts() {
+    let state = make_test_state("large_hierarchy_move").await;
+    settings_repo::set_setting(&state.db, "mobile.api_token", "move-token")
+        .await
+        .unwrap();
+    let create = |name: &'static str| {
+        let state = &state;
+        async move {
+            crate::mcp::dispatch_tool(
+                state,
+                "aruvi_catalog",
+                json!({"action":"create_product","arguments":{"name":name}}),
+            )
+            .await
+            .unwrap()["result"]["id"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        }
+    };
+    let product = create("Large hierarchy").await;
+    let other = create("Other hierarchy").await;
+    let mut tx = state.db.begin().await.unwrap();
+    for i in 0..1001 {
+        sqlx::query("INSERT INTO product_areas (id,product_id,name,sort_order) VALUES (?,?,?,?)")
+            .bind(format!("area-{i:04}"))
+            .bind(&product)
+            .bind(format!("Area {i:04}"))
+            .bind(i as i64)
+            .execute(&mut *tx)
+            .await
+            .unwrap();
+    }
+    tx.commit().await.unwrap();
+    let router = build_webhook_router(state.clone());
+    let uri = format!("/api/mobile/products/{product}/hierarchy/move-adjacent");
+    let movement = json!({"item_id":"area-0500","neighbor_id":"area-0499","direction":"up"});
+    assert_eq!(
+        send_json(&router, Method::POST, &uri, None, Some(movement.clone()))
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let other_uri = format!("/api/mobile/products/{other}/hierarchy/move-adjacent");
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            &other_uri,
+            Some("move-token"),
+            Some(movement.clone())
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            &uri,
+            Some("move-token"),
+            Some(json!({"item_id":"area-0500","neighbor_id":"area-0498","direction":"up"}))
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            &uri,
+            Some("move-token"),
+            Some(json!({"item_id":"area-0500","neighbor_id":"area-0499","direction":"sideways"}))
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    sqlx::query("CREATE TRIGGER reject_large_move BEFORE UPDATE OF sort_order ON product_areas WHEN OLD.id='area-0500' BEGIN SELECT RAISE(ABORT,'fixture'); END").execute(&state.db).await.unwrap();
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            &uri,
+            Some("move-token"),
+            Some(movement.clone())
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    let order: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM product_areas WHERE product_id=? ORDER BY sort_order")
+            .bind(&product)
+            .fetch_all(&state.db)
+            .await
+            .unwrap();
+    assert_eq!(&order[499..=500], &["area-0499", "area-0500"]);
+    sqlx::query("DROP TRIGGER reject_large_move")
+        .execute(&state.db)
+        .await
+        .unwrap();
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            &uri,
+            Some("move-token"),
+            Some(movement.clone())
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            &uri,
+            Some("move-token"),
+            Some(movement)
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    let request = json!({"productId":product,"itemId":"area-0500","neighborId":"area-0499","direction":"down"});
+    let (first, second) = tokio::join!(
+        crate::mcp::dispatch_tool(&state, "catalog.hierarchy.move_adjacent", request.clone()),
+        crate::mcp::dispatch_tool(&state, "catalog.hierarchy.move_adjacent", request)
+    );
+    assert_ne!(first.is_ok(), second.is_ok());
+    let order: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM product_areas WHERE product_id=? ORDER BY sort_order")
+            .bind(&product)
+            .fetch_all(&state.db)
+            .await
+            .unwrap();
+    assert_eq!(order.len(), 1001);
+    assert_eq!(&order[499..=500], &["area-0499", "area-0500"]);
+    // A change elsewhere is allowed when the requested pair is still adjacent.
+    sqlx::query("UPDATE product_areas SET sort_order=2000 WHERE id='area-0000'")
+        .execute(&state.db)
+        .await
+        .unwrap();
+    crate::mcp::dispatch_tool(
+        &state,
+        "catalog.hierarchy.move_adjacent",
+        json!({
+            "productId":product,"itemId":"area-0500","neighborId":"area-0499","direction":"up"
+        }),
+    )
+    .await
+    .unwrap();
+    let order: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM product_areas WHERE product_id=? ORDER BY sort_order")
+            .bind(&product)
+            .fetch_all(&state.db)
+            .await
+            .unwrap();
+    assert_eq!(&order[498..=499], &["area-0500", "area-0499"]);
+    assert_eq!(order.last().unwrap(), "area-0000");
+
+    // Equal sort orders are normalized on a move, including nested feature groups.
+    for (id, parent, kind) in [
+        ("cap-a", None, "capability"),
+        ("cap-b", None, "capability"),
+        ("feature-a", Some("cap-a"), "feature"),
+        ("feature-b", Some("cap-a"), "feature"),
+    ] {
+        sqlx::query("INSERT INTO capabilities (id,product_area_id,parent_capability_id,name,node_kind,sort_order) VALUES (?, 'area-0000', ?, ?, ?, 0)")
+            .bind(id).bind(parent).bind(id).bind(kind).execute(&state.db).await.unwrap();
+    }
+    let cap_move = json!({"productId":product,"areaId":"area-0000","itemId":"cap-b","neighborId":"cap-a","direction":"up"});
+    crate::mcp::dispatch_tool(&state, "catalog.hierarchy.move_adjacent", cap_move)
+        .await
+        .unwrap();
+    let roots: Vec<String> = sqlx::query_scalar("SELECT id FROM capabilities WHERE product_area_id='area-0000' AND parent_capability_id IS NULL ORDER BY sort_order,name")
+        .fetch_all(&state.db).await.unwrap();
+    assert_eq!(roots, vec!["cap-b", "cap-a"]);
+    let nested = json!({"area_id":"area-0000","parent_id":"cap-a","item_id":"feature-b","neighbor_id":"feature-a","direction":"up"});
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            &uri,
+            Some("move-token"),
+            Some(nested.clone())
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            &uri,
+            Some("move-token"),
+            Some(nested)
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    let children: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM capabilities WHERE parent_capability_id='cap-a' ORDER BY sort_order,name",
+    )
+    .fetch_all(&state.db)
+    .await
+    .unwrap();
+    assert_eq!(children, vec!["feature-b", "feature-a"]);
+    // Legacy inconsistent rows must not make a foreign parent valid for this area.
+    for id in ["foreign-a", "foreign-b"] {
+        sqlx::query("INSERT INTO capabilities (id,product_area_id,parent_capability_id,name,node_kind,sort_order) VALUES (?, 'area-0001', 'cap-a', ?, 'feature', 0)")
+            .bind(id).bind(id).execute(&state.db).await.unwrap();
+    }
+    let foreign_parent = json!({"area_id":"area-0001","parent_id":"cap-a","item_id":"foreign-b","neighbor_id":"foreign-a","direction":"up"});
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            &uri,
+            Some("move-token"),
+            Some(foreign_parent)
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    let wrong_parent = json!({"area_id":"area-0000","parent_id":"cap-b","item_id":"feature-b","neighbor_id":"feature-a","direction":"down"});
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            &uri,
+            Some("move-token"),
+            Some(wrong_parent)
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+}
+
+#[tokio::test]
 async fn hierarchy_reordering_is_scoped_atomic_and_detects_stale_snapshots() {
     async fn catalog(state: &AppState, action: &str, args: Value) -> Value {
         crate::mcp::dispatch_tool(
