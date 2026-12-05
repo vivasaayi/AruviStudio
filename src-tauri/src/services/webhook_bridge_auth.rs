@@ -183,6 +183,35 @@ pub(crate) async fn ensure_mcp_origin_allowed(
     Ok(())
 }
 
+pub(crate) async fn ensure_mcp_api_authorized(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(), Response> {
+    ensure_mcp_origin_allowed(state, headers).await?;
+
+    let bind_config = resolve_webhook_bind_config(state)
+        .await
+        .map_err(unavailable)?;
+    let configured_token =
+        configured_token(resolve_mcp_api_token(state).await.map_err(unavailable)?);
+    if let Some(configured_token) = configured_token {
+        return match provided_bearer_token(headers) {
+            Some(candidate) if candidate == configured_token => Ok(()),
+            _ => Err(unauthorized("MCP API authorization failed.")),
+        };
+    }
+
+    if classify_bind_scope(&bind_config.host) == "localhost-only"
+        && !external_mcp_origin_configured()
+    {
+        Ok(())
+    } else {
+        Err(unavailable(
+            "MCP API token is not configured. Set mcp.api_token before exposing HTTP MCP beyond localhost.",
+        ))
+    }
+}
+
 #[cfg(test)]
 mod origin_tests {
     use super::origin_matches_request;
@@ -218,34 +247,5 @@ mod origin_tests {
         assert!(!check("https://other.example", "other.example"));
         assert!(!check("https://studio.example:444", "studio.example:444"));
         assert!(!check("https://studio.example/path", "studio.example"));
-    }
-}
-
-pub(crate) async fn ensure_mcp_api_authorized(
-    state: &AppState,
-    headers: &HeaderMap,
-) -> Result<(), Response> {
-    ensure_mcp_origin_allowed(state, headers).await?;
-
-    let bind_config = resolve_webhook_bind_config(state)
-        .await
-        .map_err(unavailable)?;
-    let configured_token =
-        configured_token(resolve_mcp_api_token(state).await.map_err(unavailable)?);
-    if let Some(configured_token) = configured_token {
-        return match provided_bearer_token(headers) {
-            Some(candidate) if candidate == configured_token => Ok(()),
-            _ => Err(unauthorized("MCP API authorization failed.")),
-        };
-    }
-
-    if classify_bind_scope(&bind_config.host) == "localhost-only"
-        && !external_mcp_origin_configured()
-    {
-        Ok(())
-    } else {
-        Err(unavailable(
-            "MCP API token is not configured. Set mcp.api_token before exposing HTTP MCP beyond localhost.",
-        ))
     }
 }

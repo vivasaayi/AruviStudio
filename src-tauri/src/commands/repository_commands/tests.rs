@@ -381,13 +381,13 @@ fn desktop_ipc_reviews_and_guards_cross_repository_file_aliases() {
     std::fs::write(first.join("Example.txt"), "changed\n").unwrap();
     assert!(apply(preview["base_sha256"].as_str().unwrap()).is_err());
     assert_eq!(
-        std::fs::read_to_string(&first.join("Example.txt")).unwrap(),
+        std::fs::read_to_string(first.join("Example.txt")).unwrap(),
         "changed\n"
     );
     std::fs::write(first.join("Example.txt"), "old\n").unwrap();
     apply(preview["base_sha256"].as_str().unwrap()).unwrap();
     assert_eq!(
-        std::fs::read_to_string(&second.join("Alias.txt")).unwrap(),
+        std::fs::read_to_string(second.join("Alias.txt")).unwrap(),
         "new\n"
     );
 }

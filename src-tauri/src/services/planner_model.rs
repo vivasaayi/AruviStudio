@@ -274,49 +274,6 @@ fn resolve_planner_defaults(
     Ok((None, None))
 }
 
-#[cfg(test)]
-mod default_resolution_tests {
-    use super::resolve_planner_defaults;
-    use crate::domain::model::ModelDefinition;
-
-    fn model(provider: &str, name: &str) -> ModelDefinition {
-        ModelDefinition {
-            id: name.into(),
-            provider_id: provider.into(),
-            name: name.into(),
-            context_window: None,
-            capability_tags: vec![],
-            notes: "".into(),
-            enabled: true,
-            created_at: "".into(),
-            updated_at: "".into(),
-        }
-    }
-
-    #[test]
-    fn configured_planner_defaults_never_fall_through_to_another_model() {
-        let one = vec![model("provider-a", "model-a")];
-        assert_eq!(
-            resolve_planner_defaults(&one, None, None).unwrap(),
-            (Some("provider-a".into()), Some("model-a".into()))
-        );
-        assert_eq!(
-            resolve_planner_defaults(&one, Some("provider-a"), Some("model-a")).unwrap(),
-            (Some("provider-a".into()), Some("model-a".into()))
-        );
-        assert!(resolve_planner_defaults(&one, Some("missing-provider"), Some("model-a")).is_err());
-        assert!(resolve_planner_defaults(&one, Some("provider-a"), Some("missing-model")).is_err());
-        assert!(resolve_planner_defaults(&one, Some("missing-provider"), None).is_err());
-        assert!(resolve_planner_defaults(&one, None, Some("missing-model")).is_err());
-        let two = vec![model("provider-a", "same"), model("provider-b", "same")];
-        assert!(resolve_planner_defaults(&two, None, Some("same")).is_err());
-        assert_eq!(
-            resolve_planner_defaults(&two, None, None).unwrap(),
-            (None, None)
-        );
-    }
-}
-
 fn normalize_optional_config(value: Option<String>) -> Option<String> {
     value
         .map(|candidate| candidate.trim().to_string())
@@ -409,4 +366,47 @@ async fn record_planner_model_call(record: PlannerModelCallRecord<'_>) -> Result
     )
     .await?;
     Ok(())
+}
+
+#[cfg(test)]
+mod default_resolution_tests {
+    use super::resolve_planner_defaults;
+    use crate::domain::model::ModelDefinition;
+
+    fn model(provider: &str, name: &str) -> ModelDefinition {
+        ModelDefinition {
+            id: name.into(),
+            provider_id: provider.into(),
+            name: name.into(),
+            context_window: None,
+            capability_tags: vec![],
+            notes: "".into(),
+            enabled: true,
+            created_at: "".into(),
+            updated_at: "".into(),
+        }
+    }
+
+    #[test]
+    fn configured_planner_defaults_never_fall_through_to_another_model() {
+        let one = vec![model("provider-a", "model-a")];
+        assert_eq!(
+            resolve_planner_defaults(&one, None, None).unwrap(),
+            (Some("provider-a".into()), Some("model-a".into()))
+        );
+        assert_eq!(
+            resolve_planner_defaults(&one, Some("provider-a"), Some("model-a")).unwrap(),
+            (Some("provider-a".into()), Some("model-a".into()))
+        );
+        assert!(resolve_planner_defaults(&one, Some("missing-provider"), Some("model-a")).is_err());
+        assert!(resolve_planner_defaults(&one, Some("provider-a"), Some("missing-model")).is_err());
+        assert!(resolve_planner_defaults(&one, Some("missing-provider"), None).is_err());
+        assert!(resolve_planner_defaults(&one, None, Some("missing-model")).is_err());
+        let two = vec![model("provider-a", "same"), model("provider-b", "same")];
+        assert!(resolve_planner_defaults(&two, None, Some("same")).is_err());
+        assert_eq!(
+            resolve_planner_defaults(&two, None, None).unwrap(),
+            (None, None)
+        );
+    }
 }

@@ -396,7 +396,7 @@ pub(super) fn render_with_product<'js>(
         out.raw(&parts[index])?;
         match index {
             0 | 2 | 9 => out.escape(&name)?,
-            1 => out.raw(&styles)?,
+            1 => out.raw(styles)?,
             3 => toc(&mut out, &items)?,
             4..=7 => {
                 let (label, color) = [("Done", "var(--done)"), ("WIP", "var(--wip)"), ("TBD", "var(--tbd)"), ("Blocked", "var(--blocked)")][index - 4];

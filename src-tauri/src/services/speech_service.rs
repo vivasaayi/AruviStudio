@@ -494,7 +494,7 @@ fn decode_transcription_audio(encoded: &str, max_bytes: usize) -> Result<Vec<u8>
     let encoded = encoded.trim();
     let limit_message = || {
         let unit = 1024 * 1024;
-        if max_bytes % unit == 0 {
+        if max_bytes.is_multiple_of(unit) {
             format!(
                 "Transcription audio exceeds the {} MiB limit.",
                 max_bytes / unit

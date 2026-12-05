@@ -24,8 +24,13 @@ This does not cover the default-feature desktop test target or a rebuilt image.
 The following profile command, strict Clippy with
 `--all-targets -- -D warnings`, failed with 58 library and 54 library-test
 diagnostics (some overlap); its output is in
-`/private/tmp/aruvi-studio-ci-clippy-audit.log`. These include dead code,
-function-arity and test-module ordering warnings. The actual product image
+`/private/tmp/aruvi-studio-ci-clippy-audit.log`. Follow-up cleanups moved test
+modules, simplified equivalent expressions and tightened a test lock scope.
+The exact strict command was rerun and still failed with 43 library and 23
+library-test diagnostics, including dead code, function arity and large error
+variants; no blanket lint suppression was added. The headless Rust library
+suite passed 392 tests with eight ignored after these changes, and formatting
+and terminology checks passed. The actual product image
 build and a deployed Aruvici workflow also remain unvalidated; plan success
 alone is not build acceptance.
 

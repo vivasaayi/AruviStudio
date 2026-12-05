@@ -483,7 +483,7 @@ async fn build_file_copilot_request(
         ));
     }
     if body.history.len() > 20
-        || body.history.len() % 2 != 0
+        || !body.history.len().is_multiple_of(2)
         || body.history.iter().enumerate().any(|(index, message)| {
             message.role != if index % 2 == 0 { "user" } else { "assistant" }
                 || message.content.trim().is_empty()

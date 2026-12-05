@@ -160,7 +160,7 @@ fn plan_items(
     let mut timed_out = false;
     sorted.sort_by(|left, right| {
         comparisons += 1;
-        if comparisons % 256 == 0 && Instant::now() >= deadline {
+        if comparisons.is_multiple_of(256) && Instant::now() >= deadline {
             timed_out = true;
         }
         // Keep the ordering consistent even after the deadline expires; changing

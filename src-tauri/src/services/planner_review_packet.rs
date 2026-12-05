@@ -584,7 +584,7 @@ mod tests {
             evidence: vec![],
             children: vec![],
         };
-        let diagram = tree_diagram(&[node.clone()]);
+        let diagram = tree_diagram(std::slice::from_ref(&node));
         assert!(diagram.contains("&lt;script&gt;"));
         assert!(!diagram.contains("<script>"));
         let rendered = tree_html(&[node]);

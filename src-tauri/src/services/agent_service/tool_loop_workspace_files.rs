@@ -268,6 +268,44 @@ fn merge_replacement_lines(
     updated
 }
 
+fn select_line_range(
+    content: &str,
+    start_line: Option<u64>,
+    end_line: Option<u64>,
+) -> Result<(String, Option<usize>, Option<usize>, usize), AppError> {
+    let lines = content.lines().collect::<Vec<_>>();
+    let total_lines = lines.len();
+    if total_lines == 0 {
+        return Ok((String::new(), Some(1), Some(0), 0));
+    }
+
+    let start = start_line.unwrap_or(1) as usize;
+    let mut end = end_line.unwrap_or((start + 199) as u64) as usize;
+    if start == 0 {
+        return Err(AppError::Validation(
+            "repo.read_file start_line must be >= 1".to_string(),
+        ));
+    }
+    if end < start {
+        return Err(AppError::Validation(
+            "repo.read_file end_line must be >= start_line".to_string(),
+        ));
+    }
+    if start > total_lines {
+        return Err(AppError::Validation(format!(
+            "repo.read_file start_line {} is beyond total lines {}",
+            start, total_lines
+        )));
+    }
+    end = end.min(total_lines);
+    Ok((
+        lines[start - 1..end].join("\n"),
+        Some(start),
+        Some(end),
+        total_lines,
+    ))
+}
+
 #[cfg(test)]
 mod replacement_line_tests {
     use super::{duplicated_boundary_line, merge_replacement_lines};
@@ -315,42 +353,4 @@ mod replacement_line_tests {
             "first\nmiddle\nthree"
         );
     }
-}
-
-fn select_line_range(
-    content: &str,
-    start_line: Option<u64>,
-    end_line: Option<u64>,
-) -> Result<(String, Option<usize>, Option<usize>, usize), AppError> {
-    let lines = content.lines().collect::<Vec<_>>();
-    let total_lines = lines.len();
-    if total_lines == 0 {
-        return Ok((String::new(), Some(1), Some(0), 0));
-    }
-
-    let start = start_line.unwrap_or(1) as usize;
-    let mut end = end_line.unwrap_or((start + 199) as u64) as usize;
-    if start == 0 {
-        return Err(AppError::Validation(
-            "repo.read_file start_line must be >= 1".to_string(),
-        ));
-    }
-    if end < start {
-        return Err(AppError::Validation(
-            "repo.read_file end_line must be >= start_line".to_string(),
-        ));
-    }
-    if start > total_lines {
-        return Err(AppError::Validation(format!(
-            "repo.read_file start_line {} is beyond total lines {}",
-            start, total_lines
-        )));
-    }
-    end = end.min(total_lines);
-    Ok((
-        lines[start - 1..end].join("\n"),
-        Some(start),
-        Some(end),
-        total_lines,
-    ))
 }

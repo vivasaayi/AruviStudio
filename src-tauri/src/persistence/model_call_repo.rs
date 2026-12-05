@@ -275,65 +275,6 @@ pub async fn list_model_calls_filtered(
     .map_err(|e| e.into())
 }
 
-#[cfg(test)]
-mod pagination_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn filters_and_pages_without_skipping_equal_timestamps() {
-        let pool = crate::persistence::db::create_pool("sqlite::memory:")
-            .await
-            .unwrap();
-        for (id, source, index, created) in [
-            ("c", "chat", 1, "2026-01-02 00:00:00"),
-            ("b", "chat", 2, "2026-01-02 00:00:00"),
-            ("a", "chat", 3, "2026-01-02 00:00:00"),
-            ("d", "planner", 1, "2026-01-03 00:00:00"),
-            ("e", "chat", 4, "2026-01-01 00:00:00"),
-        ] {
-            sqlx::query("INSERT INTO model_calls (id,source_kind,provider_id,model_name,call_index,created_at) VALUES (?,?,?,?,?,?)")
-                .bind(id).bind(source).bind("provider").bind("model").bind(index).bind(created)
-                .execute(&pool).await.unwrap();
-        }
-        let first = list_model_calls_filtered(&pool, 2, Some("chat"), None, None)
-            .await
-            .unwrap();
-        assert_eq!(
-            first
-                .iter()
-                .map(|call| call.id.as_str())
-                .collect::<Vec<_>>(),
-            ["c", "b"]
-        );
-        let last = first.last().unwrap();
-        let second = list_model_calls_filtered(
-            &pool,
-            2,
-            Some("chat"),
-            Some(&last.created_at),
-            Some(&last.id),
-        )
-        .await
-        .unwrap();
-        assert_eq!(
-            second
-                .iter()
-                .map(|call| call.id.as_str())
-                .collect::<Vec<_>>(),
-            ["a", "e"]
-        );
-        assert!(
-            list_model_calls_filtered(&pool, 2, None, Some(&last.created_at), None)
-                .await
-                .is_err()
-        );
-        assert!(list_model_calls_filtered(&pool, 2, Some(" "), None, None)
-            .await
-            .is_err());
-        assert_eq!(list_model_calls(&pool, 1).await.unwrap()[0].id, "d");
-    }
-}
-
 pub async fn get_model_call(pool: &SqlitePool, id: &str) -> Result<ModelCall, AppError> {
     sqlx::query_as::<_, ModelCall>(
         "SELECT
@@ -422,4 +363,63 @@ pub async fn list_model_calls_for_workflow(
     .fetch_all(pool)
     .await
     .map_err(|e| e.into())
+}
+
+#[cfg(test)]
+mod pagination_tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn filters_and_pages_without_skipping_equal_timestamps() {
+        let pool = crate::persistence::db::create_pool("sqlite::memory:")
+            .await
+            .unwrap();
+        for (id, source, index, created) in [
+            ("c", "chat", 1, "2026-01-02 00:00:00"),
+            ("b", "chat", 2, "2026-01-02 00:00:00"),
+            ("a", "chat", 3, "2026-01-02 00:00:00"),
+            ("d", "planner", 1, "2026-01-03 00:00:00"),
+            ("e", "chat", 4, "2026-01-01 00:00:00"),
+        ] {
+            sqlx::query("INSERT INTO model_calls (id,source_kind,provider_id,model_name,call_index,created_at) VALUES (?,?,?,?,?,?)")
+                .bind(id).bind(source).bind("provider").bind("model").bind(index).bind(created)
+                .execute(&pool).await.unwrap();
+        }
+        let first = list_model_calls_filtered(&pool, 2, Some("chat"), None, None)
+            .await
+            .unwrap();
+        assert_eq!(
+            first
+                .iter()
+                .map(|call| call.id.as_str())
+                .collect::<Vec<_>>(),
+            ["c", "b"]
+        );
+        let last = first.last().unwrap();
+        let second = list_model_calls_filtered(
+            &pool,
+            2,
+            Some("chat"),
+            Some(&last.created_at),
+            Some(&last.id),
+        )
+        .await
+        .unwrap();
+        assert_eq!(
+            second
+                .iter()
+                .map(|call| call.id.as_str())
+                .collect::<Vec<_>>(),
+            ["a", "e"]
+        );
+        assert!(
+            list_model_calls_filtered(&pool, 2, None, Some(&last.created_at), None)
+                .await
+                .is_err()
+        );
+        assert!(list_model_calls_filtered(&pool, 2, Some(" "), None, None)
+            .await
+            .is_err());
+        assert_eq!(list_model_calls(&pool, 1).await.unwrap()[0].id, "d");
+    }
 }

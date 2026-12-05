@@ -542,11 +542,10 @@ pub(super) fn tree_native(
     };
     let mut open = Vec::<usize>::new();
     out.raw("[")?;
-    for i in 0..items.len() {
+    for item in items {
         if Instant::now() >= deadline {
             return Err(failure("Product Book rendering timed out"));
         }
-        let item = &items[i];
         let level = item.level;
         let id = &item.id;
         let title = &item.title;

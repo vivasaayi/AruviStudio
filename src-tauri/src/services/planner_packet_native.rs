@@ -672,9 +672,8 @@ pub(super) fn render(snapshot: &Value) -> Result<DesignReviewPacket, AppError> {
     html.push_str(&section(8, titles[7], &list(risks)));
     let breakdown = if work_actions.is_empty() {
         vec![
-            "Convert approved features into implementation-ready stories and tasks.".into(),
-            "Add priorities, dependencies, complexity, and acceptance criteria before delivery."
-                .into(),
+            "Convert approved features into implementation-ready stories and tasks.",
+            "Add priorities, dependencies, complexity, and acceptance criteria before delivery.",
         ]
     } else {
         work_actions

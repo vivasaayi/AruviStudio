@@ -274,11 +274,10 @@ pub fn matching_repository_files(
     let mut matches = Vec::new();
     for path in open_paths {
         let candidate = resolve_repository_relative_path(&open_root, path)?;
-        if candidate == target {
-            matches.push(path.clone());
-        } else if target_exists
-            && candidate.try_exists()?
-            && same_file::is_same_file(&target, &candidate)?
+        if candidate == target
+            || (target_exists
+                && candidate.try_exists()?
+                && same_file::is_same_file(&target, &candidate)?)
         {
             matches.push(path.clone());
         }

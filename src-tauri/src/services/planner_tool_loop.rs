@@ -606,16 +606,17 @@ mod tests {
             user_input: "Review the selected product",
         };
         run_tool_loop(input, &mut Vec::new()).await.unwrap();
-        let requests = fixture.requests.lock().unwrap();
-        assert_eq!(requests.len(), 3);
-        let after_work = requests[1].to_string();
-        assert!(after_work.contains("Selected private story"));
-        assert!(!after_work.contains("Other private story"));
-        assert!(requests[2]
-            .to_string()
-            .contains("outside the selected product"));
-        assert!(!requests[2].to_string().contains("Other private story"));
-        drop(requests);
+        {
+            let requests = fixture.requests.lock().unwrap();
+            assert_eq!(requests.len(), 3);
+            let after_work = requests[1].to_string();
+            assert!(after_work.contains("Selected private story"));
+            assert!(!after_work.contains("Other private story"));
+            assert!(requests[2]
+                .to_string()
+                .contains("outside the selected product"));
+            assert!(!requests[2].to_string().contains("Other private story"));
+        }
         fixture.wrong_action.store(true, Ordering::SeqCst);
         let draft = crate::services::planner_turn_policy::seed_draft_with_product(None, &selected);
         let input = PlannerToolLoopInput {

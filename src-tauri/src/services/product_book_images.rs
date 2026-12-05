@@ -51,7 +51,7 @@ pub fn prepare_book_images(
             .ok_or_else(|| AppError::Validation("Product Book image source is invalid".into()))?;
         let matched = capture.get(1).unwrap();
         let (mut media_type, format, mut suffix, encoded) = parse_source(matched.as_str())?;
-        if encoded.len() > ((MAX_IMAGE_BYTES + 2) / 3) * 4 {
+        if encoded.len() > MAX_IMAGE_BYTES.div_ceil(3) * 4 {
             return Err(AppError::Validation(
                 "Product Book image exceeds 4 MiB".into(),
             ));
@@ -327,7 +327,7 @@ mod tests {
         body.extend_from_slice(b"ANMF");
         body.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         body.extend_from_slice(&payload);
-        if payload.len() % 2 != 0 {
+        if !payload.len().is_multiple_of(2) {
             body.push(0);
         }
         let mut animated = b"RIFF".to_vec();

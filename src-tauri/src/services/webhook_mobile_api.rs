@@ -224,11 +224,10 @@ pub(crate) async fn mobile_update_twilio_settings(
         "clear" => Some(String::new()),
         _ => previous,
     };
-    if body.token_action != "keep" {
-        if sqlx::query("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=datetime('now')").bind(TWILIO_TOKEN_KEY).bind(next.as_deref().unwrap_or("")).execute(&mut *tx).await.is_err() {
+    if body.token_action != "keep"
+        && sqlx::query("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=datetime('now')").bind(TWILIO_TOKEN_KEY).bind(next.as_deref().unwrap_or("")).execute(&mut *tx).await.is_err() {
             return (StatusCode::INTERNAL_SERVER_ERROR, "Twilio settings could not be saved").into_response();
         }
-    }
     match tx.commit().await {
         Ok(()) => Json(twilio_edit_view(
             values.map(|value| Some(value.to_owned())),
@@ -5138,8 +5137,7 @@ pub(crate) async fn mobile_list_scoped_references(
         return response;
     }
     let offset = query.offset.unwrap_or(0);
-    if offset < 0
-        || offset > 100_000
+    if !(0..=100_000).contains(&offset)
         || !matches!(
             query.scope_type.as_str(),
             "product" | "product_area" | "capability" | "feature"

@@ -178,7 +178,9 @@ fn range_offset(start: usize, count: usize) -> Result<usize, AppError> {
     }
 }
 
-fn parse_hunk_header(header: &str) -> Result<((usize, usize), (usize, usize)), AppError> {
+type HunkRanges = ((usize, usize), (usize, usize));
+
+fn parse_hunk_header(header: &str) -> Result<HunkRanges, AppError> {
     let remainder = header
         .strip_prefix("@@")
         .ok_or_else(|| invalid("Malformed hunk header"))?;

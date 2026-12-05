@@ -1121,7 +1121,7 @@ mod tests {
             } else {
                 None
             };
-            item.sort_order = (3 - i) as i32;
+            item.sort_order = 3 - i;
             items.push(item);
         }
         let order = [2, 0, 3, 1];
@@ -1323,8 +1323,8 @@ mod tests {
                     for i in 0..case%20 {
                         state=state.wrapping_mul(6364136223846793005).wrapping_add(1);
                         let cap=match (state>>32)%5 {0=>None,1=>Some("cap-0"),2=>Some("feature-0"),3=>Some(""),_=>Some("unrelated")};
-                        let parent=if i>0 && state%3==0 {Some(format!("work-{}",(state as usize)%i))} else {None};
-                        work.push(serde_json::json!({"id":format!("work-{i}"),"product_area_id":if state%5==0 {"other"} else {"area"},"capability_id":cap,"parent_work_item_id":parent,"sort_order":((state>>24)%5) as i32-2,"created_at":"2024-01-01","title":names[(state as usize)%names.len()],"description":names[((state>>16) as usize)%names.len()],"problem_statement":"fallback","acceptance_criteria":"","status":statuses[((state>>8) as usize)%7],"work_item_type":"story","priority":"medium","complexity":"medium"}));
+                        let parent=if i>0 && state.is_multiple_of(3) {Some(format!("work-{}",(state as usize)%i))} else {None};
+                        work.push(serde_json::json!({"id":format!("work-{i}"),"product_area_id":if state.is_multiple_of(5) {"other"} else {"area"},"capability_id":cap,"parent_work_item_id":parent,"sort_order":((state>>24)%5) as i32-2,"created_at":"2024-01-01","title":names[(state as usize)%names.len()],"description":names[((state>>16) as usize)%names.len()],"problem_statement":"fallback","acceptance_criteria":"","status":statuses[((state>>8) as usize)%7],"work_item_type":"story","priority":"medium","complexity":"medium"}));
                     }
                     if case%11==0 && !work.is_empty() { work[0]["description"]=serde_json::json!(format!("{}😀x","a".repeat(218))); }
                     let refs=(0..case%7).map(|i|serde_json::json!({"scope_type":(["product_area","capability","feature","product"][i%4]),"scope_id":(["area","cap-0","feature-0","other"][i%4]),"reference_kind":"external_doc","title":names[(case+i)%names.len()],"content":names[(case+i+1)%names.len()],"uri":uris[(case+i)%uris.len()]})).collect::<Vec<_>>();

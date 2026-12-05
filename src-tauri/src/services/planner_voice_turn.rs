@@ -52,18 +52,6 @@ async fn find_existing_voice_nodes(
     }
     Ok(matches)
 }
-
-#[cfg(test)]
-mod command_text_tests {
-    use super::exact_voice_command_text;
-
-    #[test]
-    fn ignores_one_final_period_without_treating_questions_as_commands() {
-        assert_eq!(exact_voice_command_text("confirm."), "confirm");
-        assert_eq!(exact_voice_command_text("confirm?"), "confirm?");
-        assert_eq!(exact_voice_command_text("confirm.."), "confirm.");
-    }
-}
 use crate::services::planner_types::PlannerTurnResponse;
 use crate::state::AppState;
 use std::sync::Arc;
@@ -740,4 +728,16 @@ pub async fn submit_planner_voice_turn(
         selected_product_id,
     )
     .await
+}
+
+#[cfg(test)]
+mod command_text_tests {
+    use super::exact_voice_command_text;
+
+    #[test]
+    fn ignores_one_final_period_without_treating_questions_as_commands() {
+        assert_eq!(exact_voice_command_text("confirm."), "confirm");
+        assert_eq!(exact_voice_command_text("confirm?"), "confirm?");
+        assert_eq!(exact_voice_command_text("confirm.."), "confirm.");
+    }
 }
