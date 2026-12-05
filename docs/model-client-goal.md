@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Current ARM64 image artifact
+
+Hosted ARM64 image job `47486365014` passed for source `d18ed9b`; the hosted
+test job also passed, while the AMD64 job was still running at this checkpoint.
+The ARM64 archive is at `/private/tmp/aruvi-deploy-d18ed9b/aruvi-branch-arm64.tar.gz`;
+its SHA-256 is `c7e4a10ccb09339679dda2bb56506dddee61d4dd44544a795df58b6144232695`.
+The archive's checksum, configuration digest, eleven layer digests, Linux ARM64
+architecture and embedded source revision were verified. Later branch changes
+at this checkpoint only affect documentation and the native CLI test fixture.
+The artifact has not been imported or deployed; Docker has 4.6 GiB free and
+additional headroom is needed before changing the running worktree image.
+
 ## Current real Model Host recheck
 
 The native server with the runtime source from `d18ed9b` passed buffered and
