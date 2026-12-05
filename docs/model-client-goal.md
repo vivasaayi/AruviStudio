@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Book chapter reads (in validation)
+
+The production Book chapter renderer now reads product-area and capability
+fields and traverses their children from the typed Rust snapshot. The existing
+value-based chapter path remains for comparison. Fixture comparisons passed in
+web, print and EPUB modes and rejected a mismatched area count. The full Rust
+suite passed 429 tests with nine ignored; the desktop export comparison and
+rebuilt-server browser preview passed. Docs chapter reads and the surrounding
+QuickJS value container remain in use; clean-image and deployment checks are
+pending. The size checks for the typed atlas and index now reuse the existing
+bounded counting serializer.
+
 ## Direct typed Book atlas and index (in validation)
 
 The production Book back matter now consumes the typed reference atlas and

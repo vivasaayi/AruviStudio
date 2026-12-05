@@ -441,7 +441,7 @@ pub(super) fn atlas_native_vec(
         if total > limit { return Err(failure("Product Book reference atlas exceeds the renderer limit")); }
         entries.push(AtlasEntry { id: reference.id.clone(), kind_label, path_label, title: reference.title.clone(), summary: reference.content.clone(), uri: reference.uri.clone() });
     }
-    super::product_book_renderer::validate_input_size(&entries, limit)
+    super::product_book_renderer::check_serialized_size(&entries, limit)
         .map_err(|_| failure("Product Book reference atlas exceeds the renderer limit"))?;
     if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
     Ok(entries)

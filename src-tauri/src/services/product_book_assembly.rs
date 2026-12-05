@@ -98,6 +98,16 @@ pub(super) fn render<'js>(
     native_refs: Option<&[crate::domain::product::ProductReference]>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
 ) -> rquickjs::Result<ResultData> {
+    render_with_areas(input, collator, limit, deadline, native_work, native_refs, native_roots, None)
+}
+
+pub(super) fn render_with_areas<'js>(
+    input: Object<'js>, collator: &CollatorBorrowed<'static>, limit: usize, deadline: Instant,
+    native_work: Option<&[crate::domain::work_item::WorkItem]>,
+    native_refs: Option<&[crate::domain::product::ProductReference]>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
+    native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
+) -> rquickjs::Result<ResultData> {
     let mut out = Writer {
         output: String::new(),
         limit,
@@ -137,6 +147,9 @@ pub(super) fn render<'js>(
         ));
     }
     let areas: Array = tree.get("product_areas")?;
+    if native_areas.is_some_and(|items| items.len() != areas.len()) {
+        return Err(failure("Product Book chapters do not match the source snapshot"));
+    }
     let omitted = input
         .get::<_, Option<bool>>("workValuesOmitted")?
         .unwrap_or(false);
@@ -483,13 +496,14 @@ pub(super) fn render<'js>(
             chapter.set("work", sorted.clone())?;
             chapter.set("refs", book_refs.clone())?;
             chapter.set("mode", mode.clone())?;
-            let html = super::product_book_chapter::render_with_native(
+            let html = super::product_book_chapter::render_with_area(
                 chapter,
                 collator,
                 out.remaining(),
                 deadline,
                 native_work.map(|items| (items, original_order.as_slice())),
                 native_refs.map(|items| (items, selected.as_slice())),
+                native_areas.map(|items| &items[i]),
             )?;
             out.raw(&html)?;
         }

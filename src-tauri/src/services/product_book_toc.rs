@@ -758,7 +758,7 @@ pub(super) fn index_native_vec(
     }
     let order = stable_order(&entries, collator, deadline)?;
     let ordered: Vec<&IndexEntry> = order.iter().map(|&i| &entries[i]).collect();
-    super::product_book_renderer::validate_input_size(&ordered, limit)
+    super::product_book_renderer::check_serialized_size(&ordered, limit)
         .map_err(|_| failure("Product Book index exceeds the renderer limit"))?;
     if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
     let mut entries: Vec<Option<IndexEntry>> = entries.into_iter().map(Some).collect();

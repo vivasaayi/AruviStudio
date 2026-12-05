@@ -213,8 +213,62 @@ fn work_roots_from_plan<'js>(
     }
     Ok(roots)
 }
-struct Frame<'js> {
-    children: Array<'js>,
+enum Fields<'js, 'a> {
+    Value(Object<'js>),
+    Area(&'a crate::domain::product::ProductArea),
+    Capability(&'a crate::domain::product::Capability),
+}
+impl Fields<'_, '_> {
+    fn optional(&self, key: &str) -> rquickjs::Result<Option<String>> {
+        match self {
+            Self::Value(value) => value.get(key),
+            Self::Area(value) => Ok(Some(match key {
+                "id" => value.id.clone(), "node_kind" => value.node_kind.to_string(),
+                "name" => value.name.clone(), "description" => value.description.clone(),
+                "purpose" => value.purpose.clone(), "explanation" => value.explanation.clone(),
+                "examples" => value.examples.clone(), "implementation_notes" => value.implementation_notes.clone(),
+                "test_guidance" => value.test_guidance.clone(),
+                _ => return Err(failure("Unknown typed product area field")),
+            })),
+            Self::Capability(value) => Ok(Some(match key {
+                "id" => value.id.clone(), "node_kind" => value.node_kind.to_string(),
+                "name" => value.name.clone(), "description" => value.description.clone(),
+                "status" => value.status.to_string(), "priority" => value.priority.to_string(),
+                "risk" => value.risk.to_string(), "acceptance_criteria" => value.acceptance_criteria.clone(),
+                "explanation" => value.explanation.clone(), "examples" => value.examples.clone(),
+                "technical_notes" => value.technical_notes.clone(), "implementation_notes" => value.implementation_notes.clone(),
+                "test_guidance" => value.test_guidance.clone(),
+                _ => return Err(failure("Unknown typed capability field")),
+            })),
+        }
+    }
+    fn string(&self, key: &str) -> rquickjs::Result<String> {
+        self.optional(key)?.ok_or_else(|| failure("Product Book chapter field is missing"))
+    }
+}
+#[derive(Clone)]
+enum Children<'js, 'a> {
+    Value(Array<'js>),
+    Native(&'a [crate::domain::product::CapabilityTree]),
+}
+impl<'js, 'a> Children<'js, 'a> {
+    fn len(&self) -> usize { match self { Self::Value(items) => items.len(), Self::Native(items) => items.len() } }
+    fn is_empty(&self) -> bool { self.len() == 0 }
+    fn item(&self, index: usize) -> rquickjs::Result<(Fields<'js, 'a>, Self)> {
+        match self {
+            Self::Value(items) => {
+                let tree: Object = items.get(index)?;
+                Ok((Fields::Value(tree.get("capability")?), Self::Value(tree.get("children")?)))
+            }
+            Self::Native(items) => {
+                let item = items.get(index).ok_or_else(|| failure("Product Book chapter hierarchy is invalid"))?;
+                Ok((Fields::Capability(&item.capability), Self::Native(&item.children)))
+            }
+        }
+    }
+}
+struct Frame<'js, 'a> {
+    children: Children<'js, 'a>,
     next: usize,
     numbering: String,
 }
@@ -229,6 +283,14 @@ pub(super) fn render_with_native<'js>(
     input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
     native_work: Option<NativeWork<'_>>, native_refs: Option<NativeReferences<'_>>,
 ) -> rquickjs::Result<String> {
+    render_with_area(input, collator, limit, deadline, native_work, native_refs, None)
+}
+
+pub(super) fn render_with_area<'js>(
+    input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
+    native_work: Option<NativeWork<'_>>, native_refs: Option<NativeReferences<'_>>,
+    native_area: Option<&crate::domain::product::ProductAreaTree>,
+) -> rquickjs::Result<String> {
     let area_tree: Object<'js> = input.get("area")?;
     let chapter_number: u64 = input.get("number")?;
     let all_work: Array<'js> = input.get("work")?;
@@ -242,11 +304,14 @@ pub(super) fn render_with_native<'js>(
     };
     out.check()?;
     let context = area_tree.ctx().clone();
-    let area: Object = area_tree.get("product_area")?;
-    let area_id: String = area.get("id")?;
-    let kind: Option<String> = area.get("node_kind")?;
+    let (area, features) = if let Some(value) = native_area {
+        (Fields::Area(&value.product_area), Children::Native(&value.features))
+    } else {
+        (Fields::Value(area_tree.get("product_area")?), Children::Value(area_tree.get("features")?))
+    };
+    let area_id = area.string("id")?;
+    let kind = area.optional("node_kind")?;
     let kind = kind.unwrap_or_default();
-    let features: Array = area_tree.get("features")?;
     let work_count = native_work.map_or(all_work.len(), |(_, order)| order.len());
     let reference_count = native_refs.map_or(references.len(), |(_, selected)| selected.len());
     if work_count.saturating_add(reference_count) > 100_000 {
@@ -323,13 +388,13 @@ pub(super) fn render_with_native<'js>(
         r####"</div>
       <h2 class="chapter-title">"####,
     )?;
-    out.escape(&area.get::<_, String>("name")?)?;
+    out.escape(&area.string("name")?)?;
     out.raw(
         r####"</h2>
       <div class="chapter-intro">"####,
     )?;
     out.rich(&first_nonempty(
-        &[area.get("description")?, area.get("purpose")?],
+        &[area.string("description")?, area.string("purpose")?],
         "This chapter describes the product area's role inside the product.",
     ))?;
     out.raw(
@@ -364,30 +429,30 @@ pub(super) fn render_with_native<'js>(
       </div>
       "####,
     )?;
-    out.note("Purpose", &area.get::<_, String>("purpose")?)?;
+    out.note("Purpose", &area.string("purpose")?)?;
     out.raw(
         r####"
       "####,
     )?;
-    out.note("Explanation", &area.get::<_, String>("explanation")?)?;
+    out.note("Explanation", &area.string("explanation")?)?;
     out.raw(
         r####"
       "####,
     )?;
-    out.note("Examples", &area.get::<_, String>("examples")?)?;
+    out.note("Examples", &area.string("examples")?)?;
     out.raw(
         r####"
       "####,
     )?;
     out.note(
         "Implementation Notes",
-        &area.get::<_, String>("implementation_notes")?,
+        &area.string("implementation_notes")?,
     )?;
     out.raw(
         r####"
       "####,
     )?;
-    out.note("Test Guidance", &area.get::<_, String>("test_guidance")?)?;
+    out.note("Test Guidance", &area.string("test_guidance")?)?;
     out.raw(
         r####"
       "####,
@@ -453,11 +518,9 @@ pub(super) fn render_with_native<'js>(
                 return Err(failure("Product Book chapter exceeds the renderer limit"));
             }
             let numbering = format!("{}.{}", frame.numbering, index + 1);
-            let tree: Object = frame.children.get(index)?;
-            let capability: Object = tree.get("capability")?;
-            let children: Array = tree.get("children")?;
-            let id: String = capability.get("id")?;
-            let kind: Option<String> = capability.get("node_kind")?;
+            let (capability, children) = frame.children.item(index)?;
+            let id = capability.string("id")?;
+            let kind = capability.optional("node_kind")?;
             let kind = kind.unwrap_or_default();
             let cap_roots = prepare_scoped_work(
                 &context,
@@ -485,13 +548,13 @@ pub(super) fn render_with_native<'js>(
                 r####"</div>
       <h3 class="capability-title">"####,
             )?;
-            out.escape(&capability.get::<_, String>("name")?)?;
+            out.escape(&capability.string("name")?)?;
             out.raw(
                 r####"</h3>
       <div class="body-copy" style="margin-top: 10px;">"####,
             )?;
             out.rich(&first_nonempty(
-                &[capability.get("description")?],
+                &[capability.string("description")?],
                 &format!(
                     "This {} needs a fuller narrative in Aruvi Studio.",
                     kind_label(&kind).to_ascii_lowercase()
@@ -502,17 +565,17 @@ pub(super) fn render_with_native<'js>(
       <div class="capability-meta">
         <span class="meta-chip">"####,
             )?;
-            out.escape(&capability.get::<_, String>("status")?.replace('_', " "))?;
+            out.escape(&capability.string("status")?.replace('_', " "))?;
             out.raw(
                 r####"</span>
         <span class="meta-chip">"####,
             )?;
-            out.escape(&capability.get::<_, String>("priority")?)?;
+            out.escape(&capability.string("priority")?)?;
             out.raw(
                 r####" priority</span>
         <span class="meta-chip">"####,
             )?;
-            out.escape(&capability.get::<_, String>("risk")?)?;
+            out.escape(&capability.string("risk")?)?;
             out.raw(
                 r####" risk</span>
       </div>
@@ -520,25 +583,25 @@ pub(super) fn render_with_native<'js>(
             )?;
             out.note(
                 "Acceptance",
-                &capability.get::<_, String>("acceptance_criteria")?,
+                &capability.string("acceptance_criteria")?,
             )?;
             out.raw(
                 r####"
       "####,
             )?;
-            out.note("Explanation", &capability.get::<_, String>("explanation")?)?;
+            out.note("Explanation", &capability.string("explanation")?)?;
             out.raw(
                 r####"
       "####,
             )?;
-            out.note("Examples", &capability.get::<_, String>("examples")?)?;
+            out.note("Examples", &capability.string("examples")?)?;
             out.raw(
                 r####"
       "####,
             )?;
             out.note(
                 "Technical Notes",
-                &capability.get::<_, String>("technical_notes")?,
+                &capability.string("technical_notes")?,
             )?;
             out.raw(
                 r####"
@@ -546,7 +609,7 @@ pub(super) fn render_with_native<'js>(
             )?;
             out.note(
                 "Implementation Notes",
-                &capability.get::<_, String>("implementation_notes")?,
+                &capability.string("implementation_notes")?,
             )?;
             out.raw(
                 r####"
@@ -554,7 +617,7 @@ pub(super) fn render_with_native<'js>(
             )?;
             out.note(
                 "Test Guidance",
-                &capability.get::<_, String>("test_guidance")?,
+                &capability.string("test_guidance")?,
             )?;
             out.raw(
                 r####"
