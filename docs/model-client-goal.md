@@ -3,6 +3,24 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Agent guard worktree deployment and real workflow
+
+The clean `4f1a221e` ARM64 and AMD64 image validations passed in hosted run
+`47552991542`. The downloaded ARM64 archive SHA-256 was
+`1e5df29d2fe750f85dcf81189eeac3db2eb3b33a0835aa6cc46e7031b5a4b1c1`;
+configuration, revision, platform and 11 layer IDs matched. Both branch
+services run `sha256:5bc2b3ce4ab85e1763bae71a4e77174e8af9de01521f3c2ca060522d339a262f`;
+the prior image is retained as `aruvi-studio-worktree-backup:pre-4f1a221e` and
+the predeployment SQLite backup passed `quick_check`. Restart acceptance
+passed product persistence, MCP/mobile authentication, origin protection and
+PDF export. A disposable real 7B coding workflow then passed browser plan and
+test approval, enabled/disabled skill checks, syntax and behavioral review,
+duplicate review and delivery to its temporary Git origin. The model recovered
+from one malformed tool response; this sample did not attempt the guarded
+duplicate-patch sequence. The endpoint after restart was
+`http://127.0.0.1:55020/remote` (worktree ports are dynamic). This is branch
+validation, not full parity, Mac integration or VPS staging acceptance.
+
 ## Tauri-free library test suite
 
 Web, MCP, model-selection and speech tests now obtain disposable application
