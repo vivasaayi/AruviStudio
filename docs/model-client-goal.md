@@ -1492,20 +1492,20 @@ An individual passing scenario does not prove the whole row.
 | Reusable Rust model client | `crates/aruvi-model-client` supports the documented protocols and can be consumed by a Git-pinned independent project. The packaged client and independent consumer passed their recorded test suites. | Final ownership/versioning and dependency review; do not publish a release under this goal. |
 | Local Model Host text and speech | Real local coding, discovery, streaming and synthetic Piper/Whisper scenarios passed through the client and Studio, including MCP and browser checks. | Revalidate the accepted merged integration and VPS staging deployments; the current host credential has management capability. |
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
-| Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures, actual local-model samples and remaining differences. | Finish the complete action-level comparison, resolve outstanding differences and validate the native window and physical audio. The Mac console was locked at the latest check. |
-| Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; renderer comparison, EPUB and PDF fixtures are recorded below. | Inline desktop document interactions, broad visual and reader checks, and remaining runtime value-container migration are not complete. |
-| Builds, tests and security | Deployed runtime `c0cd297` passed both clean Linux architectures and the recorded worktree checks above. The current Rust suite passed 429 tests (nine ignored), and the independent client package and consumer passed 67 and 32 tests. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
+| Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated HTTP product-to-delivery workflow. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the new duplicate-patch workflow has not been repeated through standalone stdio. |
+| Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks, additional interactions, and remaining runtime value-container migration are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
+| Builds, tests and security | Runtime `4f1a221e` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 434 tests (nine ignored), the headless suite passed 392 (eight ignored), and the independent client package and consumer passed 67 and 32 tests. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `c0cd297` is deployed and validated in the Mac
+  merged revision. Runtime `4f1a221e` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
-  behavior. Validate actual native-window and physical audio interaction when
-  the Mac window is accessible.
+  behavior. Expand the limited native-window comparison and validate physical
+  audio when a suitable input device is available.
 - [ ] Validate live third-party provider and real Aruvici paths where available;
   retain explicit limitations where credentials or external services are absent.
 - [ ] Reconcile the final branch with `main` and run all required checks. Merge
