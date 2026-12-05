@@ -652,6 +652,11 @@ ARUVI_TEST_MCP_SDK_DIR=/tmp/aruvi-mcp-sdk/node_modules/@modelcontextprotocol/sdk
 
 The stdio run also requires the standalone MCP binary built by
 `bash scripts/build-mcp.sh`. Both processes use the fixture's temporary database.
+For the locked SDK used by CI, run `npm ci --prefix validation/mcp-sdk
+--ignore-scripts` and set `ARUVI_TEST_MCP_SDK_DIR` to that directory's
+`node_modules/@modelcontextprotocol/sdk`. Linux uses Playwright's installed
+Chromium unless `ARUVI_CHROME_PATH` selects another executable. The fixture
+also requires `lsof` to verify the spawned server owns its test port.
 
 For a real local coding-model workflow, the following fixture uses a disposable
 native server, database and Git origin. It requires a running Model Host

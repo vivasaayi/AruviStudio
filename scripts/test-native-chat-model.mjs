@@ -55,7 +55,10 @@ try {
   const env = { ...process.env, ARUVI_APP_DATA_DIR: root, ARUVI_DB_PATH: join(root, "db.sqlite"),
     ARUVI_WEBHOOK_HOST: "127.0.0.1", ARUVI_WEBHOOK_PORT: String(appPort), ARUVI_MOBILE_API_TOKEN: token,
     ARUVI_MCP_API_TOKEN: token, ARUVI_REMOTE_URL: base, ARUVI_TEST_MODEL_URL: `http://127.0.0.1:${mockPort}/v1`,
-    ARUVI_ISOLATED_WORKFLOW: "1", ARUVI_TEST_CHAT_HISTORY_HTML_SOURCE: "1", ARUVI_TEST_AGENTS_HTML_SOURCE: "1", ARUVI_CHROME_PATH: process.env.ARUVI_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" };
+    ARUVI_ISOLATED_WORKFLOW: "1", ARUVI_TEST_CHAT_HISTORY_HTML_SOURCE: "1", ARUVI_TEST_AGENTS_HTML_SOURCE: "1" };
+  // Use installed Chrome on macOS; on Linux let Playwright select its bundled
+  // Chromium unless the caller explicitly chose a browser executable.
+  if (!env.ARUVI_CHROME_PATH && process.platform === "darwin") env.ARUVI_CHROME_PATH = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
   if (mcpWorkflow) {
     const repo = join(root, "mcp-workspace"), remote = join(root, "mcp-origin.git");
     mcpOrigin = remote;
@@ -91,7 +94,8 @@ try {
     await link(join(repo, "patch-safety-fixture.txt"), join(repo, "patch-alias.txt"));
     await symlink("/etc/passwd", join(repo, "outside-link"));
     env.ARUVI_TEST_INSPECT = "1"; env.ARUVI_TEST_REPOSITORY_PATH = repo; env.ARUVI_TEST_SECOND_REPOSITORY_PATH = join(repo, "second");
-    env.ARUVI_PDF_NODE = process.execPath; env.ARUVI_PDF_BROWSER = env.ARUVI_CHROME_PATH;
+    env.ARUVI_PDF_NODE = process.execPath;
+    if (env.ARUVI_CHROME_PATH) env.ARUVI_PDF_BROWSER = env.ARUVI_CHROME_PATH;
     env.ARUVI_MONACO_ASSETS_DIR = resolve("node_modules/monaco-editor/min/vs");
   }
   delete env.ARUVI_TEST_REMOTE_HTML_SOURCE;

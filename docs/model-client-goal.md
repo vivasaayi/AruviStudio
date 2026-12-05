@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Standalone MCP workflow CI coverage (pending hosted validation)
+
+The native workflow fixture now selects Playwright's installed Chromium on
+Linux and keeps the existing macOS Chrome default. The hosted test workflow
+builds both headless binaries and runs the official SDK's standalone stdio
+catalog lifecycle and product-to-delivery workflow, including the scripted
+duplicate-patch guard. Its SDK dependency is pinned in a separate lockfile.
+Locally, lockfile installation, SDK import, npm audit, JavaScript syntax and
+workflow YAML parsing passed. The new hosted workflow has not yet run, so this
+is test infrastructure, not evidence that Linux stdio integration has passed.
+
 ## Expanded Docker storage and SDK workflow validation
 
 On 2026-12-05 Docker's filesystem reported 253 GiB total and 119 GiB free;
