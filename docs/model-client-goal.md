@@ -3,6 +3,20 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Current desktop and web sample comparison
+
+At `d5940a47`, the current desktop binary built successfully in the dev profile
+with the installed Rust toolchain (26 existing warnings). In a separate app
+bundle and database, with its required Vite server bound to loopback, the native
+window loaded the previously created fixture product and its area in Product
+Book, including the expanded chapter. A native headless server used a copy of
+that fixture database; a Chrome browser displayed the same product and chapter
+and opened the chapter editor. The debug desktop initially showed a blank window
+when its configured Vite dev server was absent; the configured rerun worked.
+The app and Vite server were stopped afterward. This is a representative
+navigation and data-compatibility check, not complete desktop/web parity or
+release-package and physical-audio validation.
+
 ## Native desktop window sample
 
 The Mac desktop became accessible. A separate copy of the previously prepared
