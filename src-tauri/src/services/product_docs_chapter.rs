@@ -311,6 +311,11 @@ pub(super) fn render_work(roots: Array<'_>, limit: usize, deadline: Instant) -> 
     writer.work(roots)?;
     Ok(writer.output)
 }
+pub(super) fn render_work_native_forest(items: &[crate::domain::work_item::WorkItem], forest: super::product_book_work_items::NativeForest, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
+    let mut writer = Writer { output: String::new(), limit, deadline, ticks: 0 };
+    writer.work_native_forest(items, forest)?;
+    Ok(writer.output)
+}
 pub(super) fn render_work_native(native: NativeWork<'_>, indices: &[usize], collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant) -> rquickjs::Result<String> {
     let mut writer = Writer { output: String::new(), limit, deadline, ticks: 0 };
     writer.work_native(native, indices, collator)?;

@@ -3,12 +3,25 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Native product-level work forests (in validation)
+
+Book and Docs product-level delivery sections now prepare and reuse a typed
+work forest, including the front-matter root count and table-of-contents
+decision. Production no longer builds a QuickJS work tree for product or
+chapter work-item rendering; the surrounding document still uses QuickJS
+values and other assembly modules still need migration. The comparison path
+retains the value tree. Focused renderer tests cover scoped and rootless parent
+cycles. The full Rust suite passed 425 tests with nine ignored, as did the
+desktop export comparison and rebuilt-server browser preview. Clean-image and
+deployment checks remain pending.
+
 ## Native chapter work forests (in validation)
 
 Book and Docs chapters now prepare one typed work forest per scope and reuse it
 for empty checks and HTML rendering. They no longer build a QuickJS work tree or
 repeat the forest plan for those chapter scopes. The value-container path remains
-as a comparison oracle, and product-level assembly still builds a value tree.
+as a comparison oracle, and product-level assembly was subsequently moved to the same typed forest path,
+as described above.
 Differential checks include nested and cross-scope parents plus rootless cycles.
 Focused Product Book tests and the full Rust suite passed (425 passed, nine
 ignored). The desktop export comparison and native-server browser preview also

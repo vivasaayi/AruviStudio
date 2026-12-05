@@ -429,6 +429,12 @@ mod tests {
             item.source_node_id = None; item.source_node_type = None;
             cyclic.push(item);
         }
+        for i in 4..6 {
+            let mut item = items[0].clone(); item.id = format!("product-cycle-{i}");
+            item.parent_work_item_id = Some(format!("product-cycle-{}", if i == 4 { 5 } else { 4 }));
+            item.product_area_id = None; item.capability_id = None;
+            item.source_node_id = None; item.source_node_type = None; cyclic.push(item);
+        }
         source["work_items"] = serde_json::to_value(&cyclic).unwrap();
         for format in ["docs", "book"] {
             let request = serde_json::json!({"source":source,"format":format,"renderMode":"web"}).to_string();

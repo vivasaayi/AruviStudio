@@ -1,5 +1,4 @@
 //! Native orchestration of Product Book output and its section renderers.
-use super::product_book_chapter::work_roots;
 use icu_collator::CollatorBorrowed;
 use rquickjs::{Array, Object};
 use std::collections::HashMap;
@@ -164,11 +163,9 @@ pub(super) fn render<'js>(
     metrics.set("blocked", blocked)?;
     metrics.set("total", total)?;
     metrics.set("completion", completion)?;
-    let direct_roots = if let Some(items) = native_work {
-        super::product_book_chapter::work_roots_native(&context, &sorted, &direct, items, &original_order, collator, limit, deadline)?
-    } else {
-        work_roots(&context, &sorted, Some(&direct), collator, limit, deadline)?
-    };
+    let direct_roots = super::product_book_chapter::prepare_scoped_work(
+        &context, &sorted, Some(&direct), native_work.map(|items| (items, original_order.as_slice())), collator, limit, deadline,
+    )?;
     let mut total_nodes = 0_u64;
     let mut stack = vec![(roots.clone(), 0_usize)];
     while let Some((nodes, index)) = stack.last_mut() {
@@ -278,12 +275,12 @@ pub(super) fn render<'js>(
         front.set("metrics", metrics.clone())?;
         front.set("rootSectionCount", roots.len() as u64)?;
         front.set("totalNodeCount", total_nodes)?;
-        front.set("productLevelWorkItems", direct_roots.clone())?;
+        let work_count = direct_roots.len();
         front.set("references", book_refs.clone())?;
         front.set("generatedAt", generated_at.clone())?;
         front.set("tocTree", toc_tree.clone())?;
         front.set("renderMode", mode.clone())?;
-        let html = super::product_book_front_matter::render(front, out.remaining(), deadline)?;
+        let html = super::product_book_front_matter::render_with_work_count(front, out.remaining(), deadline, Some(work_count))?;
         out.raw(&html)?;
     }
     out.raw(
@@ -302,10 +299,11 @@ pub(super) fn render<'js>(
               <h2 class="chapter-title">Product Delivery Themes</h2>
               <div class="chapter-intro">Cross-cutting work attached directly to the book, presented as implementation themes rather than ticket-level execution details.</div>
               "####)?;
-        let html = if let Some(items) = native_work {
-            super::product_book_work_items::render_native(items, &original_order, &direct, collator, out.remaining(), deadline)?
-        } else {
-            super::product_book_work_items::render(direct_roots.clone(), false, out.remaining(), deadline)?
+        let html = match direct_roots {
+            super::product_book_chapter::ScopedWork::Native(items, forest) =>
+                super::product_book_work_items::render_native_forest(items, forest, out.remaining(), deadline)?,
+            super::product_book_chapter::ScopedWork::Value(roots) =>
+                super::product_book_work_items::render(roots, false, out.remaining(), deadline)?,
         };
         out.raw(&html)?;
         out.raw(

@@ -73,9 +73,13 @@ impl Writer {
     }
 }
 pub(super) fn render(
-    input: Object<'_>,
-    limit: usize,
-    deadline: Instant,
+    input: Object<'_>, limit: usize, deadline: Instant,
+) -> rquickjs::Result<String> {
+    render_with_work_count(input, limit, deadline, None)
+}
+
+pub(super) fn render_with_work_count(
+    input: Object<'_>, limit: usize, deadline: Instant, native_work_count: Option<usize>,
 ) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
@@ -88,7 +92,7 @@ pub(super) fn render(
     let product_id: String = product.get("id")?;
     let metrics: Object = input.get("metrics")?;
     let references: Array = input.get("references")?;
-    let work: Array = input.get("productLevelWorkItems")?;
+    let work_count = if let Some(count) = native_work_count { count } else { input.get::<_, Array>("productLevelWorkItems")?.len() };
     let toc: Array = input.get("tocTree")?;
     let goals: Array = product.get("goals")?;
     let mode: String = input.get("renderMode")?;
@@ -187,7 +191,7 @@ pub(super) fn render(
     out.raw(r####" product areas, "####)?;
     out.number(input.get("totalNodeCount")?)?;
     out.raw(r####" total management nodes, "####)?;
-    out.number(work.len() as u64)?;
+    out.number(work_count as u64)?;
     out.raw(
         r####" product-level delivery themes.</div>
         </div>

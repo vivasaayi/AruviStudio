@@ -187,11 +187,10 @@ pub(super) fn render<'js>(
     } else {
         (done * 200 + total) / (2 * total)
     };
-    let direct_roots = if let Some(items) = native_work {
-        super::product_book_chapter::work_roots_native(&context, &sorted, &direct, items, &original_order, collator, limit, deadline)?
-    } else {
-        super::product_book_chapter::work_roots(&context, &sorted, Some(&direct), collator, limit, deadline)?
-    };
+    let mut direct_roots = Some(super::product_book_chapter::prepare_scoped_work(
+        &context, &sorted, Some(&direct), native_work.map(|items| (items, original_order.as_slice())), collator, limit, deadline,
+    )?);
+    let has_direct_roots = !direct_roots.as_ref().ok_or_else(|| failure("Product Docs work forest is unavailable"))?.is_empty();
     let (mut node_count, mut leaf_count) = (0_u64, 0_u64);
     let mut stack = vec![(roots.clone(), 0_usize)];
     while let Some((nodes, index)) = stack.last_mut() {
@@ -240,7 +239,7 @@ pub(super) fn render<'js>(
     }
     let toc_json = super::product_book_toc::docs_items(
         roots.clone(),
-        !direct_roots.is_empty(),
+        has_direct_roots,
         limit,
         deadline,
     )?;
@@ -286,12 +285,13 @@ pub(super) fn render<'js>(
             }
             26 => out.raw(&book_refs.len().to_string())?,
             27 => out.raw(if book_refs.len() == 1 { "reference" } else { "references" })?,
-            28 => if !direct_roots.is_empty() {
+            28 => if has_direct_roots {
                 out.raw("\n          <section class=\"section\" id=\"product-delivery\">\n            <div class=\"section-header\">\n              <div class=\"eyebrow\">Product</div>\n              <h3>Product Delivery</h3>\n              <p>Cross-cutting work attached directly to the book rather than a single chapter or feature.</p>\n            </div>\n            <div class=\"section-body\">\n              ")?;
-                let html = if let Some(items) = native_work {
-                    super::product_docs_chapter::render_work_native((items, original_order.as_slice()), &direct, collator, out.remaining(), deadline)?
-                } else {
-                    super::product_docs_chapter::render_work(direct_roots.clone(), out.remaining(), deadline)?
+                let html = match direct_roots.take().ok_or_else(|| failure("Product Docs work forest is unavailable"))? {
+                    super::product_book_chapter::ScopedWork::Native(items, forest) =>
+                        super::product_docs_chapter::render_work_native_forest(items, forest, out.remaining(), deadline)?,
+                    super::product_book_chapter::ScopedWork::Value(roots) =>
+                        super::product_docs_chapter::render_work(roots, out.remaining(), deadline)?,
                 }; out.raw(&html)?;
                 out.raw("\n            </div>\n          </section>\n        ")?;
             },

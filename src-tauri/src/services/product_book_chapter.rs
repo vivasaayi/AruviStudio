@@ -134,28 +134,6 @@ pub(super) fn work_roots<'js>(
     work_roots_from_plan(context, &items, &plan, deadline)
 }
 
-/// Plan product-level work from typed records while attaching existing values
-/// until the remaining chapter assembly no longer needs the value container.
-pub(super) fn work_roots_native<'js>(
-    context: &Ctx<'js>,
-    values: &Array<'js>,
-    indices: &Vec<usize>,
-    native_work: &[crate::domain::work_item::WorkItem],
-    original_order: &[usize],
-    collator: &CollatorBorrowed<'_>,
-    limit: usize,
-    deadline: Instant,
-) -> rquickjs::Result<Array<'js>> {
-    let mut selected_indices = Vec::with_capacity(indices.len());
-    for &index in indices {
-        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
-        selected_indices.push(*original_order.get(index).ok_or_else(|| failure("Product Book work tree does not match the source snapshot"))?);
-    }
-    let plan = super::product_book_work_tree::plan_native_selected(native_work, &selected_indices, collator, limit, deadline).map_err(failure)?;
-    let items = selected(context, values, Some(indices))?;
-    work_roots_from_plan(context, &items, &plan, deadline)
-}
-
 pub(super) type NativeWork<'a> = (&'a [crate::domain::work_item::WorkItem], &'a [usize]);
 
 pub(super) enum ScopedWork<'js, 'a> {
@@ -163,9 +141,10 @@ pub(super) enum ScopedWork<'js, 'a> {
     Value(Array<'js>),
 }
 impl ScopedWork<'_, '_> {
-    pub(super) fn is_empty(&self) -> bool {
-        match self { Self::Native(_, forest) => forest.roots.is_empty(), Self::Value(roots) => roots.is_empty() }
+    pub(super) fn len(&self) -> usize {
+        match self { Self::Native(_, forest) => forest.roots.len(), Self::Value(roots) => roots.len() }
     }
+    pub(super) fn is_empty(&self) -> bool { self.len() == 0 }
 }
 
 pub(super) fn prepare_scoped_work<'js, 'a>(
