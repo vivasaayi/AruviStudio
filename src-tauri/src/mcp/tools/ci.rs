@@ -15,8 +15,8 @@ pub(super) async fn handle(state: &crate::state::AppState, payload: Value) -> Re
             let notes = args.string_or_default(&["notes"], "")?;
             return action_result(action, crate::services::ci_feedback::record_verified_feedback(state, id, verdict, notes).await.map_err(AppError::Validation)?);
         },
-        "list_branches" => return action_result(action, crate::commands::ci_commands::list_repository_branches(state, &args.required_string(&["repository_id"], "repository_id")?).await.map_err(AppError::Validation)?),
-        "list_commits" => return action_result(action, crate::commands::ci_commands::list_repository_commits(state, &args.required_string(&["repository_id"], "repository_id")?).await.map_err(AppError::Validation)?),
+        "list_branches" => return action_result(action, crate::services::ci_repository::list_repository_branches(state, &args.required_string(&["repository_id"], "repository_id")?).await.map_err(AppError::Validation)?),
+        "list_commits" => return action_result(action, crate::services::ci_repository::list_repository_commits(state, &args.required_string(&["repository_id"], "repository_id")?).await.map_err(AppError::Validation)?),
         "list_bindings" => return action_result(action, crate::commands::ci_commands::list_target_bindings(state).await.map_err(AppError::Validation)?),
         "save_binding" => {
             let binding = crate::commands::ci_commands::SaveCiTargetBinding {

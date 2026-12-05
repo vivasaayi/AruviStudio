@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Shared CI repository revisions (in validation)
+
+Git branch and commit inspection and revision validation now live in a backend
+service shared by desktop wrappers and MCP. A real temporary Git repository
+fixture verified registered branches, commits, revision resolution and invalid
+selections. The full Rust suite passed 431 tests with nine ignored; the headless
+server built and the disposable native Studio/Aruvici protocol and browser
+artifact fixture passed. That protocol fixture did not execute a CI build.
+Clean-image, deployment, full desktop parity and staging acceptance remain open.
+
 ## Shared CI feedback service (in validation)
 
 CI feedback persistence and passed-run verification now live in a backend

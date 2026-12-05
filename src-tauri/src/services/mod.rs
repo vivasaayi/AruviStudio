@@ -18,6 +18,7 @@ pub mod channel_contact_policy;
 pub mod channel_service;
 pub mod channel_twilio;
 pub(crate) mod ci_feedback;
+pub(crate) mod ci_repository;
 pub(crate) mod ci_transport;
 pub mod docker_service;
 pub(crate) mod workflow_test_runner;
