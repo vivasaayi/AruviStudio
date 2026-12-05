@@ -3,6 +3,15 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Product Book work-item editing shortcut
+
+The browser Product Book preview now offers a direct work-item edit action. It
+uses the existing product-scope check, unsaved-edit confirmation and guarded Work
+editor. A disposable native-server browser fixture verified the editor opens
+for the selected item, rejects a foreign product's item and does not open after
+the user navigates away during loading. Editing remains in the Work view, not
+inline in the preview. Clean-image and deployed-image checks remain pending.
+
 ## Current desktop and web sample comparison
 
 At `d5940a47`, the current desktop binary built successfully in the dev profile

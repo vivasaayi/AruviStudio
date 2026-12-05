@@ -251,16 +251,17 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
       await expect(frame.getByRole('button',{name:'View work for Preview action capability'})).toBeAttached();
       await expect(frame.getByRole('button',{name:'Plan children for Preview action area'})).toBeAttached();
       await expect(frame.getByRole('button',{name:'Plan stories for Preview action capability'})).toBeAttached();
-      await frame.locator(`[data-work-item-id="${work.id}"]`).getByRole('button',{name:'Open work item Preview work item'}).click();
+      await frame.locator(`[data-work-item-id="${work.id}"]`).getByRole('button',{name:(format === 'docs_html' ? 'Edit' : 'Open') + ' work item Preview work item'}).click();
       await expect.poll(() => page.evaluate(() => localStorage.getItem('aruvi.remote.selected_work_item'))).toBe(work.id);
       await expect(page.locator('#deliveryDetails')).toContainText('Preview work item');
       if (format === 'docs_html') {
+        await expect(page.getByLabel('Edit title')).toHaveValue('Preview work item');
         await page.getByRole('button',{name:'Edit task',exact:true}).click();
         await page.getByLabel('Edit outcome and context').fill('Unsaved preview work edit');
         await page.getByRole('button',{name:'Products',exact:true}).click();
         await preview.click();
         page.once('dialog', (dialog) => dialog.dismiss());
-        await frame.locator(`[data-work-item-id="${work.id}"]`).getByRole('button',{name:'Open work item Preview work item'}).click();
+        await frame.locator(`[data-work-item-id="${work.id}"]`).getByRole('button',{name:'Edit work item Preview work item'}).click();
         await expect(panel).toBeVisible();
         await page.getByRole('button',{name:'Work',exact:true}).click();
         await expect(page.getByLabel('Edit outcome and context')).toHaveValue('Unsaved preview work edit');
@@ -275,6 +276,20 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
     }
     await page.locator('#productBookFormat').selectOption('epub'); await expect(preview).toBeDisabled();
     await page.locator('#productBookFormat').selectOption('docs_html');
+    await preview.click();
+    let releaseDelivery, notifyDelivery, finishDelivery;
+    const heldDelivery = new Promise((resolve) => { notifyDelivery = resolve; });
+    const settledDelivery = new Promise((resolve) => { finishDelivery = resolve; });
+    const deliveryPath = `**/api/mobile/work-items/${work.id}/delivery`;
+    await page.route(deliveryPath, async (route) => { try { await new Promise((resolve) => { releaseDelivery = resolve; notifyDelivery(); }); await route.continue(); } finally { finishDelivery(); } });
+    await frame.locator(`[data-work-item-id="${work.id}"]`).getByRole('button',{name:'Edit work item Preview work item'}).click();
+    await heldDelivery;
+    await page.getByRole('button',{name:'Products',exact:true}).click();
+    releaseDelivery(); await settledDelivery; await page.unroute(deliveryPath);
+    await expect(page.locator('#tab-products')).toHaveClass(/active/);
+    await page.getByRole('button',{name:'Work',exact:true}).click();
+    await expect(page.locator('#editWorkForm')).toBeHidden();
+    await page.getByRole('button',{name:'Products',exact:true}).click();
     await preview.click();
     const stage = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/catalog-node'));
     await frame.getByRole('button',{name:'Improve work item Preview work item'}).click();
@@ -318,6 +333,8 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
     const artifact = `**/api/mobile/products/${first.id}/book-export`;
     await page.route(artifact, (route) => route.fulfill({contentType:'text/html', body:`<article class="work-item" data-work-item-id="${foreign.id}"><div class="work-item-header"><h5>Foreign work item</h5></div></article>`}));
     await preview.click(); await frame.getByRole('button',{name:'Open work item Foreign work item'}).click();
+    await expect(page.locator('#status')).toContainText('no longer in this product'); await expect(panel).toBeVisible();
+    await frame.getByRole('button',{name:'Edit work item Foreign work item'}).click();
     await expect(page.locator('#status')).toContainText('no longer in this product'); await expect(panel).toBeVisible();
     await frame.getByRole('button',{name:'Improve work item Foreign work item'}).click();
     await expect(page.locator('#status')).toContainText('no longer in this product'); await expect(panel).toBeVisible();

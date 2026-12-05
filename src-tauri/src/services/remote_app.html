@@ -1700,6 +1700,7 @@
     }
 
     function switchTab(tabId) {
+      let workLoad;
       if (tabId !== "teams") requestedTeamEditor = null;
       if (state.activeTab === "products" && tabId !== "products") clearProductBookPreview();
       if (tabId !== "voice" && voiceConversationSession) stopVoiceConversation();
@@ -1716,7 +1717,7 @@
         else renderProducts();
       }
       if (tabId === "work") {
-        void loadWorkItems();
+        workLoad = loadWorkItems();
       }
       if (tabId === "workspaces") {
         void loadWorkspaces();
@@ -1762,6 +1763,7 @@
       if (tabId === "chat" && (el.tokenInput.value.trim() || localStorage.getItem(storageKeys.token))) {
         void loadChatModels();
       }
+      return workLoad;
     }
 
     async function request(path, options = {}) {
@@ -3464,10 +3466,14 @@
         const open = doc.createElement("button"); open.type = "button"; open.textContent = "Open work item";
         open.setAttribute("aria-label", "Open work item " + title);
         open.addEventListener("click", () => void openPreviewWorkItem(productId, id, generation));
+        const edit = doc.createElement("button"); edit.type = "button"; edit.textContent = "Edit work item";
+        edit.setAttribute("aria-label", "Edit work item " + title);
+        edit.addEventListener("click", () => void openPreviewWorkItem(productId, id, generation, true));
         const improve = doc.createElement("button"); improve.type = "button"; improve.textContent = "Improve work item";
         improve.setAttribute("aria-label", "Improve work item " + title);
         improve.addEventListener("click", () => void improvePreviewWorkItem(productId, id, generation));
         card.insertBefore(improve, card.firstChild);
+        card.insertBefore(edit, card.firstChild);
         card.insertBefore(open, card.firstChild);
       }
     }
@@ -3486,7 +3492,7 @@
         await preparePlannerAction(productId, `Enhance story "${item.title}" in product "${product.name}". Improve the problem statement, acceptance criteria, constraints, and split it into tasks if needed.`, {id:item.id, node_kind:"work_item"});
       } catch (error) { if (generation === productBookPreviewGeneration) setStatus(error.message || String(error), "error"); }
     }
-    async function openPreviewWorkItem(productId, itemId, generation) {
+    async function openPreviewWorkItem(productId, itemId, generation, edit = false) {
       try {
         const item = await checkedPreviewWorkItem(productId, itemId, generation);
         if (!item) return;
@@ -3497,7 +3503,11 @@
         state.selectedWorkItemId = item.id; localStorage.setItem(storageKeys.selectedWorkItem, item.id);
         document.getElementById("workStatusFilter").value = "";
         document.getElementById("workHierarchyFilter").replaceChildren(new Option("All product work", ""));
-        switchTab("work");
+        await switchTab("work");
+        if (edit && state.activeTab === "work" && state.selectedProductId === productId &&
+            state.selectedWorkItemId === item.id && state.delivery?.work_item.id === item.id) {
+          editWorkItem(); el.editWorkTitle.focus();
+        }
       } catch (error) { if (generation === productBookPreviewGeneration) setStatus(error.message || String(error), "error"); }
     }
     async function openPreviewHierarchyEditor(productId, itemId, generation) {
