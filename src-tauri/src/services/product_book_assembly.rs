@@ -1,9 +1,9 @@
 //! Native orchestration of Product Book output and its section renderers.
 use icu_collator::CollatorBorrowed;
 use rquickjs::{Array, Object};
+use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::OnceLock;
-use serde::Serialize;
 use std::time::Instant;
 
 fn failure(message: &'static str) -> rquickjs::Error {
@@ -60,8 +60,18 @@ fn render_styles(out: &mut Writer, trim: &Object<'_>, mode: &str) -> rquickjs::R
         serde_json::from_str(include_str!("../../resources/product_book_styles.json"))
             .expect("valid Product Book style templates")
     });
-    let template = templates.get(mode).ok_or_else(|| failure("Invalid Product Book style mode"))?;
-    let keys = ["pageWidth", "pageHeight", "contentWidth", "marginTop", "marginRight", "marginBottom", "marginLeft"];
+    let template = templates
+        .get(mode)
+        .ok_or_else(|| failure("Invalid Product Book style mode"))?;
+    let keys = [
+        "pageWidth",
+        "pageHeight",
+        "contentWidth",
+        "marginTop",
+        "marginRight",
+        "marginBottom",
+        "marginLeft",
+    ];
     if template.pieces.len() != template.slots.len() + 1 {
         return Err(failure("Invalid Product Book style template"));
     }
@@ -69,7 +79,9 @@ fn render_styles(out: &mut Writer, trim: &Object<'_>, mode: &str) -> rquickjs::R
         out.check()?;
         out.raw(piece)?;
         if let Some(&slot) = template.slots.get(index) {
-            let key = keys.get(slot).ok_or_else(|| failure("Invalid Product Book style slot"))?;
+            let key = keys
+                .get(slot)
+                .ok_or_else(|| failure("Invalid Product Book style slot"))?;
             let value: String = trim.get(*key)?;
             out.raw(&value)?;
         }
@@ -98,12 +110,18 @@ pub(super) fn render<'js>(
     let tree: Object = input.get("tree")?;
     let work: Array = input.get("workItems")?;
     let references: Array = input.get("references")?;
-    let refs_omitted = input.get::<_, Option<bool>>("referenceValuesOmitted")?.unwrap_or(false);
+    let refs_omitted = input
+        .get::<_, Option<bool>>("referenceValuesOmitted")?
+        .unwrap_or(false);
     let reference_count = match native_refs {
         Some(items) if refs_omitted && references.is_empty() => items.len(),
         Some(items) if !refs_omitted && items.len() == references.len() => items.len(),
         None if !refs_omitted => references.len(),
-        _ => return Err(failure("Product Book references do not match the source snapshot")),
+        _ => {
+            return Err(failure(
+                "Product Book references do not match the source snapshot",
+            ))
+        }
     };
     let trim: Object = input.get("trimPreset")?;
     let mode: String = input.get("renderMode")?;
@@ -114,15 +132,23 @@ pub(super) fn render<'js>(
     let product_id: String = product.get("id")?;
     let roots: Array = tree.get("roots")?;
     if native_roots.is_some_and(|items| items.len() != roots.len()) {
-        return Err(failure("Product hierarchy does not match the source snapshot"));
+        return Err(failure(
+            "Product hierarchy does not match the source snapshot",
+        ));
     }
     let areas: Array = tree.get("product_areas")?;
-    let omitted = input.get::<_, Option<bool>>("workValuesOmitted")?.unwrap_or(false);
+    let omitted = input
+        .get::<_, Option<bool>>("workValuesOmitted")?
+        .unwrap_or(false);
     let work_count = match native_work {
         Some(items) if omitted && work.is_empty() => items.len(),
         Some(items) if !omitted && items.len() == work.len() => items.len(),
         None if !omitted => work.len(),
-        _ => return Err(failure("Product Book work tree does not match the source snapshot")),
+        _ => {
+            return Err(failure(
+                "Product Book work tree does not match the source snapshot",
+            ))
+        }
     };
     if work_count.saturating_add(reference_count) > 100_000 {
         return Err(failure(
@@ -130,7 +156,8 @@ pub(super) fn render<'js>(
         ));
     }
     let sorted_plan = match native_work {
-        Some(items) => super::product_book_work_tree::plan_native(items, collator, limit, deadline).map_err(failure)?,
+        Some(items) => super::product_book_work_tree::plan_native(items, collator, limit, deadline)
+            .map_err(failure)?,
         None => super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?,
     };
     let sorted = Array::new(context.clone())?;
@@ -153,10 +180,16 @@ pub(super) fn render<'js>(
             let source_type: Option<String> = item.get("source_node_type")?;
             let has_source = source_id.as_deref().is_some_and(|s| !s.is_empty())
                 && source_type.as_deref().is_some_and(|s| !s.is_empty());
-            (!has_source && cap.as_deref().is_none_or(str::is_empty)
-                && area.as_deref().is_none_or(str::is_empty), item.get::<_, String>("status")?)
+            (
+                !has_source
+                    && cap.as_deref().is_none_or(str::is_empty)
+                    && area.as_deref().is_none_or(str::is_empty),
+                item.get::<_, String>("status")?,
+            )
         };
-        if is_direct { direct.push(i); }
+        if is_direct {
+            direct.push(i);
+        }
         match status.as_str() {
             "done" => done += 1,
             "in_progress"
@@ -182,7 +215,13 @@ pub(super) fn render<'js>(
     metrics.set("total", total)?;
     metrics.set("completion", completion)?;
     let direct_roots = super::product_book_chapter::prepare_scoped_work(
-        &context, &sorted, Some(&direct), native_work.map(|items| (items, original_order.as_slice())), collator, limit, deadline,
+        &context,
+        &sorted,
+        Some(&direct),
+        native_work.map(|items| (items, original_order.as_slice())),
+        collator,
+        limit,
+        deadline,
     )?;
     let total_nodes = if let Some(nodes) = native_roots {
         super::product_book_toc::count_native(nodes, deadline)?.0
@@ -211,10 +250,24 @@ pub(super) fn render<'js>(
         total_nodes
     };
     let selected: Vec<usize> = if let Some(items) = native_refs {
-        super::product_book_references::filter_native(&product_id, roots.clone(), native_roots, items, limit, deadline)?
+        super::product_book_references::filter_native(
+            &product_id,
+            roots.clone(),
+            native_roots,
+            items,
+            limit,
+            deadline,
+        )?
     } else {
-        let selected_json = super::product_book_references::filter(&product_id, roots.clone(), references.clone(), limit, deadline)?;
-        serde_json::from_str(&selected_json).map_err(|_| failure("Product Book reference selection is invalid"))?
+        let selected_json = super::product_book_references::filter(
+            &product_id,
+            roots.clone(),
+            references.clone(),
+            limit,
+            deadline,
+        )?;
+        serde_json::from_str(&selected_json)
+            .map_err(|_| failure("Product Book reference selection is invalid"))?
     };
     let book_refs = Array::new(context.clone())?;
     if native_refs.is_none() {
@@ -224,33 +277,86 @@ pub(super) fn render<'js>(
         }
     }
     let atlas_json = if let Some(items) = native_refs {
-        super::product_book_references::atlas_native(&product_id, &name, roots.clone(), native_roots, items, &selected, limit, deadline)?
+        super::product_book_references::atlas_native(
+            &product_id,
+            &name,
+            roots.clone(),
+            native_roots,
+            items,
+            &selected,
+            limit,
+            deadline,
+        )?
     } else {
-        super::product_book_references::atlas(&product_id, &name, roots.clone(), book_refs.clone(), limit, deadline)?
+        super::product_book_references::atlas(
+            &product_id,
+            &name,
+            roots.clone(),
+            book_refs.clone(),
+            limit,
+            deadline,
+        )?
     };
-    let atlas = context
-        .json_parse(atlas_json)?
-        .into_array()
-        .ok_or_else(|| failure("Product Book reference atlas is invalid"))?;
+    let native_back = native_refs.is_some() && native_roots.is_some();
+    let (atlas, typed_atlas) = if native_back {
+        let rows: Vec<super::product_book_back_matter::AtlasRow> =
+            serde_json::from_str(&atlas_json)
+                .map_err(|_| failure("Product Book reference atlas is invalid"))?;
+        (None, Some(rows))
+    } else {
+        let values = context
+            .json_parse(atlas_json)?
+            .into_array()
+            .ok_or_else(|| failure("Product Book reference atlas is invalid"))?;
+        (Some(values), None)
+    };
     let index_json = if let Some(nodes) = native_roots {
         super::product_book_toc::index_native(nodes, collator, limit, deadline)?
     } else {
         super::product_book_toc::index(roots.clone(), collator, limit, deadline)?
     };
-    let node_index = context
-        .json_parse(index_json)?
-        .into_array()
-        .ok_or_else(|| failure("Product Book node index is invalid"))?;
+    let (node_index, typed_index) = if native_back {
+        let rows: Vec<super::product_book_back_matter::IndexRow> =
+            serde_json::from_str(&index_json)
+                .map_err(|_| failure("Product Book node index is invalid"))?;
+        (None, Some(rows))
+    } else {
+        let values = context
+            .json_parse(index_json)?
+            .into_array()
+            .ok_or_else(|| failure("Product Book node index is invalid"))?;
+        (Some(values), None)
+    };
     let (toc_json, toc_tree, native_toc) = if let Some(nodes) = native_roots {
-        let items = super::product_book_toc::items_native_vec(nodes, !direct_roots.is_empty(), include_back, false, limit, deadline)?;
-        let toc_json = super::product_book_renderer::serialize_bounded(&items, limit).map_err(|_| failure("Product Book contents exceed the renderer limit"))?;
+        let items = super::product_book_toc::items_native_vec(
+            nodes,
+            !direct_roots.is_empty(),
+            include_back,
+            false,
+            limit,
+            deadline,
+        )?;
+        let toc_json = super::product_book_renderer::serialize_bounded(&items, limit)
+            .map_err(|_| failure("Product Book contents exceed the renderer limit"))?;
         let forest = super::product_book_toc::forest_native(&items, limit, deadline)?;
         (toc_json, None, Some((items, forest)))
     } else {
-        let toc_json = super::product_book_toc::items(roots.clone(), !direct_roots.is_empty(), include_back, limit, deadline)?;
-        let toc_items = context.json_parse(toc_json.as_str())?.into_array().ok_or_else(|| failure("Product Book contents are invalid"))?;
+        let toc_json = super::product_book_toc::items(
+            roots.clone(),
+            !direct_roots.is_empty(),
+            include_back,
+            limit,
+            deadline,
+        )?;
+        let toc_items = context
+            .json_parse(toc_json.as_str())?
+            .into_array()
+            .ok_or_else(|| failure("Product Book contents are invalid"))?;
         let tree = super::product_book_toc::tree(toc_items, limit, deadline)?;
-        let tree = context.json_parse(tree)?.into_array().ok_or_else(|| failure("Product Book contents tree is invalid"))?;
+        let tree = context
+            .json_parse(tree)?
+            .into_array()
+            .ok_or_else(|| failure("Product Book contents tree is invalid"))?;
         (toc_json, Some(tree), None)
     };
     out.raw(
@@ -278,9 +384,23 @@ pub(super) fn render<'js>(
     )?;
     if mode == "web" {
         let html = if let Some((items, forest)) = native_toc.as_ref() {
-            super::product_book_toc::sidebar_native(&name, items, forest, out.remaining(), deadline)?
+            super::product_book_toc::sidebar_native(
+                &name,
+                items,
+                forest,
+                out.remaining(),
+                deadline,
+            )?
         } else {
-            super::product_book_toc::sidebar(&name, toc_tree.as_ref().ok_or_else(|| failure("Product Book contents tree is unavailable"))?.clone(), out.remaining(), deadline)?
+            super::product_book_toc::sidebar(
+                &name,
+                toc_tree
+                    .as_ref()
+                    .ok_or_else(|| failure("Product Book contents tree is unavailable"))?
+                    .clone(),
+                out.remaining(),
+                deadline,
+            )?
         };
         out.raw(&html)?;
     }
@@ -300,9 +420,20 @@ pub(super) fn render<'js>(
         let work_count = direct_roots.len();
         front.set("references", book_refs.clone())?;
         front.set("generatedAt", generated_at.clone())?;
-        if let Some(tree) = toc_tree.as_ref() { front.set("tocTree", tree.clone())?; }
+        if let Some(tree) = toc_tree.as_ref() {
+            front.set("tocTree", tree.clone())?;
+        }
         front.set("renderMode", mode.clone())?;
-        let html = super::product_book_front_matter::render_with_work_count(front, out.remaining(), deadline, Some(work_count), native_refs.map(|items| (items, selected.as_slice())), native_toc.as_ref().map(|(items, forest)| (items.as_slice(), forest)))?;
+        let html = super::product_book_front_matter::render_with_work_count(
+            front,
+            out.remaining(),
+            deadline,
+            Some(work_count),
+            native_refs.map(|items| (items, selected.as_slice())),
+            native_toc
+                .as_ref()
+                .map(|(items, forest)| (items.as_slice(), forest)),
+        )?;
         out.raw(&html)?;
     }
     out.raw(
@@ -322,10 +453,17 @@ pub(super) fn render<'js>(
               <div class="chapter-intro">Cross-cutting work attached directly to the book, presented as implementation themes rather than ticket-level execution details.</div>
               "####)?;
         let html = match direct_roots {
-            super::product_book_chapter::ScopedWork::Native(items, forest) =>
-                super::product_book_work_items::render_native_forest(items, forest, out.remaining(), deadline)?,
-            super::product_book_chapter::ScopedWork::Value(roots) =>
-                super::product_book_work_items::render(roots, false, out.remaining(), deadline)?,
+            super::product_book_chapter::ScopedWork::Native(items, forest) => {
+                super::product_book_work_items::render_native_forest(
+                    items,
+                    forest,
+                    out.remaining(),
+                    deadline,
+                )?
+            }
+            super::product_book_chapter::ScopedWork::Value(roots) => {
+                super::product_book_work_items::render(roots, false, out.remaining(), deadline)?
+            }
         };
         out.raw(&html)?;
         out.raw(
@@ -356,8 +494,14 @@ pub(super) fn render<'js>(
             chapter.set("work", sorted.clone())?;
             chapter.set("refs", book_refs.clone())?;
             chapter.set("mode", mode.clone())?;
-            let html =
-                super::product_book_chapter::render_with_native(chapter, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())), native_refs.map(|items| (items, selected.as_slice())))?;
+            let html = super::product_book_chapter::render_with_native(
+                chapter,
+                collator,
+                out.remaining(),
+                deadline,
+                native_work.map(|items| (items, original_order.as_slice())),
+                native_refs.map(|items| (items, selected.as_slice())),
+            )?;
             out.raw(&html)?;
         }
     }
@@ -373,10 +517,20 @@ pub(super) fn render<'js>(
         back.set("trimPreset", trim)?;
         back.set("totalNodeCount", total_nodes)?;
         back.set("metrics", metrics)?;
-        back.set("referenceAtlas", atlas)?;
-        back.set("nodeIndex", node_index)?;
+        if let Some(values) = atlas {
+            back.set("referenceAtlas", values)?;
+        }
+        if let Some(values) = node_index {
+            back.set("nodeIndex", values)?;
+        }
         back.set("renderMode", mode)?;
-        let html = super::product_book_back_matter::render(back, out.remaining(), deadline)?;
+        let typed = typed_atlas.as_deref().zip(typed_index.as_deref());
+        let html = super::product_book_back_matter::render_with_native(
+            back,
+            out.remaining(),
+            deadline,
+            typed,
+        )?;
         out.raw(&html)?;
     }
     out.raw(
@@ -391,7 +545,10 @@ pub(super) fn render<'js>(
     out.check()?;
     let toc_items: serde_json::Value = serde_json::from_str(&toc_json)
         .map_err(|_| failure("Product Book contents are invalid"))?;
-    let result = ResultData { html: out.output, toc_items };
+    let result = ResultData {
+        html: out.output,
+        toc_items,
+    };
     super::product_book_renderer::check_serialized_size(&result, limit)
         .map_err(|_| failure("Product Book assembly exceeds the renderer limit"))?;
     if Instant::now() >= deadline {
@@ -433,7 +590,9 @@ mod tests {
                 &collator,
                 4 * 1024 * 1024,
                 Instant::now() + Duration::from_secs(3),
-                None, None, None,
+                None,
+                None,
+                None,
             )
             .unwrap();
             let result: serde_json::Value = serde_json::to_value(result).unwrap();
@@ -451,10 +610,22 @@ mod tests {
                 input.clone(),
                 &collator,
                 10,
-                Instant::now() + Duration::from_secs(3), None, None, None
+                Instant::now() + Duration::from_secs(3),
+                None,
+                None,
+                None
             )
             .is_err());
-            assert!(render(input, &collator, 4 * 1024 * 1024, Instant::now(), None, None, None).is_err());
+            assert!(render(
+                input,
+                &collator,
+                4 * 1024 * 1024,
+                Instant::now(),
+                None,
+                None,
+                None
+            )
+            .is_err());
         });
     }
 }

@@ -58,10 +58,38 @@ impl Writer {
     }
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct AtlasRow {
+    pub id: String,
+    pub kind_label: String,
+    pub path_label: String,
+    pub title: String,
+    pub summary: String,
+    pub uri: String,
+}
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct IndexRow {
+    pub id: String,
+    pub title: String,
+    pub path_label: String,
+    pub kind_label: String,
+}
+
 pub(super) fn render(
     input: Object<'_>,
     limit: usize,
     deadline: Instant,
+) -> rquickjs::Result<String> {
+    render_with_native(input, limit, deadline, None)
+}
+
+pub(super) fn render_with_native(
+    input: Object<'_>,
+    limit: usize,
+    deadline: Instant,
+    native: Option<(&[AtlasRow], &[IndexRow])>,
 ) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
@@ -73,10 +101,26 @@ pub(super) fn render(
     let product: Object = input.get("product")?;
     let trim: Object = input.get("trimPreset")?;
     let metrics: Object = input.get("metrics")?;
-    let atlas: Array = input.get("referenceAtlas")?;
-    let index: Array = input.get("nodeIndex")?;
+    let atlas: Option<Array> = if native.is_some() {
+        None
+    } else {
+        Some(input.get("referenceAtlas")?)
+    };
+    let index: Option<Array> = if native.is_some() {
+        None
+    } else {
+        Some(input.get("nodeIndex")?)
+    };
+    let (atlas_len, index_len) = if let Some((atlas, index)) = native {
+        (atlas.len(), index.len())
+    } else {
+        (
+            atlas.as_ref().map_or(0, Array::len),
+            index.as_ref().map_or(0, Array::len),
+        )
+    };
     let mode: String = input.get("renderMode")?;
-    if atlas.len().saturating_add(index.len()) > 100_000 {
+    if atlas_len.saturating_add(index_len) > 100_000 {
         return Err(failure(
             "Product Book back matter exceeds the source row limit",
         ));
@@ -91,45 +135,68 @@ pub(super) fn render(
       <h2 class="chapter-title">Reference Atlas</h2>
       <div class="chapter-intro">Quick lookup for scoped notes, external docs, evidence, architecture references, and standards attached to this product book.</div>
       "####)?;
-    if !atlas.is_empty() {
+    if atlas_len != 0 {
         out.raw(
             r####"
         <div class="reference-list">
           "####,
         )?;
-        for i in 0..atlas.len() {
+        for i in 0..atlas_len {
             out.check()?;
-            let entry: Object = atlas.get(i)?;
+            let (id, kind, title, path, summary, uri) = if let Some((items, _)) = native {
+                let entry = &items[i];
+                (
+                    entry.id.clone(),
+                    entry.kind_label.clone(),
+                    entry.title.clone(),
+                    entry.path_label.clone(),
+                    entry.summary.clone(),
+                    entry.uri.clone(),
+                )
+            } else {
+                let entry: Object = atlas
+                    .as_ref()
+                    .ok_or_else(|| failure("Product Book reference atlas is unavailable"))?
+                    .get(i)?;
+                (
+                    entry.get::<_, String>("id")?,
+                    entry.get::<_, String>("kindLabel")?,
+                    entry.get::<_, String>("title")?,
+                    entry.get::<_, String>("pathLabel")?,
+                    entry.get::<_, String>("summary")?,
+                    entry.get::<_, String>("uri")?,
+                )
+            };
             out.raw(
                 r####"
             <div class="reference-item" id="reference-"####,
             )?;
-            out.escape(&entry.get::<_, String>("id")?)?;
+            out.escape(&id)?;
             out.raw(
                 r####"">
               <div class="meta-label">"####,
             )?;
-            out.escape(&entry.get::<_, String>("kindLabel")?)?;
+            out.escape(&kind)?;
             out.raw(
                 r####"</div>
               <h3 style="margin-top: 6px;">"####,
             )?;
-            out.escape(&entry.get::<_, String>("title")?)?;
+            out.escape(&title)?;
             out.raw(
                 r####"</h3>
               <div class="reference-path">"####,
             )?;
-            out.escape(&entry.get::<_, String>("pathLabel")?)?;
+            out.escape(&path)?;
             out.raw(
                 r####"</div>
               <div class="note-copy">"####,
             )?;
-            out.rich(&entry.get::<_, String>("summary")?)?;
+            out.rich(&summary)?;
             out.raw(
                 r####"</div>
               "####,
             )?;
-            out.uri(&entry.get::<_, String>("uri")?, &mode)?;
+            out.uri(&uri, &mode)?;
             out.raw(
                 r####"
             </div>
@@ -159,24 +226,43 @@ pub(super) fn render(
       <div class="chapter-intro">Alphabetical index of structural nodes, useful when the PDF sidebar or EPUB nav is too coarse.</div>
       <div class="index-list">
         "####)?;
-    for i in 0..index.len() {
+    for i in 0..index_len {
         out.check()?;
-        let entry: Object = index.get(i)?;
+        let (id, title, kind, path) = if let Some((_, items)) = native {
+            let entry = &items[i];
+            (
+                entry.id.clone(),
+                entry.title.clone(),
+                entry.kind_label.clone(),
+                entry.path_label.clone(),
+            )
+        } else {
+            let entry: Object = index
+                .as_ref()
+                .ok_or_else(|| failure("Product Book node index is unavailable"))?
+                .get(i)?;
+            (
+                entry.get::<_, String>("id")?,
+                entry.get::<_, String>("title")?,
+                entry.get::<_, String>("kindLabel")?,
+                entry.get::<_, String>("pathLabel")?,
+            )
+        };
         out.raw(
             r####"
           <div class="index-item">
             <a href="#"####,
         )?;
-        out.escape(&entry.get::<_, String>("id")?)?;
+        out.escape(&id)?;
         out.raw(r####"" class="inline-link"><strong>"####)?;
-        out.escape(&entry.get::<_, String>("title")?)?;
+        out.escape(&title)?;
         out.raw(
             r####"</strong></a>
             <div class="index-path">"####,
         )?;
-        out.escape(&entry.get::<_, String>("kindLabel")?)?;
+        out.escape(&kind)?;
         out.raw(r####" · "####)?;
-        out.escape(&entry.get::<_, String>("pathLabel")?)?;
+        out.escape(&path)?;
         out.raw(
             r####"</div>
           </div>

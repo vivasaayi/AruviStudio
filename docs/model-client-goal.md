@@ -3,6 +3,21 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Book back matter (in validation)
+
+The Book reference atlas and node index are deserialized into typed Rust rows
+for back-matter rendering instead of being loaded into QuickJS. Their bounded
+JSON intermediate and the value-based comparison path remain. Other document
+values still use QuickJS. The focused Product Book suite passed 44 tests with
+six ignored, including the existing native-versus-value assembly comparison.
+The full Rust suite passed 429 tests with nine ignored. The desktop export
+comparison and rebuilt-server browser preview also passed. Clean-image and
+deployment checks are pending.
+
+Docker build-cache cleanup reclaimed 5.5 GB; Docker reported about 9.1 GiB
+available afterward. Persistent volumes and retained rollback images were not
+removed. The running worktree has not yet been updated to this checkpoint.
+
 ## Typed Book contents and sidebar HTML (in validation)
 
 Book contents and sidebar HTML now render from typed contents items and an
