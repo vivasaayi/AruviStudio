@@ -3,6 +3,21 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Expanded Docker storage and SDK workflow validation
+
+On 2026-12-05 Docker's filesystem reported 253 GiB total and 119 GiB free;
+the worktree app and PDF renderer were healthy. The Mac host separately had
+about 8.3 GiB free, so further large host builds require space monitoring.
+Against the deployed `4f1a221e` image and the `7d18c566` test fixture, the
+isolated host-Chrome workflow suite passed all 71 tests and its post-run Git
+checks. The MCP product-to-delivery test used the official TypeScript SDK over
+HTTP and exercised the duplicate-creation guard using a scripted provider.
+The initial host attempt was interrupted after browser-dependent tests could not
+launch because Playwright's bundled browser was absent; the successful rerun
+explicitly selected installed Chrome. This does not establish live external
+provider behavior, native stdio coverage of this new regression, full desktop
+parity, or integration/staging acceptance.
+
 ## Container workflow duplicate-patch regression
 
 The deployed `4f1a221e` image passed an isolated MCP workflow in which a
