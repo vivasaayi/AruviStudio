@@ -1,5 +1,34 @@
 # Shared model client and Aruvi Model Host integration
 
+## Large hierarchy worktree deployment (2026-12-05)
+
+Clean-image run `47578318068` passed browser, MCP, workflow and CI fixtures for
+both ARM64 and AMD64 at `d3e55c71e489d8830378d0af676c16cac10fab5b`. The
+ARM64 archive SHA-256 `f41f335f81a9a00bc265c8aa15c7ff14851295087d16706664c94076a2626928`,
+config `sha256:4dd035cbc05180567670b108ba04f410d4463247838c36931c354e309b86300e`,
+revision and all 11 layers were verified against the imported configuration and
+layer IDs. The worktree runs image
+`sha256:3a5d0a19b5bafb0de8aba95cdcefada1c65d965e071b24f799b104bede5ac7ab`.
+The later branch commits at this checkpoint change tests and documentation, not
+runtime source. An online pre-switch backup at
+`/private/tmp/aruvi-deploy-d3e55c71/final-predeploy.db` passed `quick_check`
+with SHA-256 `6f822b1119a1a097aa3e6217dc66e1850b00ce5a75b3df33e2166f3fa594035a`;
+no active worktree jobs were observed before switching. The previous image is
+retained as `aruvi-studio-worktree-backup:pre-d3e55c71`.
+
+A disposable container using the exact image passed the 1,001-area browser/MCP
+move and stale-write scenario at phone width and verified PDF isolation and
+fail-closed behavior during renderer outage. The worktree passed product,
+MCP/mobile authentication, published-origin, PDF and restart persistence
+checks; Chrome checked all 13 sections at phone and desktop sizes. Real local
+coding, Copilot, streaming browser chat and a synthetic Piper/Whisper round trip
+passed. A separate disposable exact-image workflow passed real-model coding,
+browser plan/test approval, skill selection, isolated behavioral checks and
+delivery to a disposable Git origin. These are sampled scenarios, not full
+native-window, physical-device, external-provider or staging acceptance. The
+worktree address after restart was `http://127.0.0.1:55053/remote`; it may change.
+Studio full CI run `47578323769` for the image revision completed successfully.
+
 ## Current native desktop startup recheck (2026-12-05)
 
 The current source built an unoptimized macOS Tauri binary. An ad-hoc-signed,
