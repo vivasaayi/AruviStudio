@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Native Model Host watcher recovery (2026-12-05)
+
+The opt-in foreground watcher now checks its configured Studio provider ID,
+name, address and protocol and its model definition on unchanged-host polls.
+Missing or changed records enter the existing retry path, which can recreate
+the provider or model and restore an owned native-host address. It still cannot
+verify a stored credential, enabled status or every edit, and does not rotate an
+unchanged token during recovery. A restored database with a stale credential
+requires a one-shot reconfiguration. The watcher is not installed as a service.
+The 21 focused helper tests passed, including provider/model loss, malformed
+responses and recovery; a read-only probe matched the running worktree's actual
+7B provider and model. This does not make the validation host's dynamic endpoint
+a stable shared coding service or validate an actual database replacement.
+
 ## Security and clean-image recheck (2026-12-05)
 
 `scripts/test sqlx-patch` verified the vendored SQLite crate against the

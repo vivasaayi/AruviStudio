@@ -294,9 +294,27 @@ class WatchTests(unittest.TestCase):
         self.assertIn("retrying", errors.getvalue())
         self.assertNotIn("synthetic-token", errors.getvalue() + output.getvalue())
 
-    def test_studio_probe_rejects_malformed_provider_list(self):
-        with mock.patch.object(module, "mcp", return_value=[]): module.probe_studio()
-        with mock.patch.object(module, "mcp", return_value={}), self.assertRaises(module.SetupError): module.probe_studio()
+    def test_studio_probe_detects_replaced_provider_and_model(self):
+        expected = {"provider_id": "p1", "provider": "Fixture", "base_url": "http://host.docker.internal:10001/v1", "model": "coding"}
+        provider = {"id": "p1", "name": "Fixture", "base_url": expected["base_url"], "provider_type": "openai_compatible", "protocol": "openai_compatible"}
+        model = {"provider_id": "p1", "name": "coding"}
+        with mock.patch.object(module, "mcp", side_effect=[[provider], [model]]):
+            module.probe_studio(expected)
+        for responses in [({},), ([],), ([dict(provider, base_url="http://host.docker.internal:2/v1")],), ([provider], []), ([provider], {})]:
+            with self.subTest(responses=responses), mock.patch.object(module, "mcp", side_effect=responses), self.assertRaises(module.SetupError):
+                module.probe_studio(expected)
+
+    def test_missing_provider_triggers_reconfiguration(self):
+        state = (10001, "synthetic-token", 101)
+        with mock.patch.object(sys, "argv", ["configure-native-model-host", ".", "--watch", "--poll-seconds", "1"]), \
+             mock.patch.object(module, "read_host_state", return_value=state), \
+             mock.patch.object(module, "configure", return_value={"provider": "Fixture"}) as configure, \
+             mock.patch.object(module, "probe_studio", side_effect=module.SetupError("Watched Studio provider is missing or changed")), \
+             mock.patch.object(module.time, "sleep", side_effect=[None, None, KeyboardInterrupt()]), \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(KeyboardInterrupt):
+                module.main()
+        self.assertEqual([call.kwargs["rotate_credential"] for call in configure.call_args_list], [True, False])
 
     def test_new_process_on_same_endpoint_is_revalidated_without_key_rotation(self):
         states = [(10001, "synthetic-token", 101), (10001, "synthetic-token", 102), (10001, "synthetic-token", 102)]

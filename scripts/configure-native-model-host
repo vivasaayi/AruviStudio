@@ -34,10 +34,22 @@ def mcp(action, arguments):
     return json.loads(result.stdout)["result"]
 
 
-def probe_studio():
-    """Check the watched Studio endpoint without modifying providers or keys."""
-    if not isinstance(mcp("list_providers", {}), list):
+def probe_studio(expected):
+    """Detect a missing or replaced watched provider and model without reading keys."""
+    providers = mcp("list_providers", {})
+    if not isinstance(providers, list):
         raise SetupError("Studio provider discovery returned an invalid response")
+    matches = [p for p in providers if isinstance(p, dict) and p.get("id") == expected["provider_id"]
+               and p.get("name") == expected["provider"] and p.get("base_url") == expected["base_url"]
+               and p.get("provider_type") == "openai_compatible" and p.get("protocol") == "openai_compatible"]
+    if len(matches) != 1:
+        raise SetupError("Watched Studio provider is missing or changed")
+    models = mcp("list_model_definitions", {})
+    if not isinstance(models, list):
+        raise SetupError("Studio model discovery returned an invalid response")
+    if not any(isinstance(item, dict) and item.get("provider_id") == expected["provider_id"]
+               and item.get("name") == expected["model"] for item in models):
+        raise SetupError("Watched Studio model is missing or changed")
 
 
 def read_host_state(host, environment, credential_scope="management"):
@@ -167,7 +179,7 @@ def main():
             elif args.watch:
                 # The host can stay unchanged while Studio stops or is recreated.
                 # A failed probe enters the existing retry/revalidation path.
-                probe_studio()
+                probe_studio(result)
             last_error = None
         except (OSError, ValueError, KeyError, TypeError, StopIteration, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
             # Neither HTTP response content nor subprocess output should reach logs.
