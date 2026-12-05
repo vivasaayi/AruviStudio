@@ -297,7 +297,7 @@ pub(super) fn render<'js>(
                     let args = Object::new(context.clone())?;
                     args.set("area", areas.get::<Object>(i)?)?; args.set("number", (i + 1) as u64)?;
                     args.set("work", sorted.clone())?; args.set("refs", book_refs.clone())?;
-                    let html = super::product_docs_chapter::render(args, collator, out.remaining(), deadline)?; out.raw(&html)?;
+                    let html = super::product_docs_chapter::render_with_native(args, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())))?; out.raw(&html)?;
                 }
             } else { out.raw("\n            <section class=\"section\">\n              <div class=\"section-header\">\n                <div class=\"eyebrow\">Product</div>\n                <h3>No Product Areas Yet</h3>\n                <p>Create the first product area in Aruvi Studio to turn the product into a navigable system map.</p>\n              </div>\n            </section>\n          ")?; },
             30 => out.escape(&generated)?,

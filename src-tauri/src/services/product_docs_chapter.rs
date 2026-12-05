@@ -1,6 +1,6 @@
 //! Native Docs product-area and capability chapters.
 use super::product_book_chapter::{
-    first_nonempty, kind_label, scope_refs, work_roots, Groups, RefGroups,
+    first_nonempty, kind_label, scope_refs, work_roots_scoped, native_chapter_fields, NativeWork, Groups, RefGroups,
 };
 use icu_collator::CollatorBorrowed;
 use rquickjs::{Array, Object};
@@ -294,10 +294,14 @@ struct Frame {
 }
 
 pub(super) fn render<'js>(
-    input: Object<'js>,
-    collator: &CollatorBorrowed<'_>,
-    limit: usize,
-    deadline: Instant,
+    input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
+) -> rquickjs::Result<String> {
+    render_with_native(input, collator, limit, deadline, None)
+}
+
+pub(super) fn render_with_native<'js>(
+    input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
+    native_work: Option<NativeWork<'_>>,
 ) -> rquickjs::Result<String> {
     let mut out = Writer {
         output: String::new(),
@@ -399,10 +403,12 @@ pub(super) fn render<'js>(
     let mut area_metrics = Metrics::default();
     for i in 0..all_work.len() {
         out.check()?;
-        let item: Object = all_work.get(i)?;
-        let cap: Option<String> = item.get("capability_id")?;
-        let item_area: Option<String> = item.get("product_area_id")?;
-        let status: String = item.get("status")?;
+        let (cap, item_area, status) = if let Some(native) = native_work {
+            native_chapter_fields(native, i)?
+        } else {
+            let item: Object = all_work.get(i)?;
+            (item.get::<_, Option<String>>("capability_id")?, item.get::<_, Option<String>>("product_area_id")?, item.get::<_, String>("status")?)
+        };
         let node = cap
             .as_ref()
             .filter(|id| !id.is_empty())
@@ -438,10 +444,11 @@ pub(super) fn render<'js>(
         let id: String = reference.get("scope_id")?;
         refs_by_scope.entry((scope, id)).or_default().push(i);
     }
-    let direct_roots = work_roots(
+    let direct_roots = work_roots_scoped(
         &context,
         &all_work,
         Some(&direct),
+        native_work,
         collator,
         limit,
         deadline,
@@ -596,10 +603,11 @@ pub(super) fn render<'js>(
             let id: String = capability.get("id")?;
             let kind: Option<String> = capability.get("node_kind")?;
             let kind = kind.unwrap_or_default();
-            let cap_roots = work_roots(
+            let cap_roots = work_roots_scoped(
                 &context,
                 &all_work,
                 by_cap.get(&id),
+                native_work,
                 collator,
                 limit,
                 deadline,

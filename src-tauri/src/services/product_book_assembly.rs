@@ -338,7 +338,7 @@ pub(super) fn render<'js>(
             chapter.set("refs", book_refs.clone())?;
             chapter.set("mode", mode.clone())?;
             let html =
-                super::product_book_chapter::render(chapter, collator, out.remaining(), deadline)?;
+                super::product_book_chapter::render_with_native(chapter, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())))?;
             out.raw(&html)?;
         }
     }

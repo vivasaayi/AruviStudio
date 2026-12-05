@@ -384,10 +384,10 @@ mod tests {
         for (i, status) in ["draft", "ready_for_review", "approved", "in_planning",
             "in_progress", "in_validation", "waiting_human_review", "done",
             "blocked", "failed", "cancelled"].into_iter().enumerate() {
-            for scope in 0..5 {
+            for scope in 0..6 {
                 let mut row = serde_json::to_value(&items[0]).unwrap();
                 row["id"] = format!("scope-{i}-{scope}").into();
-                row["parent_work_item_id"] = if scope == 1 { format!("scope-{i}-0").into() } else if scope == 4 { format!("scope-{i}-2").into() } else { Value::Null };
+                row["parent_work_item_id"] = if scope == 1 { format!("scope-{i}-0").into() } else if scope == 4 || scope == 5 { format!("scope-{i}-2").into() } else { Value::Null };
                 row["status"] = status.into();
                 row["product_area_id"] = Value::Null;
                 row["capability_id"] = Value::Null;
@@ -395,8 +395,8 @@ mod tests {
                 row["source_node_type"] = Value::Null;
                 match scope {
                     1 => row["product_area_id"] = "".into(),
-                    2 => row["capability_id"] = "capability-fixture".into(),
-                    3 => { row["source_node_id"] = "node-fixture".into(); row["source_node_type"] = "capability".into(); },
+                    2 | 5 => { row["capability_id"] = "calc-expression-evaluation".into(); row["product_area_id"] = "calc-core-math-engine".into(); },
+                    3 => { row["product_area_id"] = "calc-core-math-engine".into(); row["source_node_id"] = "node-fixture".into(); row["source_node_type"] = "capability".into(); },
                     4 => row["source_node_id"] = "unpaired-source".into(),
                     _ => (),
                 }

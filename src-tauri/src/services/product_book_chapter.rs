@@ -157,6 +157,28 @@ pub(super) fn work_roots_native<'js>(
     work_roots_from_plan(context, &items, &plan, deadline)
 }
 
+pub(super) type NativeWork<'a> = (&'a [crate::domain::work_item::WorkItem], &'a [usize]);
+
+pub(super) fn work_roots_scoped<'js>(
+    context: &Ctx<'js>, values: &Array<'js>, indices: Option<&Vec<usize>>,
+    native_work: Option<NativeWork<'_>>, collator: &CollatorBorrowed<'_>,
+    limit: usize, deadline: Instant,
+) -> rquickjs::Result<Array<'js>> {
+    match (native_work, indices) {
+        (Some((items, order)), Some(indices)) =>
+            work_roots_native(context, values, indices, items, order, collator, limit, deadline),
+        _ => work_roots(context, values, indices, collator, limit, deadline),
+    }
+}
+
+pub(super) fn native_chapter_fields(
+    (items, order): NativeWork<'_>, index: usize,
+) -> rquickjs::Result<(Option<String>, Option<String>, String)> {
+    let original = *order.get(index).ok_or_else(|| failure("Product Book work tree does not match the source snapshot"))?;
+    let item = items.get(original).ok_or_else(|| failure("Product Book work tree does not match the source snapshot"))?;
+    Ok((item.capability_id.clone(), item.product_area_id.clone(), item.status.to_string()))
+}
+
 fn work_roots_from_plan<'js>(
     context: &Ctx<'js>,
     items: &Array<'js>,
@@ -195,10 +217,14 @@ struct Frame<'js> {
 }
 
 pub(super) fn render<'js>(
-    input: Object<'js>,
-    collator: &CollatorBorrowed<'_>,
-    limit: usize,
-    deadline: Instant,
+    input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
+) -> rquickjs::Result<String> {
+    render_with_native(input, collator, limit, deadline, None)
+}
+
+pub(super) fn render_with_native<'js>(
+    input: Object<'js>, collator: &CollatorBorrowed<'_>, limit: usize, deadline: Instant,
+    native_work: Option<NativeWork<'_>>,
 ) -> rquickjs::Result<String> {
     let area_tree: Object<'js> = input.get("area")?;
     let chapter_number: u64 = input.get("number")?;
@@ -228,11 +254,13 @@ pub(super) fn render<'js>(
     let mut tbd = 0_u64;
     for i in 0..all_work.len() {
         out.check()?;
-        let item: Object = all_work.get(i)?;
-        let cap: Option<String> = item.get("capability_id")?;
-        let area: Option<String> = item.get("product_area_id")?;
+        let (cap, area, status) = if let Some(native) = native_work {
+            native_chapter_fields(native, i)?
+        } else {
+            let item: Object = all_work.get(i)?;
+            (item.get::<_, Option<String>>("capability_id")?, item.get::<_, Option<String>>("product_area_id")?, item.get::<_, String>("status")?)
+        };
         if area.as_deref() == Some(area_id.as_str()) {
-            let status: String = item.get("status")?;
             match status.as_str() {
                 "done" => done += 1,
                 "in_progress"
@@ -259,10 +287,11 @@ pub(super) fn render<'js>(
         let id: String = reference.get("scope_id")?;
         refs_by_scope.entry((scope, id)).or_default().push(i);
     }
-    let direct_roots = work_roots(
+    let direct_roots = work_roots_scoped(
         &context,
         &all_work,
         Some(&direct),
+        native_work,
         collator,
         limit,
         deadline,
@@ -426,10 +455,11 @@ pub(super) fn render<'js>(
             let id: String = capability.get("id")?;
             let kind: Option<String> = capability.get("node_kind")?;
             let kind = kind.unwrap_or_default();
-            let cap_roots = work_roots(
+            let cap_roots = work_roots_scoped(
                 &context,
                 &all_work,
                 by_cap.get(&id),
+                native_work,
                 collator,
                 limit,
                 deadline,

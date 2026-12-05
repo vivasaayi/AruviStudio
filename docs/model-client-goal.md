@@ -3,12 +3,24 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed chapter work grouping and planning (in validation)
+
+Book and Docs chapter assembly now groups work and plans scoped trees from the
+typed Rust snapshot when available. The existing value-container path remains
+as a comparison oracle; QuickJS still holds document objects for later rendering.
+Differential fixtures exercise chapter and capability IDs, current statuses,
+parent-child links and cross-scope parents across Docs and Book modes. The
+focused Product Book suite passed 40 tests with six ignored; the full Rust
+suite passed 423 tests with nine ignored. Desktop export comparison and a
+browser preview against the rebuilt native server also passed. Clean-image and
+deployment checks remain pending.
+
 ## Typed product-level work-tree planning (in validation)
 
 Product-level work trees in Book and Docs now plan their selected records
 from the typed Rust snapshot. The current QuickJS objects still hold the
-resulting tree for rendering, and chapter-level scoped planning remains on the
-value-container path. Differential checks cover selected order, parent links,
+resulting tree for rendering. Chapter-level scoped planning was subsequently
+moved to typed records as described in the checkpoint above. Differential checks cover selected order, parent links,
 parents outside the selected scope, duplicate and invalid indices, deadlines,
 and Docs/Book outputs. The Product Book tests and full Rust library suite passed
 (423 passed, nine ignored), as did the desktop export comparison and browser
