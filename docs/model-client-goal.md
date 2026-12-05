@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Dependency audit refresh
+
+On 2026-12-05 UTC, `npm audit --audit-level=high` reported zero vulnerabilities.
+Cargo audit of the Studio lockfile against RustSec database revision
+`7720381ba9643c278c87f0a39c94c5e129d1522d` reported one vulnerability,
+`RUSTSEC-2023-0071` (`rsa` 0.9.10), 14 unmaintained and two unsound warnings.
+The all-target, all-features locked dependency tree selected no path to RSA;
+that is not a binary audit. The newly reported `RUSTSEC-2026-0543` identifies
+`chrono` 0.4.44 as unmaintained, and the same tree shows it as a direct Studio
+dependency. Replacing it requires a migration and compatibility review; this
+audit does not establish release readiness.
+
 ## Browser product archive (in validation)
 
 The browser now supports the desktop product archive action with a typed-name
