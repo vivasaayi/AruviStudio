@@ -1,5 +1,20 @@
 # Shared model client and Aruvi Model Host integration
 
+## Shared coding-model placement recheck (2026-12-05)
+
+The stable native integration host's worker snapshot showed all five registered
+models unloaded at the time of this read. The separate validation host reports
+`qwen25-coder-7b-q4` installed, with an 8,192-token context and 7,168 MiB
+reservation. Its existing 4,683,073,536-byte GGUF file was independently hashed
+and matched `509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c`.
+The Mac had about 11 GiB available after task-owned build-cache cleanup. The
+host's supported local-source installer copies the file; it does not share the
+existing installation. Installing it on the shared host would therefore consume
+about 4.4 GiB, and using it under the shared host's 8,192 MiB model budget can
+evict other loaded models. The worker snapshot is point-in-time, not a guarantee
+of inactivity. The shared host's registry, model files and configuration were
+not changed. Stable-host coding acceptance remains open.
+
 ## Branch Model Host watcher (2026-12-05)
 
 The worktree's opt-in native-host watcher was started in the foreground against
