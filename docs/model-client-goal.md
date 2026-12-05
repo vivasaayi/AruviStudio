@@ -13,7 +13,12 @@ Git cache resolved the consumer offline. Studio's locked headless server
 tests and the independent consumer passed 33 tests locally and in a clean
 Docker build with its test step network-disabled. The new pin also passed real
 local coding discovery, completion, streaming, JSON and token-limit checks,
-and a separate synthetic Piper/Whisper speech round trip.
+and a separate synthetic Piper/Whisper speech round trip. On macOS the desktop
+Rust library suite passed 436 tests with nine ignored; the frontend suite passed
+143 tests, and the frontend build, formatting and terminology checks passed.
+Local Chrome mocked-Tauri browser runs passed all 85 cases under Node 24 and
+Node 26. Node 26 took about five minutes including a long teardown; Node 24
+finished in about 1.2 minutes. These do not establish native-window behavior.
 
 These checks cover the updated source and independent client; the worktree
 runtime is still the previously accepted `8a3ce17f` image with the older client
