@@ -10,7 +10,10 @@ uses the existing product-scope check, unsaved-edit confirmation and guarded Wor
 editor. A disposable native-server browser fixture verified the editor opens
 for the selected item, saves and reads back an edit, rejects a foreign product's item and does not open after
 the user navigates away during loading. Editing remains in the Work view, not
-inline in the preview. Clean-image and deployed-image checks remain pending.
+inline in the preview. A rebuilt Tauri-free native server served the embedded
+HTML and passed the Product Book test plus three related Planner, work-editing
+and reference-draft browser scenarios. Clean-image and deployed-image checks
+remain pending.
 
 ## Current desktop and web sample comparison
 
