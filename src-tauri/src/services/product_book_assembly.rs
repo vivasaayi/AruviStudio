@@ -147,9 +147,13 @@ pub(super) fn render_with_areas<'js>(
         ));
     }
     let areas: Array = tree.get("product_areas")?;
-    if native_areas.is_some_and(|items| items.len() != areas.len()) {
-        return Err(failure("Product Book chapters do not match the source snapshot"));
-    }
+    let areas_omitted = input.get::<_, Option<bool>>("areaValuesOmitted")?.unwrap_or(false);
+    let area_count = match native_areas {
+        Some(items) if areas_omitted && areas.is_empty() => items.len(),
+        Some(items) if !areas_omitted && items.len() == areas.len() => items.len(),
+        None if !areas_omitted => areas.len(),
+        _ => return Err(failure("Product Book chapters do not match the source snapshot")),
+    };
     let omitted = input
         .get::<_, Option<bool>>("workValuesOmitted")?
         .unwrap_or(false);
@@ -479,7 +483,7 @@ pub(super) fn render_with_areas<'js>(
           "####,
     )?;
 
-    if areas.is_empty() {
+    if area_count == 0 {
         out.raw(r####"
               <section class="page">
                 <div class="chapter-kicker">Catalog</div>
@@ -488,10 +492,10 @@ pub(super) fn render_with_areas<'js>(
               </section>
             "####)?;
     } else {
-        for i in 0..areas.len() {
+        for i in 0..area_count {
             out.check()?;
             let chapter = Object::new(context.clone())?;
-            chapter.set("area", areas.get::<Object>(i)?)?;
+            if native_areas.is_none() { chapter.set("area", areas.get::<Object>(i)?)?; }
             chapter.set("number", (i + 1) as u64)?;
             chapter.set("work", sorted.clone())?;
             chapter.set("refs", book_refs.clone())?;

@@ -292,7 +292,7 @@ pub(super) fn render_with_area<'js>(
     native_work: Option<NativeWork<'_>>, native_refs: Option<NativeReferences<'_>>,
     native_area: Option<&crate::domain::product::ProductAreaTree>,
 ) -> rquickjs::Result<String> {
-    let area_tree: Object<'js> = input.get("area")?;
+    let context = input.ctx().clone();
     let chapter_number: u64 = input.get("number")?;
     let all_work: Array<'js> = input.get("work")?;
     let references: Array<'js> = input.get("refs")?;
@@ -304,10 +304,10 @@ pub(super) fn render_with_area<'js>(
         ticks: 0,
     };
     out.check()?;
-    let context = area_tree.ctx().clone();
     let (area, features) = if let Some(value) = native_area {
         (Fields::Area(&value.product_area), Children::Native(&value.features))
     } else {
+        let area_tree: Object<'js> = input.get("area")?;
         (Fields::Value(area_tree.get("product_area")?), Children::Value(area_tree.get("features")?))
     };
     let area_id = area.string("id")?;

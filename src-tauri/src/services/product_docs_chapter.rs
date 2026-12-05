@@ -347,14 +347,14 @@ pub(super) fn render_with_area<'js>(
         ticks: 0,
     };
     out.check()?;
-    let area_tree: Object = input.get("area")?;
+    let context = input.ctx().clone();
     let chapter_number: u64 = input.get("number")?;
     let all_work: Array = input.get("work")?;
     let references: Array = input.get("refs")?;
-    let context = area_tree.ctx().clone();
     let (area, features) = if let Some(value) = native_area {
         (Fields::Area(&value.product_area), Children::Native(&value.features))
     } else {
+        let area_tree: Object = input.get("area")?;
         (Fields::Value(area_tree.get("product_area")?), Children::Value(area_tree.get("features")?))
     };
     let area_id = area.string("id")?;

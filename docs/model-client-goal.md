@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Product-area values omitted from QuickJS (in validation)
+
+Book and Docs now omit product-area and capability trees from the QuickJS
+request and render chapters from the typed Rust snapshot. The original complete
+source still receives the same serialized input-size check. Differential tests
+cover Docs and all Book modes, contents, omitted or inconsistent values, and
+the input budget. The focused renderer suite passed 44 tests with six ignored;
+the full Rust suite passed 429 tests with nine ignored. The desktop export
+comparison and rebuilt-server browser preview passed. The hierarchy roots and
+other document values still use QuickJS; clean-image and deployment checks are
+pending.
+
 ## Typed Docs chapter reads (in validation)
 
 Docs chapters now share the Book chapter's typed product-area and capability
