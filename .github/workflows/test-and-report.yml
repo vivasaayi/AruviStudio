@@ -118,8 +118,11 @@ jobs:
           echo "status=$status" >> "$GITHUB_OUTPUT"
           exit 0
 
-      - name: Check Tauri-free headless server
-        run: npm run check:server
+      - name: Check Tauri-free server and standalone MCP
+        run: |
+          npm run check:server
+          cargo build --locked --manifest-path src-tauri/Cargo.toml --no-default-features --bin aruvi-studio-mcp
+          python3 scripts/test-headless-mcp-stdio.py src-tauri/target/debug/aruvi-studio-mcp
 
       - name: Run Rust unit tests
         id: rust_unit

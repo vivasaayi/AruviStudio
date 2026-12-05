@@ -3,6 +3,15 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Tauri-free standalone MCP (in validation)
+
+Standalone stdio MCP build and startup scripts now select the Tauri-free
+configuration, and the README describes the headless and MCP commands. An
+isolated stdio fixture initialized MCP, listed tools, created a product and
+verified it persisted after restarting the process. CI now builds that binary and
+runs the fixture alongside the all-target Tauri dependency guard. The native
+build and check passed; hosted CI and deployment remain pending.
+
 ## Tauri-free headless build (in validation)
 
 The desktop command layer and Tauri dependencies are now behind the default

@@ -1,6 +1,6 @@
 # Aruvi Studio
 
-Aruvi Studio is a local-first Tauri app for product planning, repository execution, workflow orchestration, and checkpointing.
+Aruvi Studio is a local-first product planning and workflow application with web, MCP, and desktop interfaces.
 
 ## Headless server and remote Studio
 
@@ -13,7 +13,7 @@ ARUVI_APP_DATA_DIR="$PWD/.aruvi-server" \
 ARUVI_WEBHOOK_HOST=127.0.0.1 \
 ARUVI_WEBHOOK_PORT=8787 \
 ARUVI_MOBILE_API_TOKEN="replace-with-a-long-random-token" \
-cargo run --manifest-path src-tauri/Cargo.toml --bin aruvi-studio-server
+cargo run --manifest-path src-tauri/Cargo.toml --no-default-features --bin aruvi-studio-server
 ```
 
 Open `http://127.0.0.1:8787/remote`. The remote interface supports planning, product inspection,
@@ -32,19 +32,19 @@ discovered model to its agents.
 
 Aruvi Studio now exposes MCP in two ways:
 
-- embedded HTTP MCP from the running desktop app
+- authenticated HTTP MCP from the headless server or running desktop app
 - standalone stdio MCP for clients that still prefer a child process
 
 Build or run it from the workspace root:
 
 ```bash
-cargo run --manifest-path src-tauri/Cargo.toml --bin aruvi-studio-mcp
+cargo run --manifest-path src-tauri/Cargo.toml --no-default-features --bin aruvi-studio-mcp
 ```
 
 Or build a binary:
 
 ```bash
-cargo build --manifest-path src-tauri/Cargo.toml --bin aruvi-studio-mcp
+cargo build --manifest-path src-tauri/Cargo.toml --no-default-features --bin aruvi-studio-mcp
 ```
 
 The MCP server uses the same bootstrap path as the desktop app, so it resolves the same app data directory, database path override file, and `ARUVI_DB_PATH` environment variable.
@@ -149,6 +149,7 @@ A generic stdio config looks like this:
         "run",
         "--manifest-path",
         "src-tauri/Cargo.toml",
+        "--no-default-features",
         "--bin",
         "aruvi-studio-mcp"
       ]
