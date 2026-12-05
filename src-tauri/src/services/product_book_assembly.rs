@@ -16,6 +16,21 @@ pub(super) enum MetricValues<'js, 'a> {
     Value(Object<'js>),
     Native(&'a BookMetrics),
 }
+pub(super) enum TrimValues<'js, 'a> {
+    Value(Object<'js>),
+    Native(&'a super::product_book_renderer::TrimPreset),
+}
+impl<'js, 'a> TrimValues<'js, 'a> {
+    pub(super) fn from_input(input: &Object<'js>, native: Option<&'a super::product_book_renderer::TrimPreset>) -> rquickjs::Result<Self> {
+        match native { Some(trim) => Ok(Self::Native(trim)), None => Ok(Self::Value(input.get("trimPreset")?)) }
+    }
+    pub(super) fn string(&self, key: &str) -> rquickjs::Result<String> {
+        match self {
+            Self::Value(trim) => trim.get(key),
+            Self::Native(trim) => trim.field(key).map(str::to_owned).ok_or_else(|| failure("Unknown Product Book trim field")),
+        }
+    }
+}
 impl<'js, 'a> MetricValues<'js, 'a> {
     pub(super) fn from_input(input: &Object<'js>, native: Option<&'a BookMetrics>) -> rquickjs::Result<Self> {
         match native { Some(metrics) => Ok(Self::Native(metrics)), None => Ok(Self::Value(input.get("metrics")?)) }
@@ -76,7 +91,7 @@ struct StyleTemplate {
     slots: Vec<usize>,
 }
 
-fn render_styles(out: &mut Writer, trim: &Object<'_>, mode: &str) -> rquickjs::Result<()> {
+fn render_styles(out: &mut Writer, trim: &TrimValues<'_, '_>, mode: &str) -> rquickjs::Result<()> {
     static TEMPLATES: OnceLock<HashMap<String, StyleTemplate>> = OnceLock::new();
     let templates = TEMPLATES.get_or_init(|| {
         serde_json::from_str(include_str!("../../resources/product_book_styles.json"))
@@ -104,7 +119,7 @@ fn render_styles(out: &mut Writer, trim: &Object<'_>, mode: &str) -> rquickjs::R
             let key = keys
                 .get(slot)
                 .ok_or_else(|| failure("Invalid Product Book style slot"))?;
-            let value: String = trim.get(*key)?;
+            let value = trim.string(key)?;
             out.raw(&value)?;
         }
     }
@@ -130,7 +145,7 @@ pub(super) fn render_with_areas<'js>(
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
     native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
 ) -> rquickjs::Result<ResultData> {
-    render_with_product(input, collator, limit, deadline, native_work, native_refs, native_roots, native_areas, None)
+    render_with_product(input, collator, limit, deadline, native_work, native_refs, native_roots, native_areas, None, None)
 }
 
 pub(super) fn render_with_product<'js>(
@@ -138,6 +153,7 @@ pub(super) fn render_with_product<'js>(
     native_work: Option<&[crate::domain::work_item::WorkItem]>, native_refs: Option<&[crate::domain::product::ProductReference]>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>, native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
     native_product: Option<&crate::domain::product::Product>,
+    native_trim: Option<&super::product_book_renderer::TrimPreset>,
 ) -> rquickjs::Result<ResultData> {
     let mut out = Writer {
         output: String::new(),
@@ -164,7 +180,7 @@ pub(super) fn render_with_product<'js>(
             ))
         }
     };
-    let trim: Object = input.get("trimPreset")?;
+    let trim = TrimValues::from_input(&input, native_trim)?;
     let mode: String = input.get("renderMode")?;
     let generated_at: String = input.get("generatedAt")?;
     let include_front: bool = input.get("includeFrontMatter")?;
@@ -543,7 +559,7 @@ pub(super) fn render_with_product<'js>(
         let back = Object::new(context.clone())?;
         if let super::product_book_chapter::ProductFields::Value(value) = &product { back.set("product", value.clone())?; }
         back.set("generatedAt", generated_at.clone())?;
-        back.set("trimPreset", trim)?;
+        if let TrimValues::Value(value) = &trim { back.set("trimPreset", value.clone())?; }
         back.set("totalNodeCount", total_nodes)?;
         if let Some(values) = atlas {
             back.set("referenceAtlas", values)?;
@@ -560,6 +576,7 @@ pub(super) fn render_with_product<'js>(
             typed,
             native_product,
             Some(&metrics),
+            native_trim,
         )?;
         out.raw(&html)?;
     }

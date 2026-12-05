@@ -38,6 +38,27 @@ pub enum ProductBookTrim {
     UsLetter,
 }
 
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub(super) struct TrimPreset {
+    pub id: String, pub label: String, pub description: String,
+    pub page_width: String, pub page_height: String, pub content_width: String,
+    pub margin_top: String, pub margin_right: String, pub margin_bottom: String, pub margin_left: String,
+    #[serde(flatten)]
+    extra: std::collections::BTreeMap<String, Value>,
+}
+impl TrimPreset {
+    pub(super) fn field(&self, key: &str) -> Option<&str> {
+        Some(match key {
+            "label" => &self.label, "description" => &self.description,
+            "pageWidth" => &self.page_width, "pageHeight" => &self.page_height,
+            "contentWidth" => &self.content_width, "marginTop" => &self.margin_top,
+            "marginRight" => &self.margin_right, "marginBottom" => &self.margin_bottom,
+            "marginLeft" => &self.margin_left, _ => return None,
+        })
+    }
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct RenderRequest<'a> {
@@ -337,7 +358,7 @@ fn render_request_direct_with_product(request: &str, locale: Option<&str>, nativ
     let deadline = Instant::now() + MAX_RENDER_TIME;
     runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
     let context = Context::full(&runtime).map_err(|e| AppError::Internal(format!("Product Book context unavailable: {e}")))?;
-    static TRIMS: OnceLock<Vec<Value>> = OnceLock::new();
+    static TRIMS: OnceLock<Vec<TrimPreset>> = OnceLock::new();
     let trims = TRIMS.get_or_init(|| serde_json::from_str(include_str!("../../resources/product_book_trims.json")).expect("valid Product Book trim presets"));
     context.with(|ctx| -> rquickjs::Result<Value> {
         let request = ctx.json_parse(request.to_owned())?.into_object().ok_or_else(|| rquickjs::Error::new_from_js_message("request", "Product Book", "Expected an object"))?;
@@ -368,17 +389,16 @@ fn render_request_direct_with_product(request: &str, locale: Option<&str>, nativ
             "book" => {
                 let mode: Option<String> = request.get("renderMode")?;
                 let trim_id: Option<String> = request.get("trimPreset")?;
-                let trim = trims.iter().find(|item| item["id"].as_str() == trim_id.as_deref())
+                let trim = trims.iter().find(|item| Some(item.id.as_str()) == trim_id.as_deref())
                     .or_else(|| trims.first()).ok_or_else(|| rquickjs::Error::new_from_js_message("trims", "Product Book", "No trim presets"))?;
-                input.set("trimPreset", ctx.json_parse(trim.to_string())?)?;
                 input.set("renderMode", mode.as_deref().unwrap_or("web"))?;
                 input.set("includeFrontMatter", true)?;
                 input.set("includeBackMatter", true)?;
-                let rendered = super::product_book_assembly::render_with_product(input, &collator, MAX_RUNTIME_BYTES, deadline, native_work, native_refs, native_roots, native_areas, native_product)?;
+                let rendered = super::product_book_assembly::render_with_product(input, &collator, MAX_RUNTIME_BYTES, deadline, native_work, native_refs, native_roots, native_areas, native_product, Some(trim))?;
                 let mut result = serde_json::Map::new();
                 result.insert("html".into(), Value::String(rendered.html));
                 result.insert("tocItems".into(), rendered.toc_items);
-                result.insert("trimPreset".into(), trim.clone());
+                result.insert("trimPreset".into(), serde_json::to_value(trim).map_err(|_| rquickjs::Error::new_from_js_message("trim", "Product Book", "Invalid trim preset"))?);
                 Ok(Value::Object(result))
             }
             _ => Err(rquickjs::Error::new_from_js_message("format", "Product Book", "Unsupported format")),

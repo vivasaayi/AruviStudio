@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed Book trim presets (in validation)
+
+The direct Book renderer now reads trim presets as typed Rust data for styles
+and back matter instead of creating a QuickJS trim object. Export metadata
+retains additional preset fields; the value-based comparison path remains.
+Focused tests cover all trim presets and Book modes; 44 renderer tests passed
+with six ignored. The full Rust suite passed 429 tests with nine ignored, and
+the desktop export comparison and rebuilt-server browser preview passed.
+Other assembly parameters still use QuickJS; clean-image and deployment checks
+remain pending.
+
 ## Typed Book metrics (in validation)
 
 Book front and back matter now receive delivery metrics as typed Rust data
