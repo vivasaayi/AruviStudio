@@ -1,5 +1,34 @@
 # Shared model client and Aruvi Model Host integration
 
+## Real Studio target planning for Aruvici
+
+On 2026-12-05, no Aruvici-named service or container was found on the Mac or
+VPS by the checked process, systemd and rootless Docker inventories. The
+separate Aruvici protocol branch and its draft PR remain unmerged. A disposable
+planning-only configuration pointed candidate `33e5a08` at the actual Studio
+checkout, using `rust-docker@1`, `src-tauri/Cargo.toml`, the repository
+Dockerfile and the Linux ARM64 platform. Its plan reported no missing inputs
+and included `cargo fmt --manifest-path src-tauri/Cargo.toml -- --check`, strict
+Clippy, locked tests and OCI packaging; no pipeline was approved or queued.
+
+Running that exact formatting command against Studio revision `f5a60406` with
+installed `rustfmt 1.11.0-stable (0ef1bc3860 2026-11-09)` returned exit 1:
+1,791 diff sections across 168 files. The full output was captured outside the
+repository in `/private/tmp/aruvi-studio-ci-fmt-audit.log`. The checkout had no
+tracked source changes. This means the current real Studio target cannot pass
+the proposed profile's format stage even though the earlier disposable sample
+build passed. The standard formatter was subsequently applied in commit `5927f416` to those
+files, and the same format check now passes. The native headless Rust library
+suite passed 392 tests with eight ignored; the terminology check also passed.
+This does not cover the default-feature desktop test target or a rebuilt image.
+The following profile command, strict Clippy with
+`--all-targets -- -D warnings`, failed with 58 library and 54 library-test
+diagnostics (some overlap); its output is in
+`/private/tmp/aruvi-studio-ci-clippy-audit.log`. These include dead code,
+function-arity and test-module ordering warnings. The actual product image
+build and a deployed Aruvici workflow also remain unvalidated; plan success
+alone is not build acceptance.
+
 ## Current AMD64 image against VPS Model Host
 
 On 2026-12-05, the clean hosted Linux AMD64 image for source revision
