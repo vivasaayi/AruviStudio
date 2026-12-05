@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import secrets
+import select
 import shutil
 import socket
 import subprocess
@@ -21,6 +22,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("binary", type=Path, help="Tauri-free aruvi-studio-server binary")
 parser.add_argument("host_worktree", type=Path, help="Running native Model Host checkout")
 parser.add_argument("--model", default="qwen25-coder-7b-q4")
+parser.add_argument("--sdk-dir", type=Path, help="Official MCP TypeScript SDK package directory")
 args = parser.parse_args()
 
 
@@ -51,6 +53,7 @@ review_container = review_owner = None
 try:
     binary = args.binary.resolve(strict=True)
     host = args.host_worktree.resolve(strict=True)
+    sdk = args.sdk_dir.resolve(strict=True) if args.sdk_dir else None
     config = importlib.machinery.SourceFileLoader("native_model_host_config", str(root / "scripts/configure-native-model-host")).load_module()
     host_port, host_token = config.read_host(host, "worktree")
     node = shutil.which("node")
@@ -100,7 +103,31 @@ try:
         else:
             raise RuntimeError("Studio did not become ready")
 
+        bridge = None
+        if sdk:
+            bridge = subprocess.Popen([node, str(root / "scripts/real-workflow-mcp-sdk-bridge.mjs"), str(sdk)],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                      text=True, bufsize=1, env=environment)
+            cleanup.callback(stop, bridge)
+
+            def sdk_request(message):
+                bridge.stdin.write(json.dumps(message) + "\n")
+                bridge.stdin.flush()
+                if not select.select([bridge.stdout], [], [], 320)[0]:
+                    raise RuntimeError("MCP SDK request timed out")
+                line = bridge.stdout.readline()
+                if not line:
+                    raise RuntimeError("MCP SDK bridge exited")
+                response = json.loads(line)
+                if not response.get("ok"):
+                    raise RuntimeError("MCP SDK request failed")
+                return response.get("value")
+
+            sdk_request({"connect": True, "url": base + "/api/mcp", "token": token})
+
         def call(tool, action, arguments):
+            if bridge:
+                return sdk_request({"tool": tool, "action": action, "arguments": arguments})
             payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": {"action": action, "arguments": arguments}}}).encode()
             request = urllib.request.Request(base + "/api/mcp", data=payload, headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
             with opener.open(request, timeout=300) as response:

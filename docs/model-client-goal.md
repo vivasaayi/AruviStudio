@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Real model through the official MCP client
+
+The disposable native workflow also passed with every MCP action sent over HTTP
+by the official TypeScript SDK 1.32.2 and the real `qwen25-coder-7b-q4` Model
+Host model. It reached both approval gates, checked generated code in the
+restricted review container, and delivered exactly the reviewed file to the
+temporary Git origin. The optional `--sdk-dir` argument enables this path in
+`scripts/test native-real-mcp-workflow`. This is native fixture evidence, not
+acceptance of the branch image, Mac integration or VPS staging.
+
 ## Real-model native MCP workflow
 
 A disposable Tauri-free native Studio server completed the product-to-delivery

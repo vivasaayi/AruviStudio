@@ -662,6 +662,10 @@ bash scripts/test native-real-mcp-workflow \
   --model qwen25-coder-7b-q4
 ```
 
+Pass `--sdk-dir /path/to/node_modules/@modelcontextprotocol/sdk` to run the
+same workflow through the official TypeScript MCP SDK over HTTP. Install the
+SDK separately as shown above; it is not an application dependency.
+
 This fixture uses the host worktree credential and changes only temporary Studio
 data and repositories. A passing sample does not prove general model quality,
 physical audio behavior, or deployed-container and staging acceptance.

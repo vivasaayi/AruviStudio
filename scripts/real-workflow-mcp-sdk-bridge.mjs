@@ -1,0 +1,32 @@
+// Line-oriented fixture bridge; credentials and results stay on private pipes.
+import { createInterface } from 'node:readline';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const sdk = resolve(process.argv[2], 'dist/esm/client');
+const { Client } = await import(pathToFileURL(join(sdk, 'index.js')).href);
+const { StreamableHTTPClientTransport } = await import(pathToFileURL(join(sdk, 'streamableHttp.js')).href);
+const client = new Client({name: 'aruvi-real-workflow-fixture', version: '1.0.0'});
+try {
+  for await (const line of createInterface({input: process.stdin})) {
+    try {
+      const request = JSON.parse(line);
+      if (request.connect) {
+        await client.connect(new StreamableHTTPClientTransport(new URL(request.url), {
+          requestInit: {headers: {Authorization: `Bearer ${request.token}`}},
+        }));
+        process.stdout.write('{"ok":true}\n');
+      } else {
+        const result = await client.callTool({name: request.tool, arguments: {
+          action: request.action, arguments: request.arguments,
+        }}, undefined, {timeout: 300000});
+        if (result.isError || !result.structuredContent || !('result' in result.structuredContent)) throw Error();
+        process.stdout.write(JSON.stringify({ok: true, value: result.structuredContent.result}) + '\n');
+      }
+    } catch {
+      process.stdout.write('{"ok":false}\n');
+    }
+  }
+} finally {
+  await client.close().catch(() => {});
+}
