@@ -1,5 +1,21 @@
 # Shared model client and Aruvi Model Host integration
 
+## Standalone client formatting and lint candidate (2026-12-05)
+
+The private client draft branch now has commit
+`57dbad12c7f3a76bc4c11c9872a99305158a4673`, which applies Rust formatting,
+replaces one equivalent `map_or` expression flagged by Clippy, and adds format
+and strict all-target Clippy checks to its Linux/macOS CI. On macOS,
+`cargo fmt --check`, strict `cargo clippy --all-targets --locked --offline`,
+67 library tests and 67 unpacked-package tests passed. A temporary independent
+consumer linked to the local candidate passed 33 tests and the real
+`qwen25-coder-7b-q4` discovery, completion, streaming, JSON and token-limit
+probe. These are local results; hosted client CI is running for the candidate.
+Studio still consumes and deploys the earlier `6c6efc2a` client snapshot. Do
+not claim that the formatted candidate is integrated or deployed; update the
+pin and vendor snapshot only after its hosted validation and normal upstream
+review, then rebuild and retest Studio.
+
 ## Current dependency audit (2026-12-05)
 
 After the standalone client migration, `npm audit --audit-level=high` reported
