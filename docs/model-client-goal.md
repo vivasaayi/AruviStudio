@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## Branch Model Host watcher (2026-12-05)
+
+The worktree's opt-in native-host watcher was started in the foreground against
+the separate Studio coding-validation host, for `qwen25-coder-7b-q4` with a
+10-second polling interval. It configured the existing branch provider and a
+subsequent real MCP coding and general Copilot check passed. The watcher remains
+a local process, not a login service; it will need restarting if it exits or the
+Mac restarts. It can restore the watched provider/model if deleted, as described
+in `headless-server.md`. This does not put the coding model on the stable shared
+host or remove the existing management-capable credential limitation.
+
 ## Coding-agent interface cleanup (2026-12-05)
 
 The coding-agent tool loop now receives its base prompt and recap together in
