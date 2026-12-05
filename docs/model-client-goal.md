@@ -14,6 +14,13 @@ worktree image predates this change; its image and integration checks remain
 to be repeated. The independent Git consumer now pins the updated client;
 source-parity checks and all 33 consumer tests pass, including constructor
 rejection of a credential-bearing URL.
+The `689d75ad` pinned consumer also passed native discovery, completion,
+streaming and token-limit checks against the real `qwen25-coder-7b-q4`
+validation host. Against the separate native integration host it passed the
+same text checks with `qwen-05b-comparison` and a synthetic `piper-ljspeech`
+to `whisper-tiny-metal` speech round trip. Both hosts used their existing
+management-capable credentials. This validates the independent client, not the
+updated Studio image, scoped host credentials or physical audio.
 
 ## Standalone MCP workflow CI coverage (pending hosted validation)
 
