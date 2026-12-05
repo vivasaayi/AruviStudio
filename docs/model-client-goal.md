@@ -94,6 +94,13 @@ dependency, not validation in Apple Books or across EPUB readers. The first
 fixture attempt inspected the navigation spine item rather than the title page;
 the corrected check explicitly selected the title link before checking images.
 
+An opt-in large-book fixture on the updated image passed browser and MCP exports
+of Docs HTML, Book HTML, EPUB and PDF for 2,101 stories and a child task. It
+checked every story and excluded another product's private item; macOS PDFKit
+also verified the expected text in both PDF exports. The isolated PDF-renderer
+outage check passed afterward. This is synthetic scale coverage, not a visual
+inspection of every page or a complete reader-compatibility assessment.
+
 ## Model gateway base URL validation
 
 The fallible OpenAI-compatible constructor and shared gateway factory now
