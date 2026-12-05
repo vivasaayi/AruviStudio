@@ -1,5 +1,28 @@
 # Shared model client and Aruvi Model Host integration
 
+## Provider cleanup worktree deployment (2026-12-05)
+
+Hosted ARM64 job `47581902018` built and validated source
+`692cd78e4a6046a49e7932d09dab468444b369d9`. The downloaded archive's
+SHA-256 was `bd5224a91042f53babccc64373260b29c23e790ef9de9288890e5393a67643fb`;
+all 24 archive blobs, platform and revision were checked. Its configuration and
+11 layer IDs matched the imported image. The worktree app and PDF service run
+`sha256:6a9c3e7ab7b5633425a6ac397be13e7b6dc22b92900917f05551096c6b87926e`.
+An online pre-switch database backup at
+`/private/tmp/aruvi-deploy-692cd78e/final-predeploy.db` passed `quick_check`
+and has SHA-256 `245b8d17e07942b92d3ba1fde2ee27bbc9f5b0b46d51898951b4f93cc649c21f`.
+No running workflow, agent, CLI or import was observed before switching. The
+previous image remains tagged `aruvi-studio-worktree-backup:pre-692cd78e`.
+
+The deployed image passed product, authentication, MCP published-origin, PDF
+and restart-persistence acceptance. Chrome checked 13 sections at phone and
+desktop widths. Real 7B coding and general Copilot through MCP, browser streaming
+Chat and synthetic Piper/Whisper round trip passed. The current worktree URL is
+`http://127.0.0.1:55058/remote`; its port may change. The later commits at this
+checkpoint change test diagnostics and documentation, not runtime source. AMD64
+image validation and full hosted CI were still running. These checks do not
+establish native-window parity, physical audio or staging acceptance.
+
 ## Provider repository interface cleanup (2026-12-05)
 
 Provider creation and partial updates now use named internal configuration and
