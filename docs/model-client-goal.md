@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Current-image real chat and speech check
+
+The deployed `9f746e88` image passed a disposable packaged browser quick start
+against the real 7B coding model, including stream cancellation and a later
+successful chat. MCP generated Piper speech and transcribed it with real
+Whisper; the browser also loaded generated WAV audio and transcribed a
+synthetic microphone recording with zero errors for the nine-word fixture.
+The host's existing management-compatible credentials were used. Synthetic
+audio does not establish physical microphone or speaker behavior, and this is
+not VPS staging acceptance.
+
 ## Current-image inference-scoped host check
 
 A disposable candidate Model Host and the current `9f746e88` Studio image
