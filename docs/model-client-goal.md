@@ -3,6 +3,17 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## VPS staging preflight recheck
+
+On 2026-12-05 UTC, read-only SSH checks found rootless Docker and Compose
+available for `dockerapps`, the reserved Studio Compose staging port 20280
+unbound, and 155 GiB free on its filesystem. Existing native Studio staging
+and production health endpoints returned HTTP 200; the Model Host staging
+and production containers reported healthy. The shared environment contract
+is present, but the Studio operations checkout is still absent. No VPS files,
+services, data or ingress were changed. A merged revision and Mac integration
+acceptance remain prerequisites for staging deployment.
+
 ## Hierarchy save retry (in validation)
 
 When a hierarchy save completes while its form has newer edits, the browser
