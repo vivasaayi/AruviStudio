@@ -15,8 +15,11 @@ linked to the same standalone pin: real coding, MCP Copilot and headless
 browser Chat passed, as did a complete MCP product-to-delivery workflow with
 independent generated-code review. The first synthetic Piper-to-Whisper
 transcription failed its expected-phrase check; an immediate repeat passed.
-The mismatch cause remains unknown, and this is not a speech reliability claim.
-The candidate lockfile's 161 crates.io entries passed a sparse-index yanked and
+The mismatch cause remains unknown. After freeing disk space, five additional
+Studio native-server speech runs passed its expected-phrase check, and five
+independent standalone-client runs passed a less strict keyword check. These
+small samples use different criteria and do not establish the cause or speech
+reliability. The candidate lockfile's 161 crates.io entries passed a sparse-index yanked and
 checksum check, not a complete advisory audit.
 
 This is not yet a canonical shared library: there is no remote, no published
