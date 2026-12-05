@@ -9,11 +9,12 @@ const root = await mkdtemp(join(tmpdir(), "aruvi-native-chat-model-"));
 const agentTeams = process.argv[2] === "agent-teams";
 const agentBindings = process.argv[2] === "agent-bindings";
 const workspacePatches = process.argv[2] === "workspace-patches";
+const mcpWorkflow = process.argv[2] === "mcp-workflow";
 const chatRecording = process.argv[2] === "chat-recording";
 const bookPreview = process.argv[2] === "book-preview";
 const plannerActions = process.argv[2] === "planner-actions";
 const hierarchyDrafts = process.argv[2] === "hierarchy-drafts";
-let mock, server;
+let mock, server, mcpOrigin;
 async function freePort() {
   return new Promise((done, reject) => {
     const socket = net.createServer();
@@ -53,6 +54,23 @@ try {
     ARUVI_WEBHOOK_HOST: "127.0.0.1", ARUVI_WEBHOOK_PORT: String(appPort), ARUVI_MOBILE_API_TOKEN: token,
     ARUVI_MCP_API_TOKEN: token, ARUVI_REMOTE_URL: base, ARUVI_TEST_MODEL_URL: `http://127.0.0.1:${mockPort}/v1`,
     ARUVI_ISOLATED_WORKFLOW: "1", ARUVI_TEST_CHAT_HISTORY_HTML_SOURCE: "1", ARUVI_TEST_AGENTS_HTML_SOURCE: "1", ARUVI_CHROME_PATH: process.env.ARUVI_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" };
+  if (mcpWorkflow) {
+    const repo = join(root, "mcp-workspace"), remote = join(root, "mcp-origin.git");
+    mcpOrigin = remote;
+    await mkdir(repo);
+    execFileSync("git", ["init", "-q", "-b", "main", repo]);
+    execFileSync("git", ["init", "-q", "--bare", remote]);
+    execFileSync("git", ["-C", repo, "config", "user.name", "MCP fixture"]);
+    execFileSync("git", ["-C", repo, "config", "user.email", "mcp-fixture@example.invalid"]);
+    await writeFile(join(repo, "README.md"), "MCP workflow fixture\n");
+    execFileSync("git", ["-C", repo, "add", "README.md"]);
+    execFileSync("git", ["-C", repo, "commit", "-q", "-m", "initial"]);
+    execFileSync("git", ["-C", repo, "remote", "add", "origin", remote]);
+    execFileSync("git", ["-C", repo, "push", "-q", "-u", "origin", "main"]);
+    env.ARUVI_TEST_MCP_REPOSITORY_PATH = await realpath(repo);
+    env.ARUVI_TEST_MCP_TEST_EXECUTABLE = "/usr/bin/true";
+    env.ARUVI_TEST_MCP_MOCK_RESET_URL = `http://127.0.0.1:${mockPort}/workflow/reset`;
+  }
   if (workspacePatches) {
     const path = join(root, "workspace");
     await mkdir(path); const repo = await realpath(path); execFileSync("git", ["init", "-q", repo]);
@@ -77,10 +95,15 @@ try {
   if ((bookPreview || plannerActions || hierarchyDrafts || chatRecording) && process.env.ARUVI_TEST_PACKAGED_HTML !== "1") env.ARUVI_TEST_REMOTE_HTML_SOURCE = "1";
   server = spawn(resolve("src-tauri/target/debug/aruvi-studio-server"), [], { stdio: "ignore", env });
   await ready(base + "/health", server);
-  const filter = workspacePatches ? "browser registers and attaches a container workspace" : chatRecording ? "unsent planner, chat and voice drafts warn before reload|voice preserves failed messages without overwriting a newer draft|voice records, reviews, and sends a transcribed message|browser navigation discards manual voice capture|chat recording (releases a microphone|ignores a transcription)|manual voice resumes suspended audio" : bookPreview ? "browser previews Product Book HTML" : hierarchyDrafts ? "reference drafts survive pending saves|hierarchy mutations preserve other unsaved forms|browser builds a product hierarchy|browser reorders product hierarchy" : plannerActions ? "product and work actions prepare scoped planner requests|late catalog staging" : agentTeams ? "browser groups agents by team" : agentBindings ? "bulk agent model binding is atomic" : "browser chat (selects a model independently|applies settings|retains earlier turns|streams, reports errors)";
+  const filter = mcpWorkflow ? "MCP creates a product and drives a workflow through delivery" : workspacePatches ? "browser registers and attaches a container workspace" : chatRecording ? "unsent planner, chat and voice drafts warn before reload|voice preserves failed messages without overwriting a newer draft|voice records, reviews, and sends a transcribed message|browser navigation discards manual voice capture|chat recording (releases a microphone|ignores a transcription)|manual voice resumes suspended audio" : bookPreview ? "browser previews Product Book HTML" : hierarchyDrafts ? "reference drafts survive pending saves|hierarchy mutations preserve other unsaved forms|browser builds a product hierarchy|browser reorders product hierarchy" : plannerActions ? "product and work actions prepare scoped planner requests|late catalog staging" : agentTeams ? "browser groups agents by team" : agentBindings ? "bulk agent model binding is atomic" : "browser chat (selects a model independently|applies settings|retains earlier turns|streams, reports errors)";
   const browser = spawn(resolve("node_modules/.bin/playwright"), ["test", "-c", "playwright.remote.config.js", workspacePatches || bookPreview || plannerActions || hierarchyDrafts ? "remote.spec.js" : "workflow.spec.js", "-g", filter, "--workers=1"], { stdio: "inherit", env });
   const result = await new Promise((done, reject) => { browser.once("error", reject); browser.once("exit", (code, signal) => done({ code, signal })); });
   if (result.code !== 0) throw new Error(`Native browser fixture failed: ${result.code ?? result.signal}`);
+  if (mcpWorkflow) {
+    const delivered = execFileSync("git", ["--git-dir", mcpOrigin, "show", "refs/heads/main:src/generated.txt"], {encoding:"utf8"});
+    if (delivered !== "generated by workflow test\n") throw new Error("MCP workflow did not deliver the expected file to the fixture origin");
+    console.log("MCP workflow delivered the generated file to the disposable Git origin.");
+  }
 } finally {
   await stop(server); await stop(mock); await rm(root, { recursive: true, force: true });
 }

@@ -632,6 +632,12 @@ work-item creation and editing, and persistence across restart; the HTTP check
 also verifies authentication. They do not execute a workflow or validate a
 deployed container or network ingress.
 
+For an isolated native workflow check, `bash scripts/test native-mcp-workflow`
+uses a simulated model, temporary Git checkout and bare origin. It creates a
+product and work item through MCP, approves the plan and test gates, and checks
+that the generated fixture file reaches the temporary origin. It does not test a
+real model, deployed container or production remote.
+
 To edit a registered workspace through MCP, first call
 `aruvi_repositories.list_repositories` and pass the complete returned repository
 as `expected` to `update_repository`, along with its `id`, `name`, `local_path`,

@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Native MCP workflow lifecycle recheck
+
+A disposable Tauri-free native server with a simulated model passed the MCP
+product, hierarchy, work-item, approval and workflow lifecycle. The fixture
+verified the generated file was delivered to a temporary bare Git origin. The
+first native attempt used Docker's `/bin/true`, absent on macOS; the fixture
+now selects `/usr/bin/true` for native execution and the rerun passed. This does
+not test a real-model workflow or the deployed image. `bash scripts/test
+native-mcp-workflow` repeats the isolated check.
+
 ## Reduced headless container dependencies (in validation)
 
 The clean ARM64 image for `39197d6` passed its hosted tests. Its verified

@@ -622,13 +622,13 @@ test("MCP creates a product and drives a workflow through delivery", async ({ pa
     expect(result.isError, JSON.stringify(result)).not.toBeTruthy();
     return result.structuredContent.result;
   }
-  await request.post("http://127.0.0.1:19876/workflow/reset");
+  await request.post(process.env.ARUVI_TEST_MCP_MOCK_RESET_URL || "http://127.0.0.1:19876/workflow/reset");
   const provider = await mcp("aruvi_models", "create_provider", { name: "MCP fixture provider", base_url: process.env.ARUVI_TEST_MODEL_URL.replace(/\/v1\/?$/, "/workflow/v1") });
   const model = await mcp("aruvi_models", "create_model_definition", { provider_id: provider.id, name: "mcp-fixture-model" });
   for (const agent of (await mcp("aruvi_agents", "list_agent_definitions", {})).filter((item) => item.enabled)) {
     await mcp("aruvi_agents", "set_primary_agent_model_binding", { agent_id: agent.id, model_id: model.id });
   }
-  for (const [key, value] of [["workflow.auto_start_after_work_item_approval", "false"], ["workflow.auto_approve_plan", "false"], ["workflow.auto_approve_test_review", "false"], ["workflow.test_argv", '["/bin/true"]']]) {
+  for (const [key, value] of [["workflow.auto_start_after_work_item_approval", "false"], ["workflow.auto_approve_plan", "false"], ["workflow.auto_approve_test_review", "false"], ["workflow.test_argv", JSON.stringify([process.env.ARUVI_TEST_MCP_TEST_EXECUTABLE || "/bin/true"]) ]]) {
     await mcp("aruvi_settings", "set_setting", { key, value });
   }
   const product = await mcp("aruvi_catalog", "create_product", { name: "MCP lifecycle fixture" });
@@ -636,7 +636,7 @@ test("MCP creates a product and drives a workflow through delivery", async ({ pa
   expect(updated.description).toBe("Managed through MCP");
   const area = await mcp("aruvi_catalog", "create_product_area", { product_id: product.id, name: "MCP area" });
   const capability = await mcp("aruvi_catalog", "create_capability", { product_area_id: area.id, name: "MCP capability" });
-  const repo = await mcp("aruvi_repositories", "register_repository", { name: "MCP fixture", local_path: "/repositories/mcp-fixture", default_branch: "main" });
+  const repo = await mcp("aruvi_repositories", "register_repository", { name: "MCP fixture", local_path: process.env.ARUVI_TEST_MCP_REPOSITORY_PATH || "/repositories/mcp-fixture", default_branch: "main" });
   await mcp("aruvi_repositories", "attach_repository", { scope_type: "product", scope_id: product.id, repository_id: repo.id, is_default: true });
   const item = await mcp("aruvi_work_items", "create_work_item", { product_id: product.id, product_area_id: area.id, capability_id: capability.id, title: "Generate a test file", description: "Create the fixture file.", work_item_type: "task" });
   await mcp("aruvi_checkpoints", "approve_work_item", { work_item_id: item.id });
