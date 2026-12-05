@@ -21,6 +21,15 @@ This rules out an early lookup before backend readiness for that attempt; it
 does not establish whether the underlying cause is Tauri or the desktop
 environment. The fixture process and Vite server were stopped afterward.
 
+A subsequent isolated launch reached HTTP health and was sampled for three
+seconds. Its main thread was waiting in the macOS application event loop, not
+blocked dropping the temporary startup runtime. Computer use could inspect
+Finder in the same session but still returned `cgWindowNotFound` for the
+fixture. The sample is at
+`/private/tmp/aruvi-native-parity-20261205/sample.txt`; it does not prove whether
+the app created a visible window or explain the discovery failure. The fixture
+and Vite processes were stopped after inspection.
+
 ## Story-detail parity recheck (2026-12-05)
 
 The Product Management story-detail controls were compared with the browser
@@ -58,8 +67,8 @@ work-item workspace isolation, syntax and independent behavior assertions,
 and delivery to a disposable Git origin. Both ARM64 and AMD64 jobs in the
 clean-image run passed. Pull-request CI run `47581906188` for the same runtime
 revision passed the Rust unit and integration suites, Playwright UI suite and
-its final failure gate; a separate push-triggered run remained active at this
-checkpoint. These model samples do not establish general model reliability,
+its final failure gate; the separate push-triggered run `47581902072` also
+completed successfully. These model samples do not establish general model reliability,
 native-window parity, physical audio or staging acceptance.
 
 ## Provider repository interface cleanup (2026-12-05)
