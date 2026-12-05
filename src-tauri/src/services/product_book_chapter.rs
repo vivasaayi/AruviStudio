@@ -132,9 +132,40 @@ pub(super) fn work_roots<'js>(
 ) -> rquickjs::Result<Array<'js>> {
     let items = selected(context, values, indices)?;
     let plan = super::product_book_work_tree::plan(items.clone(), collator, limit, deadline)?;
+    work_roots_from_plan(context, &items, &plan, deadline)
+}
+
+/// Plan product-level work from typed records while attaching existing values
+/// until the remaining chapter assembly no longer needs the value container.
+pub(super) fn work_roots_native<'js>(
+    context: &Ctx<'js>,
+    values: &Array<'js>,
+    indices: &Vec<usize>,
+    native_work: &[crate::domain::work_item::WorkItem],
+    original_order: &[usize],
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<Array<'js>> {
+    let mut selected_indices = Vec::with_capacity(indices.len());
+    for &index in indices {
+        if Instant::now() >= deadline { return Err(failure("Product Book rendering timed out")); }
+        selected_indices.push(*original_order.get(index).ok_or_else(|| failure("Product Book work tree does not match the source snapshot"))?);
+    }
+    let plan = super::product_book_work_tree::plan_native_selected(native_work, &selected_indices, collator, limit, deadline).map_err(failure)?;
+    let items = selected(context, values, Some(indices))?;
+    work_roots_from_plan(context, &items, &plan, deadline)
+}
+
+fn work_roots_from_plan<'js>(
+    context: &Ctx<'js>,
+    items: &Array<'js>,
+    plan: &[(usize, Option<usize>)],
+    deadline: Instant,
+) -> rquickjs::Result<Array<'js>> {
     let mut nodes = Vec::with_capacity(plan.len());
     let mut children = Vec::with_capacity(plan.len());
-    for (item_index, _) in &plan {
+    for (item_index, _) in plan {
         if Instant::now() >= deadline {
             return Err(failure("Product Book rendering timed out"));
         }

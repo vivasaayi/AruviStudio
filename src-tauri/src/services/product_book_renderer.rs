@@ -387,7 +387,7 @@ mod tests {
             for scope in 0..5 {
                 let mut row = serde_json::to_value(&items[0]).unwrap();
                 row["id"] = format!("scope-{i}-{scope}").into();
-                row["parent_work_item_id"] = Value::Null;
+                row["parent_work_item_id"] = if scope == 1 { format!("scope-{i}-0").into() } else if scope == 4 { format!("scope-{i}-2").into() } else { Value::Null };
                 row["status"] = status.into();
                 row["product_area_id"] = Value::Null;
                 row["capability_id"] = Value::Null;

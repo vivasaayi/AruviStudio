@@ -42,9 +42,24 @@ pub(super) fn plan_native(
     if items.len() > 100_000 {
         return Err("Product Book work tree exceeds the source row limit");
     }
-    let mut sorted = Vec::with_capacity(items.len());
+    plan_native_selected(items, &(0..items.len()).collect::<Vec<_>>(), collator, limit, deadline)
+}
+
+/// Plan a scoped subset while retaining indices into the selected sequence.
+pub(super) fn plan_native_selected(
+    items: &[crate::domain::work_item::WorkItem],
+    selected: &[usize],
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> Result<Vec<(usize, Option<usize>)>, &'static str> {
+    if selected.len() > 100_000 {
+        return Err("Product Book work tree exceeds the source row limit");
+    }
+    let mut sorted = Vec::with_capacity(selected.len());
     let mut bytes = 0_usize;
-    for (original_index, item) in items.iter().enumerate() {
+    for (original_index, &source_index) in selected.iter().enumerate() {
+        let item = items.get(source_index).ok_or("Product Book work tree does not match the source snapshot")?;
         if Instant::now() >= deadline {
             return Err("Product Book rendering timed out");
         }
@@ -221,6 +236,13 @@ mod tests {
             let array = ctx.json_parse(serde_json::to_string(&rows).unwrap()).unwrap().into_array().unwrap();
             let deadline = Instant::now() + Duration::from_secs(10);
             assert_eq!(plan_native(&rows, &collator, 8 * 1024 * 1024, deadline).unwrap(), plan(array, &collator, 8 * 1024 * 1024, deadline).unwrap());
+            let selection = [7_usize, 0, 3, 2];
+            let values = selection.iter().map(|&i| rows[i].clone()).collect::<Vec<_>>();
+            let array = ctx.json_parse(serde_json::to_string(&values).unwrap()).unwrap().into_array().unwrap();
+            assert_eq!(plan_native_selected(&rows, &selection, &collator, 8 * 1024 * 1024, deadline).unwrap(), plan(array, &collator, 8 * 1024 * 1024, deadline).unwrap());
+            assert!(plan_native_selected(&rows, &[rows.len()], &collator, 8 * 1024 * 1024, deadline).is_err());
+            assert!(plan_native_selected(&rows, &[0, 0], &collator, 8 * 1024 * 1024, deadline).is_err());
+            assert!(plan_native_selected(&rows, &selection, &collator, 8 * 1024 * 1024, Instant::now()).is_err());
             assert!(plan_native(&rows, &collator, 10, deadline).is_err());
             assert!(plan_native(&rows, &collator, 8 * 1024 * 1024, Instant::now()).is_err());
             rows[1].id = rows[0].id.clone();

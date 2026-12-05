@@ -3,6 +3,18 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Typed product-level work-tree planning (in validation)
+
+Product-level work trees in Book and Docs now plan their selected records
+from the typed Rust snapshot. The current QuickJS objects still hold the
+resulting tree for rendering, and chapter-level scoped planning remains on the
+value-container path. Differential checks cover selected order, parent links,
+parents outside the selected scope, duplicate and invalid indices, deadlines,
+and Docs/Book outputs. The Product Book tests and full Rust library suite passed
+(423 passed, nine ignored), as did the desktop export comparison and browser
+preview against a rebuilt native server. Clean-image and deployment checks remain
+pending.
+
 ## Typed Product Book work-item classification (in validation)
 
 Product Book and Docs assembly now read work-item scope and status directly
