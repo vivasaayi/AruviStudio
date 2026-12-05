@@ -3,6 +3,16 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Minimal production renderer context (in validation)
+
+The direct Book and Docs renderer now creates a base QuickJS context for its
+temporary assembly values rather than loading the full standard context. The
+desktop comparison oracle still uses a full context. Focused renderer tests
+passed for Docs and all Book modes and trims; the full Rust suite passed 429
+tests with nine ignored. The desktop export comparison and rebuilt-server
+browser preview passed. QuickJS is still required by assembly; clean-image
+and deployment checks remain pending.
+
 ## Independent client with the real 7B model
 
 At Studio revision `514595b`, the independently pinned client passed model

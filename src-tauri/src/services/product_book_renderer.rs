@@ -331,7 +331,9 @@ fn render_source_native(source: &ProductBookSource, format: ProductBookFormat, m
     runtime.set_max_stack_size(1024 * 1024);
     let deadline = Instant::now() + MAX_RENDER_TIME;
     runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
-    let context = Context::full(&runtime).map_err(|e| AppError::Internal(format!("Product Book context unavailable: {e}")))?;
+    // Production only uses objects and arrays as temporary assembly containers;
+    // the richer context is reserved for the desktop comparison oracle.
+    let context = Context::base(&runtime).map_err(|e| AppError::Internal(format!("Product Book context unavailable: {e}")))?;
     context.with(|ctx| -> rquickjs::Result<Value> {
         let tree = Object::new(ctx.clone())?;
         tree.set("roots", rquickjs::Array::new(ctx.clone())?)?;
