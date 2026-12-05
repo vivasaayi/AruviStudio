@@ -1,5 +1,15 @@
 # Shared model client and Aruvi Model Host integration
 
+## Coding-agent interface cleanup (2026-12-05)
+
+The coding-agent tool loop now receives its base prompt and recap together in
+an internal named structure. External requests and model selection are
+unchanged. Three focused headless agent-service tests passed, including coding
+trace generation and model revalidation. Strict all-target Clippy still fails,
+with 11 library and 15 library-test findings after this change; the headless
+test build also emitted existing warnings. Clean images, full tests and branch
+deployment of this source remain pending.
+
 ## Current desktop launch recheck (2026-12-05)
 
 The desktop binary was rebuilt from the provider-cleanup source and launched

@@ -105,17 +105,25 @@ impl ReplacementGuard {
 
 use tracing::{info, warn};
 
+pub(super) struct CodingPrompt<'a> {
+    pub base: &'a str,
+    pub recap: &'a str,
+}
+
 impl AgentService {
     pub(super) async fn execute_coding_with_tools(
         &self,
         agent_run: &AgentRun,
         model_def: &ModelDefinition,
-        base_prompt: &str,
-        coding_recap: &str,
+        prompt: CodingPrompt<'_>,
         stage_agent: &AgentDefinition,
         boundaries: &AgentExecutionBoundaries,
         response_token_budget: i64,
     ) -> Result<String, AppError> {
+        let CodingPrompt {
+            base: base_prompt,
+            recap: coding_recap,
+        } = prompt;
         let workflow_run =
             workflow_repo::get_workflow_run(&self.db, &agent_run.workflow_run_id).await?;
         let work_item = work_item_repo::get_work_item(&self.db, &workflow_run.work_item_id).await?;

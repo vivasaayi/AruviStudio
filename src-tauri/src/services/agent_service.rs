@@ -185,8 +185,10 @@ impl AgentService {
             self.execute_coding_with_tools(
                 &agent_run,
                 &model_def,
-                &prompt,
-                &coding_recap,
+                tool_loop::CodingPrompt {
+                    base: &prompt,
+                    recap: &coding_recap,
+                },
                 &execution_context.stage_agent,
                 &boundaries,
                 response_token_budget,
