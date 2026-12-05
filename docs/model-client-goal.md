@@ -3,6 +3,15 @@
 This is the active implementation checkpoint. Completed items require the
 evidence named below; simulated providers do not prove real-provider behavior.
 
+## Hierarchy save retry (in validation)
+
+When a hierarchy save completes while its form has newer edits, the browser
+retains those edits and advances its conflict baseline to the submitted values.
+A delayed browser request verified that the newer draft can be saved on a second
+attempt while another form remains dirty. The test and Product Book preview
+passed with the current HTML injected into the deployed `cb964e1` worktree;
+the new HTML has not yet been built into or deployed as an image.
+
 ## Worktree deployment of cb964e1
 
 Clean-image run `47476499048` passed ARM64 and AMD64 workflow, remote-browser,
