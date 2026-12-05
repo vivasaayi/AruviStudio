@@ -627,8 +627,9 @@ ARUVI_MCP_SDK_DIR=/tmp/aruvi-mcp-sdk/node_modules/@modelcontextprotocol/sdk \
 ```
 
 Build the headless server and standalone MCP binaries first if they are not
-present. The fixtures check product lifecycle operations and persistence across
-restart; the HTTP check also verifies authentication. They do not validate a
+present. The fixtures check product creation, update and archive, area and
+work-item creation and editing, and persistence across restart; the HTTP check
+also verifies authentication. They do not execute a workflow or validate a
 deployed container or network ingress.
 
 To edit a registered workspace through MCP, first call

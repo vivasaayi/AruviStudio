@@ -22,9 +22,11 @@ artifact predates the stdio framing change and has not been deployed.
 The official TypeScript MCP SDK 1.32.2 connected to a disposable Tauri-free
 native server over HTTP. It verified unauthorized requests are rejected, listed
 tools, created and updated a product and an area, archived the product, and
-confirmed the product and area survived a server restart. The repeatable fixture
-accepts an SDK installed outside the application dependencies; it does not
-establish external ingress or deployed-container acceptance.
+confirmed the product and area survived a server restart. A subsequent check
+also created a scoped story and child task, edited the task and verified their
+relationship after restart through both HTTP and stdio. The repeatable fixtures
+accept an SDK installed outside the application dependencies; they do not run
+a workflow or establish external ingress or deployed-container acceptance.
 
 ## Standard stdio MCP framing (in validation)
 

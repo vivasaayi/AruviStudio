@@ -29,6 +29,15 @@ try {
   assert((await client.listTools()).tools.some(tool => tool.name === 'aruvi_catalog'));
   const product = await call('create_product', {name:'Stdio SDK fixture'});
   const area = await call('create_product_area', {product_id:product.id,name:'Implementation'});
+  async function work(action, args) {
+    const result = await client.callTool({name:'aruvi_work_items',arguments:{action,arguments:args}});
+    assert(!result.isError, `MCP ${action} failed`);
+    return result.structuredContent.result;
+  }
+  const story = await work('create_story', {product_id:product.id,product_area_id:area.id,title:'SDK story'});
+  const task = await work('create_task', {product_id:product.id,parent_work_item_id:story.id,title:'SDK task'});
+  const editedTask = await work('update_work_item', {id:task.id,description:'Updated through MCP'});
+  assert.equal(editedTask.description, 'Updated through MCP');
   const updated = await call('update_product', {id:product.id,name:'Updated stdio SDK fixture'});
   assert.equal(updated.name, 'Updated stdio SDK fixture');
   await call('archive_product', {id:product.id});
@@ -38,7 +47,12 @@ try {
   assert.equal(restored.name, 'Updated stdio SDK fixture');
   assert.equal(restored.status, 'archived');
   assert((await call('list_product_areas', {product_id:product.id})).some(item => item.id === area.id));
-  console.log('Official MCP SDK verified stdio product lifecycle, area creation and persistence after restart.');
+  const restoredTask = await work('get_work_item', {id:task.id});
+  assert.equal(restoredTask.parent_work_item_id, story.id);
+  assert.equal(restoredTask.product_id, product.id);
+  assert.equal(restoredTask.product_area_id, area.id);
+  assert.equal(restoredTask.description, 'Updated through MCP');
+  console.log('Official MCP SDK verified stdio product, area and work-item lifecycle and persistence after restart.');
 } finally {
   if (client) await client.close().catch(() => {});
   await rm(root, {recursive:true,force:true});
