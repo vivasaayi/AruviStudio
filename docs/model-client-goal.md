@@ -41,16 +41,20 @@ physical audio, native desktop parity or staging acceptance. The dynamic
 worktree URL after restart was `http://127.0.0.1:55042/remote`. Further deployed
 browser acceptance passed real streaming chat and a continuous voice turn
 using synthetic Piper audio, real Whisper transcription (zero errors in the
-nine-word fixture) and the local coding model. Browser product import was
+nine-word fixture) and the local coding model. Inline Chat recording preserved an
+existing draft and inserted the real Whisper transcript with zero fixture word
+errors. A separate Planner recording reached the voice endpoint after its
+transcript was reviewed and corrected; it is not evidence of recognition
+accuracy for the planner command. Browser product import was
 verified through MCP and its fixture was archived; a browser workspace edit was
 verified through MCP, including stale-snapshot rejection, and its unattached
 fixture was deleted. An isolated container using the same image passed real
 file-aware Copilot follow-ups and patch proposals through web and MCP; a browser
 discussed an unsaved Monaco buffer without saving it and reviewed and applied a
 model proposal. These are individual scenario samples, not physical-device or
-complete native desktop acceptance. Hosted full
-Studio checks for this revision were still running when recorded. The Docker
-consumer check passed on GitHub Actions. The branch remains unmerged; Mac
+complete native desktop acceptance. Hosted Studio run `47571937834` for this revision passed the independent Docker
+consumer, headless server and MCP, headless Rust, desktop Rust, integration and
+Playwright test steps; report upload was still in progress when recorded. The branch remains unmerged; Mac
 integration and VPS staging must use and validate the eventual merged revision.
 
 ## Standalone client pinned in Studio (2026-12-05)
