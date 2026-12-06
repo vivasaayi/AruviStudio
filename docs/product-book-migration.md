@@ -5,6 +5,13 @@ Browser and MCP exports now cover Docs HTML, Book HTML, EPUB and PDF using the
 shared renderer. Full parity and release readiness remain open because the
 limitations and validation items below are not complete.
 
+The current source renders Book HTML, including print and EPUB modes, from
+typed Rust inputs without creating a QuickJS runtime. Docs rendering still
+uses QuickJS as a value container, and the desktop renderer remains a test
+oracle. The Book change has native fixture and test coverage; clean-image and
+worktree deployment validation are pending. Earlier checkpoints below describe
+the value-container implementation as it existed at those points.
+
 The current web source provides a Docs/Book HTML preview in a sandboxed frame
 using the authenticated export endpoint. Chapter controls open the corresponding
 guarded hierarchy editor, scoped Work view or Planner requests for improvements,
@@ -118,16 +125,17 @@ ID passed a browser check against the rebuilt server.
   all rich text, reference, index, numbering, layout and trim semantics. Compare
   output against desktop fixtures and inspect representative rendered pages.
   Production now calls the Rust assembly directly; the bundled TypeScript
-  renderer remains a test-only comparison oracle. QuickJS still provides the
-  assembly value container. An authenticated MCP `aruvi_catalog` action
+  renderer remains a test-only comparison oracle. Docs still uses a QuickJS
+  assembly value container; Book now renders without a QuickJS runtime. An authenticated MCP `aruvi_catalog` action
   `render_product_book` returns Docs or Book HTML; Book output also includes
   table of contents and trim metadata. Book supports web, print and EPUB modes
   and all three trim presets; Docs supports web mode.
   A 2,102-item fixture compares all four desktop render modes byte-for-byte apart
   from their generation timestamps (`scripts/test-product-book-renderer`).
   Bundled output is checked against source in the frontend test suite. The
-  runtime limits input to 64 MiB, JavaScript heap to 256 MiB, execution to 30
-  seconds, and simultaneous snapshots/renders to two. Serialization now stops
+  renderer limits input to 64 MiB, output to 256 MiB, execution to 30
+  seconds, and simultaneous snapshots/renders to two. Docs additionally limits
+  its JavaScript heap to 256 MiB. Serialization now stops
   at the input limit. The source snapshot also has the conservative raw-data and
   row limits described above; neither limit is a strict process-memory cap.
   Locale-aware sorting uses ICU4X in a native callback. Browser and desktop
@@ -142,8 +150,8 @@ ID passed a browser check against the rebuilt server.
   callbacks bound their output at 256 MiB and check the shared deadline while
   rendering. Their allocations and QuickJS argument/result copies are outside
   a single strict process-memory cap, and individual native operations cannot
-  be forcibly interrupted. QuickJS remains responsible for the values consumed
-  by the assembly code.
+  be forcibly interrupted. Docs continues to use QuickJS values during assembly;
+  Book uses native inputs.
   Contents item numbering and tree construction, contents and web-sidebar HTML,
   and hierarchy-index collection and sorting now run in Rust. Index sorting
   is stable and checks the deadline between ICU
@@ -155,7 +163,7 @@ ID passed a browser check against the rebuilt server.
   uses the same ICU locale as the backend renderer. As with other native
   paths, the production top-level work-item plan now reads typed Rust snapshot
   records rather than extracting their fields from QuickJS values. Scoped
-  chapter work forests also use typed records in production; assembly still
+  chapter work forests also use typed records in production; Docs assembly still
   uses QuickJS objects and arrays as temporary containers.
   A 2,102-item comparison checks the typed plan and Docs/Book output against the
   existing path, including a deep parent chain; smaller comparisons cover three
@@ -178,8 +186,8 @@ ID passed a browser check against the rebuilt server.
   in Rust; desktop source remains the differential oracle. The chapter callbacks
   assemble delivery and reference scopes and traverse hierarchy iteratively.
   Docs descendant metrics preserve its legacy scope rules. Book assembly and
-  its data preparation and request adaptation now run in Rust; QuickJS still
-  supplies the assembly value types. Book assembly now returns its HTML and
+  its data preparation and request adaptation now run in Rust; Book no longer
+  needs QuickJS assembly values. Book assembly returns its HTML and
   contents as native values without encoding and parsing an intermediate JSON
   result. A counting serializer preserves the previous exact encoded-size
   limit without allocating that intermediate string; individual serialization

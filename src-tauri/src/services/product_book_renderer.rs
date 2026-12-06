@@ -501,11 +501,46 @@ fn render_source_native(
     locale: Option<&str>,
 ) -> Result<Value, AppError> {
     let collator = book_collator(locale)?;
+    let deadline = Instant::now() + MAX_RENDER_TIME;
+    if matches!(format, ProductBookFormat::Book) {
+        let mode = match mode {
+            ProductBookRenderMode::Web => "web",
+            ProductBookRenderMode::Print => "print",
+            ProductBookRenderMode::Epub => "epub",
+        };
+        let trim_id = match trim {
+            ProductBookTrim::Trade => "trade-6x9",
+            ProductBookTrim::A5 => "a5",
+            ProductBookTrim::UsLetter => "us-letter",
+        };
+        let trim = trim_presets()
+            .iter()
+            .find(|item| item.id == trim_id)
+            .or_else(|| trim_presets().first())
+            .ok_or_else(|| AppError::Internal("No Product Book trim presets".into()))?;
+        let generated_at = format_generation_time(chrono::Local::now());
+        let rendered = super::product_book_assembly::render_native(
+            source,
+            &collator,
+            RenderBudget {
+                limit: MAX_RUNTIME_BYTES,
+                deadline,
+            },
+            trim,
+            mode,
+            &generated_at,
+        )
+        .map_err(|e| AppError::Internal(format!("Product Book rendering failed: {e}")))?;
+        return Ok(serde_json::json!({
+            "html": rendered.html,
+            "tocItems": rendered.toc_items,
+            "trimPreset": trim,
+        }));
+    }
     let runtime = Runtime::new()
         .map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
     runtime.set_memory_limit(MAX_RUNTIME_BYTES);
     runtime.set_max_stack_size(1024 * 1024);
-    let deadline = Instant::now() + MAX_RENDER_TIME;
     runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
     // Production only uses objects and arrays as temporary assembly containers;
     // the richer context is reserved for the desktop comparison oracle.
@@ -549,62 +584,7 @@ fn render_source_native(
                     )?;
                     Ok(serde_json::json!({"html": html}))
                 }
-                ProductBookFormat::Book => {
-                    let mode = match mode {
-                        ProductBookRenderMode::Web => "web",
-                        ProductBookRenderMode::Print => "print",
-                        ProductBookRenderMode::Epub => "epub",
-                    };
-                    let trim_id = match trim {
-                        ProductBookTrim::Trade => "trade-6x9",
-                        ProductBookTrim::A5 => "a5",
-                        ProductBookTrim::UsLetter => "us-letter",
-                    };
-                    let trim = trim_presets()
-                        .iter()
-                        .find(|item| item.id == trim_id)
-                        .or_else(|| trim_presets().first())
-                        .ok_or_else(|| {
-                            rquickjs::Error::new_from_js_message(
-                                "trims",
-                                "Product Book",
-                                "No trim presets",
-                            )
-                        })?;
-                    input.set("renderMode", mode)?;
-                    input.set("includeFrontMatter", true)?;
-                    input.set("includeBackMatter", true)?;
-                    let rendered = super::product_book_assembly::render_with_product(
-                        input,
-                        &collator,
-                        RenderBudget {
-                            limit: MAX_RUNTIME_BYTES,
-                            deadline,
-                        },
-                        work,
-                        refs,
-                        NativeHierarchy {
-                            roots,
-                            areas,
-                            product,
-                        },
-                        Some(trim),
-                    )?;
-                    let mut result = serde_json::Map::new();
-                    result.insert("html".into(), Value::String(rendered.html));
-                    result.insert("tocItems".into(), rendered.toc_items);
-                    result.insert(
-                        "trimPreset".into(),
-                        serde_json::to_value(trim).map_err(|_| {
-                            rquickjs::Error::new_from_js_message(
-                                "trim",
-                                "Product Book",
-                                "Invalid trim preset",
-                            )
-                        })?,
-                    );
-                    Ok(Value::Object(result))
-                }
+                ProductBookFormat::Book => unreachable!("Book output is rendered above"),
             }
         })
         .map_err(|e| AppError::Internal(format!("Product Book rendering failed: {e}")))
@@ -1759,6 +1739,43 @@ mod tests {
                 remove_generation_time(expected_html, format),
                 "{label} differs from desktop"
             );
+        }
+        // Current database snapshots do not contain the legacy "feature"
+        // work-item kind in this desktop fixture. Normalize it before comparing
+        // the real typed production path against the legacy renderer at scale.
+        let mut normalized = fixture["source"].clone();
+        for item in normalized["work_items"].as_array_mut().unwrap() {
+            if item["work_item_type"] == "feature" {
+                item["work_item_type"] = "story".into();
+            }
+        }
+        let snapshot = ProductBookSource {
+            tree: serde_json::from_value(normalized["tree"].clone()).unwrap(),
+            work_items: serde_json::from_value(normalized["work_items"].clone()).unwrap(),
+            references: serde_json::from_value(normalized["references"].clone()).unwrap(),
+        };
+        for (mode_name, mode) in [
+            ("web", ProductBookRenderMode::Web),
+            ("print", ProductBookRenderMode::Print),
+            ("epub", ProductBookRenderMode::Epub),
+        ] {
+            let request = serde_json::json!({ "source": normalized, "format": "book", "renderMode": mode_name, "trimPreset": "trade-6x9" });
+            let expected = render_request(&request.to_string()).unwrap();
+            let actual = render_product_book_with_locale(
+                &snapshot,
+                ProductBookFormat::Book,
+                mode,
+                ProductBookTrim::Trade,
+                Some("en-US"),
+            )
+            .unwrap();
+            assert_eq!(
+                remove_generation_time(actual["html"].as_str().unwrap(), "book"),
+                remove_generation_time(expected["html"].as_str().unwrap(), "book"),
+                "typed production {mode_name}"
+            );
+            assert_eq!(actual["tocItems"], expected["tocItems"]);
+            assert_eq!(actual["trimPreset"], expected["trimPreset"]);
         }
         let mut source = fixture["source"].clone();
         let product_id = source["tree"]["product"]["id"].as_str().unwrap().to_owned();

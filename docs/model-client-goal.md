@@ -1,5 +1,26 @@
 # Shared model client and Aruvi Model Host integration
 
+## Book rendering without a JavaScript runtime (2026-12-05)
+
+The production Book HTML path now passes the typed snapshot directly into
+Rust assembly and does not create a QuickJS runtime or value containers. Web,
+print and EPUB modes share that path. Docs still uses QuickJS as a value
+container, and test-only legacy paths retain the desktop renderer oracle.
+The existing bounded input serialization, output checks and cooperative
+deadline remain; native allocations are not a strict process-memory cap, and
+individual native operations cannot always be interrupted.
+
+The focused Book suite passed 43 tests with six ignored; five Docs tests and
+the captured desktop comparison passed. The captured 2,109-item fixture was
+also normalized to current supported work-item types and compared through the
+actual typed production Book path in all three modes, including contents and
+trim metadata. Full headless and desktop-feature library suites passed (396/8
+ignored and 438/9 ignored); strict all-target Clippy passed in both modes. A
+fresh native headless server passed the isolated browser Book preview. Clean
+images and deployment of this candidate remain pending. Scoped rebuildable
+Studio caches were removed after testing because Mac free space fell near
+2 GiB; the running app and persistent data were retained.
+
 ## Native reference hierarchy inputs (2026-12-05)
 
 Book reference filtering and atlas construction can now use typed hierarchy

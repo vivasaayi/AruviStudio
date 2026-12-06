@@ -192,6 +192,7 @@ pub(super) fn render_with_areas<'js>(
     )
 }
 
+#[cfg(test)]
 pub(super) fn render_with_product<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'static>,
@@ -201,6 +202,66 @@ pub(super) fn render_with_product<'js>(
     hierarchy: super::product_book_renderer::NativeHierarchy<'_>,
     native_trim: Option<&super::product_book_renderer::TrimPreset>,
 ) -> rquickjs::Result<ResultData> {
+    render_inner(
+        Some(input),
+        collator,
+        budget,
+        native_work,
+        native_refs,
+        hierarchy,
+        NativeBookOptions {
+            trim: native_trim,
+            request: None,
+        },
+    )
+}
+
+struct NativeBookRequest<'a> {
+    mode: &'a str,
+    generated_at: &'a str,
+}
+
+struct NativeBookOptions<'a> {
+    trim: Option<&'a super::product_book_renderer::TrimPreset>,
+    request: Option<NativeBookRequest<'a>>,
+}
+
+pub(super) fn render_native(
+    source: &crate::persistence::product_book_repo::ProductBookSource,
+    collator: &CollatorBorrowed<'static>,
+    budget: super::product_book_renderer::RenderBudget,
+    trim: &super::product_book_renderer::TrimPreset,
+    mode: &str,
+    generated_at: &str,
+) -> rquickjs::Result<ResultData> {
+    render_inner(
+        None,
+        collator,
+        budget,
+        Some(&source.work_items),
+        Some(&source.references),
+        super::product_book_renderer::NativeHierarchy {
+            roots: Some(&source.tree.roots),
+            areas: Some(&source.tree.product_areas),
+            product: Some(&source.tree.product),
+        },
+        NativeBookOptions {
+            trim: Some(trim),
+            request: Some(NativeBookRequest { mode, generated_at }),
+        },
+    )
+}
+
+fn render_inner<'js>(
+    input: Option<Object<'js>>,
+    collator: &CollatorBorrowed<'static>,
+    budget: super::product_book_renderer::RenderBudget,
+    native_work: Option<&[crate::domain::work_item::WorkItem]>,
+    native_refs: Option<&[crate::domain::product::ProductReference]>,
+    hierarchy: super::product_book_renderer::NativeHierarchy<'_>,
+    options: NativeBookOptions<'_>,
+) -> rquickjs::Result<ResultData> {
+    let native_trim = options.trim;
     let super::product_book_renderer::RenderBudget { limit, deadline } = budget;
     let super::product_book_renderer::NativeHierarchy {
         roots: native_roots,
@@ -214,53 +275,132 @@ pub(super) fn render_with_product<'js>(
         ticks: 0,
     };
     out.check()?;
-    let context = input.ctx().clone();
-    let product = super::product_book_chapter::ProductFields::from_input(&input, native_product)?;
-    let tree: Object = input.get("tree")?;
-    let work: Array = input.get("workItems")?;
-    let references: Array = input.get("references")?;
+    let context = input.as_ref().map(|input| input.ctx().clone());
+    let product = if let Some(product) = native_product {
+        super::product_book_chapter::ProductFields::Native(product)
+    } else {
+        super::product_book_chapter::ProductFields::from_input(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?,
+            None,
+        )?
+    };
+    let tree: Option<Object> = input.as_ref().map(|input| input.get("tree")).transpose()?;
+    let work: Option<Array> = input
+        .as_ref()
+        .map(|input| input.get("workItems"))
+        .transpose()?;
+    let references: Option<Array> = input
+        .as_ref()
+        .map(|input| input.get("references"))
+        .transpose()?;
     let refs_omitted = input
-        .get::<_, Option<bool>>("referenceValuesOmitted")?
+        .as_ref()
+        .map(|input| input.get::<_, Option<bool>>("referenceValuesOmitted"))
+        .transpose()?
+        .flatten()
         .unwrap_or(false);
     let reference_count = match native_refs {
-        Some(items) if refs_omitted && references.is_empty() => items.len(),
-        Some(items) if !refs_omitted && items.len() == references.len() => items.len(),
-        None if !refs_omitted => references.len(),
+        Some(items) if input.is_none() => items.len(),
+        Some(items) if refs_omitted && references.as_ref().is_some_and(Array::is_empty) => {
+            items.len()
+        }
+        Some(items)
+            if !refs_omitted && references.as_ref().is_some_and(|v| items.len() == v.len()) =>
+        {
+            items.len()
+        }
+        None if !refs_omitted => references
+            .as_ref()
+            .ok_or_else(|| failure("Product Book references are unavailable"))?
+            .len(),
         _ => {
             return Err(failure(
                 "Product Book references do not match the source snapshot",
             ))
         }
     };
-    let trim = TrimValues::from_input(&input, native_trim)?;
-    let mode: String = input.get("renderMode")?;
-    let generated_at: String = input.get("generatedAt")?;
-    let include_front: bool = input.get("includeFrontMatter")?;
-    let include_back: bool = input.get("includeBackMatter")?;
+    let trim = if let Some(trim) = native_trim {
+        TrimValues::Native(trim)
+    } else {
+        TrimValues::from_input(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?,
+            None,
+        )?
+    };
+    let (mode, generated_at, include_front, include_back): (String, String, bool, bool) =
+        if let Some(request) = options.request {
+            (
+                request.mode.to_owned(),
+                request.generated_at.to_owned(),
+                true,
+                true,
+            )
+        } else {
+            let input = input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?;
+            (
+                input.get("renderMode")?,
+                input.get("generatedAt")?,
+                input.get("includeFrontMatter")?,
+                input.get("includeBackMatter")?,
+            )
+        };
     let name = product.string("name")?;
     let product_id = product.string("id")?;
-    let roots: Array = tree.get("roots")?;
+    let roots: Option<Array> = tree.as_ref().map(|tree| tree.get("roots")).transpose()?;
     let roots_omitted = input
-        .get::<_, Option<bool>>("rootValuesOmitted")?
+        .as_ref()
+        .map(|input| input.get::<_, Option<bool>>("rootValuesOmitted"))
+        .transpose()?
+        .flatten()
         .unwrap_or(false);
     let root_count = match native_roots {
-        Some(items) if roots_omitted && roots.is_empty() && native_refs.is_some() => items.len(),
-        Some(items) if !roots_omitted && items.len() == roots.len() => items.len(),
-        None if !roots_omitted => roots.len(),
+        Some(items) if input.is_none() && native_refs.is_some() => items.len(),
+        Some(items)
+            if roots_omitted
+                && roots.as_ref().is_some_and(Array::is_empty)
+                && native_refs.is_some() =>
+        {
+            items.len()
+        }
+        Some(items) if !roots_omitted && roots.as_ref().is_some_and(|v| items.len() == v.len()) => {
+            items.len()
+        }
+        None if !roots_omitted => roots
+            .as_ref()
+            .ok_or_else(|| failure("Product Book hierarchy is unavailable"))?
+            .len(),
         _ => {
             return Err(failure(
                 "Product hierarchy does not match the source snapshot",
             ))
         }
     };
-    let areas: Array = tree.get("product_areas")?;
+    let areas: Option<Array> = tree
+        .as_ref()
+        .map(|tree| tree.get("product_areas"))
+        .transpose()?;
     let areas_omitted = input
-        .get::<_, Option<bool>>("areaValuesOmitted")?
+        .as_ref()
+        .map(|input| input.get::<_, Option<bool>>("areaValuesOmitted"))
+        .transpose()?
+        .flatten()
         .unwrap_or(false);
     let area_count = match native_areas {
-        Some(items) if areas_omitted && areas.is_empty() => items.len(),
-        Some(items) if !areas_omitted && items.len() == areas.len() => items.len(),
-        None if !areas_omitted => areas.len(),
+        Some(items) if input.is_none() => items.len(),
+        Some(items) if areas_omitted && areas.as_ref().is_some_and(Array::is_empty) => items.len(),
+        Some(items) if !areas_omitted && areas.as_ref().is_some_and(|v| items.len() == v.len()) => {
+            items.len()
+        }
+        None if !areas_omitted => areas
+            .as_ref()
+            .ok_or_else(|| failure("Product Book chapters are unavailable"))?
+            .len(),
         _ => {
             return Err(failure(
                 "Product Book chapters do not match the source snapshot",
@@ -268,18 +408,55 @@ pub(super) fn render_with_product<'js>(
         }
     };
     let omitted = input
-        .get::<_, Option<bool>>("workValuesOmitted")?
+        .as_ref()
+        .map(|input| input.get::<_, Option<bool>>("workValuesOmitted"))
+        .transpose()?
+        .flatten()
         .unwrap_or(false);
     let work_count = match native_work {
-        Some(items) if omitted && work.is_empty() => items.len(),
-        Some(items) if !omitted && items.len() == work.len() => items.len(),
-        None if !omitted => work.len(),
+        Some(items) if input.is_none() => items.len(),
+        Some(items) if omitted && work.as_ref().is_some_and(Array::is_empty) => items.len(),
+        Some(items) if !omitted && work.as_ref().is_some_and(|v| items.len() == v.len()) => {
+            items.len()
+        }
+        None if !omitted => work
+            .as_ref()
+            .ok_or_else(|| failure("Product Book work is unavailable"))?
+            .len(),
         _ => {
             return Err(failure(
                 "Product Book work tree does not match the source snapshot",
             ))
         }
     };
+    macro_rules! value_context {
+        () => {
+            context
+                .as_ref()
+                .ok_or_else(|| failure("Product Book context is unavailable"))?
+        };
+    }
+    macro_rules! value_roots {
+        () => {
+            roots
+                .as_ref()
+                .ok_or_else(|| failure("Product Book hierarchy is unavailable"))?
+                .clone()
+        };
+    }
+    macro_rules! value_work {
+        () => {
+            work.as_ref()
+                .ok_or_else(|| failure("Product Book work is unavailable"))?
+        };
+    }
+    macro_rules! value_references {
+        () => {
+            references
+                .as_ref()
+                .ok_or_else(|| failure("Product Book references are unavailable"))?
+        };
+    }
     if work_count.saturating_add(reference_count) > 100_000 {
         return Err(failure(
             "Product Book assembly exceeds the source row limit",
@@ -288,10 +465,12 @@ pub(super) fn render_with_product<'js>(
     let sorted_plan = match native_work {
         Some(items) => super::product_book_work_tree::plan_native(items, collator, limit, deadline)
             .map_err(failure)?,
-        None => super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?,
+        None => {
+            super::product_book_work_tree::plan(value_work!().clone(), collator, limit, deadline)?
+        }
     };
     let sorted = if native_work.is_none() {
-        Some(Array::new(context.clone())?)
+        Some(Array::new(value_context!().clone())?)
     } else {
         None
     };
@@ -306,7 +485,7 @@ pub(super) fn render_with_product<'js>(
         let (is_direct, status) = if let Some(items) = native_work {
             super::product_book_work_tree::native_scope_and_status(&items[original])
         } else {
-            let item: Object = work.get(original)?;
+            let item: Object = value_work!().get(original)?;
             sorted
                 .as_ref()
                 .ok_or_else(|| failure("Product Book work is unavailable"))?
@@ -345,7 +524,7 @@ pub(super) fn render_with_product<'js>(
         blocked,
     };
     let direct_roots = super::product_book_chapter::prepare_scoped_work_optional(
-        Some(&context),
+        context.as_ref(),
         sorted.as_ref(),
         Some(&direct),
         native_work.map(|items| (items, original_order.as_slice())),
@@ -357,7 +536,7 @@ pub(super) fn render_with_product<'js>(
         super::product_book_toc::count_native(nodes, deadline)?.0
     } else {
         let mut total_nodes = 0_u64;
-        let mut stack = vec![(roots.clone(), 0_usize)];
+        let mut stack = vec![(value_roots!(), 0_usize)];
         while let Some((nodes, index)) = stack.last_mut() {
             out.check()?;
             if *index == nodes.len() {
@@ -385,7 +564,7 @@ pub(super) fn render_with_product<'js>(
             if native_roots.is_some() {
                 None
             } else {
-                Some(roots.clone())
+                Some(value_roots!())
             },
             native_roots,
             items,
@@ -395,8 +574,8 @@ pub(super) fn render_with_product<'js>(
     } else {
         let selected_json = super::product_book_references::filter(
             &product_id,
-            roots.clone(),
-            references.clone(),
+            value_roots!(),
+            value_references!().clone(),
             limit,
             deadline,
         )?;
@@ -404,10 +583,10 @@ pub(super) fn render_with_product<'js>(
             .map_err(|_| failure("Product Book reference selection is invalid"))?
     };
     let book_refs = if native_refs.is_none() {
-        let book_refs = Array::new(context.clone())?;
+        let book_refs = Array::new(value_context!().clone())?;
         for (i, &index) in selected.iter().enumerate() {
             out.check()?;
-            book_refs.set(i, references.get::<Object>(index)?)?;
+            book_refs.set(i, value_references!().get::<Object>(index)?)?;
         }
         Some(book_refs)
     } else {
@@ -435,7 +614,7 @@ pub(super) fn render_with_product<'js>(
                     id: &product_id,
                     name: &name,
                 },
-                roots.clone(),
+                value_roots!(),
                 native_roots,
                 items,
                 &selected,
@@ -446,7 +625,7 @@ pub(super) fn render_with_product<'js>(
             super::product_book_references::atlas(
                 &product_id,
                 &name,
-                roots.clone(),
+                value_roots!(),
                 book_refs
                     .as_ref()
                     .ok_or_else(|| failure("Product Book references are unavailable"))?
@@ -455,7 +634,7 @@ pub(super) fn render_with_product<'js>(
                 deadline,
             )?
         };
-        let values = context
+        let values = value_context!()
             .json_parse(atlas_json)?
             .into_array()
             .ok_or_else(|| failure("Product Book reference atlas is invalid"))?;
@@ -469,9 +648,9 @@ pub(super) fn render_with_product<'js>(
         let index_json = if let Some(nodes) = native_roots {
             super::product_book_toc::index_native(nodes, collator, limit, deadline)?
         } else {
-            super::product_book_toc::index(roots.clone(), collator, limit, deadline)?
+            super::product_book_toc::index(value_roots!(), collator, limit, deadline)?
         };
-        let values = context
+        let values = value_context!()
             .json_parse(index_json)?
             .into_array()
             .ok_or_else(|| failure("Product Book node index is invalid"))?;
@@ -492,18 +671,18 @@ pub(super) fn render_with_product<'js>(
         (None, None, Some((items, forest)))
     } else {
         let toc_json = super::product_book_toc::items(
-            roots.clone(),
+            value_roots!(),
             !direct_roots.is_empty(),
             include_back,
             limit,
             deadline,
         )?;
-        let toc_items = context
+        let toc_items = value_context!()
             .json_parse(toc_json.as_str())?
             .into_array()
             .ok_or_else(|| failure("Product Book contents are invalid"))?;
         let tree = super::product_book_toc::tree(toc_items, limit, deadline)?;
-        let tree = context
+        let tree = value_context!()
             .json_parse(tree)?
             .into_array()
             .ok_or_else(|| failure("Product Book contents tree is invalid"))?;
@@ -566,7 +745,7 @@ pub(super) fn render_with_product<'js>(
         let front = if native_product.is_some() && native_refs.is_some() && native_toc.is_some() {
             None
         } else {
-            let front = Object::new(context.clone())?;
+            let front = Object::new(value_context!().clone())?;
             if let super::product_book_chapter::ProductFields::Value(value) = &product {
                 front.set("product", value.clone())?;
             }
@@ -663,9 +842,15 @@ pub(super) fn render_with_product<'js>(
                 if native_chapter.is_some() && native_work.is_some() && native_refs.is_some() {
                     None
                 } else {
-                    let chapter = Object::new(context.clone())?;
+                    let chapter = Object::new(value_context!().clone())?;
                     if native_chapter.is_none() {
-                        chapter.set("area", areas.get::<Object>(i)?)?;
+                        chapter.set(
+                            "area",
+                            areas
+                                .as_ref()
+                                .ok_or_else(|| failure("Product Book chapters are unavailable"))?
+                                .get::<Object>(i)?,
+                        )?;
                         chapter.set("number", (i + 1) as u64)?;
                         chapter.set("mode", mode.clone())?;
                     }
@@ -711,7 +896,7 @@ pub(super) fn render_with_product<'js>(
         let back = if typed.is_some() && native_product.is_some() && native_trim.is_some() {
             None
         } else {
-            let back = Object::new(context.clone())?;
+            let back = Object::new(value_context!().clone())?;
             if let super::product_book_chapter::ProductFields::Value(value) = &product {
                 back.set("product", value.clone())?;
             }
