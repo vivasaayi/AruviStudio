@@ -239,7 +239,7 @@ pub(super) fn prepare_scoped_work<'js, 'a>(
     )
 }
 
-fn prepare_scoped_work_optional<'js, 'a>(
+pub(super) fn prepare_scoped_work_optional<'js, 'a>(
     context: Option<&Ctx<'js>>,
     values: Option<&Array<'js>>,
     indices: Option<&Vec<usize>>,

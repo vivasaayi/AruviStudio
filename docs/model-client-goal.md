@@ -1,5 +1,17 @@
 # Shared model client and Aruvi Model Host integration
 
+## Native Product Book assembly arrays (2026-12-05)
+
+Book assembly no longer creates empty QuickJS arrays for sorted work and
+selected references when typed Rust records are available. Legacy and partial
+value-based paths still allocate their required arrays. The Book selection
+passed 43 tests with six ignored; five Docs tests, the captured desktop-output
+comparison, strict headless all-target Clippy and the full headless library
+suite passed (396 tests, eight ignored). The runtime still uses other QuickJS
+containers. Desktop-feature, clean-image and deployment checks remain pending.
+Two older temporary image archives were removed after confirming the previous
+worktree image remains tagged for rollback; application data was retained.
+
 ## Native Product Book chapter inputs (2026-12-05)
 
 Product Book chapter rendering now accepts typed area, work and reference

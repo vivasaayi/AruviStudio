@@ -290,7 +290,11 @@ pub(super) fn render_with_product<'js>(
             .map_err(failure)?,
         None => super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?,
     };
-    let sorted = Array::new(context.clone())?;
+    let sorted = if native_work.is_none() {
+        Some(Array::new(context.clone())?)
+    } else {
+        None
+    };
     let mut direct = Vec::new();
     let mut done = 0_u64;
     let mut wip = 0_u64;
@@ -303,7 +307,10 @@ pub(super) fn render_with_product<'js>(
             super::product_book_work_tree::native_scope_and_status(&items[original])
         } else {
             let item: Object = work.get(original)?;
-            sorted.set(i, item.clone())?;
+            sorted
+                .as_ref()
+                .ok_or_else(|| failure("Product Book work is unavailable"))?
+                .set(i, item.clone())?;
             let cap: Option<String> = item.get("capability_id")?;
             let area: Option<String> = item.get("product_area_id")?;
             let source_id: Option<String> = item.get("source_node_id")?;
@@ -337,9 +344,9 @@ pub(super) fn render_with_product<'js>(
         tbd,
         blocked,
     };
-    let direct_roots = super::product_book_chapter::prepare_scoped_work(
-        &context,
-        &sorted,
+    let direct_roots = super::product_book_chapter::prepare_scoped_work_optional(
+        Some(&context),
+        sorted.as_ref(),
         Some(&direct),
         native_work.map(|items| (items, original_order.as_slice())),
         collator,
@@ -392,13 +399,16 @@ pub(super) fn render_with_product<'js>(
         serde_json::from_str(&selected_json)
             .map_err(|_| failure("Product Book reference selection is invalid"))?
     };
-    let book_refs = Array::new(context.clone())?;
-    if native_refs.is_none() {
+    let book_refs = if native_refs.is_none() {
+        let book_refs = Array::new(context.clone())?;
         for (i, &index) in selected.iter().enumerate() {
             out.check()?;
             book_refs.set(i, references.get::<Object>(index)?)?;
         }
-    }
+        Some(book_refs)
+    } else {
+        None
+    };
     let native_back = native_refs.is_some() && native_roots.is_some();
     let (atlas, typed_atlas) = if native_back {
         let rows = super::product_book_references::atlas_native_vec(
@@ -433,7 +443,10 @@ pub(super) fn render_with_product<'js>(
                 &product_id,
                 &name,
                 roots.clone(),
-                book_refs.clone(),
+                book_refs
+                    .as_ref()
+                    .ok_or_else(|| failure("Product Book references are unavailable"))?
+                    .clone(),
                 limit,
                 deadline,
             )?
@@ -553,7 +566,9 @@ pub(super) fn render_with_product<'js>(
             if let super::product_book_chapter::ProductFields::Value(value) = &product {
                 front.set("product", value.clone())?;
             }
-            front.set("references", book_refs.clone())?;
+            if let Some(book_refs) = &book_refs {
+                front.set("references", book_refs.clone())?;
+            }
             if let Some(tree) = toc_tree.as_ref() {
                 front.set("tocTree", tree.clone())?;
             }
@@ -651,10 +666,22 @@ pub(super) fn render_with_product<'js>(
                         chapter.set("mode", mode.clone())?;
                     }
                     if native_work.is_none() {
-                        chapter.set("work", sorted.clone())?;
+                        chapter.set(
+                            "work",
+                            sorted
+                                .as_ref()
+                                .ok_or_else(|| failure("Product Book work is unavailable"))?
+                                .clone(),
+                        )?;
                     }
                     if native_refs.is_none() {
-                        chapter.set("refs", book_refs.clone())?;
+                        chapter.set(
+                            "refs",
+                            book_refs
+                                .as_ref()
+                                .ok_or_else(|| failure("Product Book references are unavailable"))?
+                                .clone(),
+                        )?;
                     }
                     Some(chapter)
                 };
