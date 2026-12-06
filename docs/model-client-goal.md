@@ -1,5 +1,18 @@
 # Shared model client and Aruvi Model Host integration
 
+## Previously visible desktop fixture recheck (2026-12-05)
+
+The older isolated `/private/tmp/aruvi-desktop-parity-uAH5tt` app, which had
+previously shown its native Product Book window, was retried with the current
+Vite server listening on its configured loopback port. Computer use again
+returned `cgWindowNotFound`; the fixture process and Vite server were stopped.
+This narrows the observation to the current desktop session or discovery path,
+but does not identify the cause and does not establish current native parity.
+Mac free space had fallen to approximately 2.4 GiB; removing rebuildable
+Studio-local Tauri and Whisper build caches increased it to about 4 GiB.
+Those caches will need rebuilding for later native development; no running
+container or persistent database was removed.
+
 ## Product Book back-matter metadata (2026-12-05)
 
 Back-matter generation time, render mode, node count and metrics now pass as
