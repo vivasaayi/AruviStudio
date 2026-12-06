@@ -545,15 +545,20 @@ pub(super) fn render_with_product<'js>(
     )?;
 
     if include_front {
-        let front = Object::new(context.clone())?;
-        if let super::product_book_chapter::ProductFields::Value(value) = &product {
-            front.set("product", value.clone())?;
-        }
         let work_count = direct_roots.len();
-        front.set("references", book_refs.clone())?;
-        if let Some(tree) = toc_tree.as_ref() {
-            front.set("tocTree", tree.clone())?;
-        }
+        let front = if native_product.is_some() && native_refs.is_some() && native_toc.is_some() {
+            None
+        } else {
+            let front = Object::new(context.clone())?;
+            if let super::product_book_chapter::ProductFields::Value(value) = &product {
+                front.set("product", value.clone())?;
+            }
+            front.set("references", book_refs.clone())?;
+            if let Some(tree) = toc_tree.as_ref() {
+                front.set("tocTree", tree.clone())?;
+            }
+            Some(front)
+        };
         let metadata = super::product_book_front_matter::NativeFrontMetadata {
             root_count: root_count as u64,
             total_nodes,

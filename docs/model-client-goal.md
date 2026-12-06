@@ -1,5 +1,17 @@
 # Shared model client and Aruvi Model Host integration
 
+## Native Product Book front-matter inputs (2026-12-05)
+
+When product, references and contents are available as typed Rust values,
+Book assembly now calls the front-matter renderer without constructing a
+QuickJS input object or scoped reference array. Partial and legacy comparison
+inputs retain their value-container path. The focused Book suite passed 43
+tests with six ignored; the captured desktop-output comparison and strict
+headless all-target Clippy passed. The complete headless library suite passed
+396 tests with eight ignored. Other Book assembly and back-matter containers
+still depend on QuickJS; clean-image, desktop-feature and deployed acceptance
+of this candidate remain pending.
+
 ## Browser speech decoding (2026-12-05)
 
 The deployed worktree's browser speech-generation form requested real Piper

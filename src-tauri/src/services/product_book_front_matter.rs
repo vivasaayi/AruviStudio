@@ -64,7 +64,7 @@ impl Writer {
     }
     fn references(
         &mut self,
-        refs: Array<'_>,
+        refs: Option<Array<'_>>,
         mode: &str,
         native: Option<(&[crate::domain::product::ProductReference], &[usize])>,
     ) -> rquickjs::Result<()> {
@@ -78,7 +78,12 @@ impl Writer {
                 self.deadline,
             )?
         } else {
-            super::product_book_references::render(refs, mode, remaining, self.deadline)?
+            super::product_book_references::render(
+                refs.ok_or_else(|| failure("Product Book references are unavailable"))?,
+                mode,
+                remaining,
+                self.deadline,
+            )?
         };
         self.raw(&html)
     }
@@ -113,7 +118,7 @@ pub(super) fn render_with_work_count(
     )>,
 ) -> rquickjs::Result<String> {
     render_with_product(
-        input,
+        Some(input),
         super::product_book_renderer::RenderBudget { limit, deadline },
         native_work_count,
         native_refs,
@@ -124,7 +129,7 @@ pub(super) fn render_with_work_count(
 }
 
 pub(super) fn render_with_product(
-    input: Object<'_>,
+    input: Option<Object<'_>>,
     budget: super::product_book_renderer::RenderBudget,
     native_work_count: Option<usize>,
     native_refs: Option<super::product_book_chapter::NativeReferences<'_>>,
@@ -143,12 +148,27 @@ pub(super) fn render_with_product(
         ticks: 0,
     };
     out.check()?;
-    let product = super::product_book_chapter::ProductFields::from_input(&input, native_product)?;
+    let product = if let Some(product) = native_product {
+        super::product_book_chapter::ProductFields::Native(product)
+    } else {
+        super::product_book_chapter::ProductFields::from_input(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?,
+            None,
+        )?
+    };
     let product_id = product.string("id")?;
-    let metrics = super::product_book_assembly::MetricValues::from_input(
-        &input,
-        native_meta.map(|meta| meta.metrics),
-    )?;
+    let metrics = if let Some(meta) = native_meta {
+        super::product_book_assembly::MetricValues::Native(meta.metrics)
+    } else {
+        super::product_book_assembly::MetricValues::from_input(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?,
+            None,
+        )?
+    };
     let (root_count, total_nodes, generated_at, mode) = if let Some(meta) = native_meta {
         (
             meta.root_count,
@@ -157,6 +177,9 @@ pub(super) fn render_with_product(
             meta.mode.to_owned(),
         )
     } else {
+        let input = input
+            .as_ref()
+            .ok_or_else(|| failure("Product Book input is unavailable"))?;
         (
             input.get("rootSectionCount")?,
             input.get("totalNodeCount")?,
@@ -164,25 +187,56 @@ pub(super) fn render_with_product(
             input.get("renderMode")?,
         )
     };
-    let references: Array = input.get("references")?;
+    let references: Option<Array> = if native_refs.is_none() {
+        Some(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?
+                .get("references")?,
+        )
+    } else {
+        None
+    };
     let work_count = if let Some(count) = native_work_count {
         count
     } else {
-        input.get::<_, Array>("productLevelWorkItems")?.len()
+        input
+            .as_ref()
+            .ok_or_else(|| failure("Product Book input is unavailable"))?
+            .get::<_, Array>("productLevelWorkItems")?
+            .len()
     };
     let toc: Option<Array> = if native_toc.is_some() {
         None
     } else {
-        Some(input.get("tocTree")?)
+        Some(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?
+                .get("tocTree")?,
+        )
     };
     let goals = product.list("goals")?;
-    let reference_count = native_refs.map_or(references.len(), |(_, selected)| selected.len());
+    let reference_count = native_refs.map_or_else(
+        || references.as_ref().map_or(0, Array::len),
+        |(_, selected)| selected.len(),
+    );
     if reference_count.saturating_add(goals.len()) > 100_000 {
         return Err(failure(
             "Product Book front matter exceeds the source row limit",
         ));
     }
-    let scoped = Array::new(input.ctx().clone())?;
+    let scoped = if native_refs.is_none() {
+        Some(Array::new(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?
+                .ctx()
+                .clone(),
+        )?)
+    } else {
+        None
+    };
     let mut scoped_indices = Vec::new();
     for i in 0..reference_count {
         out.check()?;
@@ -197,10 +251,16 @@ pub(super) fn render_with_product(
                 scoped_indices.push(index);
             }
         } else {
-            let reference: Object = references.get(i)?;
+            let reference: Object = references
+                .as_ref()
+                .ok_or_else(|| failure("Product Book references are unavailable"))?
+                .get(i)?;
             let scope_type: String = reference.get("scope_type")?;
             let scope_id: String = reference.get("scope_id")?;
             if scope_type == "product" && scope_id == product_id {
+                let scoped = scoped
+                    .as_ref()
+                    .ok_or_else(|| failure("Product Book references are unavailable"))?;
                 scoped.set(scoped.len(), reference)?;
             }
         }
