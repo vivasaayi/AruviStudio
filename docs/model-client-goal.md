@@ -13,7 +13,10 @@ they are not a global lint suppression.
 
 After the final feature-scope changes, the headless Rust library suite passed
 396 tests with eight ignored, and the desktop-feature suite passed 438 with
-nine ignored. Formatting and `git diff --check` passed. Clean Linux images,
+nine ignored. A freshly built native headless server also passed an isolated
+Product Book browser preview and an official-SDK real 7B-model workflow,
+including generated-code behavior checks and delivery to a disposable Git
+origin. Formatting and `git diff --check` passed. Clean Linux images,
 the full hosted suite and worktree deployment of this candidate remain pending.
 The local checks do not establish native-window, physical-audio or staging
 acceptance.
