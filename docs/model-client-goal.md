@@ -1,5 +1,32 @@
 # Shared model client and Aruvi Model Host integration
 
+## Coding-agent cleanup worktree deployment (2026-12-05)
+
+Clean-image run `47584575335` passed its ARM64 and AMD64 jobs for source
+`ea4ce53fa56f62218e707425479c176ce00f07f2`; push suite `47584575391` passed.
+The ARM64 archive SHA-256 was
+`b6fa604cf6f6dc3a52ff6e9547ab63ee838cd76685a1814aeed043426f2d7367`.
+All 24 OCI blobs, platform and source revision were verified, and the imported
+configuration and 11 layer IDs matched. The worktree app and PDF services now
+run image `sha256:bbc3599163ff3c6e98ce8b6d8fddd7a90dcbf1c1719d86c76ab91ea216d95efd`.
+The immediate pre-switch online backup passed `quick_check` at
+`/private/tmp/aruvi-deploy-ea4ce53f/final-predeploy.db` with SHA-256
+`68b865c2de0d29986e5ba336386a0af16b9f4183d88da23ae42c5d1ac5e43bb6`;
+no running workflow, agent, CLI or import was observed before switching. The
+previous image remains tagged `aruvi-studio-worktree-backup:pre-ea4ce53f`.
+
+Product, mobile/MCP authentication, published-origin protection, PDF and
+persistence passed across restart. The watcher detected the restart and
+revalidated the provider. Chrome checked 13 sections at phone and desktop
+sizes; real local MCP coding and Copilot, browser streaming Chat, and synthetic
+Piper/Whisper passed. A separate exact-image real-model workflow passed both
+browser approval gates, skill and workspace checks, isolated generated-code
+assertions and delivery to a disposable Git origin. The current URL is
+`http://127.0.0.1:55064/remote`; it may change. The later commits at this
+checkpoint affect test code and documentation rather than runtime source. The
+separate pull-request suite was still running. Physical audio, native-window
+parity, stable-host coding placement and staging remain open.
+
 ## Shared coding-model placement recheck (2026-12-05)
 
 The stable native integration host's worker snapshot showed all five registered
