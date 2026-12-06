@@ -1,5 +1,14 @@
 # Shared model client and Aruvi Model Host integration
 
+## Browser speech decoding (2026-12-05)
+
+The deployed worktree's browser speech-generation form requested real Piper
+audio from the native Model Host. The strengthened host-speech fixture fetched
+the resulting browser audio blob, decoded it with `AudioContext`, and verified
+positive duration, channels and non-silent sample amplitude. This goes beyond
+checking the player's duration, but does not establish intelligibility or
+physical speaker playback.
+
 ## Continuous voice reply handoff (2026-12-05)
 
 The existing continuous voice fixture turned spoken replies off and therefore
