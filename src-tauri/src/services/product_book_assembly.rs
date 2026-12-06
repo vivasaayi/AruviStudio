@@ -400,8 +400,10 @@ pub(super) fn render_with_product<'js>(
     let native_back = native_refs.is_some() && native_roots.is_some();
     let (atlas, typed_atlas) = if native_back {
         let rows = super::product_book_references::atlas_native_vec(
-            &product_id,
-            &name,
+            super::product_book_references::AtlasProduct {
+                id: &product_id,
+                name: &name,
+            },
             roots.clone(),
             native_roots,
             native_refs.ok_or_else(|| failure("Product Book references are unavailable"))?,
@@ -413,8 +415,10 @@ pub(super) fn render_with_product<'js>(
     } else {
         let atlas_json = if let Some(items) = native_refs {
             super::product_book_references::atlas_native(
-                &product_id,
-                &name,
+                super::product_book_references::AtlasProduct {
+                    id: &product_id,
+                    name: &name,
+                },
                 roots.clone(),
                 native_roots,
                 items,

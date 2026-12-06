@@ -504,10 +504,15 @@ pub(super) fn filter_native(
     Ok(selected)
 }
 
+#[derive(Clone, Copy)]
+pub(super) struct AtlasProduct<'a> {
+    pub id: &'a str,
+    pub name: &'a str,
+}
+
 /// Build the reference atlas from typed records selected for this product.
 pub(super) fn atlas_native(
-    product_id: &str,
-    name: &str,
+    product: AtlasProduct<'_>,
     nodes: Array<'_>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
     references: &[crate::domain::product::ProductReference],
@@ -516,8 +521,7 @@ pub(super) fn atlas_native(
     deadline: Instant,
 ) -> rquickjs::Result<String> {
     let entries = atlas_native_vec(
-        product_id,
-        name,
+        product,
         nodes,
         native_roots,
         references,
@@ -534,8 +538,7 @@ pub(super) fn atlas_native(
 }
 
 pub(super) fn atlas_native_vec(
-    product_id: &str,
-    name: &str,
+    product: AtlasProduct<'_>,
     nodes: Array<'_>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
     references: &[crate::domain::product::ProductReference],
@@ -544,9 +547,9 @@ pub(super) fn atlas_native_vec(
     deadline: Instant,
 ) -> rquickjs::Result<Vec<AtlasEntry>> {
     let labels = if let Some(roots) = native_roots {
-        scopes_native(product_id, name, roots, limit, deadline)?
+        scopes_native(product.id, product.name, roots, limit, deadline)?
     } else {
-        scopes(product_id, name, nodes, limit, deadline)?
+        scopes(product.id, product.name, nodes, limit, deadline)?
     };
     if selected.len() > 100_000 {
         return Err(failure(
@@ -797,8 +800,10 @@ mod tests {
                 );
             }
             let actual = atlas_native(
-                product,
-                "Product",
+                AtlasProduct {
+                    id: product,
+                    name: "Product",
+                },
                 roots.clone(),
                 None,
                 &refs,
@@ -819,8 +824,10 @@ mod tests {
             assert_eq!(actual, expected);
             assert_eq!(
                 atlas_native(
-                    product,
-                    "Product",
+                    AtlasProduct {
+                        id: product,
+                        name: "Product"
+                    },
                     roots.clone(),
                     Some(&native_roots),
                     &refs,
@@ -832,8 +839,10 @@ mod tests {
                 expected
             );
             let typed = atlas_native_vec(
-                product,
-                "Product",
+                AtlasProduct {
+                    id: product,
+                    name: "Product",
+                },
                 roots.clone(),
                 Some(&native_roots),
                 &refs,
@@ -844,8 +853,10 @@ mod tests {
             .unwrap();
             assert_eq!(serde_json::to_string(&typed).unwrap(), expected);
             assert!(atlas_native_vec(
-                product,
-                "Product",
+                AtlasProduct {
+                    id: product,
+                    name: "Product"
+                },
                 roots.clone(),
                 Some(&native_roots),
                 &refs,
@@ -855,8 +866,10 @@ mod tests {
             )
             .is_err());
             assert!(atlas_native_vec(
-                product,
-                "Product",
+                AtlasProduct {
+                    id: product,
+                    name: "Product"
+                },
                 roots.clone(),
                 Some(&native_roots),
                 &refs,
@@ -876,8 +889,10 @@ mod tests {
             )
             .is_err());
             assert!(atlas_native(
-                product,
-                "Product",
+                AtlasProduct {
+                    id: product,
+                    name: "Product"
+                },
                 roots,
                 None,
                 &refs,

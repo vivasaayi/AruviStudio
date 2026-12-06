@@ -1,5 +1,14 @@
 # Shared model client and Aruvi Model Host integration
 
+## Product Book atlas interface cleanup (2026-12-05)
+
+The native reference atlas now receives product ID and name as one named
+internal value. The underlying filtering, rendering and size/deadline checks
+are unchanged. The focused reference tests passed; the broader headless Product
+Book test selection passed 43 tests with six ignored. Strict all-target Clippy
+still fails, now with nine library and 13 library-test findings. A clean image,
+full suite and branch deployment of this source remain pending.
+
 ## Coding-agent cleanup worktree deployment (2026-12-05)
 
 Clean-image run `47584575335` passed its ARM64 and AMD64 jobs for source
