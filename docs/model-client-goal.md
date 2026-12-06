@@ -1,5 +1,34 @@
 # Shared model client and Aruvi Model Host integration
 
+## Lint candidate worktree deployment (2026-12-05)
+
+Docker Desktop's virtual disk was enlarged; the Docker filesystem reported
+101 GiB free before deployment. Mac host free space fell from 7.4 GiB to
+approximately 5 GiB after importing the image, so the virtual disk's available
+space must not be mistaken for free space on the Mac.
+
+Clean-image run `47588195283` passed ARM64 and AMD64 validation for source
+`a0bbb617088fb896cebb572cf035f399c455b113`. The downloaded ARM64 archive's
+SHA-256 was `e36f529feec5a26674717920b4dbac2e760ca98ec24497456f2447e6b3730f38`.
+Its source label, 24 OCI blob hashes, configuration and 11 imported layers
+were verified. The app and PDF services run image
+`sha256:5243b9b2ca496ea4477398825c12049c005dc8028321a53481ec5626c901efae`.
+The immediate pre-deployment SQLite backup passed `quick_check`, with no
+running workflow, agent, CLI or import observed; its SHA-256 was
+`4b3e33fed9cffafe96d01b0fc2364938ce47b9d834f2fabcf2f72d9bf73b531b`.
+The prior image remains tagged `aruvi-studio-worktree-backup:pre-a0bbb617`.
+
+Restart acceptance passed product persistence, credentials, MCP origin,
+mobile authorization and PDF checks. Browser layout covered 13 sections at
+390 and 1280 pixels, and the isolated Product Book preview passed. Real 7B
+model MCP coding and browser streaming passed, as did a Piper-to-Whisper MCP
+round trip. On the exact image, a disposable real-model product workflow
+passed browser plan and test approvals, skill toggling, workspace isolation,
+generated-code syntax and behavior checks. The hosted full test runs
+`47588195318` and `47588198916` remained in progress at this checkpoint.
+Native desktop window parity, physical audio, merged integration and VPS
+staging remain unverified.
+
 ## Rust lint and feature-scope cleanup (2026-12-05)
 
 Strict `cargo clippy --all-targets --locked --offline -- -D warnings` passed
