@@ -56,6 +56,22 @@ sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "2" : plannerMode ? "
   browser = await chromium.launch({ executablePath: process.env.ARUVI_CHROME_PATH || "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", headless: true,
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", `--use-file-for-fake-audio-capture=${path}`] });
   const page = await browser.newPage();
+  if (continuousMode) {
+    // Keep speech pending until the test ends the session. This verifies the
+    // reply handoff and cancellation without claiming audible playback.
+    await page.addInitScript(() => {
+      window.__fixtureSpokenReplies = [];
+      window.__fixtureSpeechCancellations = 0;
+      Object.defineProperty(window.speechSynthesis, "speak", {
+        configurable: true,
+        value: (utterance) => window.__fixtureSpokenReplies.push(utterance.text),
+      });
+      Object.defineProperty(window.speechSynthesis, "cancel", {
+        configurable: true,
+        value: () => { window.__fixtureSpeechCancellations += 1; },
+      });
+    });
+  }
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
     const html = readFileSync("src-tauri/src/services/remote_app.html", "utf8");
     await page.route("**/remote", (route) => route.fulfill({ contentType: "text/html", body: html }));
@@ -106,19 +122,22 @@ sys.stdout.buffer.write(out.getvalue())`, continuousMode ? "2" : plannerMode ? "
     assert.ok(capturedRate >= 8000 && capturedRate <= 192000, "Browser sent an unsupported WAV sample rate");
     console.log(`Chat recorded synthetic Piper audio at ${capturedRate} Hz and inserted the real Whisper transcript into the draft.`);
   } else if (continuousMode) {
-    await page.getByRole("button", { name: "Speak On" }).click();
+    await page.getByRole("button", { name: "Speak On" }).waitFor();
     const chat = page.waitForResponse((response) => response.url().endsWith("/api/mobile/chat/completions"), { timeout: 120000 });
     await page.getByRole("button", { name: "Start voice conversation" }).click();
     const response = await chat;
     assert.equal(response.status(), 200, await response.text());
     const body = await response.json();
     assert.ok(body.content?.trim(), "Expected a real coding-model response");
+    await page.waitForFunction((expected) => window.__fixtureSpokenReplies?.includes(expected), body.content.trim(), { timeout: 30000 });
+    await page.locator("#voiceMeta").getByText("Speaking reply…", { exact: true }).waitFor();
     const transcript = response.request().postDataJSON().messages.findLast((message) => message.role === "user")?.content || "";
     checkSentence(transcript);
     await page.getByRole("button", { name: "End voice conversation" }).click();
     await page.getByRole("button", { name: "Start voice conversation" }).waitFor({ state: "visible" });
+    assert.ok(await page.evaluate(() => window.__fixtureSpeechCancellations >= 2), "Ending the session did not cancel simulated speech");
     assert.ok(capturedRate >= 8000 && capturedRate <= 192000, "Browser sent an unsupported WAV sample rate");
-    console.log(`Continuous browser voice sent synthetic Piper audio at ${capturedRate} Hz through real Whisper and a real local coding model.`);
+    console.log(`Continuous browser voice sent synthetic Piper audio at ${capturedRate} Hz through real Whisper and a real local coding model; the reply reached simulated browser speech and stopped cleanly.`);
   } else {
   await page.getByRole("button", { name: "Record", exact: true }).click();
   await page.getByRole("button", { name: "Stop", exact: true }).waitFor();

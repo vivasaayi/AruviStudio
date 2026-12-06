@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## Continuous voice reply handoff (2026-12-05)
+
+The existing continuous voice fixture turned spoken replies off and therefore
+did not verify reply playback handoff. It now leaves replies enabled, replaces
+the browser speech methods with a test observer, checks that the real model's
+reply is handed to speech, and verifies that ending the session cancels the
+pending utterance. The deployed worktree passed this strengthened fixture twice
+with synthetic Piper input and real Whisper/coding models; the final run had
+zero errors in the nine-word transcript. The simulated speech API does not
+test a physical speaker or the browser's real synthesis implementation.
+
 ## Deployed browser voice paths (2026-12-05)
 
 On worktree image `9d6a1c74`, the continuous browser voice fixture sent
