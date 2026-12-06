@@ -460,7 +460,7 @@ pub(super) fn render_with_product<'js>(
             .ok_or_else(|| failure("Product Book node index is invalid"))?;
         (Some(values), None)
     };
-    let (toc_json, toc_tree, native_toc) = if let Some(nodes) = native_roots {
+    let (legacy_toc_json, toc_tree, native_toc) = if let Some(nodes) = native_roots {
         let items = super::product_book_toc::items_native_vec(
             nodes,
             !direct_roots.is_empty(),
@@ -469,10 +469,10 @@ pub(super) fn render_with_product<'js>(
             limit,
             deadline,
         )?;
-        let toc_json = super::product_book_renderer::serialize_bounded(&items, limit)
+        super::product_book_renderer::check_serialized_size(&items, limit)
             .map_err(|_| failure("Product Book contents exceed the renderer limit"))?;
         let forest = super::product_book_toc::forest_native(&items, limit, deadline)?;
-        (toc_json, None, Some((items, forest)))
+        (None, None, Some((items, forest)))
     } else {
         let toc_json = super::product_book_toc::items(
             roots.clone(),
@@ -490,7 +490,7 @@ pub(super) fn render_with_product<'js>(
             .json_parse(tree)?
             .into_array()
             .ok_or_else(|| failure("Product Book contents tree is invalid"))?;
-        (toc_json, Some(tree), None)
+        (Some(toc_json), Some(tree), None)
     };
     out.raw(
         r####"<!DOCTYPE html>
@@ -690,8 +690,16 @@ pub(super) fn render_with_product<'js>(
     )?;
 
     out.check()?;
-    let toc_items: serde_json::Value = serde_json::from_str(&toc_json)
-        .map_err(|_| failure("Product Book contents are invalid"))?;
+    let toc_items = if let Some((items, _)) = native_toc {
+        serde_json::to_value(items).map_err(|_| failure("Product Book contents are invalid"))?
+    } else {
+        serde_json::from_str(
+            legacy_toc_json
+                .as_deref()
+                .ok_or_else(|| failure("Product Book contents are unavailable"))?,
+        )
+        .map_err(|_| failure("Product Book contents are invalid"))?
+    };
     let result = ResultData {
         html: out.output,
         toc_items,

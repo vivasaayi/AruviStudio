@@ -1,5 +1,20 @@
 # Shared model client and Aruvi Model Host integration
 
+## Product Book native contents result (2026-12-05)
+
+The native Product Book assembly now keeps its typed Rust contents records
+through rendering and converts them directly to the returned JSON value,
+without first encoding and parsing an intermediate JSON string. The same
+bounded serialized-size check remains in place; the legacy value-container
+comparison path is retained. This removes one conversion, not the remaining
+QuickJS value containers or all transient allocations.
+
+The headless Product Book selection passed 43 tests with six ignored. A
+freshly captured desktop export fixture passed the ignored desktop-renderer
+comparison; three desktop export browser fixtures also passed. Formatting and
+`git diff --check` passed. Clean images, full hosted checks and deployment of
+this candidate remain pending.
+
 ## Native-host model discovery monitoring (2026-12-05)
 
 While watching, Studio's helper now also repeats bounded, authenticated host
