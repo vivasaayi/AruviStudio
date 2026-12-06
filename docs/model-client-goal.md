@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## Native Product Book back-matter inputs (2026-12-05)
+
+When product, trim, atlas and index are available as typed Rust values, Book
+assembly now calls the back-matter renderer without constructing a QuickJS
+input object. Partial and legacy comparison inputs retain their value path.
+The focused Book suite passed 43 tests with six ignored; the captured desktop
+output comparison, strict headless all-target Clippy and full headless library
+suite passed (396 tests, eight ignored). Other Book and Docs assembly paths
+still use QuickJS containers. Desktop-feature, clean-image and deployment
+validation of this candidate remain pending.
+
 ## Native Product Book front-matter inputs (2026-12-05)
 
 When product, references and contents are available as typed Rust values,

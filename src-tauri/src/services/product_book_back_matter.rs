@@ -84,11 +84,11 @@ pub(super) fn render_with_native(
         &[super::product_book_toc::IndexEntry],
     )>,
 ) -> rquickjs::Result<String> {
-    render_with_product(input, limit, deadline, native, None, None, None)
+    render_with_product(Some(input), limit, deadline, native, None, None, None)
 }
 
 pub(super) fn render_with_product(
-    input: Object<'_>,
+    input: Option<Object<'_>>,
     limit: usize,
     deadline: Instant,
     native: Option<(
@@ -106,12 +106,36 @@ pub(super) fn render_with_product(
         ticks: 0,
     };
     out.check()?;
-    let product = super::product_book_chapter::ProductFields::from_input(&input, native_product)?;
-    let trim = super::product_book_assembly::TrimValues::from_input(&input, native_trim)?;
-    let metrics = super::product_book_assembly::MetricValues::from_input(
-        &input,
-        native_meta.map(|meta| meta.metrics),
-    )?;
+    let product = if let Some(product) = native_product {
+        super::product_book_chapter::ProductFields::Native(product)
+    } else {
+        super::product_book_chapter::ProductFields::from_input(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?,
+            None,
+        )?
+    };
+    let trim = if let Some(trim) = native_trim {
+        super::product_book_assembly::TrimValues::Native(trim)
+    } else {
+        super::product_book_assembly::TrimValues::from_input(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?,
+            None,
+        )?
+    };
+    let metrics = if let Some(meta) = native_meta {
+        super::product_book_assembly::MetricValues::Native(meta.metrics)
+    } else {
+        super::product_book_assembly::MetricValues::from_input(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?,
+            None,
+        )?
+    };
     let (total_nodes, generated_at, mode) = if let Some(meta) = native_meta {
         (
             meta.total_nodes,
@@ -119,6 +143,9 @@ pub(super) fn render_with_product(
             meta.mode.to_owned(),
         )
     } else {
+        let input = input
+            .as_ref()
+            .ok_or_else(|| failure("Product Book input is unavailable"))?;
         (
             input.get("totalNodeCount")?,
             input.get("generatedAt")?,
@@ -128,12 +155,22 @@ pub(super) fn render_with_product(
     let atlas: Option<Array> = if native.is_some() {
         None
     } else {
-        Some(input.get("referenceAtlas")?)
+        Some(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?
+                .get("referenceAtlas")?,
+        )
     };
     let index: Option<Array> = if native.is_some() {
         None
     } else {
-        Some(input.get("nodeIndex")?)
+        Some(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book input is unavailable"))?
+                .get("nodeIndex")?,
+        )
     };
     let (atlas_len, index_len) = if let Some((atlas, index)) = native {
         (atlas.len(), index.len())

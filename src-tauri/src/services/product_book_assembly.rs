@@ -660,20 +660,25 @@ pub(super) fn render_with_product<'js>(
     )?;
 
     if include_back {
-        let back = Object::new(context.clone())?;
-        if let super::product_book_chapter::ProductFields::Value(value) = &product {
-            back.set("product", value.clone())?;
-        }
-        if let TrimValues::Value(value) = &trim {
-            back.set("trimPreset", value.clone())?;
-        }
-        if let Some(values) = atlas {
-            back.set("referenceAtlas", values)?;
-        }
-        if let Some(values) = node_index {
-            back.set("nodeIndex", values)?;
-        }
         let typed = typed_atlas.as_deref().zip(typed_index.as_deref());
+        let back = if typed.is_some() && native_product.is_some() && native_trim.is_some() {
+            None
+        } else {
+            let back = Object::new(context.clone())?;
+            if let super::product_book_chapter::ProductFields::Value(value) = &product {
+                back.set("product", value.clone())?;
+            }
+            if let TrimValues::Value(value) = &trim {
+                back.set("trimPreset", value.clone())?;
+            }
+            if let Some(values) = atlas {
+                back.set("referenceAtlas", values)?;
+            }
+            if let Some(values) = node_index {
+                back.set("nodeIndex", values)?;
+            }
+            Some(back)
+        };
         let metadata = super::product_book_back_matter::NativeBackMetadata {
             total_nodes,
             generated_at: &generated_at,
