@@ -1,5 +1,18 @@
 # Shared model client and Aruvi Model Host integration
 
+## DeepSeek voice protocol recheck (2026-12-05)
+
+The pinned client and Studio routing were compared with DeepSeek's current
+[speech-to-text guide](https://api-docs.deepseek.com/guides/asr/) and
+[text-to-speech guide](https://api-docs.deepseek.com/guides/tts/). The
+implemented standalone ASR and buffered WAV TTS paths, bearer authentication,
+8 MiB upload limit and omission of a language parameter match the documented
+interfaces. Studio selects these paths using its registered DeepSeek voice
+selectors. The client intentionally does not implement the documented WebSocket
+TTS transport, PCM output or speed control, and unknown-length WAV does not
+prove a complete synthesis. Existing tests use simulated endpoints; this source
+comparison is not a live DeepSeek credential or physical-audio test.
+
 ## Typed contents candidate deployment (2026-12-05)
 
 Clean-image run `47590892782` passed ARM64 and AMD64 for source
