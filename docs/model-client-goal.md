@@ -34,6 +34,10 @@ Follow-up: pull-request full test run `47588198916` passed. Push run
 same clean ARM64 image, the isolated browser/MCP story hierarchy fixture and
 101-child pagination fixture passed; the action comparison is recorded in
 `docs/web-parity-audit.md`.
+The foreground native-host watcher remained live; a fresh read confirmed that
+the validation host advertised `qwen25-coder-7b-q4` and that Studio's enabled
+provider used its current port. All 21 native-host synchronization unit tests
+passed. This is a point-in-time check, not an automatically restarted service.
 
 ## Rust lint and feature-scope cleanup (2026-12-05)
 
@@ -2460,13 +2464,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks, additional interactions, and remaining runtime value-container migration are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `7974146d` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 434 tests (nine ignored), the headless suite passed 392 (eight ignored), and the independent client package and consumer passed 67 and 33 tests. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
+| Builds, tests and security | Runtime `a0bbb617` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 438 tests (nine ignored), the headless suite passed 396 (eight ignored), and the independent client package and consumer passed 67 and 33 tests. The corresponding pull-request full test run passed; the push run was still in progress at the most recent checkpoint. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `7974146d` is deployed and validated in the Mac
+  merged revision. Runtime `a0bbb617` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
