@@ -380,9 +380,13 @@ pub(super) fn render_with_product<'js>(
         total_nodes
     };
     let selected: Vec<usize> = if let Some(items) = native_refs {
-        super::product_book_references::filter_native(
+        super::product_book_references::filter_native_with_optional_nodes(
             &product_id,
-            roots.clone(),
+            if native_roots.is_some() {
+                None
+            } else {
+                Some(roots.clone())
+            },
             native_roots,
             items,
             limit,
@@ -411,12 +415,12 @@ pub(super) fn render_with_product<'js>(
     };
     let native_back = native_refs.is_some() && native_roots.is_some();
     let (atlas, typed_atlas) = if native_back {
-        let rows = super::product_book_references::atlas_native_vec(
+        let rows = super::product_book_references::atlas_native_vec_with_optional_nodes(
             super::product_book_references::AtlasProduct {
                 id: &product_id,
                 name: &name,
             },
-            roots.clone(),
+            None,
             native_roots,
             native_refs.ok_or_else(|| failure("Product Book references are unavailable"))?,
             &selected,

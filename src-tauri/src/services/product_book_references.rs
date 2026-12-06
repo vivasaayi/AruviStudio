@@ -477,10 +477,34 @@ pub(super) fn filter_native(
     limit: usize,
     deadline: Instant,
 ) -> rquickjs::Result<Vec<usize>> {
+    filter_native_with_optional_nodes(
+        product_id,
+        Some(nodes),
+        native_roots,
+        references,
+        limit,
+        deadline,
+    )
+}
+
+pub(super) fn filter_native_with_optional_nodes(
+    product_id: &str,
+    nodes: Option<Array<'_>>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
+    references: &[crate::domain::product::ProductReference],
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<Vec<usize>> {
     let labels = if let Some(roots) = native_roots {
         scopes_native(product_id, "", roots, limit, deadline)?
     } else {
-        scopes(product_id, "", nodes, limit, deadline)?
+        scopes(
+            product_id,
+            "",
+            nodes.ok_or_else(|| failure("Product Book hierarchy is unavailable"))?,
+            limit,
+            deadline,
+        )?
     };
     if references.len() > 100_000 {
         return Err(failure(
@@ -546,10 +570,36 @@ pub(super) fn atlas_native_vec(
     limit: usize,
     deadline: Instant,
 ) -> rquickjs::Result<Vec<AtlasEntry>> {
+    atlas_native_vec_with_optional_nodes(
+        product,
+        Some(nodes),
+        native_roots,
+        references,
+        selected,
+        limit,
+        deadline,
+    )
+}
+
+pub(super) fn atlas_native_vec_with_optional_nodes(
+    product: AtlasProduct<'_>,
+    nodes: Option<Array<'_>>,
+    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
+    references: &[crate::domain::product::ProductReference],
+    selected: &[usize],
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<Vec<AtlasEntry>> {
     let labels = if let Some(roots) = native_roots {
         scopes_native(product.id, product.name, roots, limit, deadline)?
     } else {
-        scopes(product.id, product.name, nodes, limit, deadline)?
+        scopes(
+            product.id,
+            product.name,
+            nodes.ok_or_else(|| failure("Product Book hierarchy is unavailable"))?,
+            limit,
+            deadline,
+        )?
     };
     if selected.len() > 100_000 {
         return Err(failure(
@@ -715,6 +765,27 @@ mod tests {
             .unwrap();
             assert_eq!(serde_json::to_string(&selected).unwrap(), expected);
             assert_eq!(
+                filter_native_with_optional_nodes(
+                    product,
+                    None,
+                    Some(&native_roots),
+                    &refs,
+                    1024 * 1024,
+                    deadline
+                )
+                .unwrap(),
+                selected
+            );
+            assert!(filter_native_with_optional_nodes(
+                product,
+                None,
+                None,
+                &refs,
+                1024 * 1024,
+                deadline
+            )
+            .is_err());
+            assert_eq!(
                 scopes_native(product, "Product", &native_roots, 1024 * 1024, deadline).unwrap(),
                 scopes(product, "Product", roots.clone(), 1024 * 1024, deadline).unwrap()
             );
@@ -852,6 +923,33 @@ mod tests {
             )
             .unwrap();
             assert_eq!(serde_json::to_string(&typed).unwrap(), expected);
+            let no_values = atlas_native_vec_with_optional_nodes(
+                AtlasProduct {
+                    id: product,
+                    name: "Product",
+                },
+                None,
+                Some(&native_roots),
+                &refs,
+                &selected,
+                expected.len(),
+                deadline,
+            )
+            .unwrap();
+            assert_eq!(serde_json::to_string(&no_values).unwrap(), expected);
+            assert!(atlas_native_vec_with_optional_nodes(
+                AtlasProduct {
+                    id: product,
+                    name: "Product"
+                },
+                None,
+                None,
+                &refs,
+                &selected,
+                expected.len(),
+                deadline,
+            )
+            .is_err());
             assert!(atlas_native_vec(
                 AtlasProduct {
                     id: product,

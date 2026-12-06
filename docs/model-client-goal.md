@@ -1,5 +1,17 @@
 # Shared model client and Aruvi Model Host integration
 
+## Native reference hierarchy inputs (2026-12-05)
+
+Book reference filtering and atlas construction can now use typed hierarchy
+nodes without receiving a QuickJS hierarchy array. They retain the legacy
+array path and reject calls that provide neither source. Tests compare both
+paths, including missing hierarchy and existing bounds. The Book selection
+passed 43 tests with six ignored; five Docs tests, the captured desktop-output
+comparison, strict headless all-target Clippy and the full headless library
+suite passed (396 tests, eight ignored). Top-level Book assembly still creates
+other QuickJS containers; desktop-feature, clean-image and deployment checks
+remain pending.
+
 ## Native Product Book assembly arrays (2026-12-05)
 
 Book assembly no longer creates empty QuickJS arrays for sorted work and
