@@ -1,5 +1,29 @@
 # Shared model client and Aruvi Model Host integration
 
+## Front and back metadata candidate deployment (2026-12-05)
+
+ARM64 clean-image job in run `47593658445` passed for source
+`9d6a1c749edf724006848cf19898ac59f9335464`; AMD64 was still validating
+when checked. The ARM64 archive SHA-256 was
+`b38e97011be1cadf00a1486810d0164b4fd71d160400f04225f84f275789012e`.
+All 24 OCI blobs, source label and 11 imported layers verified; worktree app
+and PDF services now run image
+`sha256:613c1c9d9df4e7b6f5fdbc71f6c3a0d657563b185ea95d065c3ba456c2ef0c43`.
+An immediate pre-switch SQLite backup passed `quick_check`, with no running
+workflow, agent, CLI or import observed. Backup SHA-256:
+`100e149c81d391809fb10108cc8d64f62c47f2b39e2c3ba30dcb0e9f8ae9cc05`.
+The prior image remains tagged `aruvi-studio-worktree-backup:pre-9d6a1c74`.
+
+Restart acceptance, MCP origin and authorization, 13-section layout checks,
+Book preview, real 7B MCP coding and browser streaming, and Piper/Whisper MCP
+round trip passed. A disposable MCP-created product rendered front matter,
+back matter and table of contents in web, print and EPUB modes and was then
+archived. An exact-image real-model workflow passed both browser approval gates,
+skill selection, workspace isolation and generated-code assertions. The hosted
+full push suite remained in progress; native-window, physical-audio and
+staging acceptance remain open. Rebuildable Studio dependency caches were
+removed before import, preserving application data and tagged rollback images.
+
 ## Live active-agent routing check (2026-12-05)
 
 Read-only MCP routing preflight against the running worktree found all nine
