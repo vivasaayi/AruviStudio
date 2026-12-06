@@ -224,6 +224,26 @@ browser equivalent to the desktop story's task list;
 it does not yet establish complete story-screen parity. The goal checkpoint
 records validation and pagination limits.
 
+#### Story detail action comparison — 2026-12-05
+
+The desktop `ProductManagementStoryDetailPane` presents the selected story's
+status, type, priority, complexity, problem, description, acceptance criteria
+and constraints, plus edit/open controls and a task list. The browser Work
+detail shows those fields and supports editing the selected item. Its child
+work card opens a child, opens its parent, selects the item as the parent of
+new work, and offers child edit and confirmed deletion. MCP exposes work-item
+reads and edits, `create_task`, and work-item deletion. Browser creation uses
+the general work form and child list loading is explicit and paginated, while
+the desktop pane shows its supplied task list directly.
+
+The `browser places work in hierarchy and under a parent` fixture exercises
+browser creation, parent and child navigation, editing, cancellation and
+stale-guarded deletion, with MCP changes and readback. `browser pages a
+story's child work` loads 101 children over three pages. These checks establish
+the covered actions in the browser/API/MCP fixture on clean ARM64 image
+`a0bbb617088fb896cebb572cf035f399c455b113`, not native-window behavior,
+equivalence of every failure mode, or a consistent snapshot across page loads.
+
 Selected work-item details also show type, priority and complexity. The Work
 view can filter top-level work directly attached to an area or capability;
 the product tree also links directly to that filtered view. MCP supports the

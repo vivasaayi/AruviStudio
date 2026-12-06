@@ -29,6 +29,12 @@ generated-code syntax and behavior checks. The hosted full test runs
 Native desktop window parity, physical audio, merged integration and VPS
 staging remain unverified.
 
+Follow-up: pull-request full test run `47588198916` passed. Push run
+`47588195318` was still executing Rust unit tests when checked. Against the
+same clean ARM64 image, the isolated browser/MCP story hierarchy fixture and
+101-child pagination fixture passed; the action comparison is recorded in
+`docs/web-parity-audit.md`.
+
 ## Rust lint and feature-scope cleanup (2026-12-05)
 
 Strict `cargo clippy --all-targets --locked --offline -- -D warnings` passed
