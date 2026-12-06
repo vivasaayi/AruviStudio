@@ -28,6 +28,7 @@ use uuid::Uuid;
 
 const EXTERNAL_CLI_TIMEOUT_SECS: u64 = 15 * 60;
 
+#[cfg(feature = "desktop")]
 pub async fn run_external_cli_for_work_item(
     pool: &SqlitePool,
     artifact_base_path: &Path,

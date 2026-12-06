@@ -201,11 +201,13 @@ async fn workflow_transition_is_atomic_and_rejects_stale_writers() {
         "transition-run",
         "draft",
         "planning",
-        "running",
-        None,
-        false,
+        TransitionLifecycle {
+            status: "running",
+            error_message: None,
+            mark_ended: false
+        },
         "automatic",
-        "fixture"
+        "fixture",
     )
     .await
     .is_err());
@@ -228,22 +230,26 @@ async fn workflow_transition_is_atomic_and_rejects_stale_writers() {
             "transition-run",
             "draft",
             "planning",
-            "running",
-            None,
-            false,
+            TransitionLifecycle {
+                status: "running",
+                error_message: None,
+                mark_ended: false
+            },
             "automatic",
-            "first"
+            "first",
         ),
         commit_workflow_transition(
             &pool,
             "transition-run",
             "draft",
             "cancelled",
-            "cancelled",
-            Some("cancelled"),
-            true,
+            TransitionLifecycle {
+                status: "cancelled",
+                error_message: Some("cancelled"),
+                mark_ended: true
+            },
             "user_rejection",
-            "second"
+            "second",
         )
     );
     assert_ne!(first.is_ok(), second.is_ok());
@@ -280,11 +286,13 @@ async fn manual_gate_decisions_commit_with_transition_and_reject_stale_writers()
         "gate-run",
         "pending_plan_approval",
         "coding",
-        "running",
-        None,
-        false,
+        TransitionLifecycle {
+            status: "running",
+            error_message: None,
+            mark_ended: false
+        },
         "user_approval",
-        "Approved plan"
+        "Approved plan",
     )
     .await
     .is_err());
@@ -293,11 +301,13 @@ async fn manual_gate_decisions_commit_with_transition_and_reject_stale_writers()
         "gate-run",
         "pending_plan_approval",
         "coding",
-        "running",
-        None,
-        false,
+        TransitionLifecycle {
+            status: "running",
+            error_message: None,
+            mark_ended: false
+        },
         "automatic",
-        "Automatic approval"
+        "Automatic approval",
     )
     .await
     .is_err());
@@ -322,22 +332,26 @@ async fn manual_gate_decisions_commit_with_transition_and_reject_stale_writers()
             "gate-run",
             "pending_plan_approval",
             "coding",
-            "running",
-            None,
-            false,
+            TransitionLifecycle {
+                status: "running",
+                error_message: None,
+                mark_ended: false
+            },
             "user_approval",
-            "Approved plan"
+            "Approved plan",
         ),
         commit_workflow_transition(
             &pool,
             "gate-run",
             "pending_plan_approval",
             "requirement_analysis",
-            "running",
-            None,
-            false,
+            TransitionLifecycle {
+                status: "running",
+                error_message: None,
+                mark_ended: false
+            },
             "user_rejection",
-            "Revise plan"
+            "Revise plan",
         )
     );
     assert_ne!(approved.is_ok(), rejected.is_ok());
@@ -368,9 +382,11 @@ async fn manual_gate_decisions_commit_with_transition_and_reject_stale_writers()
         "gate-run",
         "pending_test_review",
         "coding",
-        "running",
-        None,
-        false,
+        TransitionLifecycle {
+            status: "running",
+            error_message: None,
+            mark_ended: false,
+        },
         "user_rejection",
         "Revise tests",
     )
@@ -394,9 +410,11 @@ async fn manual_gate_decisions_commit_with_transition_and_reject_stale_writers()
         "gate-run",
         "pending_test_review",
         "push_preparation",
-        "running",
-        None,
-        false,
+        TransitionLifecycle {
+            status: "running",
+            error_message: None,
+            mark_ended: false,
+        },
         "user_approval",
         "Accept tests",
     )
@@ -422,22 +440,26 @@ async fn manual_gate_decisions_commit_with_transition_and_reject_stale_writers()
             "gate-run",
             "pending_plan_approval",
             "coding",
-            "running",
-            None,
-            false,
+            TransitionLifecycle {
+                status: "running",
+                error_message: None,
+                mark_ended: false
+            },
             "automatic",
-            "Automatic plan"
+            "Automatic plan",
         ),
         commit_workflow_transition(
             &pool,
             "gate-run",
             "pending_plan_approval",
             "coding",
-            "running",
-            None,
-            false,
+            TransitionLifecycle {
+                status: "running",
+                error_message: None,
+                mark_ended: false
+            },
             "automatic",
-            "Automatic plan"
+            "Automatic plan",
         )
     );
     assert_ne!(first.is_ok(), second.is_ok());
@@ -461,9 +483,11 @@ async fn manual_gate_decisions_commit_with_transition_and_reject_stale_writers()
         "gate-run",
         "pending_test_review",
         "push_preparation",
-        "running",
-        None,
-        false,
+        TransitionLifecycle {
+            status: "running",
+            error_message: None,
+            mark_ended: false,
+        },
         "automatic",
         "Automatic test review",
     )
@@ -509,9 +533,11 @@ async fn workflow_transition_process_child() {
             "shared-run",
             "pending_plan_approval",
             to,
-            "running",
-            None,
-            false,
+            TransitionLifecycle {
+                status: "running",
+                error_message: None,
+                mark_ended: false,
+            },
             trigger,
             &name,
         )
@@ -522,9 +548,11 @@ async fn workflow_transition_process_child() {
             "shared-run",
             "draft",
             "planning",
-            "running",
-            None,
-            false,
+            TransitionLifecycle {
+                status: "running",
+                error_message: None,
+                mark_ended: false,
+            },
             "automatic",
             &name,
         )

@@ -40,9 +40,11 @@ pub(crate) async fn transition_stage(
         workflow_run_id,
         from.as_str(),
         to.as_str(),
-        status,
-        error_message,
-        mark_ended,
+        workflow_repo::TransitionLifecycle {
+            status,
+            error_message,
+            mark_ended,
+        },
         trigger.as_str(),
         &notes,
     )

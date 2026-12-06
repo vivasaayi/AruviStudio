@@ -159,6 +159,7 @@ pub async fn create_strategy_node(
     Ok(node)
 }
 
+#[cfg(feature = "desktop")]
 pub async fn update_strategy_node(
     pool: &SqlitePool,
     id: &str,
@@ -339,6 +340,7 @@ async fn validate_product_links(
     Ok(())
 }
 
+#[cfg(feature = "desktop")]
 pub async fn link_product_to_strategy(
     pool: &SqlitePool,
     id: &str,
@@ -391,6 +393,7 @@ pub async fn link_product_to_strategy_guarded(
     Ok(link)
 }
 
+#[cfg(feature = "desktop")]
 pub async fn unlink_product_from_strategy(
     pool: &SqlitePool,
     product_id: &str,

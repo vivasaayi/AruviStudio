@@ -82,11 +82,13 @@ fn read_override(dir: &Path) -> Result<Option<String>, AppError> {
     Ok(value)
 }
 
+#[cfg(feature = "desktop")]
 pub async fn set_database_path_override(state: &AppState, db_path: String) -> Result<(), AppError> {
     update_database_path_override(state, Some(db_path), None).await?;
     Ok(())
 }
 
+#[cfg(feature = "desktop")]
 pub async fn clear_database_path_override(state: &AppState) -> Result<(), AppError> {
     update_database_path_override(state, None, None).await?;
     Ok(())

@@ -15,6 +15,7 @@ pub struct AppState {
     pub artifact_base_path: PathBuf,
     pub workflow_service: Arc<Mutex<workflow_service::WorkflowService>>,
     pub planner_service: Arc<Mutex<planner_service::PlannerService>>,
+    #[cfg(feature = "desktop")]
     pub chat_stream_cancellations:
         Arc<Mutex<std::collections::HashMap<String, Option<tokio::sync::oneshot::Sender<()>>>>>,
     _startup_recovery_lock_guard: Arc<Option<std::fs::File>>,
@@ -72,6 +73,7 @@ impl AppState {
             artifact_base_path,
             workflow_service,
             planner_service,
+            #[cfg(feature = "desktop")]
             chat_stream_cancellations: Arc::new(Mutex::new(std::collections::HashMap::new())),
             _startup_recovery_lock_guard: Arc::new(recovery_guard),
         })

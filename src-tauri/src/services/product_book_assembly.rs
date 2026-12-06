@@ -183,9 +183,11 @@ pub(super) fn render_with_areas<'js>(
         budget,
         native_work,
         native_refs,
-        native_roots,
-        native_areas,
-        None,
+        super::product_book_renderer::NativeHierarchy {
+            roots: native_roots,
+            areas: native_areas,
+            product: None,
+        },
         None,
     )
 }
@@ -196,12 +198,15 @@ pub(super) fn render_with_product<'js>(
     budget: super::product_book_renderer::RenderBudget,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
     native_refs: Option<&[crate::domain::product::ProductReference]>,
-    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
-    native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
-    native_product: Option<&crate::domain::product::Product>,
+    hierarchy: super::product_book_renderer::NativeHierarchy<'_>,
     native_trim: Option<&super::product_book_renderer::TrimPreset>,
 ) -> rquickjs::Result<ResultData> {
     let super::product_book_renderer::RenderBudget { limit, deadline } = budget;
+    let super::product_book_renderer::NativeHierarchy {
+        roots: native_roots,
+        areas: native_areas,
+        product: native_product,
+    } = hierarchy;
     let mut out = Writer {
         output: String::new(),
         limit,

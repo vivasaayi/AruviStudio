@@ -26,6 +26,12 @@ pub(super) struct RenderBudget {
     pub deadline: Instant,
 }
 
+pub(super) struct NativeHierarchy<'a> {
+    pub roots: Option<&'a [crate::domain::product::HierarchyTreeNode]>,
+    pub areas: Option<&'a [crate::domain::product::ProductAreaTree]>,
+    pub product: Option<&'a crate::domain::product::Product>,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProductBookFormat {
@@ -535,9 +541,11 @@ fn render_source_native(
                         },
                         work,
                         refs,
-                        roots,
-                        areas,
-                        product,
+                        NativeHierarchy {
+                            roots,
+                            areas,
+                            product,
+                        },
                     )?;
                     Ok(serde_json::json!({"html": html}))
                 }
@@ -575,9 +583,11 @@ fn render_source_native(
                         },
                         work,
                         refs,
-                        roots,
-                        areas,
-                        product,
+                        NativeHierarchy {
+                            roots,
+                            areas,
+                            product,
+                        },
                         Some(trim),
                     )?;
                     let mut result = serde_json::Map::new();
@@ -627,6 +637,10 @@ fn render_request_direct(
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The test helper varies independent native-data and omission combinations"
+)]
 fn render_request_direct_with_areas(
     request: &str,
     locale: Option<&str>,
@@ -656,6 +670,10 @@ fn render_request_direct_with_areas(
 }
 
 #[cfg(test)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The test helper varies independent native-data and omission combinations"
+)]
 fn render_request_direct_with_product(
     request: &str,
     locale: Option<&str>,
@@ -730,9 +748,11 @@ fn render_request_direct_with_product(
                         },
                         native_work,
                         native_refs,
-                        native_roots,
-                        native_areas,
-                        native_product,
+                        NativeHierarchy {
+                            roots: native_roots,
+                            areas: native_areas,
+                            product: native_product,
+                        },
                     )?;
                     Ok(serde_json::json!({"html": html}))
                 }
@@ -762,9 +782,11 @@ fn render_request_direct_with_product(
                         },
                         native_work,
                         native_refs,
-                        native_roots,
-                        native_areas,
-                        native_product,
+                        NativeHierarchy {
+                            roots: native_roots,
+                            areas: native_areas,
+                            product: native_product,
+                        },
                         Some(trim),
                     )?;
                     let mut result = serde_json::Map::new();

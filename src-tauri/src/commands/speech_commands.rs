@@ -12,6 +12,10 @@ const SPEECH_LOCALE_KEY: &str = "speech.locale";
 const SPEECH_NATIVE_VOICE_KEY: &str = "speech.native_voice";
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The desktop IPC command preserves its existing flat argument contract"
+)]
 pub async fn transcribe_audio_command(
     state: State<'_, AppState>,
     provider_id: Option<String>,

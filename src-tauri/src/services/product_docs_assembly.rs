@@ -135,9 +135,11 @@ pub(super) fn render_with_areas<'js>(
         budget,
         native_work,
         native_refs,
-        native_roots,
-        native_areas,
-        None,
+        super::product_book_renderer::NativeHierarchy {
+            roots: native_roots,
+            areas: native_areas,
+            product: None,
+        },
     )
 }
 
@@ -147,11 +149,14 @@ pub(super) fn render_with_product<'js>(
     budget: super::product_book_renderer::RenderBudget,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
     native_refs: Option<&[crate::domain::product::ProductReference]>,
-    native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
-    native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
-    native_product: Option<&crate::domain::product::Product>,
+    hierarchy: super::product_book_renderer::NativeHierarchy<'_>,
 ) -> rquickjs::Result<String> {
     let super::product_book_renderer::RenderBudget { limit, deadline } = budget;
+    let super::product_book_renderer::NativeHierarchy {
+        roots: native_roots,
+        areas: native_areas,
+        product: native_product,
+    } = hierarchy;
     static PARTS: OnceLock<Vec<String>> = OnceLock::new();
     let parts = PARTS.get_or_init(|| {
         serde_json::from_str(include_str!("../../resources/product_docs_template.json"))

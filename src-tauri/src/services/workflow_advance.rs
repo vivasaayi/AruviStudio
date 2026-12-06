@@ -49,9 +49,11 @@ pub(crate) async fn advance_workflow(
                 workflow_run_id,
                 current_stage.as_str(),
                 WorkflowStage::GitPush.as_str(),
-                "running",
-                None,
-                false,
+                workflow_repo::TransitionLifecycle {
+                    status: "running",
+                    error_message: None,
+                    mark_ended: false,
+                },
                 "automatic",
                 "Workflow advancement",
             )
@@ -75,9 +77,11 @@ pub(crate) async fn advance_workflow(
             workflow_run_id,
             WorkflowStage::GitPush.as_str(),
             WorkflowStage::Done.as_str(),
-            "completed",
-            None,
-            true,
+            workflow_repo::TransitionLifecycle {
+                status: "completed",
+                error_message: None,
+                mark_ended: true,
+            },
             "automatic",
             "Git push completed",
         )
@@ -91,9 +95,11 @@ pub(crate) async fn advance_workflow(
         workflow_run_id,
         current_stage.as_str(),
         next_stage.as_str(),
-        if completed { "completed" } else { "running" },
-        None,
-        completed,
+        workflow_repo::TransitionLifecycle {
+            status: if completed { "completed" } else { "running" },
+            error_message: None,
+            mark_ended: completed,
+        },
         "automatic",
         "Workflow advancement",
     )

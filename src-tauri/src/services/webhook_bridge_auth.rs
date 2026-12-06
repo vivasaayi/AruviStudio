@@ -67,6 +67,10 @@ fn forbidden(message: impl Into<String>) -> Response {
     (StatusCode::FORBIDDEN, message.into()).into_response()
 }
 
+#[expect(
+    clippy::result_large_err,
+    reason = "Handlers return the original HTTP response without allocating a boxed response"
+)]
 pub(crate) async fn ensure_mobile_api_authorized(
     state: &AppState,
     headers: &HeaderMap,
@@ -139,6 +143,10 @@ fn origin_matches_request(
                 .any(|allowed| !allowed.trim().is_empty() && allowed.trim() == origin))
 }
 
+#[expect(
+    clippy::result_large_err,
+    reason = "Handlers return the original HTTP response without allocating a boxed response"
+)]
 pub(crate) async fn ensure_mcp_origin_allowed(
     state: &AppState,
     headers: &HeaderMap,
@@ -183,6 +191,10 @@ pub(crate) async fn ensure_mcp_origin_allowed(
     Ok(())
 }
 
+#[expect(
+    clippy::result_large_err,
+    reason = "Handlers return the original HTTP response without allocating a boxed response"
+)]
 pub(crate) async fn ensure_mcp_api_authorized(
     state: &AppState,
     headers: &HeaderMap,

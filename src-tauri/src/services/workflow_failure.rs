@@ -73,9 +73,11 @@ pub async fn mark_workflow_failed(
             workflow_run_id,
             &current.current_stage,
             WorkflowStage::Failed.as_str(),
-            "failed",
-            Some(&reason),
-            true,
+            workflow_repo::TransitionLifecycle {
+                status: "failed",
+                error_message: Some(&reason),
+                mark_ended: true,
+            },
             TransitionTrigger::Automatic.as_str(),
             &reason,
         )

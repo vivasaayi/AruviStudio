@@ -299,6 +299,7 @@ pub async fn build_planner_review_packet(
     build_packet(service, db, session_id, None, None).await
 }
 
+#[cfg(any(feature = "desktop", test))]
 pub async fn build_desktop_review_packet(
     service: Arc<Mutex<PlannerService>>,
     db: &SqlitePool,

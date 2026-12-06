@@ -6,8 +6,10 @@ use crate::services::webhook_bridge::{
     ensure_mcp_api_authorized, ensure_mcp_origin_allowed, resolve_webhook_bind_config,
 };
 pub use crate::services::webhook_bridge::{
-    resolve_mcp_bridge_status, resolve_mobile_bridge_status, McpBridgeStatus, MobileBridgeStatus,
+    resolve_mcp_bridge_status, resolve_mobile_bridge_status,
 };
+#[cfg(feature = "desktop")]
+pub use crate::services::webhook_bridge::{McpBridgeStatus, MobileBridgeStatus};
 use crate::services::webhook_mobile_api::{
     mobile_add_skill_link, mobile_add_team_assignment, mobile_add_team_member,
     mobile_analyze_planner_repository, mobile_archive_product, mobile_attach_repository,
@@ -390,6 +392,7 @@ async fn twilio_voice_entry_with_prompt(
     Html(voice_gather_twiml(&prompt))
 }
 
+#[cfg(feature = "desktop")]
 pub async fn start_webhook_server(app_state: AppState) -> Result<(), String> {
     start_webhook_server_with_shutdown(app_state, std::future::pending()).await
 }

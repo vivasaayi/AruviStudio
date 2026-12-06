@@ -247,6 +247,7 @@ pub async fn mark_interrupted_external_cli_runs(pool: &SqlitePool) -> Result<u64
     Ok(result.rows_affected())
 }
 
+#[cfg(feature = "desktop")]
 pub async fn list_external_cli_runs_for_work_item(
     pool: &SqlitePool,
     work_item_id: &str,

@@ -87,6 +87,10 @@ pub async fn list_providers(state: State<'_, AppState>) -> Result<Vec<ModelProvi
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The desktop IPC command preserves its existing flat argument contract"
+)]
 pub async fn update_provider(
     state: State<'_, AppState>,
     id: String,

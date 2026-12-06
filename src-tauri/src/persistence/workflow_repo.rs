@@ -124,17 +124,26 @@ pub async fn update_workflow_stage(
 }
 
 /// Commit the stage, lifecycle and history together, only from the observed stage.
+pub struct TransitionLifecycle<'a> {
+    pub status: &'a str,
+    pub error_message: Option<&'a str>,
+    pub mark_ended: bool,
+}
+
 pub async fn commit_workflow_transition(
     pool: &SqlitePool,
     id: &str,
     from: &str,
     to: &str,
-    status: &str,
-    error_message: Option<&str>,
-    mark_ended: bool,
+    lifecycle: TransitionLifecycle<'_>,
     trigger: &str,
     notes: &str,
 ) -> Result<(), AppError> {
+    let TransitionLifecycle {
+        status,
+        error_message,
+        mark_ended,
+    } = lifecycle;
     let mut tx = pool.begin().await?;
     let result = sqlx::query("UPDATE workflow_runs SET current_stage=?,status=?,error_message=?,ended_at=CASE WHEN ? THEN datetime('now') ELSE ended_at END,updated_at=datetime('now') WHERE id=? AND current_stage=? AND status='running'")
         .bind(to).bind(status).bind(error_message).bind(mark_ended).bind(id).bind(from)

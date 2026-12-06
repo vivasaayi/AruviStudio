@@ -1,5 +1,23 @@
 # Shared model client and Aruvi Model Host integration
 
+## Rust lint and feature-scope cleanup (2026-12-05)
+
+Strict `cargo clippy --all-targets --locked --offline -- -D warnings` passed
+on macOS both with the default desktop feature and with `--no-default-features`.
+Workflow transition lifecycle and native rendering inputs are grouped in named
+internal values. Desktop-only helpers are compiled only with the desktop
+feature; the shared server paths remain available headlessly. Seven local
+`#[expect]` annotations document the deliberate flat desktop IPC signatures,
+direct HTTP error responses, and test helpers that vary independent inputs;
+they are not a global lint suppression.
+
+After the final feature-scope changes, the headless Rust library suite passed
+396 tests with eight ignored, and the desktop-feature suite passed 438 with
+nine ignored. Formatting and `git diff --check` passed. Clean Linux images,
+the full hosted suite and worktree deployment of this candidate remain pending.
+The local checks do not establish native-window, physical-audio or staging
+acceptance.
+
 ## Product rendering budget cleanup (2026-12-05)
 
 Product Book and Docs assembly now receive their existing output limit and

@@ -8,6 +8,7 @@ use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use tokio::io::AsyncWriteExt;
 
+#[cfg(feature = "desktop")]
 #[derive(Debug, Deserialize)]
 pub struct RegisterLocalRuntimeModelCommand {
     #[serde(alias = "providerName")]
