@@ -24,6 +24,12 @@ remain unverified. Mac free space was approximately 3.1 GiB after scoped
 cleanup of rebuildable Studio caches and older image archives whose rollback
 images remain tagged; database backups were retained.
 
+Follow-up: hosted push suite `47590892967` completed successfully. Against the
+running worktree, an MCP-created disposable product and chapter rendered Book
+HTML and a matching table of contents in web, print and EPUB modes, and rendered
+Docs HTML; the product was archived afterward. This checks the deployed output
+for that small fixture, not complete visual or reader parity.
+
 ## Product Book native contents result (2026-12-05)
 
 The native Product Book assembly now keeps its typed Rust contents records
