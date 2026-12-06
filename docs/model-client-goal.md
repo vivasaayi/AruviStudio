@@ -15,6 +15,11 @@ comparison; three desktop export browser fixtures also passed. Formatting and
 `git diff --check` passed. Clean images, full hosted checks and deployment of
 this candidate remain pending.
 
+Follow-up on source `890b0a3b`: the full headless Rust library suite passed
+396 tests with eight ignored, and the desktop-feature suite passed 438 with
+nine ignored. Clean-image run `47590892782` was still building ARM64 and AMD64
+when checked. The running worktree remains on the previous validated image.
+
 ## Native-host model discovery monitoring (2026-12-05)
 
 While watching, Studio's helper now also repeats bounded, authenticated host
