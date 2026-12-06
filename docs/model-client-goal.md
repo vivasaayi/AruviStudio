@@ -1,5 +1,15 @@
 # Shared model client and Aruvi Model Host integration
 
+## Product Book back-matter metadata (2026-12-05)
+
+Back-matter generation time, render mode, node count and metrics now pass as
+typed Rust values, avoiding another set of QuickJS object properties. The
+value-based comparison path remains. The Product Book selection passed 43
+tests with six ignored, the captured desktop-output comparison passed, and the
+full headless library suite passed 396 tests with eight ignored. Formatting and
+diff checks passed. QuickJS containers remain elsewhere; clean-image and
+deployment validation of this candidate are pending.
+
 ## Product Book front-matter metadata (2026-12-05)
 
 Front-matter counts, generation time, render mode and metrics now pass between

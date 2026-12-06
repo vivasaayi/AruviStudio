@@ -2,6 +2,13 @@
 use rquickjs::{Array, Object};
 use std::time::Instant;
 
+pub(super) struct NativeBackMetadata<'a> {
+    pub total_nodes: u64,
+    pub generated_at: &'a str,
+    pub mode: &'a str,
+    pub metrics: &'a super::product_book_assembly::BookMetrics,
+}
+
 struct Writer {
     output: String,
     limit: usize,
@@ -89,7 +96,7 @@ pub(super) fn render_with_product(
         &[super::product_book_toc::IndexEntry],
     )>,
     native_product: Option<&crate::domain::product::Product>,
-    native_metrics: Option<&super::product_book_assembly::BookMetrics>,
+    native_meta: Option<&NativeBackMetadata<'_>>,
     native_trim: Option<&super::product_book_renderer::TrimPreset>,
 ) -> rquickjs::Result<String> {
     let mut out = Writer {
@@ -101,7 +108,23 @@ pub(super) fn render_with_product(
     out.check()?;
     let product = super::product_book_chapter::ProductFields::from_input(&input, native_product)?;
     let trim = super::product_book_assembly::TrimValues::from_input(&input, native_trim)?;
-    let metrics = super::product_book_assembly::MetricValues::from_input(&input, native_metrics)?;
+    let metrics = super::product_book_assembly::MetricValues::from_input(
+        &input,
+        native_meta.map(|meta| meta.metrics),
+    )?;
+    let (total_nodes, generated_at, mode) = if let Some(meta) = native_meta {
+        (
+            meta.total_nodes,
+            meta.generated_at.to_owned(),
+            meta.mode.to_owned(),
+        )
+    } else {
+        (
+            input.get("totalNodeCount")?,
+            input.get("generatedAt")?,
+            input.get("renderMode")?,
+        )
+    };
     let atlas: Option<Array> = if native.is_some() {
         None
     } else {
@@ -120,7 +143,6 @@ pub(super) fn render_with_product(
             index.as_ref().map_or(0, Array::len),
         )
     };
-    let mode: String = input.get("renderMode")?;
     if atlas_len.saturating_add(index_len) > 100_000 {
         return Err(failure(
             "Product Book back matter exceeds the source row limit",
@@ -313,9 +335,9 @@ pub(super) fn render_with_product(
     )?;
     out.escape(&product.string("name")?)?;
     out.raw(r####" exported with "####)?;
-    out.raw(&input.get::<_, u64>("totalNodeCount")?.to_string())?;
+    out.raw(&total_nodes.to_string())?;
     out.raw(r####" semantic nodes on "####)?;
-    out.escape(&input.get::<_, String>("generatedAt")?)?;
+    out.escape(&generated_at)?;
     out.raw(
         r####".</div>
         </div>

@@ -659,26 +659,29 @@ pub(super) fn render_with_product<'js>(
         if let super::product_book_chapter::ProductFields::Value(value) = &product {
             back.set("product", value.clone())?;
         }
-        back.set("generatedAt", generated_at.clone())?;
         if let TrimValues::Value(value) = &trim {
             back.set("trimPreset", value.clone())?;
         }
-        back.set("totalNodeCount", total_nodes)?;
         if let Some(values) = atlas {
             back.set("referenceAtlas", values)?;
         }
         if let Some(values) = node_index {
             back.set("nodeIndex", values)?;
         }
-        back.set("renderMode", mode)?;
         let typed = typed_atlas.as_deref().zip(typed_index.as_deref());
+        let metadata = super::product_book_back_matter::NativeBackMetadata {
+            total_nodes,
+            generated_at: &generated_at,
+            mode: &mode,
+            metrics: &metrics,
+        };
         let html = super::product_book_back_matter::render_with_product(
             back,
             out.remaining(),
             deadline,
             typed,
             native_product,
-            Some(&metrics),
+            Some(&metadata),
             native_trim,
         )?;
         out.raw(&html)?;
