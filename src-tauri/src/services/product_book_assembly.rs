@@ -159,8 +159,7 @@ pub(super) fn render<'js>(
     render_with_areas(
         input,
         collator,
-        limit,
-        deadline,
+        super::product_book_renderer::RenderBudget { limit, deadline },
         native_work,
         native_refs,
         native_roots,
@@ -172,8 +171,7 @@ pub(super) fn render<'js>(
 pub(super) fn render_with_areas<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'static>,
-    limit: usize,
-    deadline: Instant,
+    budget: super::product_book_renderer::RenderBudget,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
     native_refs: Option<&[crate::domain::product::ProductReference]>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
@@ -182,8 +180,7 @@ pub(super) fn render_with_areas<'js>(
     render_with_product(
         input,
         collator,
-        limit,
-        deadline,
+        budget,
         native_work,
         native_refs,
         native_roots,
@@ -196,8 +193,7 @@ pub(super) fn render_with_areas<'js>(
 pub(super) fn render_with_product<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'static>,
-    limit: usize,
-    deadline: Instant,
+    budget: super::product_book_renderer::RenderBudget,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
     native_refs: Option<&[crate::domain::product::ProductReference]>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
@@ -205,6 +201,7 @@ pub(super) fn render_with_product<'js>(
     native_product: Option<&crate::domain::product::Product>,
     native_trim: Option<&super::product_book_renderer::TrimPreset>,
 ) -> rquickjs::Result<ResultData> {
+    let super::product_book_renderer::RenderBudget { limit, deadline } = budget;
     let mut out = Writer {
         output: String::new(),
         limit,
@@ -558,8 +555,10 @@ pub(super) fn render_with_product<'js>(
         front.set("renderMode", mode.clone())?;
         let html = super::product_book_front_matter::render_with_product(
             front,
-            out.remaining(),
-            deadline,
+            super::product_book_renderer::RenderBudget {
+                limit: out.remaining(),
+                deadline,
+            },
             Some(work_count),
             native_refs.map(|items| (items, selected.as_slice())),
             native_toc

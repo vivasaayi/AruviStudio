@@ -106,8 +106,7 @@ pub(super) fn render_with_work_count(
 ) -> rquickjs::Result<String> {
     render_with_product(
         input,
-        limit,
-        deadline,
+        super::product_book_renderer::RenderBudget { limit, deadline },
         native_work_count,
         native_refs,
         native_toc,
@@ -118,8 +117,7 @@ pub(super) fn render_with_work_count(
 
 pub(super) fn render_with_product(
     input: Object<'_>,
-    limit: usize,
-    deadline: Instant,
+    budget: super::product_book_renderer::RenderBudget,
     native_work_count: Option<usize>,
     native_refs: Option<super::product_book_chapter::NativeReferences<'_>>,
     native_toc: Option<(
@@ -129,6 +127,7 @@ pub(super) fn render_with_product(
     native_product: Option<&crate::domain::product::Product>,
     native_metrics: Option<&super::product_book_assembly::BookMetrics>,
 ) -> rquickjs::Result<String> {
+    let super::product_book_renderer::RenderBudget { limit, deadline } = budget;
     let mut out = Writer {
         output: String::new(),
         limit,

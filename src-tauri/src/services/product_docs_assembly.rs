@@ -111,8 +111,7 @@ pub(super) fn render<'js>(
     render_with_areas(
         input,
         collator,
-        limit,
-        deadline,
+        super::product_book_renderer::RenderBudget { limit, deadline },
         native_work,
         native_refs,
         native_roots,
@@ -124,8 +123,7 @@ pub(super) fn render<'js>(
 pub(super) fn render_with_areas<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'static>,
-    limit: usize,
-    deadline: Instant,
+    budget: super::product_book_renderer::RenderBudget,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
     native_refs: Option<&[crate::domain::product::ProductReference]>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
@@ -134,8 +132,7 @@ pub(super) fn render_with_areas<'js>(
     render_with_product(
         input,
         collator,
-        limit,
-        deadline,
+        budget,
         native_work,
         native_refs,
         native_roots,
@@ -147,14 +144,14 @@ pub(super) fn render_with_areas<'js>(
 pub(super) fn render_with_product<'js>(
     input: Object<'js>,
     collator: &CollatorBorrowed<'static>,
-    limit: usize,
-    deadline: Instant,
+    budget: super::product_book_renderer::RenderBudget,
     native_work: Option<&[crate::domain::work_item::WorkItem]>,
     native_refs: Option<&[crate::domain::product::ProductReference]>,
     native_roots: Option<&[crate::domain::product::HierarchyTreeNode]>,
     native_areas: Option<&[crate::domain::product::ProductAreaTree]>,
     native_product: Option<&crate::domain::product::Product>,
 ) -> rquickjs::Result<String> {
+    let super::product_book_renderer::RenderBudget { limit, deadline } = budget;
     static PARTS: OnceLock<Vec<String>> = OnceLock::new();
     let parts = PARTS.get_or_init(|| {
         serde_json::from_str(include_str!("../../resources/product_docs_template.json"))

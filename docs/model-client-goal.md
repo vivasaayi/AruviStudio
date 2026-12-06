@@ -1,5 +1,14 @@
 # Shared model client and Aruvi Model Host integration
 
+## Product rendering budget cleanup (2026-12-05)
+
+Product Book and Docs assembly now receive their existing output limit and
+deadline as a named internal rendering budget. This does not change either
+bound. The headless Product Book selection passed 43 tests with six ignored;
+the Docs selection passed five tests. Strict all-target Clippy still fails,
+with eight library and ten library-test findings. Full-suite, clean-image and
+deployed acceptance of this source remain pending.
+
 ## Product Book atlas interface cleanup (2026-12-05)
 
 The native reference atlas now receives product ID and name as one named

@@ -20,6 +20,12 @@ const MAX_RUNTIME_BYTES: usize = 256 * 1024 * 1024;
 const MAX_RENDER_TIME: Duration = Duration::from_secs(30);
 static RENDER_SLOTS: OnceLock<Arc<tokio::sync::Semaphore>> = OnceLock::new();
 
+#[derive(Clone, Copy)]
+pub(super) struct RenderBudget {
+    pub limit: usize,
+    pub deadline: Instant,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum ProductBookFormat {
@@ -523,8 +529,10 @@ fn render_source_native(
                     let html = super::product_docs_assembly::render_with_product(
                         input,
                         &collator,
-                        MAX_RUNTIME_BYTES,
-                        deadline,
+                        RenderBudget {
+                            limit: MAX_RUNTIME_BYTES,
+                            deadline,
+                        },
                         work,
                         refs,
                         roots,
@@ -561,8 +569,10 @@ fn render_source_native(
                     let rendered = super::product_book_assembly::render_with_product(
                         input,
                         &collator,
-                        MAX_RUNTIME_BYTES,
-                        deadline,
+                        RenderBudget {
+                            limit: MAX_RUNTIME_BYTES,
+                            deadline,
+                        },
                         work,
                         refs,
                         roots,
@@ -714,8 +724,10 @@ fn render_request_direct_with_product(
                     let html = super::product_docs_assembly::render_with_product(
                         input,
                         &collator,
-                        MAX_RUNTIME_BYTES,
-                        deadline,
+                        RenderBudget {
+                            limit: MAX_RUNTIME_BYTES,
+                            deadline,
+                        },
                         native_work,
                         native_refs,
                         native_roots,
@@ -744,8 +756,10 @@ fn render_request_direct_with_product(
                     let rendered = super::product_book_assembly::render_with_product(
                         input,
                         &collator,
-                        MAX_RUNTIME_BYTES,
-                        deadline,
+                        RenderBudget {
+                            limit: MAX_RUNTIME_BYTES,
+                            deadline,
+                        },
                         native_work,
                         native_refs,
                         native_roots,
