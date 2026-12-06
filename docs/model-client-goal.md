@@ -1060,6 +1060,12 @@ environment configuration record remains as prescribed by the environment
 contract. This verifies this isolation scenario, not merged integration or
 staging acceptance.
 
+On that deployed image, a continuous browser voice fixture used synthesized
+Piper audio as a fake microphone, transcribed it with real Whisper, and sent the
+recognized turn to the real local coding model. The nine-word synthetic English
+sentence had zero word errors in this sample. Physical capture, audible playback,
+other languages and broader speech quality remain unverified.
+
 ## Clean 511ec373 worktree deployment
 
 After increasing Docker Desktop's disk allocation, the full clean ARM64 image
