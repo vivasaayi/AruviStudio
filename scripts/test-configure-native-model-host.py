@@ -164,12 +164,12 @@ class WatchTests(unittest.TestCase):
         self.assertNotIn("synthetic-token", errors.getvalue())
 
     def test_refresh_restores_host_completion_profile_and_rejects_other_urls(self):
-        existing = {"id": "provider", "name": "Fixture", "provider_type": "openai_compatible", "protocol": "openai_compatible", "base_url": "http://host.docker.internal:10001/v1", "completion_profile": "openai_reasoning"}
+        existing = {"id": "provider", "name": "Fixture", "provider_type": "openai_compatible", "protocol": "openai_compatible", "base_url": "http://host.docker.internal:10001/v1", "completion_profile": "openai_reasoning", "enabled": True}
         def action(name, args):
             if name == "list_providers": return [existing]
             if name == "update_provider": return {"id": "provider", "name": "Fixture"}
             if name == "discover_provider_models": return {"models": [{"id": "coding"}]}
-            if name == "list_model_definitions": return [{"provider_id": "provider", "name": "coding"}]
+            if name == "list_model_definitions": return [{"provider_id": "provider", "name": "coding", "enabled": True}]
             raise AssertionError(name)
         discovery = {"data": [{"id": "coding", "task": "text"}]}
         with mock.patch.object(module, "discover_host", return_value=discovery), mock.patch.object(module, "mcp", side_effect=action) as mcp:
@@ -296,13 +296,34 @@ class WatchTests(unittest.TestCase):
 
     def test_studio_probe_detects_replaced_provider_and_model(self):
         expected = {"provider_id": "p1", "provider": "Fixture", "base_url": "http://host.docker.internal:10001/v1", "model": "coding"}
-        provider = {"id": "p1", "name": "Fixture", "base_url": expected["base_url"], "provider_type": "openai_compatible", "protocol": "openai_compatible"}
-        model = {"provider_id": "p1", "name": "coding"}
+        provider = {"id": "p1", "name": "Fixture", "base_url": expected["base_url"], "provider_type": "openai_compatible", "protocol": "openai_compatible", "enabled": True}
+        model = {"provider_id": "p1", "name": "coding", "enabled": True}
         with mock.patch.object(module, "mcp", side_effect=[[provider], [model]]):
             module.probe_studio(expected)
         for responses in [({},), ([],), ([dict(provider, base_url="http://host.docker.internal:2/v1")],), ([provider], []), ([provider], {})]:
             with self.subTest(responses=responses), mock.patch.object(module, "mcp", side_effect=responses), self.assertRaises(module.SetupError):
                 module.probe_studio(expected)
+        for responses, message in [(([dict(provider, enabled=False)],), "provider is disabled"),
+                                   (([provider], [dict(model, enabled=False)]), "model is disabled")]:
+            with self.subTest(message=message), mock.patch.object(module, "mcp", side_effect=responses), self.assertRaisesRegex(module.SetupError, message):
+                module.probe_studio(expected)
+
+    def test_configure_respects_disabled_provider_and_model(self):
+        provider = {"id": "p1", "name": "Fixture", "base_url": "http://host.docker.internal:10001/v1", "provider_type": "openai_compatible", "protocol": "openai_compatible", "enabled": False}
+        discovery = {"data": [{"id": "coding", "task": "text"}]}
+        with mock.patch.object(module, "discover_host", return_value=discovery), mock.patch.object(module, "mcp", return_value=[provider]) as mcp:
+            with self.assertRaisesRegex(module.SetupError, "provider is disabled"):
+                module.configure(10001, "synthetic-token", "coding", "Fixture")
+            mcp.assert_called_once_with("list_providers", {})
+        provider["enabled"] = True
+        def action(name, args):
+            return {"list_providers": [provider], "update_provider": provider,
+                    "discover_provider_models": {"models": [{"id": "coding"}]},
+                    "list_model_definitions": [{"provider_id": "p1", "name": "coding", "enabled": False}]}[name]
+        with mock.patch.object(module, "discover_host", return_value=discovery), mock.patch.object(module, "mcp", side_effect=action) as mcp:
+            with self.assertRaisesRegex(module.SetupError, "model is disabled"):
+                module.configure(10001, "synthetic-token", "coding", "Fixture")
+            self.assertFalse(any(call.args[0] == "create_model_definition" for call in mcp.call_args_list))
 
     def test_missing_provider_triggers_reconfiguration(self):
         state = (10001, "synthetic-token", 101)

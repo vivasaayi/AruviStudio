@@ -44,12 +44,18 @@ def probe_studio(expected):
                and p.get("provider_type") == "openai_compatible" and p.get("protocol") == "openai_compatible"]
     if len(matches) != 1:
         raise SetupError("Watched Studio provider is missing or changed")
+    if matches[0].get("enabled") is not True:
+        raise SetupError("Watched Studio provider is disabled")
     models = mcp("list_model_definitions", {})
     if not isinstance(models, list):
         raise SetupError("Studio model discovery returned an invalid response")
-    if not any(isinstance(item, dict) and item.get("provider_id") == expected["provider_id"]
-               and item.get("name") == expected["model"] for item in models):
+    matching_models = [item for item in models if isinstance(item, dict)
+                       and item.get("provider_id") == expected["provider_id"]
+                       and item.get("name") == expected["model"]]
+    if not matching_models:
         raise SetupError("Watched Studio model is missing or changed")
+    if not any(item.get("enabled") is True for item in matching_models):
+        raise SetupError("Watched Studio model is disabled")
 
 
 def read_host_state(host, environment, credential_scope="management"):
@@ -129,6 +135,8 @@ def configure(port, token, model, name, *, rotate_credential=True):
         raise SetupError("More than one provider has the requested name")
     if matches:
         existing = matches[0]
+        if existing.get("enabled") is not True:
+            raise SetupError("Watched Studio provider is disabled")
         address = urlsplit(existing["base_url"])
         if (existing["provider_type"] != "openai_compatible" or existing["protocol"] != "openai_compatible"
                 or address.scheme != "http" or address.hostname != "host.docker.internal"
@@ -147,6 +155,8 @@ def configure(port, token, model, name, *, rotate_credential=True):
     models = [item for item in mcp("list_model_definitions", {}) if item["provider_id"] == provider["id"] and item["name"] == model]
     if not models:
         mcp("create_model_definition", {"provider_id": provider["id"], "name": model, "capability_tags": ["coding", "text"], "notes": "Native Model Host model"})
+    elif not any(item.get("enabled") is True for item in models):
+        raise SetupError("Watched Studio model is disabled")
     return {"provider": provider["name"], "provider_id": provider["id"], "base_url": base_url, "model": model}
 
 

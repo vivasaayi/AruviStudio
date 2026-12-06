@@ -1,5 +1,20 @@
 # Shared model client and Aruvi Model Host integration
 
+## Native-host disabled-state monitoring (2026-12-05)
+
+The opt-in watcher now reports an explicitly disabled watched provider or
+model instead of treating mere existence as readiness. Reconfiguration also
+reports the disabled state and does not re-enable either record. The watcher
+retries while the state remains disabled and can resume after it is enabled;
+it does not establish that a model can answer every request. All 22 sync unit
+tests passed. An isolated Docker Studio fixture used the real MCP API to disable
+each record, checked both probe and configuration failure, verified the record
+remained disabled, and restored it; the existing recovery and host credential
+rotation scenario passed in the same fixture. The foreground watcher was
+restarted with this code and configured the actual 7B validation provider.
+It is not a login service. Hosted full push test run `47588195318` completed
+successfully for runtime source `a0bbb617` before this script-only change.
+
 ## Lint candidate worktree deployment (2026-12-05)
 
 Docker Desktop's virtual disk was enlarged; the Docker filesystem reported

@@ -130,6 +130,23 @@ try:
                 reply = call("run_model_chat_completion", {"provider_id": providers[0]["id"], "model": "fixture-coder",
                     "messages": [{"role": "user", "content": "hello"}], "max_tokens": 16})
                 assert reply["content"] == "replacement host reply"
+                expected = {"provider_id": providers[0]["id"], "provider": "Recovery fixture",
+                            "base_url": providers[0]["base_url"], "model": "fixture-coder"}
+                model = next(m for m in models if m["provider_id"] == providers[0]["id"] and m["name"] == "fixture-coder")
+                for action, record_id, message in (("update_provider", providers[0]["id"], "provider is disabled"),
+                                                   ("update_model_definition", model["id"], "model is disabled")):
+                    call(action, {"id": record_id, "enabled": False})
+                    for operation in (lambda: helper.probe_studio(expected),
+                                      lambda: helper.configure(replacement.server_port, rotated_host_token, "fixture-coder", "Recovery fixture")):
+                        try:
+                            operation()
+                            raise AssertionError("Disabled record was accepted")
+                        except helper.SetupError as error:
+                            assert message in str(error)
+                    listing = call("list_providers" if action == "update_provider" else "list_model_definitions", {})
+                    assert next(item for item in listing if item["id"] == record_id)["enabled"] is False
+                    call(action, {"id": record_id, "enabled": True})
+                helper.probe_studio(expected)
                 raise KeyboardInterrupt()
             else:
                 steps.append("recovery pending")
@@ -142,7 +159,7 @@ try:
             try: helper.main()
             except KeyboardInterrupt: pass
         if len(steps) != 5: raise RuntimeError("Recovery fixture did not finish")
-        print("Isolated Docker Studio restored the deleted model and provider, then followed a changed host port and credential.")
+        print("Isolated Docker Studio restored deleted records, followed a changed host port and credential, and respected disabled records.")
 finally:
     for host in (server, replacement): host.shutdown(); host.server_close()
     for thread in threads: thread.join()
