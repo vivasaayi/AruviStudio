@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Deployed browser voice paths (2026-12-05)
+
+On worktree image `9d6a1c74`, the continuous browser voice fixture sent
+synthetic Piper audio through real Model Host Whisper and a real local coding
+model. Its nine-word transcription had zero errors. A separate inline Chat
+fixture transcribed the same synthetic speech, retained an existing draft and
+inserted the transcript without sending it; it also had zero word errors. A
+Planner fixture transcribed synthetic speech, then sent a reviewed and
+corrected command to the planner voice endpoint. These are synthetic browser
+microphone inputs, not physical microphone or audible speaker acceptance.
+The coding-validation host is supervised in the active launchd session but is
+a worktree without login startup; Studio's synchronization watcher runs in the
+foreground and is not installed as a service.
+
 ## Front and back metadata candidate deployment (2026-12-05)
 
 Both ARM64 and AMD64 clean-image jobs in run `47593658445` passed for source
