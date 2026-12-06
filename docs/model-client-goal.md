@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## Product Book front-matter metadata (2026-12-05)
+
+Front-matter counts, generation time, render mode and metrics now pass between
+the Rust assembly and renderer as a typed value instead of being copied into a
+QuickJS object. The legacy value-based comparison path remains. The focused
+Product Book selection passed 43 tests with six ignored; the captured desktop
+renderer comparison passed, as did the full headless library suite (396 passed,
+eight ignored). Formatting and diff checks passed. Other front-matter inputs
+and assembly containers still use QuickJS, and this candidate has not yet been
+validated in a clean image or deployed to the worktree.
+
 ## DeepSeek voice protocol recheck (2026-12-05)
 
 The pinned client and Studio routing were compared with DeepSeek's current

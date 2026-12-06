@@ -549,15 +549,18 @@ pub(super) fn render_with_product<'js>(
         if let super::product_book_chapter::ProductFields::Value(value) = &product {
             front.set("product", value.clone())?;
         }
-        front.set("rootSectionCount", root_count as u64)?;
-        front.set("totalNodeCount", total_nodes)?;
         let work_count = direct_roots.len();
         front.set("references", book_refs.clone())?;
-        front.set("generatedAt", generated_at.clone())?;
         if let Some(tree) = toc_tree.as_ref() {
             front.set("tocTree", tree.clone())?;
         }
-        front.set("renderMode", mode.clone())?;
+        let metadata = super::product_book_front_matter::NativeFrontMetadata {
+            root_count: root_count as u64,
+            total_nodes,
+            generated_at: &generated_at,
+            mode: &mode,
+            metrics: &metrics,
+        };
         let html = super::product_book_front_matter::render_with_product(
             front,
             super::product_book_renderer::RenderBudget {
@@ -570,7 +573,7 @@ pub(super) fn render_with_product<'js>(
                 .as_ref()
                 .map(|(items, forest)| (items.as_slice(), forest)),
             native_product,
-            Some(&metrics),
+            Some(&metadata),
         )?;
         out.raw(&html)?;
     }

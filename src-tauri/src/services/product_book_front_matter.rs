@@ -2,6 +2,14 @@
 use rquickjs::{Array, Object};
 use std::time::Instant;
 
+pub(super) struct NativeFrontMetadata<'a> {
+    pub root_count: u64,
+    pub total_nodes: u64,
+    pub generated_at: &'a str,
+    pub mode: &'a str,
+    pub metrics: &'a super::product_book_assembly::BookMetrics,
+}
+
 struct Writer {
     output: String,
     limit: usize,
@@ -125,7 +133,7 @@ pub(super) fn render_with_product(
         &super::product_book_toc::TocForest,
     )>,
     native_product: Option<&crate::domain::product::Product>,
-    native_metrics: Option<&super::product_book_assembly::BookMetrics>,
+    native_meta: Option<&NativeFrontMetadata<'_>>,
 ) -> rquickjs::Result<String> {
     let super::product_book_renderer::RenderBudget { limit, deadline } = budget;
     let mut out = Writer {
@@ -137,7 +145,25 @@ pub(super) fn render_with_product(
     out.check()?;
     let product = super::product_book_chapter::ProductFields::from_input(&input, native_product)?;
     let product_id = product.string("id")?;
-    let metrics = super::product_book_assembly::MetricValues::from_input(&input, native_metrics)?;
+    let metrics = super::product_book_assembly::MetricValues::from_input(
+        &input,
+        native_meta.map(|meta| meta.metrics),
+    )?;
+    let (root_count, total_nodes, generated_at, mode) = if let Some(meta) = native_meta {
+        (
+            meta.root_count,
+            meta.total_nodes,
+            meta.generated_at.to_owned(),
+            meta.mode.to_owned(),
+        )
+    } else {
+        (
+            input.get("rootSectionCount")?,
+            input.get("totalNodeCount")?,
+            input.get("generatedAt")?,
+            input.get("renderMode")?,
+        )
+    };
     let references: Array = input.get("references")?;
     let work_count = if let Some(count) = native_work_count {
         count
@@ -150,7 +176,6 @@ pub(super) fn render_with_product(
         Some(input.get("tocTree")?)
     };
     let goals = product.list("goals")?;
-    let mode: String = input.get("renderMode")?;
     let reference_count = native_refs.map_or(references.len(), |(_, selected)| selected.len());
     if reference_count.saturating_add(goals.len()) > 100_000 {
         return Err(failure(
@@ -204,12 +229,12 @@ pub(super) fn render_with_product(
       <div class="book-meta">
         <div class="meta-item"><strong>Product Areas</strong>"####,
     )?;
-    out.number(input.get("rootSectionCount")?)?;
+    out.number(root_count)?;
     out.raw(
         r####"</div>
         <div class="meta-item"><strong>Total Nodes</strong>"####,
     )?;
-    out.number(input.get("totalNodeCount")?)?;
+    out.number(total_nodes)?;
     out.raw(
         r####"</div>
         <div class="meta-item"><strong>References</strong>"####,
@@ -228,7 +253,7 @@ pub(super) fn render_with_product(
         r####" planned</div>
         <div class="meta-item"><strong>Generated</strong>"####,
     )?;
-    out.escape(&input.get::<_, String>("generatedAt")?)?;
+    out.escape(&generated_at)?;
     out.raw(
         r####"</div>
       </div>
@@ -248,7 +273,7 @@ pub(super) fn render_with_product(
         <div class="panel">
           <h3>Edition</h3>
           <div class="index-copy">Prepared on "####)?;
-    out.escape(&input.get::<_, String>("generatedAt")?)?;
+    out.escape(&generated_at)?;
     out.raw(
         r####" from the current live product structure and attached delivery stories.</div>
         </div>
@@ -256,9 +281,9 @@ pub(super) fn render_with_product(
           <h3>Catalog Shape</h3>
           <div class="index-copy">"####,
     )?;
-    out.number(input.get("rootSectionCount")?)?;
+    out.number(root_count)?;
     out.raw(r####" product areas, "####)?;
-    out.number(input.get("totalNodeCount")?)?;
+    out.number(total_nodes)?;
     out.raw(r####" total management nodes, "####)?;
     out.number(work_count as u64)?;
     out.raw(
