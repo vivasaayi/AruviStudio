@@ -1,5 +1,14 @@
 # Shared model client and Aruvi Model Host integration
 
+## Live active-agent routing check (2026-12-05)
+
+Read-only MCP routing preflight against the running worktree found all nine
+active agents explicitly bound to `qwen25-coder-7b-q4`, advertised by the
+separate Studio coding-validation host. This checks enabled records and live
+discovery, not every agent's inference quality. The earlier exact-image
+product-to-code workflow separately exercised real planning and coding. The
+validation host and its foreground watcher are not persistent Mac services.
+
 ## Previously visible desktop fixture recheck (2026-12-05)
 
 The older isolated `/private/tmp/aruvi-desktop-parity-uAH5tt` app, which had
