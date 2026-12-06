@@ -634,14 +634,30 @@ pub(super) fn render_with_product<'js>(
     } else {
         for i in 0..area_count {
             out.check()?;
-            let chapter = Object::new(context.clone())?;
-            if native_areas.is_none() {
-                chapter.set("area", areas.get::<Object>(i)?)?;
-            }
-            chapter.set("number", (i + 1) as u64)?;
-            chapter.set("work", sorted.clone())?;
-            chapter.set("refs", book_refs.clone())?;
-            chapter.set("mode", mode.clone())?;
+            let native_chapter =
+                native_areas.map(|items| super::product_book_chapter::NativeChapter {
+                    area: &items[i],
+                    number: (i + 1) as u64,
+                    mode: &mode,
+                });
+            let chapter =
+                if native_chapter.is_some() && native_work.is_some() && native_refs.is_some() {
+                    None
+                } else {
+                    let chapter = Object::new(context.clone())?;
+                    if native_chapter.is_none() {
+                        chapter.set("area", areas.get::<Object>(i)?)?;
+                        chapter.set("number", (i + 1) as u64)?;
+                        chapter.set("mode", mode.clone())?;
+                    }
+                    if native_work.is_none() {
+                        chapter.set("work", sorted.clone())?;
+                    }
+                    if native_refs.is_none() {
+                        chapter.set("refs", book_refs.clone())?;
+                    }
+                    Some(chapter)
+                };
             let html = super::product_book_chapter::render_with_area(
                 chapter,
                 collator,
@@ -649,7 +665,7 @@ pub(super) fn render_with_product<'js>(
                 deadline,
                 native_work.map(|items| (items, original_order.as_slice())),
                 native_refs.map(|items| (items, selected.as_slice())),
-                native_areas.map(|items| &items[i]),
+                native_chapter.as_ref(),
             )?;
             out.raw(&html)?;
         }

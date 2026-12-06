@@ -153,6 +153,17 @@ pub(super) fn scoped_references<'js, 'a>(
     id: &str,
     native: Option<NativeReferences<'a>>,
 ) -> rquickjs::Result<ScopedReferences<'js, 'a>> {
+    scoped_references_optional(Some(context), Some(values), groups, scope, id, native)
+}
+
+fn scoped_references_optional<'js, 'a>(
+    context: Option<&Ctx<'js>>,
+    values: Option<&Array<'js>>,
+    groups: &RefGroups,
+    scope: &str,
+    id: &str,
+    native: Option<NativeReferences<'a>>,
+) -> rquickjs::Result<ScopedReferences<'js, 'a>> {
     if let Some((items, selected)) = native {
         let mut indices = Vec::new();
         if let Some(group) = groups.get(&(scope.to_owned(), id.to_owned())) {
@@ -165,7 +176,11 @@ pub(super) fn scoped_references<'js, 'a>(
         Ok(ScopedReferences::Native(items, indices))
     } else {
         Ok(ScopedReferences::Value(scope_refs(
-            context, values, groups, scope, id,
+            context.ok_or_else(|| failure("Product Book context is unavailable"))?,
+            values.ok_or_else(|| failure("Product Book references are unavailable"))?,
+            groups,
+            scope,
+            id,
         )?))
     }
 }
@@ -213,6 +228,26 @@ pub(super) fn prepare_scoped_work<'js, 'a>(
     limit: usize,
     deadline: Instant,
 ) -> rquickjs::Result<ScopedWork<'js, 'a>> {
+    prepare_scoped_work_optional(
+        Some(context),
+        Some(values),
+        indices,
+        native_work,
+        collator,
+        limit,
+        deadline,
+    )
+}
+
+fn prepare_scoped_work_optional<'js, 'a>(
+    context: Option<&Ctx<'js>>,
+    values: Option<&Array<'js>>,
+    indices: Option<&Vec<usize>>,
+    native_work: Option<NativeWork<'a>>,
+    collator: &CollatorBorrowed<'_>,
+    limit: usize,
+    deadline: Instant,
+) -> rquickjs::Result<ScopedWork<'js, 'a>> {
     if let Some((items, order)) = native_work {
         let indices = indices.map(Vec::as_slice).unwrap_or(&[]);
         let forest = super::product_book_work_items::native_forest(
@@ -221,7 +256,12 @@ pub(super) fn prepare_scoped_work<'js, 'a>(
         Ok(ScopedWork::Native(items, forest))
     } else {
         Ok(ScopedWork::Value(work_roots(
-            context, values, indices, collator, limit, deadline,
+            context.ok_or_else(|| failure("Product Book context is unavailable"))?,
+            values.ok_or_else(|| failure("Product Book work is unavailable"))?,
+            indices,
+            collator,
+            limit,
+            deadline,
         )?))
     }
 }
@@ -428,6 +468,12 @@ struct Frame<'js, 'a> {
     numbering: String,
 }
 
+pub(super) struct NativeChapter<'a> {
+    pub area: &'a crate::domain::product::ProductAreaTree,
+    pub number: u64,
+    pub mode: &'a str,
+}
+
 #[cfg(test)]
 pub(super) fn render<'js>(
     input: Object<'js>,
@@ -448,7 +494,7 @@ pub(super) fn render_with_native<'js>(
     native_refs: Option<NativeReferences<'_>>,
 ) -> rquickjs::Result<String> {
     render_with_area(
-        input,
+        Some(input),
         collator,
         limit,
         deadline,
@@ -459,19 +505,43 @@ pub(super) fn render_with_native<'js>(
 }
 
 pub(super) fn render_with_area<'js>(
-    input: Object<'js>,
+    input: Option<Object<'js>>,
     collator: &CollatorBorrowed<'_>,
     limit: usize,
     deadline: Instant,
     native_work: Option<NativeWork<'_>>,
     native_refs: Option<NativeReferences<'_>>,
-    native_area: Option<&crate::domain::product::ProductAreaTree>,
+    native_area: Option<&NativeChapter<'_>>,
 ) -> rquickjs::Result<String> {
-    let context = input.ctx().clone();
-    let chapter_number: u64 = input.get("number")?;
-    let all_work: Array<'js> = input.get("work")?;
-    let references: Array<'js> = input.get("refs")?;
-    let mode: String = input.get("mode")?;
+    let context = input.as_ref().map(|input| input.ctx().clone());
+    let (chapter_number, mode) = if let Some(native) = native_area {
+        (native.number, native.mode.to_owned())
+    } else {
+        let input = input
+            .as_ref()
+            .ok_or_else(|| failure("Product Book chapter input is unavailable"))?;
+        (input.get("number")?, input.get("mode")?)
+    };
+    let all_work: Option<Array<'js>> = if native_work.is_none() {
+        Some(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book chapter input is unavailable"))?
+                .get("work")?,
+        )
+    } else {
+        None
+    };
+    let references: Option<Array<'js>> = if native_refs.is_none() {
+        Some(
+            input
+                .as_ref()
+                .ok_or_else(|| failure("Product Book chapter input is unavailable"))?
+                .get("refs")?,
+        )
+    } else {
+        None
+    };
     let mut out = Writer {
         output: String::new(),
         limit,
@@ -479,13 +549,17 @@ pub(super) fn render_with_area<'js>(
         ticks: 0,
     };
     out.check()?;
-    let (area, features) = if let Some(value) = native_area {
+    let (area, features) = if let Some(native) = native_area {
+        let value = native.area;
         (
             Fields::Area(&value.product_area),
             Children::Native(&value.features),
         )
     } else {
-        let area_tree: Object<'js> = input.get("area")?;
+        let area_tree: Object<'js> = input
+            .as_ref()
+            .ok_or_else(|| failure("Product Book chapter input is unavailable"))?
+            .get("area")?;
         (
             Fields::Value(area_tree.get("product_area")?),
             Children::Value(area_tree.get("features")?),
@@ -494,8 +568,14 @@ pub(super) fn render_with_area<'js>(
     let area_id = area.string("id")?;
     let kind = area.optional("node_kind")?;
     let kind = kind.unwrap_or_default();
-    let work_count = native_work.map_or(all_work.len(), |(_, order)| order.len());
-    let reference_count = native_refs.map_or(references.len(), |(_, selected)| selected.len());
+    let work_count = native_work.map_or_else(
+        || all_work.as_ref().map_or(0, Array::len),
+        |(_, order)| order.len(),
+    );
+    let reference_count = native_refs.map_or_else(
+        || references.as_ref().map_or(0, Array::len),
+        |(_, selected)| selected.len(),
+    );
     if work_count.saturating_add(reference_count) > 100_000 {
         return Err(failure("Product Book chapter exceeds the source row limit"));
     }
@@ -509,7 +589,10 @@ pub(super) fn render_with_area<'js>(
         let (cap, area, status) = if let Some(native) = native_work {
             native_chapter_fields(native, i)?
         } else {
-            let item: Object = all_work.get(i)?;
+            let item: Object = all_work
+                .as_ref()
+                .ok_or_else(|| failure("Product Book work is unavailable"))?
+                .get(i)?;
             (
                 item.get::<_, Option<String>>("capability_id")?,
                 item.get::<_, Option<String>>("product_area_id")?,
@@ -547,7 +630,10 @@ pub(super) fn render_with_area<'js>(
             })?;
             (reference.scope_type.clone(), reference.scope_id.clone())
         } else {
-            let reference: Object = references.get(i)?;
+            let reference: Object = references
+                .as_ref()
+                .ok_or_else(|| failure("Product Book references are unavailable"))?
+                .get(i)?;
             (
                 reference.get::<_, String>("scope_type")?,
                 reference.get::<_, String>("scope_id")?,
@@ -555,9 +641,9 @@ pub(super) fn render_with_area<'js>(
         };
         refs_by_scope.entry((scope, id)).or_default().push(i);
     }
-    let direct_roots = prepare_scoped_work(
-        &context,
-        &all_work,
+    let direct_roots = prepare_scoped_work_optional(
+        context.as_ref(),
+        all_work.as_ref(),
         Some(&direct),
         native_work,
         collator,
@@ -651,9 +737,9 @@ pub(super) fn render_with_area<'js>(
       "####,
     )?;
     out.refs(
-        scoped_references(
-            &context,
-            &references,
+        scoped_references_optional(
+            context.as_ref(),
+            references.as_ref(),
             &refs_by_scope,
             "product_area",
             &area_id,
@@ -722,9 +808,9 @@ pub(super) fn render_with_area<'js>(
             let id = capability.string("id")?;
             let kind = capability.optional("node_kind")?;
             let kind = kind.unwrap_or_default();
-            let cap_roots = prepare_scoped_work(
-                &context,
-                &all_work,
+            let cap_roots = prepare_scoped_work_optional(
+                context.as_ref(),
+                all_work.as_ref(),
                 by_cap.get(&id),
                 native_work,
                 collator,
@@ -815,9 +901,9 @@ pub(super) fn render_with_area<'js>(
       "####,
             )?;
             out.refs(
-                scoped_references(
-                    &context,
-                    &references,
+                scoped_references_optional(
+                    context.as_ref(),
+                    references.as_ref(),
                     &refs_by_scope,
                     if kind == "feature" {
                         "feature"

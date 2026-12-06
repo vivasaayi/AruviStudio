@@ -1,5 +1,17 @@
 # Shared model client and Aruvi Model Host integration
 
+## Native Product Book chapter inputs (2026-12-05)
+
+Product Book chapter rendering now accepts typed area, work and reference
+inputs without constructing a QuickJS object or empty arrays for each area.
+Partial and legacy inputs retain their value path. Shared work/reference scope
+helpers continue to serve Docs. The focused Book suite passed 43 tests with six
+ignored, the Docs selection passed five, and the captured desktop output
+comparison passed. Strict headless all-target Clippy and the full headless
+library suite passed (396 tests, eight ignored). Desktop-feature, clean-image
+and deployment validation of this candidate remain pending; other Book and Docs
+assembly paths still use QuickJS containers.
+
 ## Native Product Book back-matter inputs (2026-12-05)
 
 When product, trim, atlas and index are available as typed Rust values, Book
