@@ -2,9 +2,8 @@
 
 ## Front and back metadata candidate deployment (2026-12-05)
 
-ARM64 clean-image job in run `47593658445` passed for source
-`9d6a1c749edf724006848cf19898ac59f9335464`; AMD64 was still validating
-when checked. The ARM64 archive SHA-256 was
+Both ARM64 and AMD64 clean-image jobs in run `47593658445` passed for source
+`9d6a1c749edf724006848cf19898ac59f9335464`. The ARM64 archive SHA-256 was
 `b38e97011be1cadf00a1486810d0164b4fd71d160400f04225f84f275789012e`.
 All 24 OCI blobs, source label and 11 imported layers verified; worktree app
 and PDF services now run image
@@ -20,9 +19,14 @@ round trip passed. A disposable MCP-created product rendered front matter,
 back matter and table of contents in web, print and EPUB modes and was then
 archived. An exact-image real-model workflow passed both browser approval gates,
 skill selection, workspace isolation and generated-code assertions. The hosted
-full push suite remained in progress; native-window, physical-audio and
+PR suite `47593662899` and full push suite `47593658446` passed. The Mac
+desktop-feature library suite passed 438 tests with nine ignored.
+Native-window, physical-audio and
 staging acceptance remain open. Rebuildable Studio dependency caches were
 removed before import, preserving application data and tagged rollback images.
+Six older temporary ARM64 image archives were later removed, increasing Mac
+free space from about 3.3 GiB to 6.2 GiB; database backups, the current
+artifact and retained rollback image tags were left in place.
 
 ## Live active-agent routing check (2026-12-05)
 
