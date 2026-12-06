@@ -46,7 +46,7 @@ class Host(http.server.BaseHTTPRequestHandler):
         if self.headers.get("Authorization") != "Bearer " + self.server.fixture_token:
             return self.reply(401, {})
         if self.path == "/v1/models":
-            return self.reply(200, {"data": [{"id": "fixture-coder", "task": "text"}]})
+            return self.reply(200, {"data": [{"id": self.server.fixture_model, "task": "text"}]})
         self.reply(404, {})
 
     def do_POST(self):
@@ -69,6 +69,7 @@ server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Host)
 server.fixture_token, server.fixture_reply = host_token, "original host reply"
 replacement = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Host)
 replacement.fixture_token, replacement.fixture_reply = rotated_host_token, "replacement host reply"
+server.fixture_model = replacement.fixture_model = "fixture-coder"
 threads = [threading.Thread(target=host.serve_forever, daemon=True) for host in (server, replacement)]
 for thread in threads: thread.start()
 try:
@@ -147,6 +148,14 @@ try:
                     assert next(item for item in listing if item["id"] == record_id)["enabled"] is False
                     call(action, {"id": record_id, "enabled": True})
                 helper.probe_studio(expected)
+                replacement.fixture_model = "other-model"
+                try:
+                    helper.probe_host_model(replacement.server_port, rotated_host_token, "fixture-coder")
+                    raise AssertionError("Missing host model was accepted")
+                except helper.SetupError as error:
+                    assert "not an installed text model" in str(error)
+                replacement.fixture_model = "fixture-coder"
+                helper.probe_host_model(replacement.server_port, rotated_host_token, "fixture-coder")
                 raise KeyboardInterrupt()
             else:
                 steps.append("recovery pending")
@@ -159,7 +168,7 @@ try:
             try: helper.main()
             except KeyboardInterrupt: pass
         if len(steps) != 5: raise RuntimeError("Recovery fixture did not finish")
-        print("Isolated Docker Studio restored deleted records, followed a changed host port and credential, and respected disabled records.")
+        print("Isolated Docker Studio restored deleted records, followed host changes, respected disabled records, and detected a missing host model.")
 finally:
     for host in (server, replacement): host.shutdown(); host.server_close()
     for thread in threads: thread.join()

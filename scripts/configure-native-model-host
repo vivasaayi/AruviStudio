@@ -125,10 +125,17 @@ def verify_inference_scope(port, token, timeout=15):
         raise SetupError("Inference credential was not confirmed as restricted by the Model Host")
 
 
-def configure(port, token, model, name, *, rotate_credential=True):
+def probe_host_model(port, token, model):
     available = discover_host(port, token)
-    if not any(item.get("id") == model and item.get("task") == "text" for item in available.get("data", [])):
+    if not isinstance(available, dict) or not isinstance(available.get("data"), list):
+        raise SetupError("Model Host discovery returned an invalid response")
+    if not any(isinstance(item, dict) and item.get("id") == model and item.get("task") == "text"
+               for item in available["data"]):
         raise SetupError("Requested model is not an installed text model on the selected host")
+
+
+def configure(port, token, model, name, *, rotate_credential=True):
+    probe_host_model(port, token, model)
     base_url = f"http://host.docker.internal:{port}/v1"
     matches = [p for p in mcp("list_providers", {}) if p["name"] == name]
     if len(matches) > 1:
@@ -190,6 +197,9 @@ def main():
                 # The host can stay unchanged while Studio stops or is recreated.
                 # A failed probe enters the existing retry/revalidation path.
                 probe_studio(result)
+                # A live process and unchanged port do not guarantee that discovery
+                # still works or that the selected model remains installed.
+                probe_host_model(current[0], current[1], args.model)
             last_error = None
         except (OSError, ValueError, KeyError, TypeError, StopIteration, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
             # Neither HTTP response content nor subprocess output should reach logs.

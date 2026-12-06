@@ -1,5 +1,18 @@
 # Shared model client and Aruvi Model Host integration
 
+## Native-host model discovery monitoring (2026-12-05)
+
+While watching, Studio's helper now also repeats bounded, authenticated host
+discovery and verifies that the selected text model remains advertised. A live
+host process and unchanged port alone no longer hide a discovery failure or
+removed model. It reports and retries failures without printing credentials;
+discovery is not a completion or model-quality check. All 24 synchronization
+unit tests passed, including malformed discovery and unchanged-endpoint model
+loss. The isolated Docker/MCP recovery fixture passed with a local HTTP host
+whose advertised model was removed and restored. The foreground watcher was
+restarted against the live 7B validation host. It remains opt-in and does not
+survive login or Mac restart automatically.
+
 ## Native-host disabled-state monitoring (2026-12-05)
 
 The opt-in watcher now reports an explicitly disabled watched provider or

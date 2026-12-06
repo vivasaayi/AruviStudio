@@ -209,12 +209,14 @@ class WatchTests(unittest.TestCase):
              mock.patch.object(module, "read_host_state", side_effect=state), \
              mock.patch.object(module, "configure", return_value=result) as configure, \
              mock.patch.object(module, "probe_studio") as probe, \
+             mock.patch.object(module, "probe_host_model") as host_probe, \
              mock.patch.object(module.time, "sleep", side_effect=stop_after_four_sleeps), \
              contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()) as errors:
             with self.assertRaises(KeyboardInterrupt):
                 module.main()
         self.assertEqual(configure.call_count, 2)
         self.assertEqual(probe.call_count, 1)
+        host_probe.assert_called_once_with(10001, "synthetic-one", "qwen25-coder-15b-q4")
         self.assertEqual([call.args[:2] for call in configure.call_args_list], [(10001, "synthetic-one"), (10002, "synthetic-two")])
         self.assertEqual([call.kwargs["rotate_credential"] for call in configure.call_args_list], [True, True])
         self.assertIn("retrying", errors.getvalue())
@@ -294,6 +296,28 @@ class WatchTests(unittest.TestCase):
         self.assertIn("retrying", errors.getvalue())
         self.assertNotIn("synthetic-token", errors.getvalue() + output.getvalue())
 
+    def test_live_host_model_loss_triggers_revalidation(self):
+        state = (10001, "synthetic-token", 101)
+        with mock.patch.object(sys, "argv", ["configure-native-model-host", ".", "--watch", "--poll-seconds", "1"]), \
+             mock.patch.object(module, "read_host_state", return_value=state), \
+             mock.patch.object(module, "configure", return_value={"provider": "Fixture"}) as configure, \
+             mock.patch.object(module, "probe_studio"), \
+             mock.patch.object(module, "probe_host_model", side_effect=module.SetupError("Requested model is not an installed text model on the selected host")), \
+             mock.patch.object(module.time, "sleep", side_effect=[None, None, KeyboardInterrupt()]), \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as errors:
+            with self.assertRaises(KeyboardInterrupt):
+                module.main()
+        self.assertEqual([call.kwargs["rotate_credential"] for call in configure.call_args_list], [True, False])
+        self.assertIn("not an installed text model", errors.getvalue())
+        self.assertNotIn("synthetic-token", errors.getvalue())
+
+    def test_host_model_probe_rejects_bad_discovery(self):
+        for response in [None, {}, {"data": {}}, {"data": [None]}, {"data": [{"id": "coding", "task": "audio"}]}]:
+            with self.subTest(response=response), mock.patch.object(module, "discover_host", return_value=response), self.assertRaises(module.SetupError):
+                module.probe_host_model(10001, "synthetic-token", "coding")
+        with mock.patch.object(module, "discover_host", return_value={"data": [{"id": "coding", "task": "text"}]}):
+            module.probe_host_model(10001, "synthetic-token", "coding")
+
     def test_studio_probe_detects_replaced_provider_and_model(self):
         expected = {"provider_id": "p1", "provider": "Fixture", "base_url": "http://host.docker.internal:10001/v1", "model": "coding"}
         provider = {"id": "p1", "name": "Fixture", "base_url": expected["base_url"], "provider_type": "openai_compatible", "protocol": "openai_compatible", "enabled": True}
@@ -343,6 +367,7 @@ class WatchTests(unittest.TestCase):
              mock.patch.object(module, "read_host_state", side_effect=states), \
              mock.patch.object(module, "configure", return_value={"provider": "Fixture"}) as configure, \
              mock.patch.object(module, "probe_studio") as probe, \
+             mock.patch.object(module, "probe_host_model"), \
              mock.patch.object(module.time, "sleep", side_effect=[None, None, KeyboardInterrupt()]), \
              contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaises(KeyboardInterrupt):
