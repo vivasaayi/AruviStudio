@@ -26,6 +26,7 @@ image = os.environ.get("ARUVI_TEST_APP_IMAGE") or values["APP_IMAGE"]
 name = f'{plan["project"]}-host-recovery-{uuid.uuid4().hex[:12]}'
 token = secrets.token_urlsafe(32)
 host_token = secrets.token_urlsafe(32)
+rotated_host_token = secrets.token_urlsafe(32)
 opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), helper.RejectRedirects())
 owned = False
 
@@ -42,14 +43,14 @@ class Host(http.server.BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.headers.get("Authorization") != "Bearer " + host_token:
+        if self.headers.get("Authorization") != "Bearer " + self.server.fixture_token:
             return self.reply(401, {})
         if self.path == "/v1/models":
             return self.reply(200, {"data": [{"id": "fixture-coder", "task": "text"}]})
         self.reply(404, {})
 
     def do_POST(self):
-        if self.headers.get("Authorization") != "Bearer " + host_token:
+        if self.headers.get("Authorization") != "Bearer " + self.server.fixture_token:
             return self.reply(401, {})
         size = int(self.headers.get("Content-Length", "0"))
         if self.path != "/v1/chat/completions" or not 0 < size <= 65536:
@@ -57,7 +58,7 @@ class Host(http.server.BaseHTTPRequestHandler):
         request = json.loads(self.rfile.read(size))
         if request.get("model") != "fixture-coder":
             return self.reply(400, {})
-        self.reply(200, {"choices": [{"message": {"role": "assistant", "content": "fixture reply"}, "finish_reason": "stop"}]})
+        self.reply(200, {"choices": [{"message": {"role": "assistant", "content": self.server.fixture_reply}, "finish_reason": "stop"}]})
 
 
 def docker(*args):
@@ -65,8 +66,11 @@ def docker(*args):
 
 
 server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Host)
-thread = threading.Thread(target=server.serve_forever, daemon=True)
-thread.start()
+server.fixture_token, server.fixture_reply = host_token, "original host reply"
+replacement = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Host)
+replacement.fixture_token, replacement.fixture_reply = rotated_host_token, "replacement host reply"
+threads = [threading.Thread(target=host.serve_forever, daemon=True) for host in (server, replacement)]
+for thread in threads: thread.start()
 try:
     with tempfile.TemporaryDirectory(prefix="aruvi-host-recovery-") as directory:
         env_file = Path(directory) / "environment.env"
@@ -100,6 +104,7 @@ try:
             return result["structuredContent"]["result"]
 
         steps = []
+        host_state = [(server.server_port, host_token, 1)]
         def poll(_):
             providers = call("list_providers", {})
             models = call("list_model_definitions", {})
@@ -117,23 +122,29 @@ try:
                 assert any(m["provider_id"] == providers[0]["id"] and m["name"] == "fixture-coder" for m in models)
                 reply = call("run_model_chat_completion", {"provider_id": providers[0]["id"], "model": "fixture-coder",
                     "messages": [{"role": "user", "content": "hello"}], "max_tokens": 16})
-                assert reply["content"] == "fixture reply"
+                assert reply["content"] == "original host reply"
+                host_state[0] = (replacement.server_port, rotated_host_token, 2)
+                steps.append("changed host endpoint and credential")
+            elif len(steps) == 5:
+                assert providers[0]["base_url"] == f"http://host.docker.internal:{replacement.server_port}/v1"
+                reply = call("run_model_chat_completion", {"provider_id": providers[0]["id"], "model": "fixture-coder",
+                    "messages": [{"role": "user", "content": "hello"}], "max_tokens": 16})
+                assert reply["content"] == "replacement host reply"
                 raise KeyboardInterrupt()
             else:
                 steps.append("recovery pending")
 
         arguments = ["configure-native-model-host", ".", "--watch", "--poll-seconds", "1", "--model", "fixture-coder", "--name", "Recovery fixture"]
         with mock.patch.object(sys, "argv", arguments), mock.patch.object(helper, "mcp", side_effect=call), \
-             mock.patch.object(helper, "read_host_state", return_value=(server.server_port, host_token, 1)), \
+             mock.patch.object(helper, "read_host_state", side_effect=lambda *_: host_state[0]), \
              mock.patch.object(helper.time, "sleep", side_effect=poll), \
              contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             try: helper.main()
             except KeyboardInterrupt: pass
-        if len(steps) != 4: raise RuntimeError("Recovery fixture did not finish")
-        print("Isolated Docker Studio restored the deleted model and provider and completed an authenticated model request.")
+        if len(steps) != 5: raise RuntimeError("Recovery fixture did not finish")
+        print("Isolated Docker Studio restored the deleted model and provider, then followed a changed host port and credential.")
 finally:
-    server.shutdown()
-    server.server_close()
-    thread.join()
+    for host in (server, replacement): host.shutdown(); host.server_close()
+    for thread in threads: thread.join()
     if owned and subprocess.run(["docker", "rm", "--force", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode != 0:
         raise RuntimeError("Failed to remove disposable Studio fixture")

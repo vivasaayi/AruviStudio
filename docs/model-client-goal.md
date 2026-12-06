@@ -146,7 +146,10 @@ responses and recovery; a read-only probe matched the running worktree's actual
 7B provider and model. A separate disposable Docker Studio with a simulated
 authenticated host removed the registered model and then the provider while
 the watcher ran. It recreated both and completed a model request; the fixture
-used temporary data and did not replace the running worktree database. Run it
+then switched to a second host fixture on a different port with a different
+credential, and verified that Studio completed a request against that second
+host. The host-state transition was simulated; it was not an actual native-host
+restart. The fixture used temporary data and did not replace the running worktree database. Run it
 with `bash scripts/test native-model-host-recovery`. This does not make the
 validation host's dynamic endpoint a stable shared coding service or validate
 an actual database replacement.
