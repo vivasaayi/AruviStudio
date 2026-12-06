@@ -1,5 +1,29 @@
 # Shared model client and Aruvi Model Host integration
 
+## Typed contents candidate deployment (2026-12-05)
+
+Clean-image run `47590892782` passed ARM64 and AMD64 for source
+`890b0a3b53d329070a7072a1c836ca165b170d03`. The ARM64 archive SHA-256 was
+`703111eb0532a505f4f72b5d3c3205971e444cab9cd693bb3ba04b063ba4fc78`;
+all 24 OCI blobs, source label and 11 imported layers were verified. The
+worktree app and PDF services now use image
+`sha256:cc73a63bdd60f2e7cea1146e8af53c74b70a024378d80aae3227579f4a0a7b36`.
+An immediate pre-switch backup passed SQLite `quick_check`, with no running
+workflow, agent, CLI or import observed; its SHA-256 is
+`e048ce5fc63030824bf7825b4a17930268500514229395d3fa7a06eb62f40710`.
+The previous image is tagged `aruvi-studio-worktree-backup:pre-890b0a3b`.
+
+Restart acceptance passed persistence, authorization, MCP origin and PDF
+checks. Mobile and desktop-sized layouts, Product Book browser preview, real
+7B-model MCP and streaming chat, and Piper/Whisper MCP round trip passed. A
+disposable exact-image real-model workflow passed browser plan and test
+approvals, skill selection, workspace isolation and generated-code assertions.
+Hosted PR suite `47590897410` passed; push suite `47590892967` remained in
+progress when checked. Native-window, physical audio and staging acceptance
+remain unverified. Mac free space was approximately 3.1 GiB after scoped
+cleanup of rebuildable Studio caches and older image archives whose rollback
+images remain tagged; database backups were retained.
+
 ## Product Book native contents result (2026-12-05)
 
 The native Product Book assembly now keeps its typed Rust contents records
