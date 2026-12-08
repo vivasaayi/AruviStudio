@@ -15,7 +15,9 @@ hidden-example settings and safe HTML rendering. A disposable browser test creat
 changes the product name and selection, and confirms the first download retains
 its earlier proposal and original scope with current catalog context. The
 headless Rust suite passed 402 tests with eight ignored; strict Clippy passed.
-Clean-image, deployed and native-window validation remain pending.
+The desktop-feature Rust suite passed 444 tests with nine ignored, and all 143
+frontend unit tests passed. Clean-image, deployed and native-window validation
+remain pending.
 
 ## Workspace guard and relay deployment (2026-12-08)
 
