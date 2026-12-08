@@ -314,3 +314,8 @@ ID passed a browser check against the rebuilt server.
   macOS PDFKit inspected the contents of both PDFs. This synthetic fixture does
   not establish visual layout or native-window acceptance; non-macOS checks
   only the PDF signature.
+  The same large fixture passed on 2026-12-08 against the exact `e8604d53`
+  image deployed to the worktree. Browser and MCP exports each contained all
+  2,101 numbered stories and the nested task in HTML, EPUB and PDF, while the
+  other product's story was absent; macOS PDFKit inspected both PDF texts.
+  The fixture used isolated data, not the running worktree database.

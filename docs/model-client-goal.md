@@ -324,6 +324,10 @@ with `bash scripts/test native-model-host-launchd-integration`; it uses the
 worktree image by default, or `ARUVI_TEST_APP_IMAGE` to select a candidate.
 This uses simulated hosts and a temporary launchd service. It does not install
 the branch login agent or establish behavior across logout/login.
+The same fixture passed again against the deployed `e8604d53` image: it
+followed simulated scoped-host and token rotation, retained the provider ID,
+recovered from watcher and persistent Studio restarts, and removed the service
+without logging fixture credentials.
 
 ## Opt-in worktree watcher service (2026-12-08)
 
