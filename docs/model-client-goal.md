@@ -1,5 +1,31 @@
 # Shared model client and Aruvi Model Host integration
 
+## Planner confirmation branch deployment (2026-12-08)
+
+Commit `5498ef5ae5e10fcb317eb085afbb454f54b9c0ed` was pushed and clean-image
+run `48106357559` passed on ARM64 and AMD64, including its image fixtures. The
+ARM64 archive SHA-256 was
+`862f7d579e5635b29beb6d78298c016ddc5abd603e680ae8790e083f633a819f`.
+All 24 archive blobs, the source revision and 11 imported layers were verified.
+The branch app and PDF containers now run the imported manifest
+`sha256:ed9b1c6a99c34c87ecb6e6967d6baf89cc67be7c3cd1ea7a4f4d639c65b332dd`
+at `http://127.0.0.1:55116/remote` (port can change). A consistent SQLite
+backup passed `quick_check` before deployment and is at
+`/private/tmp/aruvi-deploy-5498ef5a/final-predeploy.db`, SHA-256
+`d3f4050d02f82d072383d305a69bfc80d248f58b4b435949ba6dfeb315768039`.
+The prior image is tagged `aruvi-studio-worktree-backup:pre-5498ef5a`.
+
+The deployed branch passed product, MCP and mobile authorization, PDF and
+persistence checks across restart, plus published-port browser MCP origin
+checks. Real local 7B model General Copilot and coding requests passed via MCP,
+including isolated generated-code assertions and a token-limit failure check.
+The full headless suite passed 409 tests with 8 ignored. This is branch evidence,
+not complete action-by-action parity, native-window or physical-audio acceptance,
+merged integration, or VPS staging. The separate application CI run remains in
+progress. Proposal-specific confirmation identity remains an open safety gap as
+explained below. Temporary Rust build artifacts from this validation were
+cleaned, reclaiming 4.9 GiB.
+
 ## Planner operation confirmation (in validation)
 
 A public-route regression exposed a separate parity defect: when a Planner
