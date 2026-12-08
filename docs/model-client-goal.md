@@ -43,6 +43,11 @@ network-isolated review checked their behavior and import relationship, the
 origin was unchanged before approval, and both reviewed files were delivered.
 This single success does not erase the earlier failure or establish general
 model reliability; clean-image and container revalidation remain pending.
+A further existing-module run reached test review with the origin unchanged,
+but failed the isolated behavioral assertions and stopped without test approval
+or delivery. The fixture now distinguishes Git inspection errors from missing
+files when checking the disposable origin; this run exercised the successful
+inspection path, not a forced inspection error.
 
 ## Planner snapshot image and branch acceptance (2026-12-08)
 

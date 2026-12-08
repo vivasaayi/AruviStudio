@@ -178,12 +178,16 @@ try:
             raise RuntimeError("Workflow did not reach plan approval")
         print("Real-model workflow reached plan approval.", flush=True)
         def origin_unchanged():
-            prior = git(environment, "--git-dir", origin, "show", "main:src/math.js", check=False)
+            listing = git(environment, "--git-dir", origin, "ls-tree", "-r", "--name-only", "main", "--", "src/math.js", "src/index.js", check=False)
+            if listing.returncode != 0:
+                raise RuntimeError("Could not inspect the disposable Git origin")
+            present = set(listing.stdout.splitlines())
             if args.scenario == "extend-module":
+                if "src/math.js" not in present:
+                    return False
+                prior = git(environment, "--git-dir", origin, "show", "main:src/math.js", check=False)
                 return prior.returncode == 0 and prior.stdout == original
-            if prior.returncode == 0:
-                return False
-            return args.scenario != "multi-file" or git(environment, "--git-dir", origin, "cat-file", "-e", "main:src/index.js", check=False).returncode != 0
+            return not ({"src/math.js", "src/index.js"} if args.scenario == "multi-file" else {"src/math.js"}) & present
 
         try:
             call("aruvi_workflows", "handle_workflow_user_action", {"workflow_run_id": run_id, "action": "approve"})
