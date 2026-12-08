@@ -24,6 +24,14 @@ MCP template creation and both area and child reorder, then was archived.
 These checks do not establish complete desktop parity, physical audio,
 merged Mac integration or VPS staging acceptance.
 
+The deployed image also passed a read-only Chrome smoke check of all 13 UI
+sections at 390×844 and 1280×900, with no page errors, document-level
+horizontal overflow or oversized visible checkboxes. Continuous browser voice
+sent synthetic Piper audio through real Model Host Whisper and a local coding
+model; the nine-word fixture had zero transcription errors and the reply reached
+simulated browser speech. These samples do not establish control-by-control UI
+parity, physical microphone capture, audible playback or broad speech accuracy.
+
 ## Legacy hierarchy reorder atomicity (in validation)
 
 The working tree groups each legacy product-area or capability reorder into
