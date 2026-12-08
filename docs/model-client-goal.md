@@ -41,6 +41,15 @@ Gitleaks 8.30.1 scanned 990 commits with redaction and reported no leaks. Both
 the full and production-only npm audits reported zero vulnerabilities, and the
 SQLx SQLite vendor-provenance check passed. These checks do not replace the
 remaining RustSec and release review.
+A freshly built Tauri-free native Studio server with the patched pin also
+completed an existing-module workflow through the official MCP SDK over HTTP
+and the real local 7B model. The disposable origin remained unchanged before
+test review; syntax and isolated behavior checks passed and the reviewed file
+was delivered after approval. The native server was retained at
+`/private/tmp/aruvi-preserved-native-cefeb/aruvi-studio-server`, SHA-256
+`0ea56edf4e5cd5f90c1a54c0989eb3936da73cf4cb75ae1ae486aebb54371cf9`,
+and its temporary Cargo target was cleaned. This is one native sample; container
+image validation and deployment of the updated pin remain pending.
 
 ## Repeated-edit guard branch deployment (2026-12-08)
 
