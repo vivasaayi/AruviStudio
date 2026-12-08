@@ -1,5 +1,21 @@
 # Shared model client and Aruvi Model Host integration
 
+## Real-model Planner and coding review on deployed image (2026-12-08)
+
+On the deployed `b08c7a65` image, an isolated real 7B browser/MCP Planner
+fixture staged an existing area, created and confirmed a capability, and used
+three model calls with two format retries. A separate disposable existing-module
+coding workflow used browser plan approval, a work-item workspace override,
+a prompt template and enabled/disabled skills. It reached test review; the
+syntax gate passed, the override was used, the default workspace and Git remote
+were unchanged, and request snapshots confirmed the enabled skill and template
+were included while the disabled skill was absent. The generated file omitted
+the enabled skill's exact required comment, so the independent fixture review
+failed before behavioral review, test approval or delivery. This is a real
+model instruction-following failure; syntax success and prompt inclusion do not
+prove the generated output satisfies a skill. The fixture's comment check is a
+task-specific check, not a general skill-compliance validator.
+
 ## Planner fix branch deployment (2026-12-08)
 
 Hosted clean-image run `48085675431` passed ARM64 and AMD64, including
