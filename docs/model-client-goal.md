@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## Typed Docs assembly arrays (2026-12-08)
+
+Docs assembly no longer creates sorted-work or reference arrays in QuickJS
+when the matching typed inputs are present. Legacy and mixed-input callers
+retain their required arrays. An assembly comparison exercised all four typed
+and value work/reference combinations against the legacy output, and the
+headless Rust library suite passed 398 tests with eight ignored. The outer Docs
+assembly still uses other QuickJS containers, and desktop-feature, clean-image
+and deployed validation for this change remain pending. The local reduced-debug
+build repeated the documented `rust-objcopy` warning; tests exited successfully.
+
 ## Typed Docs chapter inputs (2026-12-08)
 
 Docs assembly now sends a typed chapter number, area, work and references

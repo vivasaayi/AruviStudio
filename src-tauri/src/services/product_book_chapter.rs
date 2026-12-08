@@ -208,26 +208,6 @@ impl ScopedWork<'_, '_> {
     }
 }
 
-pub(super) fn prepare_scoped_work<'js, 'a>(
-    context: &Ctx<'js>,
-    values: &Array<'js>,
-    indices: Option<&Vec<usize>>,
-    native_work: Option<NativeWork<'a>>,
-    collator: &CollatorBorrowed<'_>,
-    limit: usize,
-    deadline: Instant,
-) -> rquickjs::Result<ScopedWork<'js, 'a>> {
-    prepare_scoped_work_optional(
-        Some(context),
-        Some(values),
-        indices,
-        native_work,
-        collator,
-        limit,
-        deadline,
-    )
-}
-
 pub(super) fn prepare_scoped_work_optional<'js, 'a>(
     context: Option<&Ctx<'js>>,
     values: Option<&Array<'js>>,

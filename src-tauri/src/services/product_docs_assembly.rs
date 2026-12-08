@@ -249,7 +249,11 @@ pub(super) fn render_with_product<'js>(
             .map_err(failure)?,
         None => super::product_book_work_tree::plan(work.clone(), collator, limit, deadline)?,
     };
-    let sorted = Array::new(context.clone())?;
+    let sorted = if native_work.is_none() {
+        Some(Array::new(context.clone())?)
+    } else {
+        None
+    };
     let mut direct = Vec::new();
     let (mut done, mut blocked, mut active) = (0_u64, 0_u64, 0_u64);
     let original_order: Vec<usize> = plan.iter().map(|(original, _)| *original).collect();
@@ -259,7 +263,10 @@ pub(super) fn render_with_product<'js>(
             super::product_book_work_tree::native_scope_and_status(&items[original])
         } else {
             let item: Object = work.get(original)?;
-            sorted.set(i, item.clone())?;
+            sorted
+                .as_ref()
+                .ok_or_else(|| failure("Product Docs work is unavailable"))?
+                .set(i, item.clone())?;
             let cap: Option<String> = item.get("capability_id")?;
             let area: Option<String> = item.get("product_area_id")?;
             let source_id: Option<String> = item.get("source_node_id")?;
@@ -292,9 +299,9 @@ pub(super) fn render_with_product<'js>(
     } else {
         (done * 200 + total) / (2 * total)
     };
-    let mut direct_roots = Some(super::product_book_chapter::prepare_scoped_work(
-        &context,
-        &sorted,
+    let mut direct_roots = Some(super::product_book_chapter::prepare_scoped_work_optional(
+        Some(&context),
+        sorted.as_ref(),
         Some(&direct),
         native_work.map(|items| (items, original_order.as_slice())),
         collator,
@@ -353,8 +360,16 @@ pub(super) fn render_with_product<'js>(
         serde_json::from_str(&chosen)
             .map_err(|_| failure("Product Docs reference selection is invalid"))?
     };
-    let book_refs = Array::new(context.clone())?;
-    let product_refs = Array::new(context.clone())?;
+    let book_refs = if native_refs.is_none() {
+        Some(Array::new(context.clone())?)
+    } else {
+        None
+    };
+    let product_refs = if native_refs.is_none() {
+        Some(Array::new(context.clone())?)
+    } else {
+        None
+    };
     let mut product_ref_count = 0;
     let mut product_ref_indices = Vec::new();
     for (i, &index) in chosen.iter().enumerate() {
@@ -371,10 +386,16 @@ pub(super) fn render_with_product<'js>(
             if reference.get::<_, String>("scope_type")? == "product"
                 && reference.get::<_, String>("scope_id")? == id
             {
-                product_refs.set(product_ref_count, reference.clone())?;
+                product_refs
+                    .as_ref()
+                    .ok_or_else(|| failure("Product Docs references are unavailable"))?
+                    .set(product_ref_count, reference.clone())?;
                 product_ref_count += 1;
             }
-            book_refs.set(i, reference)?;
+            book_refs
+                .as_ref()
+                .ok_or_else(|| failure("Product Docs references are unavailable"))?
+                .set(i, reference)?;
         }
     }
     let items: Vec<TocItem> = if let Some(nodes) = native_roots {
@@ -409,7 +430,7 @@ pub(super) fn render_with_product<'js>(
             8 => out.raw("product-overview-top")?,
             10 => out.paragraph(description.as_deref().filter(|s| !s.is_empty()).unwrap_or("Add a product description in Aruvi Studio to anchor the book before coding starts."))?,
             11 => out.escape(&product.string("status")?)?,
-            12 => { let html = if let Some(items) = native_refs { super::product_docs_chapter::render_refs_native(items, product_ref_indices.clone(), out.remaining(), deadline)? } else { super::product_docs_chapter::render_refs(product_refs.clone(), out.remaining(), deadline)? }; out.raw(&html)?; }
+            12 => { let html = if let Some(items) = native_refs { super::product_docs_chapter::render_refs_native(items, product_ref_indices.clone(), out.remaining(), deadline)? } else { super::product_docs_chapter::render_refs(product_refs.clone().ok_or_else(|| failure("Product Docs references are unavailable"))?, out.remaining(), deadline)? }; out.raw(&html)?; }
             13 => out.raw(&done.to_string())?,
             14 => out.raw(&total.to_string())?,
             15 | 16 => out.raw(&completion.to_string())?,
@@ -451,7 +472,8 @@ pub(super) fn render_with_product<'js>(
                         let args = Object::new(context.clone())?;
                         if native_areas.is_none() { args.set("area", areas.get::<Object>(i)?)?; }
                         args.set("number", (i + 1) as u64)?;
-                        args.set("work", sorted.clone())?; args.set("refs", book_refs.clone())?;
+                        if let Some(sorted) = &sorted { args.set("work", sorted.clone())?; }
+                        if let Some(book_refs) = &book_refs { args.set("refs", book_refs.clone())?; }
                         Some(args)
                     };
                     let html = super::product_docs_chapter::render_with_area(args, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())), native_refs.map(|items| (items, chosen.as_slice())), native_chapter.as_ref())?; out.raw(&html)?;
@@ -472,6 +494,58 @@ mod tests {
     use icu_collator::{options::CollatorOptions, Collator};
     use icu_locale_core::Locale;
     use std::time::Duration;
+
+    #[test]
+    fn mixed_typed_assembly_inputs_match_value_render() {
+        let mut source: serde_json::Value = serde_json::from_str(include_str!(
+            "../../tests/fixtures/product_book_source.json"
+        ))
+        .unwrap();
+        for item in source["work_items"].as_array_mut().unwrap() {
+            if item["work_item_type"] == "feature" {
+                item["work_item_type"] = "story".into();
+            }
+        }
+        let areas: Vec<crate::domain::product::ProductAreaTree> =
+            serde_json::from_value(source["tree"]["product_areas"].clone()).unwrap();
+        let work: Vec<crate::domain::work_item::WorkItem> =
+            serde_json::from_value(source["work_items"].clone()).unwrap();
+        let refs: Vec<crate::domain::product::ProductReference> =
+            serde_json::from_value(source["references"].clone()).unwrap();
+        let input = serde_json::json!({"product":source["tree"]["product"], "tree":source["tree"], "workItems":work, "references":refs, "generatedAt":"time"}).to_string();
+        let runtime = rquickjs::Runtime::new().unwrap();
+        let context = rquickjs::Context::full(&runtime).unwrap();
+        let locale: Locale = "en-US".parse().unwrap();
+        let collator = Collator::try_new(locale.into(), CollatorOptions::default()).unwrap();
+        context.with(|ctx| {
+            let object = ctx.json_parse(input).unwrap().into_object().unwrap();
+            let budget = super::super::product_book_renderer::RenderBudget {
+                limit: 8 * 1024 * 1024,
+                deadline: Instant::now() + Duration::from_secs(10),
+            };
+            let expected =
+                render_with_areas(object.clone(), &collator, budget, None, None, None, None)
+                    .unwrap();
+            for (native_work, native_refs) in [
+                (None, None),
+                (Some(&work[..]), None),
+                (None, Some(&refs[..])),
+                (Some(&work[..]), Some(&refs[..])),
+            ] {
+                let actual = render_with_areas(
+                    object.clone(),
+                    &collator,
+                    budget,
+                    native_work,
+                    native_refs,
+                    None,
+                    Some(&areas),
+                )
+                .unwrap();
+                assert_eq!(actual, expected);
+            }
+        });
+    }
 
     #[test]
     fn uses_shared_styles_and_enforces_assembly_limits() {

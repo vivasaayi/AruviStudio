@@ -10,6 +10,8 @@ typed Rust inputs without creating a QuickJS runtime. Docs rendering still
 uses QuickJS as a value container, and the desktop renderer remains a test
 oracle. Docs chapters now accept the fully typed snapshot without creating
 per-chapter JavaScript containers; the outer Docs assembly still uses them.
+The assembly also skips sorted-work and reference arrays when typed inputs are
+available; other outer containers remain.
 The Book change has native fixture and test coverage, clean ARM64 and
 AMD64 image validation, and a deployed-worktree preview check; see the latest
 checkpoint in `model-client-goal.md`. Earlier checkpoints below describe
