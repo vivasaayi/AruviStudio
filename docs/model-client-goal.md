@@ -1,5 +1,20 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current-image real coding workflow (2026-12-08)
+
+The deployed `eb82f21e` image was exercised in a disposable Studio container
+against the real local `qwen25-coder-7b-q4` model. The browser approved the
+plan and test-review gates; enabled skill instructions appeared in the coding
+requests while a disabled skill did not. The generated JavaScript passed syntax
+and independent behavior checks and contained the required skill fixture comment.
+The work-item workspace override received the generated file, the product default
+workspace remained unchanged, and the disposable remote remained unchanged until
+review. The disposable container was removed. This is one real-model sample, not
+a guarantee of model behavior, native-window parity or staging acceptance.
+
+Both Linux and macOS hosted checks passed for the standalone client PR's current
+documentation revision `7f962d4`. The PR remains draft; no crate was published.
+
 ## Desktop fixture accessibility recheck (2026-12-08)
 
 Finder accessibility was available, but launching the pre-existing isolated
