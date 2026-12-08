@@ -919,6 +919,13 @@ handlers. An available handler is not evidence of a successful real-model workfl
 | Voice transcription, voice planner commands and native speech | Browser has transcription, device speech controls and a Planner destination; MCP exposes speech and voice turns. Simulated browser tests cover view switching, draft selection, and global and targeted expand/collapse while preserving the selected node. Real Model Host speech passed through MCP and browser recording with a synthetic microphone. Native service tests cover mixed-case node types and a single speech-added final period for named commands; physical microphone, audible playback and native-window behavior remain unverified. |
 | WhatsApp or phone contact routing | Browser Routing supports planner contact with channel preference and an explicit quiet-hours override; MCP has channel operations. Simulated and policy-blocked cases are covered; live delivery and provider-error handling remain unverified. |
 
+On the deployed `e65d30d5` image, an isolated browser/MCP fixture also
+requested an existing product area whose name existed only in another product.
+The server rejected the request, the transcript remained editable, and the
+previously selected node remained selected. This uses a typed transcript rather
+than microphone input; the Mac's current audio inventory lists an output device
+but no input device.
+
 For each desktop action, parity requires a real backend operation, an appropriate
 browser or MCP entry point, and tests for success, failure, authorization and
 persistence. Native-only behavior such as revealing a file in Finder needs an

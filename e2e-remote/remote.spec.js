@@ -1652,8 +1652,10 @@ test("voice stages an existing catalog node through browser and MCP", async ({ p
     const result=(await response.json()).result; expect(result.isError,JSON.stringify(result)).not.toBeTruthy(); return result.structuredContent?.result;
   }
   const product=await mcp("aruvi_catalog","create_product",{name:`Voice existing ${Date.now()}`});
+  const other=await mcp("aruvi_catalog","create_product",{name:`Voice foreign ${Date.now()}`});
   try {
     const area=await mcp("aruvi_catalog","create_product_area",{product_id:product.id,name:"ÉTÉ inventory"});
+    await mcp("aruvi_catalog","create_product_area",{product_id:other.id,name:"Foreign voice area"});
     const capability=await mcp("aruvi_catalog","create_capability",{product_area_id:area.id,name:"Voice stock alerts"});
     await page.goto("/remote"); await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
     await page.locator("#plannerProductSelect").selectOption(product.id);
@@ -1664,7 +1666,17 @@ test("voice stages an existing catalog node through browser and MCP", async ({ p
     await page.locator("#voiceSendButton").click();
     const response=await submitted; expect(response.status()).toBe(200);
     const staged=await response.json(); expect(staged.selected_draft_node_id).toBe(area.id);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("aruvi.remote.selected_node"))).toBe(area.id);
     await expect(page.locator("#voiceConversation")).toContainText("Staged existing product area");
+    await page.getByRole("button",{name:"Voice",exact:true}).click();
+    const foreignRequest="Select existing product area Foreign voice area";
+    await page.locator("#voiceComposer").fill(foreignRequest);
+    const foreignResponse=page.waitForResponse(response=>response.url().endsWith("/voice-turn"));
+    await page.locator("#voiceSendButton").click();
+    expect((await foreignResponse).status()).toBe(400);
+    await expect(page.locator("#voiceComposer")).toHaveValue(foreignRequest);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("aruvi.remote.selected_node"))).toBe(area.id);
+    await expect(page.locator("#draftTree")).not.toContainText("Foreign voice area");
     await mcp("aruvi_catalog","create_product_area",{product_id:product.id,name:"été inventory"});
     await page.getByRole("button",{name:"Voice",exact:true}).click();
     const duplicateRequest="Select existing product area été inventory";
@@ -1682,7 +1694,7 @@ test("voice stages an existing catalog node through browser and MCP", async ({ p
     expect(selectedStory.selected_draft_node_id).toBe(story.id);
     const selectedTask=await mcp("aruvi_planner","submit_planner_voice_turn",{session_id:session.session_id,product_id:product.id,selected_draft_node_id:story.id,transcript:"Select existing task Shared voice title"});
     expect(selectedTask.selected_draft_node_id).toBe(task.id);
-  } finally { await mcp("aruvi_catalog","archive_product",{id:product.id}); }
+  } finally { await mcp("aruvi_catalog","archive_product",{id:product.id}); await mcp("aruvi_catalog","archive_product",{id:other.id}); }
 });
 
 test("MCP product-root staging rejects a concurrent product edit", async ({ request }) => {
