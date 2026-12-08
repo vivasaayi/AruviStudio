@@ -1,5 +1,15 @@
 # Shared model client and Aruvi Model Host integration
 
+## Shared client default-branch integration (2026-12-08)
+
+The standalone client security and documentation PR #2 was merged to its
+`main` branch as `a165bf1f55e6855f17765ee1e1ee7b38fb42f3d3` after its Linux
+and macOS checks passed. Studio's pinned revision
+`cefeb7a8be69b1bcf0d7fbc9d02714fc1171c4e3` is an ancestor of that merge;
+`scripts/check-model-client-pin.py` confirmed both consumer lockfiles and the
+vendored copy still agree. The client is not published. This does not merge the
+Studio branch or complete its Mac integration and staging acceptance.
+
 ## Current-image real coding workflow (2026-12-08)
 
 The deployed `eb82f21e` image was exercised in a disposable Studio container
