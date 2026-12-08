@@ -1,5 +1,31 @@
 # Shared model client and Aruvi Model Host integration
 
+## Guarded voice branch deployment (2026-12-08)
+
+Clean-image run `48118402653` passed ARM64 for runtime revision
+`eb82f21eaa0166e4a8d1c4324641049d1abaccf6`; AMD64 remains in progress.
+Its isolated container fixture ran both the guarded operation and manual voice
+confirmation browser/MCP scenarios separately; both passed. The voice test
+used a simulated transcript, not a physical microphone.
+
+The archive SHA-256 was
+`7bf898488bd8c57990e6a883e1cb1555823e1e955c24d771d46627f8d1b59a2b`;
+all 24 OCI blobs and 11 imported layers were verified. The branch app and PDF
+services run imported manifest
+`sha256:9926967442548a9805d9678add846e9f7f74b4fc4e0f0dba5daa1cfdb3bcbdbe`
+at `http://127.0.0.1:55123/remote` (port can change). The consistent
+predeployment SQLite backup passed `quick_check` and is at
+`/private/tmp/aruvi-deploy-eb82f21e/final-predeploy.db`, SHA-256
+`d28ea9dcccf3a7672b59ba7926fea7467bc544d1660f48564e18d4938a7f1e6b`.
+The previous image is retained as `aruvi-studio-worktree-backup:pre-eb82f21e`.
+
+Product persistence, PDF, MCP and mobile authentication, and published-origin
+checks passed across restart; published-port browser MCP and real local 7B
+Copilot and coding through MCP also passed. Read-only VPS preflight showed
+154 GiB free, staging port 20280 unbound, and existing Studio and Model Host
+health endpoints returning 200. No staging service was deployed; merged Mac
+integration, staging, physical audio and full desktop parity remain open.
+
 ## Guarded Planner voice operation confirmation (in validation)
 
 Manual Planner voice now accepts “confirm pending action” for a reviewed
