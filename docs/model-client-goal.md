@@ -11,6 +11,15 @@ backend Planner execution service and its browser/MCP routes remain the
 relevant paths for the current web workflow. Recheck references and run the
 frontend and Planner suites before removing the legacy module.
 
+A follow-up source comparison found all 21 action names from that frontend
+executor in the backend `planner_execution` dispatch; the backend also has
+additional product actions. The desktop confirmation hook invokes the Tauri
+command, while browser and MCP confirmation routes all submit confirmation to
+the shared Planner turn service. This establishes named dispatch and routing
+coverage only: it does not prove identical fields, error semantics, native
+interaction or behavior for every action. Existing action-specific tests and
+the remaining parity audit are still required.
+
 ## Skill-context branch deployment (2026-12-08)
 
 Hosted run `48093848633` passed the ARM64 clean image and its browser/MCP
