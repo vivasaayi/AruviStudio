@@ -174,6 +174,7 @@ pub(crate) fn coding_task_recap(context: &HashMap<String, String>) -> String {
     let mut recap = String::new();
     for (key, limit) in [
         ("prompt_template_instructions", 1_000),
+        ("execution_boundary_instructions", 500),
         ("work_item_title", 200),
         ("work_item_type", 40),
         ("work_item_problem_statement", 300),
@@ -281,6 +282,7 @@ mod skill_prompt_tests {
         assert!(recap.chars().count() <= 3_500);
         for key in [
             "prompt_template_instructions",
+            "execution_boundary_instructions",
             "work_item_title",
             "work_item_type",
             "work_item_problem_statement",

@@ -161,6 +161,14 @@ impl AgentService {
             {
                 context.insert("prompt_template_instructions".into(), template);
             }
+            if stage_name == "coding" {
+                if let Some(instructions) = boundaries.instructions.as_ref() {
+                    context.insert(
+                        "execution_boundary_instructions".into(),
+                        instructions.clone(),
+                    );
+                }
+            }
             let prompt = agent_prompt::build_agent_prompt(
                 &execution_context.stage_agent,
                 &context,

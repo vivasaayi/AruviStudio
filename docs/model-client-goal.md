@@ -7,9 +7,14 @@ text. Follow-up task recaps use remaining space for skill instructions instead
 of always limiting them to 300 characters, within the existing 3,500-character
 recap budget. If earlier task fields consume the available space, the recap
 marks truncation and reserves room to show that skill instructions were
-omitted. Focused tests cover bounded Unicode text and a saturated recap;
-the full headless suite passed 403 tests with eight ignored. Clean-image
-validation and deployment are pending. This does not ensure that a model follows instructions, and a finite context can still omit
+omitted. The coding recap also now includes the agent's natural-language
+boundary instructions, which might otherwise be displaced by a longer skill
+recap; path restrictions remain enforced by the backend. Focused tests cover
+bounded Unicode text, a saturated recap and a follow-up prompt containing both
+skill and boundary instructions. The full headless suite passed 403 tests with
+eight ignored after the boundary adjustment. Clean-image validation and
+deployment are pending. This does not ensure that a model follows instructions,
+and a finite context can still omit
 long requirements; reviewers should inspect prompts and generated work.
 
 Hosted application run `48086668120` passed on the previous runtime revision,

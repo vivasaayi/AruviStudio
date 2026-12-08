@@ -431,6 +431,10 @@ mod configured_tool_tests {
             "CONSTRAINT_MARKER".to_string(),
         );
         context.insert(
+            "execution_boundary_instructions".to_string(),
+            "BOUNDARY_MARKER".to_string(),
+        );
+        context.insert(
             "skill_instructions".to_string(),
             format!("{} SKILL_END_MARKER", "s".repeat(600)),
         );
@@ -447,6 +451,7 @@ mod configured_tool_tests {
         assert!(prompt.contains("ACCEPTANCE_MARKER\nsecond line"));
         assert!(prompt.contains("CONSTRAINT_MARKER"));
         assert!(prompt.contains("SKILL_END_MARKER"));
+        assert!(prompt.contains("BOUNDARY_MARKER"));
         let task_part = prompt
             .split("\n\nYou are in a tool execution loop")
             .next()
