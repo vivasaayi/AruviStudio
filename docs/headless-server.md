@@ -1140,6 +1140,12 @@ desktop send this value and require a new proposal when it is absent. Older
 clients that omit it retain legacy behavior and are not protected against a
 delayed confirmation of a replacement operation. A proposal identifier does
 not make execution exactly once or guard later changes to the target work item.
+For a reviewed pending operation, manual Planner voice accepts “confirm pending action”
+and requires the reviewed `expected_proposal_id` on the voice-turn request.
+The browser and desktop supply it from the currently displayed proposal. A
+generic spoken “confirm” applies a staged design and does not approve a pending
+operation. Voice clients without a reviewed identifier must request and review
+the action again before using the explicit operation command.
 The hierarchy filter shows top-level work directly attached to the selected
 area or capability; it does not include descendants from nested nodes. A child
 opened from a matching parent can remain selected outside the filtered list.

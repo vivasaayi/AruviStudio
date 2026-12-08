@@ -1,5 +1,26 @@
 # Shared model client and Aruvi Model Host integration
 
+## Guarded Planner voice operation confirmation (in validation)
+
+Manual Planner voice now accepts “confirm pending action” for a reviewed
+operation. The browser and desktop send the proposal identifier they displayed;
+HTTP and MCP require that identifier for this explicit voice command and compare
+it under the session lock before execution. Generic spoken confirmation remains
+restricted to the staged design. An omitted or replaced identifier cannot approve
+a pending action. Older voice clients without an identifier must request and
+review the action again. This does not provide exactly-once side effects or
+protect against changes to the target after review.
+
+Focused HTTP/MCP tests covered missing, stale and matching identifiers. A
+simulated transcript in a disposable native-server browser fixture approved the
+work item and retained the staged design, verified through MCP. Desktop mock
+browser coverage verified the proposal ID passed into the Tauri voice command;
+all 20 Planner browser tests passed. Frontend build, 146 frontend unit tests,
+mobile client type check, desktop-feature Cargo check, the desktop command
+mock-runtime test, and the full headless suite passed (410 passed, 8 ignored). This is simulated transcript validation,
+not physical microphone acceptance. Clean-image and branch deployment checks
+remain pending; continuous voice chat remains a separate chat flow.
+
 ## Container Planner confirmation coverage (2026-12-08)
 
 The deployed `3e61dba5` ARM64 image passed a disposable Docker browser/MCP
@@ -13,8 +34,8 @@ this local container test does not establish native-window or staging acceptance
 
 ## Proposal identity and mixed-design branch deployment (2026-12-08)
 
-Clean-image run `48113298543` passed ARM64 for runtime revision
-`3e61dba5c1c723f298ed382589f09c75cd4c795b`; AMD64 remains in progress.
+Clean-image run `48113298543` passed ARM64 and AMD64 for runtime revision
+`3e61dba5c1c723f298ed382589f09c75cd4c795b`.
 The ARM64 fixture logs show the mixed design/tree-report scenario passed through
 the real server, with 88 remote tests passed and 3 skipped. The standalone
 browser/MCP operation-confirmation test was one of those skipped in this CI

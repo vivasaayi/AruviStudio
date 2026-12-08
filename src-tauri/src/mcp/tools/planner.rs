@@ -3,7 +3,7 @@ use crate::services::planner_review_packet::build_planner_review_packet;
 use crate::services::planner_service::{
     add_planner_draft_child, analyze_repository_for_planner, clear_planner_pending,
     create_planner_session, delete_planner_draft_node, rename_planner_draft_node,
-    submit_planner_turn, submit_planner_voice_turn, update_planner_session,
+    submit_planner_turn, update_planner_session,
 };
 use crate::services::planner_validation::validate_planner_draft;
 use crate::state::AppState;
@@ -115,13 +115,14 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
         ),
         "submit_planner_voice_turn" => action_result(
             "submit_planner_voice_turn",
-            submit_planner_voice_turn(
+            crate::services::planner_voice_turn::submit_planner_voice_turn_guarded(
                 state.planner_service.clone(),
                 state,
                 args.required_string(&["session_id", "sessionId"], "session_id")?,
                 args.required_string(&["transcript", "user_input", "userInput"], "transcript")?,
                 args.optional_string(&["selected_draft_node_id", "selectedDraftNodeId"])?,
                 args.optional_string(&["product_id", "productId"])?,
+                args.optional_string(&["expected_proposal_id", "expectedProposalId"])?,
             )
             .await?,
         ),

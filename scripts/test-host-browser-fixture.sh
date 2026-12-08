@@ -85,7 +85,7 @@ NODE
   # parallel remote suite, against the same disposable database and model.
   if (( $# == 0 )) || [[ "${ARUVI_TEST_PLANNER_CONFIRM_ONLY:-0}" == 1 ]]; then
     ARUVI_ISOLATED_WORKFLOW=1 "$root/node_modules/.bin/playwright" test -c playwright.remote.config.js remote.spec.js \
-      -g 'planner confirms a work-item action through browser and MCP without applying the design' --workers=1
+      -g 'planner confirms a work-item action through browser and MCP without applying the design|planner voice confirms a reviewed operation through browser and MCP' --workers=1
   fi
   docker stop "$pdf" >/dev/null
   source "$root/scripts/test-remote-fixture-outage.sh"

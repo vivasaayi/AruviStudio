@@ -53,6 +53,11 @@ describe("plannerMutationMessages", () => {
     expect(getPlannerMutationSpeechText(result)).toBe("Planner response. Say confirm to apply the proposal.");
   });
 
+  it("tells voice users how to confirm a reviewed operation", () => {
+    const result: PlannerMutationResult = {mode:"confirmation_required",userInput:"approve",plan:{...basePlan,actions:[{type:"approve_work_item"}]},execution:null};
+    expect(getPlannerMutationSpeechText(result)).toBe("Planner response. Review the action, then say confirm pending action.");
+  });
+
   it("formats executed status reports as report messages", () => {
     const result: PlannerMutationResult = {
       mode: "executed",

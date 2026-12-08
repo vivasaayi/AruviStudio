@@ -4,7 +4,7 @@ use crate::persistence::{
 };
 use crate::services::planner_service::{
     analyze_repository_for_planner, clear_planner_pending, create_planner_session,
-    submit_planner_turn, submit_planner_voice_turn, update_planner_session,
+    submit_planner_turn, update_planner_session,
 };
 use crate::services::product_service::HIDE_EXAMPLE_PRODUCTS_KEY;
 use crate::services::speech_service::{
@@ -4333,6 +4333,8 @@ pub(crate) struct MobilePlannerUpdateRequest {
 #[derive(Debug, Deserialize)]
 pub(crate) struct MobilePlannerTurnRequest {
     user_input: String,
+    #[serde(alias = "expectedProposalId")]
+    expected_proposal_id: Option<String>,
     selected_draft_node_id: Option<String>,
     #[serde(alias = "productId")]
     product_id: Option<String>,
@@ -5542,13 +5544,14 @@ pub(crate) async fn mobile_submit_planner_voice_turn(
     if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await {
         return response;
     }
-    match submit_planner_voice_turn(
+    match crate::services::planner_voice_turn::submit_planner_voice_turn_guarded(
         state.app_state.planner_service.clone(),
         &state.app_state,
         session_id,
         body.user_input,
         body.selected_draft_node_id,
         body.product_id,
+        body.expected_proposal_id,
     )
     .await
     {

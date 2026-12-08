@@ -350,6 +350,7 @@ export function usePlannerPageController() {
   });
 
   usePlannerPageVoiceSubmission({
+    pendingPlan,
     autoSpeak,
     clearPendingVoiceReview,
     collapseAllDraftNodes,

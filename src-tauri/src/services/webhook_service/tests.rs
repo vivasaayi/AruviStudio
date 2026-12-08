@@ -5893,3 +5893,105 @@ async fn concurrent_planner_operation_confirmations_execute_only_once() {
         .any(|entry| entry.content.contains("Actions:")
             && entry.content.contains("approve_work_item")));
 }
+
+#[tokio::test]
+async fn planner_voice_operation_confirmation_requires_reviewed_proposal_over_http_and_mcp() {
+    use crate::services::planner_service::create_planner_session;
+    use crate::services::planner_turn_policy::seed_draft_with_product;
+    use crate::services::planner_types::PlannerPlan;
+
+    let state = make_test_state("voice_proposal_guard").await;
+    settings_repo::set_setting(&state.db, "mobile.api_token", "voice-guard-token")
+        .await
+        .unwrap();
+    settings_repo::set_setting(
+        &state.db,
+        "workflow.auto_start_after_work_item_approval",
+        "false",
+    )
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO products (id,name) VALUES ('voice-p','Voice product')")
+        .execute(&state.db)
+        .await
+        .unwrap();
+    let product = product_repo::get_product(&state.db, "voice-p")
+        .await
+        .unwrap();
+    let router = build_webhook_router(state.clone());
+    for (id, title, via_mcp) in [
+        ("voice-http", "Voice HTTP", false),
+        ("voice-mcp", "Voice MCP", true),
+    ] {
+        sqlx::query(
+            "INSERT INTO work_items (id,product_id,title,status) VALUES (?, 'voice-p', ?, 'draft')",
+        )
+        .bind(id)
+        .bind(title)
+        .execute(&state.db)
+        .await
+        .unwrap();
+        let info = create_planner_session(state.planner_service.clone(), &state.db, None, None)
+            .await
+            .unwrap();
+        let pending = PlannerPlan {
+            proposal_id: Some(format!("reviewed-{id}")),
+            assistant_response: "Review".into(),
+            needs_confirmation: true,
+            clarification_question: None,
+            actions: vec![
+                json!({"type":"approve_work_item","target":{"productName":"Voice product","workItemTitle":title}}),
+            ],
+        };
+        let draft = seed_draft_with_product(None, &product);
+        crate::services::planner_session::persist_proposal(
+            &state.db,
+            &info.session_id,
+            &pending,
+            Some(&draft),
+            Some("voice-p"),
+            "Approve",
+            "Review",
+        )
+        .await
+        .unwrap();
+        let uri = format!(
+            "/api/mobile/planner/sessions/{}/voice-turn",
+            info.session_id
+        );
+        if via_mcp {
+            for expected in [None, Some("wrong")] {
+                let result=crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"submit_planner_voice_turn","arguments":{"session_id":info.session_id,"transcript":"confirm pending action.","product_id":"voice-p","expected_proposal_id":expected}})).await;
+                assert!(result.is_err());
+            }
+            let result=crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"submit_planner_voice_turn","arguments":{"session_id":info.session_id,"transcript":"confirm pending action.","product_id":"voice-p","expected_proposal_id":format!("reviewed-{id}")}})).await.unwrap();
+            assert_eq!(result["result"]["status"], "execution");
+            assert_eq!(result["result"]["selected_draft_node_id"], "voice-p");
+        } else {
+            for expected in [None, Some("wrong")] {
+                let (status, _) = send_json(&router, Method::POST, &uri, Some("voice-guard-token"), Some(json!({"user_input":"confirm pending action.","product_id":"voice-p","expected_proposal_id":expected}))).await;
+                assert_eq!(status, StatusCode::BAD_REQUEST);
+                assert_eq!(
+                    crate::persistence::work_item_repo::get_work_item(&state.db, id)
+                        .await
+                        .unwrap()
+                        .status
+                        .to_string(),
+                    "draft"
+                );
+            }
+            let (status, body) = send_json(&router, Method::POST, &uri, Some("voice-guard-token"), Some(json!({"user_input":"confirm pending action.","product_id":"voice-p","expected_proposal_id":format!("reviewed-{id}")}))).await;
+            assert_eq!(status, StatusCode::OK, "{body}");
+            assert_eq!(parse_json(&body)["status"], "execution");
+            assert_eq!(parse_json(&body)["selected_draft_node_id"], "voice-p");
+        }
+        assert_eq!(
+            crate::persistence::work_item_repo::get_work_item(&state.db, id)
+                .await
+                .unwrap()
+                .status
+                .to_string(),
+            "approved"
+        );
+    }
+}

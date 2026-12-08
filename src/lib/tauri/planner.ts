@@ -67,7 +67,7 @@ export const submitPlannerTurn = (data: { sessionId: string; userInput: string; 
     product_id: data.productId ?? null,
   });
 
-export const submitPlannerVoiceTurn = (data: { sessionId: string; transcript: string; selectedDraftNodeId?: string | null; productId?: string | null }) =>
+export const submitPlannerVoiceTurn = (data: { sessionId: string; transcript: string; selectedDraftNodeId?: string | null; productId?: string | null; expectedProposalId?: string | null }) =>
   invoke<PlannerTurnResponse>("submit_planner_voice_turn_command", {
     sessionId: data.sessionId,
     session_id: data.sessionId,
@@ -78,6 +78,8 @@ export const submitPlannerVoiceTurn = (data: { sessionId: string; transcript: st
     selected_draft_node_id: data.selectedDraftNodeId ?? null,
     productId: data.productId ?? null,
     product_id: data.productId ?? null,
+    expectedProposalId: data.expectedProposalId ?? null,
+    expected_proposal_id: data.expectedProposalId ?? null,
   });
 
 export const confirmPlannerPlan = (sessionId: string, productId: string | null = null, confirmationKind: "operation" | "design" | null = null, expectedProposalId: string | null = null) =>

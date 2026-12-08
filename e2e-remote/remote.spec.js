@@ -5424,3 +5424,47 @@ test("mixed design and tree report applies through a real server", async ({page,
     await call("aruvi_models","delete_provider",{id:provider.id});
   }
 });
+
+test("planner voice confirms a reviewed operation through browser and MCP", async ({ page, request }) => {
+  test.skip(!token || !mcpToken || !process.env.ARUVI_TEST_MODEL_URL || process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires an isolated server and simulated model");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", route => route.fulfill({contentType:"text/html",body:html}));
+  }
+  async function call(tool, action, args) {
+    const response = await request.post("/api/mcp", {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:tool,arguments:{action,arguments:args}}}});
+    const result = (await response.json()).result;
+    expect(result.isError,JSON.stringify(result)).not.toBeTruthy();
+    return result.structuredContent.result;
+  }
+  await call("aruvi_settings","set_setting",{key:"workflow.auto_start_after_work_item_approval",value:"false"});
+  const product = await call("aruvi_catalog","create_product",{name:`Voice operation ${Date.now()}`});
+  const work = await call("aruvi_work_items","create_work_item",{product_id:product.id,title:"Approval work"});
+  const provider = await call("aruvi_models","create_provider",{name:`Voice operation provider ${Date.now()}`,base_url:process.env.ARUVI_TEST_MODEL_URL.replace(/\/v1$/, "/planner-operation/v1")});
+  const model = await call("aruvi_models","create_model_definition",{provider_id:provider.id,name:"fixture-model"});
+  try {
+    await page.goto("/remote");
+    await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
+    await expect(page.locator("#plannerProductSelect")).toBeEnabled();
+    await page.locator("#plannerProductSelect").selectOption(product.id);
+    await page.locator("#providerInput").fill(provider.id); await page.locator("#modelInput").fill("fixture-model");
+    const proposed = page.waitForResponse(response => response.url().endsWith("/turn"));
+    await page.locator("#composer").fill("Approve Approval work"); await page.locator("#sendButton").click();
+    const proposal = await (await proposed).json();
+    await expect(page.locator("#confirmButton")).toHaveText("Confirm Pending Action");
+    await page.getByRole("button",{name:"Voice",exact:true}).click();
+    await page.getByLabel("Send transcript to").selectOption("planner");
+    await page.locator("#voiceComposer").fill("confirm pending action.");
+    const sent = page.waitForResponse(response => response.url().endsWith("/voice-turn"));
+    await page.locator("#voiceSendButton").click();
+    const response = await sent;
+    expect(response.request().postDataJSON().expected_proposal_id).toBe(proposal.pending_plan.proposal_id);
+    const result = await response.json(); expect(result.status,JSON.stringify(result)).toBe("execution");
+    expect((await call("aruvi_work_items","get_work_item",{id:work.id})).status).toBe("approved");
+    await expect(page.locator("#confirmButton")).toHaveText("Apply Design");
+  } finally {
+    await call("aruvi_catalog","archive_product",{id:product.id});
+    await call("aruvi_models","delete_model_definition",{id:model.id});
+    await call("aruvi_models","delete_provider",{id:provider.id});
+  }
+});

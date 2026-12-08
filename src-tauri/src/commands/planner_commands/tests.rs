@@ -72,6 +72,7 @@ async fn planner_commands_validate_other_required_fields() {
         None,
         None,
         None,
+        None,
     )
     .await
     .expect_err("voice submit should require transcript");

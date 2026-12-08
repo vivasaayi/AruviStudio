@@ -65,6 +65,27 @@ pub async fn submit_planner_voice_turn(
     selected_draft_node_id: Option<String>,
     selected_product_id: Option<String>,
 ) -> Result<PlannerTurnResponse, AppError> {
+    submit_planner_voice_turn_guarded(
+        planner_service,
+        state,
+        session_id,
+        transcript,
+        selected_draft_node_id,
+        selected_product_id,
+        None,
+    )
+    .await
+}
+
+pub async fn submit_planner_voice_turn_guarded(
+    planner_service: Arc<Mutex<PlannerService>>,
+    state: &AppState,
+    session_id: String,
+    transcript: String,
+    selected_draft_node_id: Option<String>,
+    selected_product_id: Option<String>,
+    expected_proposal_id: Option<String>,
+) -> Result<PlannerTurnResponse, AppError> {
     let spoken = transcript.trim().to_string();
     if spoken.is_empty() {
         return Err(AppError::Validation(
@@ -92,6 +113,42 @@ pub async fn submit_planner_voice_turn(
                 crate::persistence::product_repo::get_product(&state.db, product_id).await?;
             ensure_draft_product_scope(&state.db, session.draft_plan.as_ref(), &product).await?;
         }
+    }
+    if matches!(
+        normalized_command,
+        "confirm operation"
+            | "confirm action"
+            | "confirm pending action"
+            | "approve pending action"
+    ) {
+        let expected = expected_proposal_id
+            .as_deref()
+            .filter(|id| !id.is_empty())
+            .ok_or_else(|| {
+                AppError::Validation(
+                    "Review the pending action before confirming it by voice.".into(),
+                )
+            })?;
+        if session
+            .pending_plan
+            .as_ref()
+            .and_then(|plan| plan.proposal_id.as_deref())
+            != Some(expected)
+        {
+            return Err(AppError::Validation(
+                "The pending proposal changed. Refresh and review it before confirming.".into(),
+            ));
+        }
+        return submit_planner_turn_locked(
+            planner_service,
+            state,
+            session_id,
+            "confirm operation".into(),
+            None,
+            selected_product_id,
+            expected_proposal_id,
+        )
+        .await;
     }
     push_trace(
         &mut trace,

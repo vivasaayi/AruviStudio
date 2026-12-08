@@ -1304,6 +1304,11 @@
     }
     const normalized = transcript.toLowerCase();
 
+    if (normalized.replace(/\.$/, "") === "confirm pending action") {
+      if (!(args.expectedProposalId ?? args.expected_proposal_id)) throw new Error("Review the pending action before confirming it by voice.");
+      return confirmPlannerPlan({sessionId, confirmationKind:"operation"});
+    }
+
     if ([
       "yes",
       "confirm",

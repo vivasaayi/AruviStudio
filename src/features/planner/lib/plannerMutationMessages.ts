@@ -1,5 +1,6 @@
 import type { PlannerMessage, PlannerMutationResult } from "./plannerPageTypes";
 import { isInformationalOnly } from "./plannerPageCore";
+import { hasPlannerOperation } from "./plannerConfirmation";
 
 type IdFactory = () => string;
 
@@ -134,7 +135,9 @@ export function getPlannerMutationSpeechText(result: PlannerMutationResult) {
     return result.plan.clarification_question ?? result.plan.assistant_response;
   }
   if (result.mode === "confirmation_required") {
-    return `${result.plan.assistant_response}. Say confirm to apply the proposal.`;
+    return hasPlannerOperation(result.plan)
+      ? `${result.plan.assistant_response}. Review the action, then say confirm pending action.`
+      : `${result.plan.assistant_response}. Say confirm to apply the proposal.`;
   }
   if (result.mode === "draft_updated") {
     return `${result.plan.assistant_response}. The design tree has been updated.`;

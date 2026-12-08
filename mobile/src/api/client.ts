@@ -80,7 +80,7 @@ export class PlannerMobileClient {
     });
   }
 
-  submitPlannerTurn(sessionId: string, body: { user_input: string; selected_draft_node_id?: string | null }) {
+  submitPlannerTurn(sessionId: string, body: { user_input: string; selected_draft_node_id?: string | null; product_id?: string | null; expected_proposal_id?: string | null }) {
     return this.request<PlannerTurnResponse>(`/api/mobile/planner/sessions/${sessionId}/turn`, {
       method: "POST",
       body,

@@ -2,8 +2,7 @@ use crate::error::AppError;
 use crate::services::planner_service::{
     add_planner_draft_child, analyze_repository_for_planner, clear_planner_pending,
     create_planner_session, delete_planner_draft_node, rename_planner_draft_node,
-    submit_planner_turn, submit_planner_voice_turn, update_planner_session, PlannerSessionInfo,
-    PlannerTurnResponse,
+    submit_planner_turn, update_planner_session, PlannerSessionInfo, PlannerTurnResponse,
 };
 use crate::state::AppState;
 use tauri::State;
@@ -129,19 +128,21 @@ pub async fn submit_planner_voice_turn_command(
     user_input: Option<String>,
     selected_draft_node_id: Option<String>,
     product_id: Option<String>,
+    expected_proposal_id: Option<String>,
 ) -> Result<PlannerTurnResponse, AppError> {
     let session_id =
         session_id.ok_or_else(|| AppError::Validation("missing planner session id".to_string()))?;
     let transcript = transcript
         .or(user_input)
         .ok_or_else(|| AppError::Validation("missing planner voice transcript".to_string()))?;
-    submit_planner_voice_turn(
+    crate::services::planner_voice_turn::submit_planner_voice_turn_guarded(
         state.planner_service.clone(),
         &state,
         session_id,
         transcript,
         selected_draft_node_id,
         product_id,
+        expected_proposal_id,
     )
     .await
 }

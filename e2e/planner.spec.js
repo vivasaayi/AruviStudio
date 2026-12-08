@@ -99,6 +99,21 @@ test("planner labels an operation confirmation and retains the staged design", a
   await expect(page.getByTestId("draft-commit")).toHaveText("Apply Design");
 });
 
+test("planner voice confirmation sends the reviewed proposal identifier", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Planner product").selectOption("example-product-calculator");
+  await page.getByTestId("planner-input").fill("approve fixture work");
+  await page.getByTestId("planner-send").click();
+  await expect(page.getByTestId("draft-commit")).toHaveText("Confirm Pending Action");
+  await page.evaluate(async () => { await window.__ARUVI_E2E__?.runPlannerVoiceTranscript?.("confirm pending action."); });
+  const calls = await page.evaluate(() => window.__ARUVI_E2E__.getInvokeCalls("submit_planner_voice_turn_command"));
+  expect(calls).toHaveLength(1);
+  expect(calls[0].args.expectedProposalId).toMatch(/^[0-9a-f-]{36}$/);
+  await expect(page.getByTestId("draft-commit")).toHaveText("Apply Design");
+  await page.getByTestId("planner-view-conversation").click();
+  await expect(page.getByText(/Approved work item fixture/).first()).toBeVisible();
+});
+
 test("planner clears a consumed action after failure while retaining the design", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Planner product").selectOption("example-product-calculator");
