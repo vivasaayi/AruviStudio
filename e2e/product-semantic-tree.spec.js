@@ -1,5 +1,16 @@
 import { test, expect } from "./support/test.js";
 
+test("product overview opens the selected nested delivery task", async ({ page }) => {
+  await page.goto("/products");
+  await page.getByRole("button", { name: "Product Overview", exact: true }).click();
+  await page.getByRole("button", { name: "Load delivery items" }).click();
+  await page.getByText("Core Math Engine", { exact: true }).click();
+  await page.getByText("Expression Evaluation", { exact: true }).click();
+  await page.getByText("Scientific Mode Slice", { exact: true }).click();
+  await page.getByText("Load selected story tasks through get_sub_work_items", { exact: true }).click();
+  await expect(page).toHaveURL(/\/work-items\/work-item-calc-feature-multi-task-one$/);
+});
+
 test("product management exposes area, capability, feature, and work item tabs", async ({ page }) => {
   await page.goto("/products");
 

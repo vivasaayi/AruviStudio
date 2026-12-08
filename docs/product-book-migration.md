@@ -28,6 +28,11 @@ On the deployed `e8604d53` image, a disposable browser fixture additionally
 opened a nested task from both Docs and Book previews and staged that task's
 own ID for improvement through Planner. This does not compare native-window
 behavior or exercise every nested interaction.
+The desktop overview's nested cards previously propagated a child click to its
+parent, navigating to the parent story. A mocked-Tauri browser regression
+reproduced this and now verifies that the child task opens; the surrounding
+15-test desktop product suite and production frontend build passed. Actual
+native-window interaction remains unverified.
 The preview scenario passed against clean ARM64 and AMD64 images at revision
 `4474a91`, including chapter actions and draft protection. The preview scenario
 also passed against the isolated `8c672ffa` image fixture; neither used the
