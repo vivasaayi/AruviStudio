@@ -1657,6 +1657,7 @@ test("voice stages an existing catalog node through browser and MCP", async ({ p
     const area=await mcp("aruvi_catalog","create_product_area",{product_id:product.id,name:"ÉTÉ inventory"});
     await mcp("aruvi_catalog","create_product_area",{product_id:other.id,name:"Foreign voice area"});
     const capability=await mcp("aruvi_catalog","create_capability",{product_area_id:area.id,name:"Voice stock alerts"});
+    const feature=await mcp("aruvi_catalog","create_capability",{product_area_id:area.id,parent_capability_id:capability.id,node_kind:"feature",name:"Voice stock alerts"});
     await page.goto("/remote"); await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
     await page.locator("#plannerProductSelect").selectOption(product.id);
     await page.getByRole("button",{name:"Voice",exact:true}).click();
@@ -1688,6 +1689,8 @@ test("voice stages an existing catalog node through browser and MCP", async ({ p
     const session=await mcp("aruvi_planner","create_planner_session",{});
     const selected=await mcp("aruvi_planner","submit_planner_voice_turn",{session_id:session.session_id,product_id:product.id,transcript:"Select existing capability Voice stock alerts"});
     expect(selected.selected_draft_node_id).toBe(capability.id);
+    const selectedFeature=await mcp("aruvi_planner","submit_planner_voice_turn",{session_id:session.session_id,product_id:product.id,selected_draft_node_id:capability.id,transcript:"Select existing feature Voice stock alerts"});
+    expect(selectedFeature.selected_draft_node_id).toBe(feature.id);
     const story=await mcp("aruvi_work_items","create_story",{product_id:product.id,product_area_id:area.id,title:"Shared voice title"});
     const task=await mcp("aruvi_work_items","create_task",{story_id:story.id,title:"Shared voice title"});
     const selectedStory=await mcp("aruvi_planner","submit_planner_voice_turn",{session_id:session.session_id,product_id:product.id,selected_draft_node_id:capability.id,transcript:"Select existing story Shared voice title"});

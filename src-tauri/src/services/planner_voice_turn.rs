@@ -28,7 +28,7 @@ async fn find_existing_voice_nodes(
     let sql = match kind {
         "product" => "SELECT id, name FROM products WHERE id=?",
         "product_area" => "SELECT id, name FROM product_areas WHERE product_id=?",
-        "capability" => "SELECT c.id, c.name FROM capabilities c JOIN product_areas a ON a.id=c.product_area_id WHERE a.product_id=?",
+        "capability" => "SELECT c.id, c.name FROM capabilities c JOIN product_areas a ON a.id=c.product_area_id WHERE a.product_id=? AND c.node_kind='capability'",
         "feature" => "SELECT c.id, c.name FROM capabilities c JOIN product_areas a ON a.id=c.product_area_id WHERE a.product_id=? AND c.node_kind='feature'",
         "story" => "SELECT id, title FROM work_items WHERE product_id=? AND work_item_type='story'",
         "task" => "SELECT id, title FROM work_items WHERE product_id=? AND work_item_type='task'",

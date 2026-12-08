@@ -301,6 +301,24 @@ async fn voice_stages_existing_nodes_with_scope_and_atomic_exchange() {
     )
     .await
     .unwrap();
+    let typed_session =
+        create_planner_session(state.planner_service.clone(), &state.db, None, None)
+            .await
+            .unwrap();
+    let selected_capability = submit_planner_voice_turn(
+        state.planner_service.clone(),
+        &state,
+        typed_session.session_id.clone(),
+        "Select existing capability Stock alerts".into(),
+        None,
+        Some(product.id.clone()),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        selected_capability.selected_draft_node_id.as_deref(),
+        Some(capability.id.as_str())
+    );
     let feature_session =
         create_planner_session(state.planner_service.clone(), &state.db, None, None)
             .await

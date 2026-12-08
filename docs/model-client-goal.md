@@ -1,5 +1,18 @@
 # Shared model client and Aruvi Model Host integration
 
+## Planner voice catalog-kind regression (2026-12-08)
+
+A browser/MCP regression against deployed revision `94e29dc8` exposed an
+ambiguity when a capability and its child feature have the same name: an
+explicit capability lookup also matched the feature. The backend now limits
+capability matches to capability rows, consistent with the existing feature
+filter. The focused Rust regression and the disposable native browser/MCP
+regression pass; the latter failed against the prior deployed image. The full
+headless Rust suite passed 402 tests with eight ignored. This fix is pending
+clean-image build and branch deployment. Full parity, merged Mac
+integration and VPS staging remain open; the shared-client security change and
+model-host choices are still pending.
+
 ## Patched-client branch deployment (2026-12-08)
 
 Hosted clean-image run `48079114127` passed ARM64 and AMD64 for runtime
