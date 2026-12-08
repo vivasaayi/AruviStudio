@@ -1,5 +1,40 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current draft-protection deployment (2026-12-08)
+
+Hosted clean-image run `48035177304` passed ARM64 and AMD64 for
+`ac41759e75f8f9330cbab58ea76ccb6d115fe93b`. The ARM64 archive SHA-256 was
+`bc81cb11ef6f2a3e1d03b7364eb271462b2892956f76a53411e284882e1c213e`.
+All 24 OCI blobs, manifest, architecture, revision and 11 imported layers
+were checked. The worktree app and PDF containers now use image
+`sha256:aa3cd05adf619ce4a7aabae06f4c9c100bbd5361c7f6cdd0c2abad61bf0fffa5`.
+Before switching, SQLite `quick_check` passed, no workflow, agent, CLI or
+import jobs were active, and the consistent backup at
+`/private/tmp/aruvi-deploy-ac41759e/final-predeploy.db` passed `quick_check`
+with SHA-256
+`841829d55a8d4f3aade34bd75f1d423b3fc841855df6a8edd2a77b43ac0600c1`.
+The preceding image is tagged `aruvi-studio-worktree-backup:pre-ac41759e`.
+
+Restart acceptance passed for persistence, MCP and mobile authentication,
+origin protection and PDF rendering. Exact-image browser fixtures passed the
+area creation and archive races, Book preview and the large Book browser/MCP
+and PDF-content checks. Layout, real 7B MCP coding and browser streaming,
+Piper/Whisper MCP and synthetic continuous browser voice passed on the
+worktree. A disposable exact-image real-model Planner repository analysis was
+confirmed through MCP. The full source web/MCP suite passed 83 tests with two
+skipped. Hosted application test runs for this revision were still in progress
+when recorded.
+
+Two disposable JSON-mode coding workflows reached review with enabled-skill
+filtering and isolated workspace checks. The first produced syntactically
+valid code that failed the fixture's independent behavior assertions; the Git
+remote remained unchanged. The second passed those assertions and both browser
+approval gates. These samples expose model variability and do not establish
+general code correctness. The current endpoint after restart was
+`http://127.0.0.1:55040/remote`; the port can change. The coding-host watcher
+remains a foreground process, physical audio and complete parity remain open,
+and this is not merged integration or VPS staging acceptance.
+
 ## Product area draft protection (2026-12-08)
 
 The browser's new product-area form previously cleared all three fields when a
@@ -11,14 +46,15 @@ new product is being created. A disposable browser/MCP fixture covered these
 cases, normal form clearing and actual created-area readback. The full isolated
 web/MCP browser suite with the updated source and deployed backend passed 82
 tests with two skipped; PDF outage isolation also passed. The frontend suite
-passed 143 tests and the frontend build passed. This change has not yet
-passed a clean image build or been deployed to the worktree.
+passed 143 tests and the frontend build passed. Later clean-image and worktree
+deployment results are recorded in the current checkpoint above.
 
 A follow-up protects that same draft if product archiving finishes while the
 user is typing, and prevents a missing selected product from silently moving
 the draft to another product. Four targeted isolated browser cases passed,
-including existing work-edit and archive protections. The earlier full suite
-ran before this follow-up; clean-image and deployment validation remain open.
+including existing work-edit and archive protections. A subsequent full suite
+passed 83 tests with two skipped; the clean-image and worktree checks are
+recorded above.
 
 ## Scoped credential with the real coding model (2026-12-08)
 
@@ -3041,13 +3077,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; typed production Docs and Book rendering, renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks and additional interactions are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `8c672ffa` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 440 tests (nine ignored), the headless suite passed 398 (eight ignored), and the independent client package and consumer passed 67 and 33 tests in their recorded runs. The hosted test runs for `8c672ffa` passed. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA advisory and RustSec warnings are recorded above. |
+| Builds, tests and security | Runtime `ac41759e` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 440 tests (nine ignored), the headless suite passed 398 (eight ignored), and the independent client package and consumer passed 67 and 33 tests in their recorded runs. The hosted test runs for `ac41759e` remain in progress. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA advisory and RustSec warnings are recorded above. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `8c672ffa` is deployed and validated in the Mac
+  merged revision. Runtime `ac41759e` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
