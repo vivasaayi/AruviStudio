@@ -1,5 +1,29 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current native parity fixture prepared (2026-12-08)
+
+A current macOS ARM64 desktop debug executable was built from source revision
+`6f922f68f87b5df608a6c9ff4dfbf1d3c1ad4d65` in a disposable source copy. The
+copy used only the `rlib` crate type, disabled debug information and incremental
+compilation, and is not a release build. Cargo completed with a warning that
+`rust-objcopy` could not load its LLVM library to strip debug information. The
+executable was copied into an ad-hoc-signed isolated fixture app at
+`/private/tmp/aruvi-desktop-parity-current/AruviStudioCurrent.app`, with a
+separate database and loopback-only tokens. Its backend and the source-copy Vite
+server on port 14210 responded successfully; a headless browser connected to
+the native backend and displayed a disposable fixture product. The earlier
+native-window retry used port 1420, but this executable and current configuration
+use 14210. The current console reports locked, so no native window was inspected.
+The temporary Cargo target was cleaned after copying the executable, reclaiming
+2.1 GiB; the fixture app, data and Vite process are retained pending the window
+comparison. This does not validate a signed release or microphone capture.
+
+To make room for the build, 15 older task-owned downloaded image archives were
+removed after confirming their Docker image tags still existed. The latest two
+archives, all SQLite backups and rollback image tags were retained. Historical
+checkpoints below that said those older archives were retained predate this
+cleanup. This reclaimed 5.89 GiB; the Mac had about 10 GiB available afterward.
+
 ## Whole-branch diff check (2026-12-08)
 
 `git diff --check origin/main...HEAD` reports one trailing blank line at EOF in
