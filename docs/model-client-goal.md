@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## Independent consumer CI test isolation (2026-12-08)
+
+Hosted application run `48085675428` failed two Docker consumer tests: a
+transport-kind assertion and a malformed-stream assertion. A port released
+before connection could be reused by a parallel fixture, and the stream server
+could close with request bytes unread. The tests now use unassignable port zero
+for the refused connection and read the complete request before responding.
+These are plausible race fixes, not proof of the hosted failure's exact cause.
+All 33 consumer tests passed on macOS and in a network-isolated Linux Docker
+build; a fresh hosted run remains required.
+
 ## Planner voice catalog-kind regression (2026-12-08)
 
 A browser/MCP regression against deployed revision `94e29dc8` exposed an

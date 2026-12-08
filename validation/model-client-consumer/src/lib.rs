@@ -187,10 +187,9 @@ mod tests {
 
     #[tokio::test]
     async fn transport_error_omits_sensitive_provider_url() {
-        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = listener.local_addr().unwrap();
-        drop(listener);
-        let client: Box<dyn ModelGateway> = Box::new(OpenAiCompatibleClient::new(format!("http://{address}/sensitive-path"), None));
+        // Port zero cannot be assigned to a listening TCP socket, so another
+        // parallel fixture cannot take the address before this connection.
+        let client: Box<dyn ModelGateway> = Box::new(OpenAiCompatibleClient::new("http://127.0.0.1:0/sensitive-path".into(), None));
         let request = CompletionRequest { model: "fixture".into(), messages: vec![ChatMessage { role: "user".into(), content: "hello".into() }], temperature: None, max_tokens: Some(10) };
         let error = client.run_completion(request).await.unwrap_err();
         assert_eq!(error.transport_kind(), Some(aruvi_model_client::TransportErrorKind::Connect));
@@ -323,7 +322,21 @@ mod tests {
                 let address = listener.local_addr().unwrap();
                 let server = thread::spawn(move || {
                     let (mut socket, _) = listener.accept().unwrap();
-                    let mut request = [0; 4096]; let _ = socket.read(&mut request).unwrap();
+                    let mut request = Vec::new();
+                    let mut buffer = [0; 4096];
+                    let end = loop {
+                        let n = socket.read(&mut buffer).unwrap();
+                        assert_ne!(n, 0);
+                        request.extend_from_slice(&buffer[..n]);
+                        if let Some(i) = request.windows(4).position(|part| part == b"\r\n\r\n") { break i + 4; }
+                    };
+                    let headers = String::from_utf8_lossy(&request[..end]).to_ascii_lowercase();
+                    let length: usize = headers.lines().find_map(|line| line.strip_prefix("content-length: ")).unwrap().trim().parse().unwrap();
+                    while request.len() < end + length {
+                        let n = socket.read(&mut buffer).unwrap();
+                        assert_ne!(n, 0);
+                        request.extend_from_slice(&buffer[..n]);
+                    }
                     write!(socket, "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body).unwrap();
                 });
                 let client: Box<dyn ModelGateway> = Box::new(OpenAiCompatibleClient::new(format!("http://{address}"), None));
