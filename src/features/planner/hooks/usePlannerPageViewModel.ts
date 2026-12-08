@@ -29,7 +29,6 @@ import {
   type PendingPlan,
   type PlannerMessage,
   type PlannerTreeNode,
-  type ResolverContext,
   type DraftValidationSummary,
 } from "../lib/plannerPageModel";
 
@@ -207,15 +206,7 @@ export function usePlannerPageViewModel({
     speechProviderSetting,
     speechModelSetting,
   }), [models, providerId, speechModelSetting, speechProviderSetting]);
-  const context = useMemo<ResolverContext>(() => ({
-    products,
-    productTrees,
-    workItems,
-    activeProductId: selectedProductId,
-    activeProductAreaId,
-    activeCapabilityId,
-    activeWorkItemId,
-  }), [activeCapabilityId, activeProductAreaId, selectedProductId, activeWorkItemId, productTrees, products, workItems]);
+
 
   return {
     products,
@@ -246,7 +237,6 @@ export function usePlannerPageViewModel({
     plannerModelPickerOptions,
     plannerModelPickerValue,
     speechModelSelection,
-    context,
     activeProductName: selectedProduct?.name ?? null,
   };
 }

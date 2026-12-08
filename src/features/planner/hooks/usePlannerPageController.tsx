@@ -127,7 +127,6 @@ export function usePlannerPageController() {
     plannerModelPickerOptions,
     plannerModelPickerValue,
     speechModelSelection,
-    context,
     activeProductName,
   } = usePlannerPageViewModel({
     activeProductId,
@@ -389,7 +388,6 @@ export function usePlannerPageController() {
     composerRef,
     composerScopeChips,
     confirmPendingPlan,
-    context,
     deleteSelectedDraftNode,
     designPacketError,
     designPacketPath,

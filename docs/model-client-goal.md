@@ -1,5 +1,15 @@
 # Shared model client and Aruvi Model Host integration
 
+## Removed unused Planner catalog execution helpers (2026-12-08)
+
+After removing the unused frontend Planner executor, the catalog resolution,
+work-item report builders and their memoized execution context had no remaining
+callers. They were removed, while retaining the product-area display-tree
+helper used by the Planner page. The frontend build, 146 unit tests, terminology
+guard and all 20 desktop Planner mock-runtime browser tests passed. This removes
+unused frontend execution support; it does not establish full native-window or
+action-by-action parity. Clean-image validation and staging remain pending.
+
 ## Removed unused frontend Planner executor (2026-12-08)
 
 The legacy TypeScript `plannerExecution` action dispatcher and its barrel export

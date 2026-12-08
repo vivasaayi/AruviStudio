@@ -1,8 +1,6 @@
 import type {
   PlannerDraftChildType,
   PlannerTraceEvent,
-  Product,
-  ProductTree,
   WorkItem,
 } from "../../../lib/types";
 
@@ -127,16 +125,6 @@ export type PlannerPlan = {
 export type PendingPlan = {
   sourceText: string;
   plan: PlannerPlan;
-};
-
-export type ResolverContext = {
-  products: Product[];
-  productTrees: ProductTree[];
-  workItems: WorkItem[];
-  activeProductId: string | null;
-  activeProductAreaId: string | null;
-  activeCapabilityId: string | null;
-  activeWorkItemId: string | null;
 };
 
 export type ExecutionResult = {
