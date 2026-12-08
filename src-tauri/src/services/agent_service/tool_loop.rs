@@ -39,8 +39,13 @@ impl ReplacementGuard {
     }
     fn check(&self, tool: &str, args: &serde_json::Value, can_read: bool) -> Result<(), AppError> {
         if let Some((path, signature)) = Self::signature(tool, args) {
-            if self.last.get(&path) == Some(&signature) {
-                return Err(AppError::Validation(format!("This replacement already succeeded for {path}; reread the file before repeating it or finish the task.")));
+            if self.last.get(&path) == Some(&signature)
+                && args
+                    .get("allow_repeat")
+                    .and_then(serde_json::Value::as_bool)
+                    != Some(true)
+            {
+                return Err(AppError::Validation(format!("This replacement already succeeded for {path}; choose the correct range or finish the task. Set allow_repeat=true only if repeating it is intentional.")));
             }
             if can_read
                 && self.changed.contains(&path)
@@ -65,7 +70,6 @@ impl ReplacementGuard {
             .and_then(agent_execution_limits::normalize_relative_path)
         {
             if tool.trim().eq_ignore_ascii_case("repo.read_file") {
-                self.last.remove(&path);
                 self.fresh_lines.remove(&path);
                 // A truncated or offset read cannot prove that the model saw
                 // all requested lines; require a complete line-range read.
@@ -475,7 +479,7 @@ mod replacement_guard_tests {
     use serde_json::json;
 
     #[test]
-    fn repeated_replacement_requires_a_fresh_read() {
+    fn repeated_replacement_requires_explicit_override_and_a_fresh_read() {
         let mut guard = ReplacementGuard::default();
         let edit =
             json!({"path":"src/math.js", "start_line":2, "end_line":2, "content":"new code\n"});
@@ -500,6 +504,15 @@ mod replacement_guard_tests {
         assert!(guard.check("repo.replace_range", &different, true).is_err());
         guard.record_success("repo.read_file", &json!({"path":"src/math.js"}), &json!({"truncated":false,"offset_chars":0,"selection_start_line":1,"selection_end_line":5}));
         assert!(guard.check("repo.replace_range", &different, true).is_ok());
+        assert!(guard.check("repo.replace_range", &repeated, true).is_err());
+        let intentional = json!({"path":"src/math.js", "start_line":2, "end_line":2, "content":"new code", "allow_repeat":true});
+        assert!(guard
+            .check("repo.replace_range", &intentional, true)
+            .is_ok());
+        guard.record_success("repo.replace_range", &intentional, &json!({}));
+        assert!(guard
+            .check("repo.replace_range", &intentional, true)
+            .is_err());
     }
 
     #[test]

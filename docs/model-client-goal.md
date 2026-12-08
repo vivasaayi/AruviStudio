@@ -1,5 +1,24 @@
 # Shared model client and Aruvi Model Host integration
 
+## Real coding model failures and repeated-edit guard (in validation)
+
+Two disposable workflows using the current `e8604d53` image and the real local
+`qwen25-coder-7b-q4` model failed their configured syntax gate: a multi-file
+task produced invalid JavaScript, and an existing-module task repeated a
+replacement after rereading the file and produced an unmatched brace. Both
+stopped before delivery and left the disposable Git remote unchanged. The model
+and its tool decisions are nondeterministic; these failures do not negate the
+earlier successful sample or establish a general failure rate.
+
+The coding tool's repeated-replacement guard now retains the last successful
+replacement across reads. Repeating it requires `allow_repeat=true`, and when
+reading is available the relevant current lines must still have been read.
+This addresses the observed repeated-edit sequence, not every way a model can
+produce invalid or incorrect code. Focused guard and simulated tool-loop tests
+passed as part of the headless Rust suite (402 passed, eight ignored), and
+strict headless Clippy passed. Clean-image, real-model revalidation and branch
+deployment of the fix remain pending.
+
 ## Planner snapshot image and branch acceptance (2026-12-08)
 
 Hosted clean-image run `48062301006` passed ARM64 and AMD64 for
