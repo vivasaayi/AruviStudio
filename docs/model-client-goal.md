@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Scoped credential with the real coding model (2026-12-08)
+
+An isolated Model Host candidate from the clean `codex/studio-inference-scope`
+worktree at `ffb4cfb` used a fresh inference-only token and a temporary copy
+of the installed `qwen25-coder-7b-q4` model. With Studio image `8c672ffa`, the
+fixture denied that token on the host management API and passed model
+discovery, Studio MCP coding and general Copilot, browser API streaming, and
+headless-browser streaming. The generated JavaScript passed independent
+assertions in a network-isolated, resource-limited container. The candidate
+process, temporary data and model copy were removed afterward; the branch app
+and PDF containers remained healthy. This is one disposable coding sample.
+It does not deploy the candidate host or replace the management-capable
+credential currently used by the running coding-validation host and watcher.
+
 ## Security-patched branch deployment (2026-12-08)
 
 Hosted clean-image run `48026894658` passed ARM64 and AMD64 for
