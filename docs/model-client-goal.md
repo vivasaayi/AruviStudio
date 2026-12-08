@@ -27,6 +27,11 @@ server and MCP checks passed. The updated independent client also passed real
 checks, plus a separate synthetic Piper/Whisper round trip against the native
 integration host. Clean application images, branch deployment and the client
 PR's integration into its default branch remain pending.
+The pinned independent consumer also passed the real text and synthetic speech
+probes from Linux ARM64 and emulated Linux AMD64 containers. The coding host
+used `qwen25-coder-7b-q4`; the native integration host supplied
+`qwen-05b-comparison`, `piper-ljspeech` and `whisper-tiny-metal`. AMD64 was
+run under the Mac's container emulation, not on native AMD64 hardware.
 
 ## Repeated-edit guard branch deployment (2026-12-08)
 
