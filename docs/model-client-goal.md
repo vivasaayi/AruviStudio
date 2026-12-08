@@ -12,7 +12,11 @@ was left in place. Its 15,993 bytes had SHA-256
 and included the fixture product and both edited hierarchy names. This checks
 one native export and does not establish full desktop/web parity or deployed
 container acceptance. The clean images for the later chapter-refresh candidate
-are still pending.
+are still pending. A separately built native headless server at the current
+source passed the isolated browser Book preview, Docs unsafe-reference export,
+and nested Docs/Book MCP and browser scoping checks. Strict all-target Clippy
+also passed with desktop features enabled; the local reduced-debug build
+repeated the `rust-objcopy` warning described below.
 
 ## Desktop chapter loading and refresh (2026-12-08)
 
