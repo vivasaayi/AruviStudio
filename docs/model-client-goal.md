@@ -68,11 +68,14 @@ trees did not select RSA for either the Linux ARM64 headless or macOS ARM64
 desktop targets; this is not a binary inspection or a clean lockfile scan.
 Clean-image and deployment acceptance of the update remain pending.
 
-The standalone model client's own lockfile was also updated in draft
-[PR #2](https://github.com/vivasaayi/aruvi-model-client/pull/2). Its 67 unit
-tests passed locally, its current RustSec scan reported no advisories (with
-the same crates.io index warning), and its Linux and macOS hosted checks
-passed. This lockfile change does not force downstream dependency resolution.
+The standalone model client's lockfile and minimum `serde_json` dependency
+were also updated in draft [PR #2](https://github.com/vivasaayi/aruvi-model-client/pull/2).
+Its 67 unit tests passed locally and its current RustSec scan reported no
+advisories (with the same crates.io index warning). Linux and macOS hosted
+checks passed for the lockfile update; checks for the later minimum-version
+change are pending. Consumers must update their client revision and resolve
+their lockfiles to receive that constraint. Studio currently pins the earlier
+client revision but independently selects the patched `serde_json` version.
 
 ## Current native Docs export (2026-12-08)
 
