@@ -11,10 +11,12 @@ only when it differs, preserving the selected hierarchy when navigating within
 the same product. The native fixture then opened the named area with its name
 populated. Mock-Tauri browser regression tests also cover the corresponding
 area and capability shortcuts; the complete 11-test semantic-tree suite, the
-frontend production build, terminology check and diff check passed. This native
-sample used a historical backend, not a newly built desktop bundle; native
-capability editing and broader desktop parity are still unverified. A new clean
-candidate and deployment are needed for this source revision.
+frontend production build, terminology check and diff check passed. A capability
+was then created in the same isolated fixture, and the native Product Book
+shortcut opened its correctly populated editor. This native sample used a
+historical backend, not a newly built desktop bundle; broader desktop parity
+remains unverified. A new clean candidate and deployment are needed for this
+source revision.
 
 ## Branch deployment revalidation (2026-12-07)
 
@@ -40,7 +42,9 @@ and browser WAV decoding passed. A disposable exact-image workflow used real
 model inference, browser approvals, skill filtering and a workspace override;
 its generated module passed behavioral assertions. Continuous browser voice
 passed with synthetic audio, real Whisper and coding inference, and simulated
-speech playback. The endpoint was `http://127.0.0.1:55004/remote` after the
+speech playback. The isolated large Book browser/MCP download fixture also
+passed against this image, including its PDF content check. The endpoint was
+`http://127.0.0.1:55004/remote` after the
 restart; the dynamic port may change. The coding host and its Studio watcher
 remain worktree/foreground processes, not durable services. These checks do not
 prove physical audio, full native-window parity, merged integration or VPS
