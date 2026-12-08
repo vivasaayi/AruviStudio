@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## VPS staging preflight recheck (2026-12-08)
+
+Read-only checks found the `dockerapps` Studio operations checkout clean at
+`1edb9dd`, rootless Docker 29.9.2 and Compose 5.6.1 available, 154 GiB free,
+and the reserved Studio Compose staging port 20280 unbound. The existing native
+Studio health endpoints on 8787 and 8788 returned HTTP 200, and both Model Host
+containers reported healthy; the staging Model Host health endpoint on 21680
+returned HTTP 200. No VPS data, checkout, service or ingress was changed. The
+checkout must still be updated to the exact merged revision after Mac
+integration acceptance; this preflight is not a staging deployment.
+
 ## MCP guarded file writes (in validation)
 
 `aruvi_repositories.write_repository_file` and its `repositories.files.write`
