@@ -60,6 +60,13 @@ unchanged before test review and then contained the verified file after
 delivery. The fixture containers and volumes were removed. This is one model
 sample, not a guarantee of general model reliability or staging readiness.
 
+A second disposable fixture using the same image drove a browser Planner turn
+against the real 7B model for an existing product area. The proposed capability
+remained unpersisted before confirmation; MCP confirmation saved it under the
+original area without replacing or duplicating that area. The response required
+three model calls, including two format retries. Fixture containers and volumes
+were removed. This sample does not establish general Planner reliability.
+
 ## Legacy hierarchy reorder atomicity (in validation)
 
 The working tree groups each legacy product-area or capability reorder into
