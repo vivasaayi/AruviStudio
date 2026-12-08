@@ -401,6 +401,11 @@ disposable native debug-service fixture did not finish within five minutes;
 after buffering and socket-mode fixes and an optional 512 KiB base64 protocol,
 the same-sized file streamed through the native debug service in 513 writes and
 passed its digest check. The picker was simulated and staging remains untested.
+An expanded disposable fixture also streamed that real file through Docker
+Studio and the host relay. One run passed, but two earlier runs stopped safely
+with a transient relay connection failure. Studio now makes bounded retries
+before any request bytes are sent; its rebuilt native server passed the large
+relay transfer. Clean-image and Docker revalidation of that retry remain pending.
 
 The `promotion_readiness` operation used by Studio exists in the separate
 `codex/studio-ci-protocol` Aruvici branch but was not found in the

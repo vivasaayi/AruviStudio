@@ -49,8 +49,6 @@ if args.large_real_artifact and not args.artifact_browser:
     parser.error("--large-real-artifact requires --artifact-browser")
 if args.relay_artifact and not args.exercise_protocol:
     parser.error("--relay-artifact requires --exercise-protocol")
-if args.relay_artifact and args.large_real_artifact:
-    parser.error("Run relay and real large artifact fixtures separately")
 studio = args.studio_binary.resolve(strict=True)
 aruvici = args.aruvici_binary.resolve(strict=True)
 
@@ -292,7 +290,8 @@ try:
                     if args.large_real_artifact:
                         database.execute("INSERT INTO artifacts(id,run_id,stage,kind,path,sha256,size) VALUES (2,1,?,?,?,?,?)", ("package", "package", str(run_root / "large.bin"), large_hash.hexdigest(), large_size))
                     if args.relay_artifact:
-                        database.execute("INSERT INTO artifacts(id,run_id,stage,kind,path,sha256,size) VALUES (2,1,?,?,?,?,?)", ("package", "package", str(run_root / "relay.bin"), hashlib.sha256(relay_bytes).hexdigest(), len(relay_bytes)))
+                        relay_artifact_id = 3 if args.large_real_artifact else 2
+                        database.execute("INSERT INTO artifacts(id,run_id,stage,kind,path,sha256,size) VALUES (?,1,?,?,?,?,?)", (relay_artifact_id, "package", "package", str(run_root / "relay.bin"), hashlib.sha256(relay_bytes).hexdigest(), len(relay_bytes)))
                 feedback_body = json.dumps({"verdict": "needs_changes", "notes": "Fixture review"}).encode()
                 try:
                     opener.open(urllib.request.Request(address + "/api/mobile/ci/runs/77/feedback", data=feedback_body, headers={"Content-Type":"application/json"}), timeout=10)
@@ -356,7 +355,7 @@ try:
                     def relay_health():
                         with opener.open(relay_base + "/health", timeout=2) as response: return response.status == 200
                     wait_for(relay_health, [ci, relay, relay_app])
-                    request = urllib.request.Request(relay_base + "/api/mobile/ci/artifacts/2/data/fast-chunk?offset=0", headers={"Authorization": "Bearer " + token})
+                    request = urllib.request.Request(relay_base + f"/api/mobile/ci/artifacts/{relay_artifact_id}/data/fast-chunk?offset=0", headers={"Authorization": "Bearer " + token})
                     with opener.open(request, timeout=20) as response: part = json.load(response)
                     if base64.b64decode(part["data_base64"], validate=True) != relay_bytes[:524288] or part["next_offset"] != 524288 or part["eof"]:
                         raise RuntimeError("Full fast artifact chunk failed through the CI relay")
@@ -367,10 +366,26 @@ try:
                         raise RuntimeError("Unauthenticated artifact bytes were accepted")
                     except urllib.error.HTTPError as error:
                         if error.code != 401: raise
-                    browser_env = dict(os.environ, ARUVI_REMOTE_URL=address, ARUVI_MOBILE_API_TOKEN=token, ARUVI_CHROME_PATH=args.artifact_browser, ARUVI_TEST_CI_DIGEST=metadata["sha256"], ARUVI_TEST_CI_PATH=str(artifact_path))
+                    # When a relay image is supplied, exercise artifact transfer
+                    # through that actual container and host relay, not the
+                    # native Studio instance used to set up the fixture.
+                    browser_base = container_base if args.relay_image else relay_base if args.relay_artifact else address
+                    browser_token = image_token if args.relay_image else token
+                    browser_env = dict(os.environ, ARUVI_REMOTE_URL=browser_base, ARUVI_MOBILE_API_TOKEN=browser_token, ARUVI_CHROME_PATH=args.artifact_browser, ARUVI_TEST_CI_DIGEST=metadata["sha256"], ARUVI_TEST_CI_PATH=str(artifact_path))
                     if args.large_real_artifact:
                         browser_env.update(ARUVI_TEST_CI_REAL_LARGE_SIZE=str(large_size), ARUVI_TEST_CI_REAL_LARGE_DIGEST=large_hash.hexdigest())
-                    subprocess.run(["node", "scripts/test-native-ci-artifact-browser.mjs"], env=browser_env, check=True)
+                    browser_result = subprocess.run(["node", "scripts/test-native-ci-artifact-browser.mjs"], env=browser_env)
+                    if browser_result.returncode:
+                        if args.relay_image:
+                            try:
+                                with socket.create_connection(("127.0.0.1", relay_port), timeout=5):
+                                    reachable = True
+                            except OSError:
+                                reachable = False
+                            print(f"Relay diagnostics: relay_running={relay.poll() is None} host_connection={reachable} ci_running={ci.poll() is None}", flush=True)
+                            probe = subprocess.run(["docker", "exec", container_id, "node", "-e", "const n=require('net'); const s=n.connect({host:'host.docker.internal',port:Number(process.argv[1])}); s.setTimeout(4000); s.on('connect',()=>{console.log('connected');s.destroy()}); s.on('timeout',()=>{console.log('timeout');s.destroy()}); s.on('error',e=>console.log(e.code));", str(relay_port)], capture_output=True, text=True, timeout=10)
+                            print('Container relay connection:', probe.stdout.strip(), flush=True)
+                        raise RuntimeError("Artifact browser fixture failed")
                 try:
                     opener.open(address + "/api/mobile/ci/artifacts/1/readiness", timeout=10)
                     raise RuntimeError("Unauthenticated artifact verification was accepted")

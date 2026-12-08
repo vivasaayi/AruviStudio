@@ -3,7 +3,7 @@ use directories::BaseDirs;
 use serde_json::{json, Value};
 use std::{
     io::{BufReader, Read, Write},
-    net::{TcpStream, ToSocketAddrs},
+    net::{SocketAddr, TcpStream, ToSocketAddrs},
     os::unix::net::UnixStream,
     path::{Path, PathBuf},
     time::Duration,
@@ -72,12 +72,13 @@ fn request_relay(address: &str, token: &str, value: Value) -> Result<Value, Stri
     if token.len() < 32 || token.len() > 1024 || token.bytes().any(|b| b.is_ascii_control()) {
         return Err("Invalid CI relay token".into());
     }
-    let mut addresses = (host.trim_matches(['[', ']']), url.port().unwrap())
+    let addresses: Vec<_> = (host.trim_matches(['[', ']']), url.port().unwrap())
         .to_socket_addrs()
-        .map_err(|_| "CI relay address is unavailable")?;
-    let mut stream = addresses
-        .find_map(|addr| TcpStream::connect_timeout(&addr, Duration::from_secs(3)).ok())
-        .ok_or("CI relay is offline")?;
+        .map_err(|_| "CI relay address is unavailable")?
+        .collect();
+    let mut stream = connect_relay(&addresses, |addr| {
+        TcpStream::connect_timeout(addr, Duration::from_secs(3))
+    })?;
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
         .map_err(|_| "CI relay timeout setup failed")?;
@@ -85,6 +86,23 @@ fn request_relay(address: &str, token: &str, value: Value) -> Result<Value, Stri
         .set_write_timeout(Some(Duration::from_secs(10)))
         .map_err(|_| "CI relay timeout setup failed")?;
     exchange(&mut stream, json!({"token":token,"request":value}))
+}
+
+fn connect_relay(
+    addresses: &[SocketAddr],
+    mut connect: impl FnMut(&SocketAddr) -> std::io::Result<TcpStream>,
+) -> Result<TcpStream, String> {
+    for attempt in 0..3 {
+        for address in addresses {
+            if let Ok(stream) = connect(address) {
+                return Ok(stream);
+            }
+        }
+        if attempt < 2 && !addresses.is_empty() {
+            std::thread::sleep(Duration::from_millis(100 * (attempt + 1)));
+        }
+    }
+    Err("CI relay is offline".into())
 }
 
 fn exchange(stream: &mut (impl Read + Write), value: Value) -> Result<Value, String> {
@@ -187,6 +205,71 @@ mod socket_tests {
         }
         assert!(
             request_relay("http://127.0.0.1:1234", "short", json!({"method":"health"})).is_err()
+        );
+    }
+
+    #[test]
+    fn relay_retries_failed_connections_before_sending_once() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(stream.try_clone().unwrap())
+                .read_line(&mut line)
+                .unwrap();
+            assert_eq!(
+                serde_json::from_str::<Value>(&line).unwrap()["method"],
+                "enqueue"
+            );
+            stream
+                .write_all(b"{\"ok\":true,\"result\":{\"accepted\":true}}\n")
+                .unwrap();
+        });
+        let mut attempts = 0;
+        let mut stream = connect_relay(&[address], |address| {
+            attempts += 1;
+            if attempts < 3 {
+                Err(std::io::Error::from(std::io::ErrorKind::ConnectionRefused))
+            } else {
+                TcpStream::connect(address)
+            }
+        })
+        .unwrap();
+        assert_eq!(attempts, 3);
+        assert_eq!(
+            exchange(&mut stream, json!({"method":"enqueue"})).unwrap()["accepted"],
+            true
+        );
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn relay_does_not_retry_after_request_is_sent() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let observer = listener.try_clone().unwrap();
+        let server = std::thread::spawn(move || {
+            let (stream, _) = listener.accept().unwrap();
+            let mut line = String::new();
+            BufReader::new(stream).read_line(&mut line).unwrap();
+            assert_eq!(
+                serde_json::from_str::<Value>(&line).unwrap()["request"]["method"],
+                "enqueue"
+            );
+            // Drop the connection after reading the request, before replying.
+        });
+        assert!(request_relay(
+            &format!("http://{address}"),
+            &"x".repeat(32),
+            json!({"method":"enqueue"})
+        )
+        .is_err());
+        server.join().unwrap();
+        observer.set_nonblocking(true).unwrap();
+        assert_eq!(
+            observer.accept().unwrap_err().kind(),
+            std::io::ErrorKind::WouldBlock
         );
     }
 }

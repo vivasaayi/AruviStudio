@@ -83,7 +83,10 @@ try {
     try { await page.waitForFunction(() => window.__realLarge.closed || window.__realLarge.aborted, null, {timeout: 300000}); }
     catch (error) { const progress = await page.evaluate(() => ({bytes: window.__realLarge.bytes, writes: window.__realLarge.writes})); throw new Error(`Real large artifact timed out after ${progress.bytes} bytes in ${progress.writes} writes`, {cause: error}); }
     const result = await page.evaluate(() => ({bytes: window.__realLarge.bytes, writes: window.__realLarge.writes, closed: window.__realLarge.closed, aborted: window.__realLarge.aborted, digest: window.__realLarge.hash.hex()}));
-    if (!result.closed || result.aborted || result.bytes !== Number(process.env.ARUVI_TEST_CI_REAL_LARGE_SIZE) || result.digest !== process.env.ARUVI_TEST_CI_REAL_LARGE_DIGEST || ![513, 4097].includes(result.writes)) throw new Error("Real large artifact transfer failed");
+    if (!result.closed || result.aborted || result.bytes !== Number(process.env.ARUVI_TEST_CI_REAL_LARGE_SIZE) || result.digest !== process.env.ARUVI_TEST_CI_REAL_LARGE_DIGEST || ![513, 4097].includes(result.writes)) {
+      const errors = await page.locator('#ciRunDetails pre').allTextContents();
+      throw new Error(`Real large artifact transfer failed: ${JSON.stringify(result)}; ${errors.filter(text => text.includes('Artifact download failed:')).join(' ')}`);
+    }
     console.log(`Real CI artifact streamed through Studio: ${result.bytes} bytes in ${result.writes} writes.`);
     await page.evaluate(() => { window.showSaveFilePicker = async () => ({ createWritable: async () => ({ write: async bytes => window.__stream.chunks.push(Array.from(bytes)), close: async () => { window.__stream.closed = true; }, abort: async () => { window.__stream.aborted = true; } }) }); });
   }

@@ -1,5 +1,25 @@
 # Shared model client and Aruvi Model Host integration
 
+## CI relay connection resilience (in validation)
+
+An expanded disposable fixture streamed a real 268,435,457-byte Aruvici
+artifact through Docker Studio and its authenticated host relay. One run
+completed with 513 verified writes; two earlier runs aborted safely after the
+container reported the relay offline, while the relay and Aruvici processes
+remained running and the relay was reachable from the Mac. The underlying
+intermittent connection cause has not been established.
+
+Studio now retries connection failures at most twice with short backoff before
+writing any request. It never retries after sending request bytes, because a
+queue or cancellation may already have taken effect. Focused Rust tests cover
+recovery after failed connections and no replay after an accepted connection
+closes without a response. A rebuilt native server streamed the same large
+artifact through a real disposable relay, verified its digest and rejected
+tampered bytes. The headless Rust library suite passed 399 tests with eight
+ignored before the final additional no-replay test. Clean-image and Docker
+validation of the retry are pending; the change cannot guarantee recovery from
+longer outages or resolve an unknown underlying Docker networking problem.
+
 ## Portfolio summary parity (in validation)
 
 The web portfolio summary now shows the desktop's strategy and domain counts,
