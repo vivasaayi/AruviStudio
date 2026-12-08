@@ -11,6 +11,14 @@ returned HTTP 200. No VPS data, checkout, service or ingress was changed. The
 checkout must still be updated to the exact merged revision after Mac
 integration acceptance; this preflight is not a staging deployment.
 
+Authenticated read-only discovery returned two installed VPS staging models:
+`smol-test` (the Model Host's 135M text plumbing fixture) and `sd-v1-5` (image).
+No dedicated coding or voice model was advertised. The staging host container
+has a 6 GiB memory limit; the VPS reported 31 GiB total and 29 GiB available at
+the time of the check. A staging coding-model choice and any change to that
+shared host's model inventory or resource limit remain open. The small text
+model can validate connectivity but does not establish coding-model quality.
+
 ## MCP guarded file writes (in validation)
 
 `aruvi_repositories.write_repository_file` and its `repositories.files.write`
