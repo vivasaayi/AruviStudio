@@ -1,5 +1,22 @@
 # Shared model client and Aruvi Model Host integration
 
+## Launchd watcher integration fixture (2026-12-08)
+
+The actual LaunchAgent manager and watcher were exercised together using a
+temporary home and checkout, a disposable Studio container with persistent
+fixture data, and two simulated inference-scoped Model Hosts. The watcher
+verified that each token was denied a management route, configured a provider,
+followed a host-port and token change without replacing its provider ID, and
+completed MCP inference before and after rotation. It revalidated the scope
+after an actual launchd process restart, observed a Studio outage, and resumed
+inference with the same provider ID after the Studio container restarted.
+The temporary plist and logs were private and contained none of the synthetic
+credentials, and the test removed its service, container and temporary data. Reproduce on macOS
+with `bash scripts/test native-model-host-launchd-integration`; it uses the
+worktree image by default, or `ARUVI_TEST_APP_IMAGE` to select a candidate.
+This uses simulated hosts and a temporary launchd service. It does not install
+the branch login agent or establish behavior across logout/login.
+
 ## Opt-in worktree watcher service (2026-12-08)
 
 `scripts/native-model-host-watcher` can render, install, inspect and remove a

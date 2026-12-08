@@ -277,6 +277,12 @@ actual logout/login remains unverified. `status` reports registration and file
 presence, not model availability, synchronization success or credential scope
 enforcement. No login agent is installed by default.
 
+`bash scripts/test native-model-host-launchd-integration` exercises the real
+manager and watcher with a disposable Studio container and simulated scoped
+hosts on macOS. It checks token and port rotation, watcher and Studio restarts,
+provider identity, credential-free logs and cleanup; it does not validate the
+chosen deployed host or an actual login cycle.
+
 To exercise the browser workflow without changing the running service's data, run
 `scripts/test-container-workflow.sh` after `bash scripts/env worktree up`. It starts a
 temporary server and repository on the worktree network and a simulated model provider, then checks task creation,
