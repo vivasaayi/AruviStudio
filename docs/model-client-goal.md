@@ -1,5 +1,21 @@
 # Shared model client and Aruvi Model Host integration
 
+## Desktop Product Book edit shortcut (2026-12-07)
+
+The isolated native Tauri fixture became accessible again. With its older
+`d5940a47` backend and the current development frontend, opening a Product
+Book chapter's Edit Product Area action showed a blank edit form. The product
+detail route unconditionally reset the workspace selection on mount, clearing
+the area selected by the overview. The route now changes the active product
+only when it differs, preserving the selected hierarchy when navigating within
+the same product. The native fixture then opened the named area with its name
+populated. Mock-Tauri browser regression tests also cover the corresponding
+area and capability shortcuts; the complete 11-test semantic-tree suite, the
+frontend production build, terminology check and diff check passed. This native
+sample used a historical backend, not a newly built desktop bundle; native
+capability editing and broader desktop parity are still unverified. A new clean
+candidate and deployment are needed for this source revision.
+
 ## Branch deployment revalidation (2026-12-07)
 
 The user cleared rebuildable Rust development artifacts and the Mac had about

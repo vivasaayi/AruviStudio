@@ -116,6 +116,23 @@ test("product management renders every child task for the selected story", async
   await expect(page.getByText("Tasks", { exact: true })).toBeVisible();
 });
 
+test("product overview edit preserves the selected product area across navigation", async ({ page }) => {
+  await page.goto("/product-overview");
+  await expect(page.getByRole("heading", { name: "Product Book" })).toBeVisible();
+  await page.getByRole("button", { name: "Edit Product Area", exact: true }).first().click();
+  await expect(page.getByText("Edit Product Area: Core Math Engine", { exact: true })).toBeVisible();
+  await expect(page.locator('input[value="Core Math Engine"]')).toBeVisible();
+});
+
+test("product overview edit preserves the selected capability across navigation", async ({ page }) => {
+  await page.goto("/product-overview");
+  await page.getByText("Core Math Engine", { exact: true }).click();
+  await expect(page.getByText("Expression Evaluation", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Edit Capability", exact: true }).first().click();
+  await expect(page.getByText("Edit Capability: Expression Evaluation", { exact: true })).toBeVisible();
+  await expect(page.locator('input[value="Expression Evaluation"]')).toBeVisible();
+});
+
 test("product overview avoids full tree and work item loads until a chapter is opened", async ({ page }) => {
   await page.goto("/products");
 

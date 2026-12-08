@@ -8,7 +8,7 @@ export function ProductDetailPage() {
   const { setActiveProduct } = useWorkspaceStore();
 
   useEffect(() => {
-    if (productId) {
+    if (productId && productId !== useWorkspaceStore.getState().activeProductId) {
       setActiveProduct(productId);
     }
   }, [productId, setActiveProduct]);
