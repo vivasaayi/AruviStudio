@@ -1,5 +1,21 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current-image provider and workflow revalidation (2026-12-08)
+
+The deployed `ac41759e` image passed the complete isolated 71-test workflow
+suite and its delivery postchecks. These included simulated DeepSeek speech
+transcription and synthesis through browser, API and MCP, OpenAI-compatible
+speech, Anthropic streaming and error/usage handling, continuous voice, and a
+product-to-delivery MCP workflow. This does not verify live third-party
+credentials or physical audio.
+
+An initial filtered provider run passed all four selected tests but the host
+fixture then incorrectly demanded artifacts from unrelated workflow tests and
+exited nonzero. The wrapper now always checks the independent safety invariants
+and explicitly skips full-suite delivery postchecks when any extra Playwright
+arguments are supplied. A repeated filtered run passed and printed that
+limitation; a separate unfiltered run passed all 71 tests and all postchecks.
+
 ## Launchd watcher integration fixture (2026-12-08)
 
 The actual LaunchAgent manager and watcher were exercised together using a

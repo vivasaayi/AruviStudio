@@ -18,4 +18,5 @@ if [[ -n "${ARUVI_TEST_WHISPER_AUDIO:-}" ]]; then
 fi
 docker exec "$browser" sh -c 'cp /project/package.json /project/package-lock.json /project/playwright.remote.config.js ./ && cp -R /project/e2e-remote ./ && npm ci --silent && npx playwright test -c playwright.remote.config.js workflow.spec.js'
 
+workflow_selected_subset=0
 source "$root/scripts/test-workflow-fixture-checks.sh"

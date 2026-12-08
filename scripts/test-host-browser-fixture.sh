@@ -89,6 +89,10 @@ elif [[ $mode == workflow ]]; then
   export ARUVI_TEST_WHISPER_MODE="$whisper_test_mode" ARUVI_ISOLATED_WORKFLOW=1
   export ARUVI_TEST_REPOSITORY_PATH=/repositories/workflow-test ARUVI_TEST_PUSH_REPOSITORY_PATH=/repositories/push-fixture
   "$root/node_modules/.bin/playwright" test -c playwright.remote.config.js workflow.spec.js "$@"
+  # Any extra Playwright argument can select only part of the suite. Keep
+  # universal safety checks, but do not assert outputs from tests not run.
+  workflow_selected_subset=0
+  if (( $# )); then workflow_selected_subset=1; fi
   source "$root/scripts/test-workflow-fixture-checks.sh"
 else
   source "$root/scripts/test-ci-fixture-setup.sh"
