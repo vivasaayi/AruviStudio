@@ -1,5 +1,33 @@
 # Shared model client and Aruvi Model Host integration
 
+## Repeated-edit guard branch deployment (2026-12-08)
+
+Hosted clean-image run `48069685480` passed ARM64 and AMD64 for runtime
+`e65d30d5a0205edddd0eadb656e22ec8215d60ce`. The ARM64 archive SHA-256 was
+`5d35d22a3894b46305c2814388ee0dd037660dd4d24187ef7f3676b60a35ab55`;
+the revision, all 24 OCI blob hashes, config, imported manifest and 11 layers
+were verified. The worktree now runs image
+`sha256:4ab3e2409b17104025cba2787229f971cf27b05c865cc59a632fa2e7ac16b318`.
+The source database and consistent predeployment backup passed `quick_check`,
+with no recorded active jobs. The backup is
+`/private/tmp/aruvi-deploy-e65d30d5/final-predeploy.db`, SHA-256
+`23eb0874a84a64db52869c2e2d9c6527147067a651d1993a1a5f51023383c01c`;
+the previous image is tagged `aruvi-studio-worktree-backup:pre-e65d30d5`.
+
+Restart acceptance passed product persistence, PDF, mobile/MCP authentication
+and published-origin protection. The deployed UI passed phone and desktop
+layout checks across 13 sections, and real local 7B MCP Copilot and coding
+checks passed. The current URL is `http://127.0.0.1:55096/remote`; its port
+can change on recreation.
+
+Before deployment, a disposable two-file workflow on this exact image stopped
+at the test gate because the real 7B model produced the first file but omitted
+`src/index.js`. The disposable remote remained unchanged. Prior native samples
+for new, existing and linked modules passed, while another existing-module
+sample failed behavior review. These samples demonstrate variable model quality,
+not reliable task completion; review gates remain necessary. Full desktop
+parity, physical audio, merged integration and VPS staging remain open.
+
 ## Real coding model failures and repeated-edit guard (in validation)
 
 Two disposable workflows using the current `e8604d53` image and the real local
@@ -20,8 +48,9 @@ to insert a function.
 This addresses the observed repeated-edit sequence, not every way a model can
 produce invalid or incorrect code. Focused guard and simulated tool-loop tests
 passed as part of the headless Rust suite (402 passed, eight ignored), and
-strict headless Clippy passed. Clean-image validation, real-model container
-revalidation and branch deployment of the fix remain pending.
+strict headless Clippy passed. Clean-image validation and branch deployment
+subsequently passed as recorded above; a real-model container sample failed its
+test gate and remains a model-quality limitation.
 
 A freshly built native server at `e65d30d5` subsequently completed a separate
 real 7B-model MCP product-to-delivery fixture. Its generated JavaScript passed
@@ -3504,13 +3533,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; typed production Docs and Book rendering, renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks and additional interactions are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `e8604d53` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 444 tests (nine ignored); the headless suite passed 402 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA advisory and RustSec warnings are recorded above. |
+| Builds, tests and security | Runtime `e65d30d5` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 444 tests (nine ignored); the headless suite passed 402 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA advisory and RustSec warnings are recorded above. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `e8604d53` is deployed and validated in the Mac
+  merged revision. Runtime `e65d30d5` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
