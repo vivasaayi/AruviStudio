@@ -20,6 +20,13 @@ try {
   }
   const result=async (tool,action,args) => {const reply=await call(tool,action,args); assert(!reply.isError,JSON.stringify(reply)); return reply.structuredContent.result;};
   const repo=await result('aruvi_repositories','register_repository',{name:'Edit workspace',local_path:paths[0],default_branch:'main'});
+  const fileArgs={repository_id:repo.id,relative_path:'fixture.txt',expected_root:paths[0]};
+  const save=await fetch(base+'/api/mobile/repository-file/save',{method:'POST',headers,body:JSON.stringify({...fileArgs,expected_content:'same content\n',content:'browser update\n'})});
+  assert.equal(save.status,200);
+  assert((await call('aruvi_repositories','write_repository_file',{...fileArgs,expected_content:'same content\n',content:'stale MCP update\n'})).isError);
+  assert.equal(await readFile(join(paths[0],'fixture.txt'),'utf8'),'browser update\n');
+  await result('aruvi_repositories','write_repository_file',{...fileArgs,expected_content:'browser update\n',content:'same content\n'});
+  console.log('Browser save and guarded MCP write reject stale file content.');
   await result('aruvi_repositories','register_repository',{name:'Other workspace',local_path:paths[1],default_branch:'main'});
   const product=await result('aruvi_catalog','create_product',{name:'Workspace edit fixture'});
   const task1=await result('aruvi_work_items','create_work_item',{product_id:product.id,title:'Inherited branch',work_item_type:'task'});

@@ -87,7 +87,7 @@ pub(super) fn legacy_tool_definitions() -> Vec<ToolDefinition> {
         ),
         action_tool(
             "aruvi_repositories",
-            "Register repositories, attach them to product or product-area scope, create workspaces, and edit files. apply_reviewed_repository_patches takes repository_id, expected_root, and patches with path, patch, base_sha256 and expected_exists. It checks all targets before writing, then returns applied paths, nullable error and failed_path. Writes are sequential; an error can leave earlier files and the failed file changed. A lost response requires inspecting all targets.",
+            "Register repositories, attach them to product or product-area scope, create workspaces, and edit files. For write_repository_file, expected_root and expected_content optionally reject workspace or file changes. apply_reviewed_repository_patches takes repository_id, expected_root, and patches with path, patch, base_sha256 and expected_exists. It checks all targets before writing, then returns applied paths, nullable error and failed_path. Writes are sequential; an error can leave earlier files and the failed file changed. A lost response requires inspecting all targets.",
             &[
                 "register_repository",
                 "update_repository",

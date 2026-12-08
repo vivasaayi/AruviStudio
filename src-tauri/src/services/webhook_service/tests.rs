@@ -1852,6 +1852,89 @@ async fn workspace_write_guards_reject_a_changed_repository_root() {
 }
 
 #[tokio::test]
+async fn mcp_file_writes_can_guard_against_browser_changes() {
+    let state = make_test_state("mcp_file_content_guard").await;
+    settings_repo::set_setting(&state.db, "mobile.api_token", "workspace-guard-token")
+        .await
+        .unwrap();
+    let router = build_webhook_router(state.clone());
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir
+        .path()
+        .canonicalize()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let file = dir.path().join("file.txt");
+    std::fs::write(&file, "").unwrap();
+    crate::persistence::repository_repo::create_repository(
+        &state.db,
+        "content-guard",
+        "Fixture",
+        &root,
+        "",
+        "main",
+    )
+    .await
+    .unwrap();
+    let save = json!({"repository_id":"content-guard", "relative_path":"file.txt", "expected_root":root, "expected_content":"", "content":"browser edit\n"});
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            "/api/mobile/repository-file/save",
+            Some("workspace-guard-token"),
+            Some(save)
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let stale = json!({"action":"write_repository_file", "arguments":{"repository_id":"content-guard", "relative_path":"file.txt", "expected_root":root, "expected_content":"", "content":"stale edit\n"}});
+    assert!(
+        crate::mcp::dispatch_tool(&state, "aruvi_repositories", stale)
+            .await
+            .unwrap_err()
+            .to_string()
+            .contains("File changed")
+    );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "browser edit\n");
+    let fresh = json!({"repositoryId":"content-guard", "relativePath":"file.txt", "expectedRoot":root, "expectedContent":"browser edit\n", "content":"MCP edit\n"});
+    crate::mcp::dispatch_tool(&state, "repositories.files.write", fresh)
+        .await
+        .unwrap();
+    let stale_browser = json!({"repository_id":"content-guard", "relative_path":"file.txt", "expected_root":root, "expected_content":"browser edit\n", "content":"stale browser edit\n"});
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            "/api/mobile/repository-file/save",
+            Some("workspace-guard-token"),
+            Some(stale_browser)
+        )
+        .await
+        .0,
+        StatusCode::CONFLICT
+    );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "MCP edit\n");
+    for (path, baseline) in [("file.txt", json!(false)), ("missing.txt", json!(""))] {
+        let invalid = json!({"action":"write_repository_file", "arguments":{"repository_id":"content-guard", "relative_path":path, "expected_content":baseline, "content":"unexpected"}});
+        assert!(
+            crate::mcp::dispatch_tool(&state, "aruvi_repositories", invalid)
+                .await
+                .is_err()
+        );
+    }
+    assert!(!dir.path().join("missing.txt").exists());
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "MCP edit\n");
+    let legacy = json!({"action":"write_repository_file", "arguments":{"repository_id":"content-guard", "relative_path":"file.txt", "content":"legacy edit\n"}});
+    crate::mcp::dispatch_tool(&state, "aruvi_repositories", legacy)
+        .await
+        .unwrap();
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "legacy edit\n");
+}
+
+#[tokio::test]
 async fn remote_bridge_tokens_are_write_only_conflict_aware_and_rotate_auth() {
     let state = make_test_state("remote_bridge_tokens").await;
     let old_mobile = "synthetic-mobile-old";

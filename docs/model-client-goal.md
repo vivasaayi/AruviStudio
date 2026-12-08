@@ -1,5 +1,21 @@
 # Shared model client and Aruvi Model Host integration
 
+## MCP guarded file writes (in validation)
+
+`aruvi_repositories.write_repository_file` and its `repositories.files.write`
+alias now accept an optional `expected_content` or `expectedContent` baseline.
+The server reads and compares the file while holding the same workspace database
+write lock used by guarded browser saves. A mismatch or missing file rejects
+the write. The baseline is optional for compatibility; legacy writes without it
+remain last-write-wins, and independent filesystem writers can race the check.
+
+Native Rust and disposable HTTP MCP/browser tests passed for a stale MCP write
+after a browser save, a successful current write, stale browser save rejection,
+an empty baseline and the legacy behavior. A larger browser fixture now includes
+the MCP conflict case. The complete headless Rust library suite passed 401 tests
+with eight ignored, and strict headless Clippy passed. Clean-image and deployed
+validation remain pending.
+
 ## CI relay connection resilience (in validation)
 
 An expanded disposable fixture streamed a real 268,435,457-byte Aruvici

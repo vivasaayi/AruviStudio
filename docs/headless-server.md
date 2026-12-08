@@ -754,10 +754,13 @@ For workspace files, `aruvi_repositories.read_repository_file` returns the
 current `workspace_root` as well as the file content. Pass that value as
 `expected_root` to `write_repository_file`, `apply_repository_patch`, or
 `apply_reviewed_repository_patch` to reject a workspace path change before a
-write. The check and write hold a SQLite write lock against cooperating database
-updates. This does not prevent external filesystem changes or provide a file
-content conflict check for `write_repository_file`. The root argument is optional
-for existing clients; omitting it retains their previous path-selection behavior.
+write. For `write_repository_file`, also pass the exact previously read content
+as `expected_content` to reject a changed file. An empty string is a valid
+baseline. The check and write hold a SQLite write lock against cooperating
+browser, guarded desktop and MCP writers using the same database. Legacy desktop
+writes and independent filesystem writers can still race between the check and
+write. Both arguments are optional for existing clients; omitting them retains
+the prior path-selection and last-write-wins behavior.
 
 For a large UTF-8 artifact, call `aruvi_checkpoints` with
 `{"action":"read_artifact_page","arguments":{"artifact_id":"ARTIFACT_ID"}}`.

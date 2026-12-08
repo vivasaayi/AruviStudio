@@ -2134,6 +2134,12 @@ test("browser registers and attaches a container workspace", async ({ page, requ
       await page.getByLabel("Selected file contents").press("ControlOrMeta+s");
       await expect(page.locator("#status")).toHaveText("File saved");
       expect((await call("aruvi_repositories", "read_repository_file", { repository_id: repositoryId, relative_path: "inspection.txt" })).content).toBe("saved from browser\n");
+      const guarded = {repository_id:repositoryId, relative_path:"inspection.txt", expected_content:"workspace inspection fixture\n", content:"stale MCP edit\n"};
+      const guardedConflict = await request.post("/api/mcp", {headers:{Authorization:`Bearer ${mcpToken}`}, data:{jsonrpc:"2.0",id:99,method:"tools/call",params:{name:"aruvi_repositories",arguments:{action:"write_repository_file",arguments:guarded}}}});
+      expect((await guardedConflict.json()).result.isError).toBeTruthy();
+      expect((await call("aruvi_repositories", "read_repository_file", {repository_id:repositoryId, relative_path:"inspection.txt"})).content).toBe("saved from browser\n");
+      await call("aruvi_repositories", "write_repository_file", {...guarded, expected_content:"saved from browser\n", content:"guarded MCP edit\n"});
+      await call("aruvi_repositories", "write_repository_file", {...guarded, expected_content:"guarded MCP edit\n", content:"saved from browser\n"});
       await page.getByLabel("Selected file contents").fill("unsaved during refresh\n");
       await call("aruvi_repositories", "write_repository_file", { repository_id: repositoryId, relative_path: "new-after-open.txt", content: "new file\n" });
       await page.getByRole("button", { name: "Refresh file tree" }).click();

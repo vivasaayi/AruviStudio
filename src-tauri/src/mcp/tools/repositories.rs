@@ -193,11 +193,33 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             let repository_id =
                 args.required_string(&["repository_id", "repositoryId"], "repository_id")?;
             let expected = args.optional_string(&["expected_root", "expectedRoot"])?;
+            let expected_content = args.optional_deserialize::<String>(
+                &["expected_content", "expectedContent"],
+                "expected_content",
+            )?;
+            if expected_content
+                .as_ref()
+                .is_some_and(|content| content.len() > 2 * 1024 * 1024)
+            {
+                return Err(AppError::Validation(
+                    "Expected file content exceeds the 2 MiB limit".into(),
+                ));
+            }
             let (transaction, root) =
                 lock_repository_root(state, &repository_id, expected.as_deref()).await?;
+            let relative_path =
+                args.required_string(&["relative_path", "relativePath"], "relative_path")?;
+            if let Some(expected_content) = expected_content {
+                let current = repo_service::read_repository_file(&root, &relative_path)?;
+                if current != expected_content {
+                    return Err(AppError::Validation(
+                        "File changed since it was opened; reopen it before saving".into(),
+                    ));
+                }
+            }
             repo_service::write_repository_file(
                 &root,
-                &args.required_string(&["relative_path", "relativePath"], "relative_path")?,
+                &relative_path,
                 &args.required_string(&["content"], "content")?,
             )?;
             transaction.commit().await?;
