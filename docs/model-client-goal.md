@@ -57,6 +57,15 @@ action returned a redacted MCP `tool_error`; its cause was not established and
 the disposable origin remained unchanged. These samples do not establish
 consistent model quality or staging acceptance.
 
+The native fixture now reports bounded workflow test-artifact status and exit
+information after an action error without printing provider response bodies. A
+real-model control deliberately configured a missing test file; through both
+official-SDK HTTP and stdio transports, the artifact identified that failure
+and the disposable origin remained unchanged. A subsequent normal HTTP
+new-module workflow passed syntax and behavior review and delivered the reviewed
+file. The original redacted HTTP error's cause remains unknown; the new
+diagnostics cannot retroactively recover its removed fixture data.
+
 ## Real coding model failures and repeated-edit guard (in validation)
 
 Two disposable workflows using the current `e8604d53` image and the real local

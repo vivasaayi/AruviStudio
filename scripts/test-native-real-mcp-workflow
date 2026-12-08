@@ -27,6 +27,7 @@ parser.add_argument("--model", default="qwen25-coder-7b-q4")
 parser.add_argument("--scenario", choices=("new-module", "extend-module", "multi-file"), default="new-module")
 parser.add_argument("--sdk-dir", type=Path, help="Official MCP TypeScript SDK package directory")
 parser.add_argument("--transport", choices=("http", "stdio"), default="http", help="stdio requires the official SDK and standalone MCP binary")
+parser.add_argument("--expect-test-failure", action="store_true", help="Require the test gate to reject an intentionally missing fixture file")
 args = parser.parse_args()
 if args.transport == "stdio" and not args.sdk_dir:
     parser.error("--transport stdio requires --sdk-dir")
@@ -173,6 +174,8 @@ try:
         if args.scenario == "multi-file":
             syntax_check.write_text(build_multifile_syntax_check())
         test_argv = [node, str(syntax_check)] if args.scenario == "multi-file" else [node, "--check", "src/math.js"]
+        if args.expect_test_failure:
+            test_argv = [node, "--check", "src/aruvi-intentionally-missing.js"]
         for key, value in [("workflow.auto_start_after_work_item_approval", "false"), ("workflow.auto_approve_plan", "false"),
                            ("workflow.auto_approve_test_review", "false"), ("workflow.test_argv", json.dumps(test_argv))]:
             call("aruvi_settings", "set_setting", {"key": key, "value": value})
@@ -205,11 +208,29 @@ try:
 
         try:
             call("aruvi_workflows", "handle_workflow_user_action", {"workflow_run_id": run_id, "action": "approve"})
-        except (RuntimeError, OSError, urllib.error.URLError):
+        except (RuntimeError, OSError, urllib.error.URLError) as failure:
             if not origin_unchanged():
                 raise RuntimeError("Fixture origin changed during failed workflow")
             print("Failed workflow left the disposable Git origin unchanged.", flush=True)
+            report = None
+            try:
+                artifacts = call("aruvi_checkpoints", "list_work_item_artifacts", {"work_item_id": item["id"]})
+                matches = [entry for entry in artifacts if entry.get("artifact_type") == "workflow_test_result" and entry.get("workflow_run_id") == run_id]
+                if len(matches) == 1:
+                    report = json.loads(call("aruvi_checkpoints", "read_artifact_content", {"artifact_id": matches[0]["id"]})["content"])
+                    status = report.get("status") if report.get("status") in ("passed", "failed", "skipped") else "unknown"
+                    exit_code = report.get("exit_code") if isinstance(report.get("exit_code"), int) else None
+                    print(f"Workflow test artifact: status={status}, exit_code={exit_code}, timed_out={report.get('timed_out') is True}", flush=True)
+            except (RuntimeError, OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
+                print("Workflow test artifact unavailable.", flush=True)
+            if args.expect_test_failure:
+                if not report or report.get("status") != "failed" or "aruvi-intentionally-missing.js" not in report.get("stderr", ""):
+                    raise RuntimeError("Workflow failed for a reason other than the intentional missing file") from failure
+                print("The test gate rejected the intentionally missing file.", flush=True)
+                sys.exit(0)
             raise
+        if args.expect_test_failure:
+            raise RuntimeError("Expected the intentionally missing file to fail the test gate")
         run = call("aruvi_workflows", "get_workflow_run", {"workflow_run_id": run_id})
         if run["current_stage"] != "pending_test_review":
             raise RuntimeError("Workflow did not reach test review")
