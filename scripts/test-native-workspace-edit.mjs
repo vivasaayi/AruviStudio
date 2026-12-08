@@ -7,7 +7,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import net from 'node:net';
 import { chromium } from '@playwright/test';
 const root=await mkdtemp(join(tmpdir(),'aruvi-workspace-edit-'));
-let server,browser;
+let server,secondServer,browser;
 try {
   const paths=[]; for (const name of ['first','other','replacement','race']) { const dir=join(root,name); await mkdir(dir); execFileSync('git',['init','-q',dir]); await writeFile(join(dir,'fixture.txt'),'same content\n'); paths.push(await realpath(dir)); }
   const port=await new Promise(done => { const s=net.createServer(); s.listen(0,'127.0.0.1',() => {const p=s.address().port;s.close(()=>done(p));});});
@@ -27,6 +27,24 @@ try {
   assert.equal(await readFile(join(paths[0],'fixture.txt'),'utf8'),'browser update\n');
   await result('aruvi_repositories','write_repository_file',{...fileArgs,expected_content:'browser update\n',content:'same content\n'});
   console.log('Browser save and guarded MCP write reject stale file content.');
+  const secondPort=await new Promise(done => {const s=net.createServer();s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>done(p));});});
+  const secondBase=`http://127.0.0.1:${secondPort}`;
+  secondServer=spawn(resolve('src-tauri/target/debug/aruvi-studio-server'),[],{stdio:'ignore',env:{...process.env,ARUVI_APP_DATA_DIR:root,ARUVI_DB_PATH:db,ARUVI_WEBHOOK_HOST:'127.0.0.1',ARUVI_WEBHOOK_PORT:String(secondPort),ARUVI_MOBILE_API_TOKEN:token,ARUVI_MCP_API_TOKEN:token}});
+  for (let i=0;;i++) { if (secondServer.exitCode!==null || i===120) throw new Error('Second native fixture did not start'); try {if ((await fetch(secondBase+'/health')).ok) break;} catch {} await new Promise(r=>setTimeout(r,250)); }
+  for (let i=0;i<5;i++) {
+    const baseline=`race baseline ${i}\n`;
+    await result('aruvi_repositories','write_repository_file',{...fileArgs,content:baseline});
+    const rpcBody={jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'aruvi_repositories',arguments:{action:'write_repository_file',arguments:{...fileArgs,expected_content:baseline,content:'MCP winner\n'}}}};
+    const [mcpResponse,browserResponse]=await Promise.all([
+      fetch(base+'/api/mcp',{method:'POST',headers,body:JSON.stringify(rpcBody)}),
+      fetch(secondBase+'/api/mobile/repository-file/save',{method:'POST',headers,body:JSON.stringify({...fileArgs,expected_content:baseline,content:'browser winner\n'})}),
+    ]);
+    const mcpReply=(await mcpResponse.json()).result, mcpOk=!mcpReply.isError;
+    assert((mcpOk && browserResponse.status===409) || (!mcpOk && browserResponse.status===200));
+    assert.equal(await readFile(join(paths[0],'fixture.txt'),'utf8'),mcpOk?'MCP winner\n':'browser winner\n');
+  }
+  await result('aruvi_repositories','write_repository_file',{...fileArgs,content:'same content\n'});
+  console.log('Two native servers serialized five browser/MCP file races.');
   await result('aruvi_repositories','register_repository',{name:'Other workspace',local_path:paths[1],default_branch:'main'});
   const product=await result('aruvi_catalog','create_product',{name:'Workspace edit fixture'});
   const task1=await result('aruvi_work_items','create_work_item',{product_id:product.id,title:'Inherited branch',work_item_type:'task'});
@@ -92,4 +110,4 @@ try {
   const suiteStatus=await new Promise((done,reject)=>{suite.once('error',reject);suite.once('exit',(code,signal)=>done({code,signal}));});
   if (suiteStatus.code!==0) throw new Error(`Remote browser test failed: ${suiteStatus.code ?? suiteStatus.signal}`);
   console.log('Workspace edit browser/MCP tests passed: stale snapshots, duplicates, active runs, atomic rollback and branch propagation.');
-} finally { await browser?.close(); if (server && server.exitCode===null && server.signalCode===null) {server.kill(); await new Promise(r=>server.once('exit',r));} await rm(root,{recursive:true,force:true}); }
+} finally { await browser?.close(); for (const process of [secondServer,server]) if (process && process.exitCode===null && process.signalCode===null) {process.kill(); await new Promise(r=>process.once('exit',r));} await rm(root,{recursive:true,force:true}); }

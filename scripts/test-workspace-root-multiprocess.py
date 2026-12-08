@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise workspace root guards with two disposable Linux Studio servers."""
 import hashlib
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -8,6 +9,7 @@ import secrets
 import selectors
 import subprocess
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.request
@@ -109,6 +111,28 @@ try:
         assert result(endpoints[1], 'read_repository_file', {'repository_id': repo['id'], 'relative_path': 'file.txt'})['content'] == 'same content\n'
         result(endpoints[1], 'write_repository_file', {'repository_id': repo['id'], 'relative_path': 'file.txt', 'expected_root': '/data/first', 'content': 'current root\n'})
         assert result(endpoints[0], 'read_repository_file', {'repository_id': repo['id'], 'relative_path': 'file.txt'})['content'] == 'current root\n'
+        # Two servers share the same database and file. Start an MCP write and
+        # browser save with the same baseline; exactly one may commit.
+        for iteration in range(5):
+            baseline = f'baseline {iteration}\n'
+            result(endpoints[0], 'write_repository_file', {'repository_id': repo['id'], 'relative_path': 'file.txt', 'expected_root': '/data/first', 'content': baseline})
+            gate = threading.Barrier(2)
+            def mcp_write():
+                gate.wait(timeout=10)
+                return rpc(endpoints[0], 'write_repository_file', {'repository_id': repo['id'], 'relative_path': 'file.txt', 'expected_root': '/data/first', 'expected_content': baseline, 'content': 'MCP winner\n'})
+            def browser_write():
+                gate.wait(timeout=10)
+                return request(endpoints[1], '/api/mobile/repository-file/save', {'repository_id': repo['id'], 'relative_path': 'file.txt', 'expected_root': '/data/first', 'expected_content': baseline, 'content': 'browser winner\n'})
+            with ThreadPoolExecutor(max_workers=2) as workers:
+                mcp_future = workers.submit(mcp_write); browser_future = workers.submit(browser_write)
+                mcp_reply, (browser_status, _) = mcp_future.result(timeout=45), browser_future.result(timeout=45)
+            mcp_ok = not mcp_reply.get('isError')
+            if (mcp_ok, browser_status) not in ((True, 409), (False, 200)):
+                raise RuntimeError('Guarded file race did not produce exactly one successful write')
+            final = result(endpoints[0], 'read_repository_file', {'repository_id': repo['id'], 'relative_path': 'file.txt'})['content']
+            if final != ('MCP winner\n' if mcp_ok else 'browser winner\n'):
+                raise RuntimeError('Guarded file race persisted the wrong result')
+        print('Two servers serialized five browser/MCP file races; exactly one writer succeeded each time.')
         print('Two Linux servers rejected stale browser and MCP writes and coordinated a concurrent path update.')
 finally:
     if writer and writer.poll() is None:

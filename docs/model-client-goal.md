@@ -18,6 +18,12 @@ Its disposable repository remains at `/private/tmp/aruvi-mcp-guard-pb85B0`
 Rust library suite passed 401 tests with eight ignored, and strict headless
 Clippy passed. Clean-image and deployed validation remain pending.
 
+An additional disposable fixture raced a browser save and MCP write against
+the same baseline through two native server processes sharing a database. In
+five races exactly one writer succeeded and its contents persisted. A matching
+two-container fixture rejected the preceding `09b83143` image, which does not
+implement the MCP content guard; a passing run on the new image is still needed.
+
 ## CI relay connection resilience (in validation)
 
 An expanded disposable fixture streamed a real 268,435,457-byte Aruvici
