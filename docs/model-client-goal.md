@@ -1,5 +1,29 @@
 # Shared model client and Aruvi Model Host integration
 
+## Planner snapshot image and branch acceptance (2026-12-08)
+
+Hosted clean-image run `48062301006` passed ARM64 and AMD64 for
+`e8604d5336fc00f0d80194ffd4b3d36e412653c8`. The ARM64 archive checksum,
+revision, all 24 OCI blob digests, imported manifest and 11 layers were
+verified. The isolated worktree now runs image
+`sha256:4bde4d023901510b549cf22733c4e6bbd6af99544565d00eb9a0b32d3f768563`.
+Before deployment the database and a consistent backup passed `quick_check`,
+with no recorded active jobs. The backup is
+`/private/tmp/aruvi-deploy-e8604d53/final-predeploy.db`, SHA-256
+`f5a15654dcdb38c4e51d1fa3ec03e2452c8d2acad17fcd4d7ba59e8cd8ad53e7`;
+the previous image is tagged `aruvi-studio-worktree-backup:pre-e8604d53`.
+
+Restart acceptance passed product persistence, PDF, MCP and mobile authorization
+and published-origin protection. The deployed browser passed phone and desktop
+layout checks across 13 sections; published-port MCP origin checks and real 7B
+MCP Copilot and coding checks also passed. On the exact image a disposable
+browser fixture verified export of an earlier Planner snapshot after a later
+proposal. A separate Docker fixture used the real 7B model for two proposals,
+verified both downloaded snapshots and confirmed the requested hierarchy through
+MCP. The current branch URL is `http://127.0.0.1:55086/remote`; the port can
+change when the container is recreated. Native-window and physical-audio
+acceptance, complete desktop parity, integration and VPS staging remain open.
+
 ## Rust debug artifact cleanup (2026-12-08)
 
 After the local checks finished and no Cargo or native Studio server process
