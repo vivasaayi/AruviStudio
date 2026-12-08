@@ -1,5 +1,40 @@
 # Shared model client and Aruvi Model Host integration
 
+## Patched-client branch deployment (2026-12-08)
+
+Hosted clean-image run `48079114127` passed ARM64 and AMD64 for runtime
+`94e29dc81147aec15dc588350b99523e4bdab432`, which pins client `cefeb7a8`.
+The ARM64 archive SHA-256 was
+`865b3380743b5a9106fb00de927acceb0ce90bd35e95b4f0619a8bcaad2662a7`;
+its revision, 24 OCI blob hashes, config, imported manifest and 11 layers were
+verified. The worktree now runs
+`sha256:cf1fab9de495e7929b7318693d7d70fc19824374c314007af08e53f6e614e488`.
+The database and consistent predeployment backup passed `quick_check`, with no
+recorded active jobs. The backup is
+`/private/tmp/aruvi-deploy-94e29dc8/final-predeploy.db`, SHA-256
+`81c09a435d7f99a8fc2a6a596ea275f8faac832f35dc2c78aa5459eaf5927153`;
+the previous image is tagged `aruvi-studio-worktree-backup:pre-94e29dc8`.
+
+Restart acceptance passed persistence, PDF, mobile/MCP authentication and
+published-origin protection. Phone and desktop layout checks covered 13
+sections, real 7B MCP Copilot/coding checks passed, and a synthetic
+Piper/Whisper round trip passed through MCP. A disposable real-model browser
+Planner fixture on this image created and confirmed a selected-node draft and
+verified two proposal snapshots. The current branch URL is
+`http://127.0.0.1:55104/remote`; its port can change on recreation.
+The local mocked-desktop browser suite passed all 91 tests, 143 frontend unit
+tests passed, and terminology checks passed. These do not establish physical
+native-window or audio acceptance. The hosted application test run was still
+in progress when this checkpoint was written.
+
+A separate real 7B two-file workflow on the exact image passed the syntax gate,
+enabled/disabled skill check and workspace isolation check, but independent
+behavior review rejected the model's incorrect module wiring. Test approval
+and delivery were not performed, and the disposable origin was unchanged.
+This does not negate earlier successful samples or prove general model quality.
+The client security revision is still in draft PR #2; merged integration,
+full parity and VPS staging remain open.
+
 ## Shared-client security pin update (in validation)
 
 Studio and its independent consumer now pin the tested client security-PR
@@ -25,8 +60,8 @@ tests on macOS and 33 in its Linux Docker fixture. Studio's offline headless
 server and MCP checks passed. The updated independent client also passed real
 7B Model Host discovery, completion, streaming, JSON mode and token-limit
 checks, plus a separate synthetic Piper/Whisper round trip against the native
-integration host. Clean application images, branch deployment and the client
-PR's integration into its default branch remain pending.
+integration host. Clean-image and branch deployment checks passed as recorded
+above; the client PR's integration into its default branch remains pending.
 The pinned independent consumer also passed the real text and synthetic speech
 probes from Linux ARM64 and emulated Linux AMD64 containers. The coding host
 used `qwen25-coder-7b-q4`; the native integration host supplied
@@ -48,8 +83,8 @@ test review; syntax and isolated behavior checks passed and the reviewed file
 was delivered after approval. The native server was retained at
 `/private/tmp/aruvi-preserved-native-cefeb/aruvi-studio-server`, SHA-256
 `0ea56edf4e5cd5f90c1a54c0989eb3936da73cf4cb75ae1ae486aebb54371cf9`,
-and its temporary Cargo target was cleaned. This is one native sample; container
-image validation and deployment of the updated pin remain pending.
+and its temporary Cargo target was cleaned. This is one native sample; the
+subsequent container validation and deployment are recorded above.
 
 ## Repeated-edit guard branch deployment (2026-12-08)
 
@@ -3630,13 +3665,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; typed production Docs and Book rendering, renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks and additional interactions are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `e65d30d5` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 444 tests (nine ignored); the headless suite passed 402 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA advisory and RustSec warnings are recorded above. |
+| Builds, tests and security | Runtime `94e29dc8` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 444 tests (nine ignored); the headless suite passed 402 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA advisory and RustSec warnings are recorded above. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `e65d30d5` is deployed and validated in the Mac
+  merged revision. Runtime `94e29dc8` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
