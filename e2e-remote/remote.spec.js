@@ -309,6 +309,8 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
   const capability = await call('create_capability',{product_area_id:area.id,node_kind:'capability',name:'Preview action capability'});
   const workResponse = await request.post('/api/mobile/work-items', {headers:{Authorization:`Bearer ${token}`}, data:{product_id:first.id,product_area_id:area.id,title:'Preview work item'}});
   expect(workResponse.ok()).toBeTruthy(); const work = await workResponse.json();
+  const childResponse = await request.post('/api/mobile/work-items', {headers:{Authorization:`Bearer ${token}`}, data:{product_id:first.id,parent_work_item_id:work.id,work_item_type:'task',title:'Preview nested task'}});
+  expect(childResponse.ok()).toBeTruthy(); const child = await childResponse.json();
   const foreignResponse = await request.post('/api/mobile/work-items', {headers:{Authorization:`Bearer ${token}`}, data:{product_id:second.id,title:'Foreign work item'}});
   expect(foreignResponse.ok()).toBeTruthy(); const foreign = await foreignResponse.json();
   try {
@@ -420,6 +422,12 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
         await expect(page.locator('#deliveryDetails')).toContainText('Preview work item');
       }
       await page.getByRole('button',{name:'Products',exact:true}).click(); await expect(panel).toBeHidden();
+      await preview.click();
+      const nested = frame.locator(`[data-work-item-id="${work.id}"] [data-work-item-id="${child.id}"]`);
+      await nested.getByRole('button',{name:'Open work item Preview nested task',exact:true}).click();
+      await expect.poll(() => page.evaluate(() => localStorage.getItem('aruvi.remote.selected_work_item'))).toBe(child.id);
+      await expect(page.locator('#deliveryDetails')).toContainText('Preview nested task');
+      await page.getByRole('button',{name:'Products',exact:true}).click(); await expect(panel).toBeHidden();
     }
     await page.locator('#productBookFormat').selectOption('epub'); await expect(preview).toBeDisabled();
     await page.locator('#productBookFormat').selectOption('docs_html');
@@ -450,6 +458,12 @@ test("browser previews Product Book HTML in an isolated frame", async ({ page, r
     await frame.getByRole('button',{name:'Improve work item Preview work item'}).click();
     expect((await stage).postDataJSON()).toMatchObject({product_id:first.id,node_type:'work_item',node_id:work.id});
     await expect(page.locator('#composer')).toHaveValue(/Preview work item/);
+    await page.locator('#composer').fill(''); await page.getByRole('button',{name:'Products',exact:true}).click();
+    await preview.click();
+    const childStage = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/catalog-node'));
+    await frame.locator(`[data-work-item-id="${child.id}"]`).getByRole('button',{name:'Improve work item Preview nested task',exact:true}).click();
+    expect((await childStage).postDataJSON()).toMatchObject({product_id:first.id,node_type:'work_item',node_id:child.id});
+    await expect(page.locator('#composer')).toHaveValue(/Preview nested task/);
     await page.locator('#composer').fill(''); await page.getByRole('button',{name:'Products',exact:true}).click();
     await preview.click();
     const storyStage = page.waitForRequest((r) => r.method() === 'POST' && r.url().endsWith('/catalog-node'));

@@ -24,6 +24,10 @@ not permit scripts; its content policy blocks external resources. A native-serve
 browser fixture verifies these actions, script and external-resource blocking,
 stale product results and unavailable hierarchy data. Editing opens the existing
 product tree form rather than an inline form. EPUB and PDF remain downloads.
+On the deployed `e8604d53` image, a disposable browser fixture additionally
+opened a nested task from both Docs and Book previews and staged that task's
+own ID for improvement through Planner. This does not compare native-window
+behavior or exercise every nested interaction.
 The preview scenario passed against clean ARM64 and AMD64 images at revision
 `4474a91`, including chapter actions and draft protection. The preview scenario
 also passed against the isolated `8c672ffa` image fixture; neither used the

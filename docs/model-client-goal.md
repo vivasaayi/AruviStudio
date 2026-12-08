@@ -3451,13 +3451,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; typed production Docs and Book rendering, renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks and additional interactions are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `4de55d79` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 440 tests (nine ignored); the current headless suite passed 401 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA advisory and RustSec warnings are recorded above. |
+| Builds, tests and security | Runtime `e8604d53` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 444 tests (nine ignored); the headless suite passed 402 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA advisory and RustSec warnings are recorded above. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `4de55d79` is deployed and validated in the Mac
+  merged revision. Runtime `e8604d53` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
