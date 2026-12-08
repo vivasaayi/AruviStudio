@@ -142,6 +142,12 @@ const server = http.createServer((request, response) => {
       const content = JSON.stringify({ type: "final", assistant_response: "Draft ready", needs_confirmation: true, clarification_question: null, actions });
       response.end(JSON.stringify({ choices: [{ message: { role: "assistant", content }, finish_reason: "stop" }] }));
     });
+  } else if (request.method === "POST" && request.url === "/planner-operation/v1/chat/completions") {
+    request.resume(); request.on("end", () => {
+      const content = JSON.stringify({ type:"final", assistant_response:"Review the work-item approval.", needs_confirmation:true, clarification_question:null,
+        actions:[{type:"approve_work_item",target:{workItemTitle:"Approval work"},notes:"Reviewed"}] });
+      response.end(JSON.stringify({choices:[{message:{role:"assistant",content},finish_reason:"stop"}]}));
+    });
   } else if (request.method === "POST" && request.url === "/planner-voice/v1/chat/completions") {
     request.resume(); request.on("end", () => {
       const actions = [

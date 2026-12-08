@@ -80,12 +80,14 @@ export const submitPlannerVoiceTurn = (data: { sessionId: string; transcript: st
     product_id: data.productId ?? null,
   });
 
-export const confirmPlannerPlan = (sessionId: string, productId: string | null = null) =>
+export const confirmPlannerPlan = (sessionId: string, productId: string | null = null, confirmationKind: "operation" | "design" | null = null) =>
   invoke<PlannerTurnResponse>("confirm_planner_plan_command", {
     sessionId,
     session_id: sessionId,
     productId,
     product_id: productId,
+    confirmationKind,
+    confirmation_kind: confirmationKind,
   });
 
 export const renamePlannerDraftNode = (data: {

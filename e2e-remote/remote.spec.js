@@ -5226,3 +5226,90 @@ test("model setup drafts warn before browser reload", async ({ page }) => {
   await page.reload();
   expect(unexpectedDialog).toBe(false);
 });
+
+test("planner distinguishes an interrupted operation confirmation from a later design confirmation", async ({ page }) => {
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", route => route.fulfill({contentType:"text/html",body:html}));
+  }
+  await page.addInitScript(() => localStorage.setItem("aruvi.remote.token", "synthetic-token"));
+  await page.route("**/api/mobile/products", route => route.fulfill({json:[{id:"product-a",name:"Product A"}]}));
+  await page.route("**/api/mobile/planner/sessions", route => route.fulfill({json:{session_id:"confirm-fixture"}}));
+  const draft = [{id:"product-a",label:"Product A",node_type:"product",children:[]}];
+  await page.route("**/api/mobile/planner/sessions/*/turn", route => route.fulfill({json:{
+    session_id:"confirm-fixture",status:"proposal",assistant_message:"Review approval",
+    pending_plan:{assistant_response:"Review approval",needs_confirmation:true,clarification_question:null,actions:[{type:"approve_work_item"}]},
+    draft_tree_nodes:draft,selected_draft_node_id:"product-a",execution_lines:[],execution_errors:[],trace_events:[]
+  }}));
+  const confirmations=[];
+  await page.route("**/api/mobile/planner/sessions/*/confirm", route => {
+    confirmations.push(route.request().postDataJSON());
+    if (confirmations.length === 1) return route.abort("failed");
+    if (confirmations.length === 2) return route.fulfill({json:{
+      session_id:"confirm-fixture",status:"error",assistant_message:"The pending confirmation changed.",pending_plan:null,
+      draft_tree_nodes:draft,selected_draft_node_id:"product-a",execution_lines:[],execution_errors:["Already consumed"],trace_events:[]
+    }});
+    return route.fulfill({json:{session_id:"confirm-fixture",status:"execution",assistant_message:"Design applied.",pending_plan:null,
+      draft_tree_nodes:null,selected_draft_node_id:null,execution_lines:[],execution_errors:[],trace_events:[]}});
+  });
+  await page.goto("/remote");
+  await expect(page.locator("#plannerProductSelect")).toBeEnabled();
+  await page.locator("#plannerProductSelect").selectOption("product-a");
+  await page.locator("#composer").fill("Approve the work item");
+  await page.locator("#sendButton").click();
+  await expect(page.locator("#conversation")).toContainText("Review approval");
+  await expect(page.locator("#conversation")).toContainText("approve_work_item");
+  await expect(page.locator("#confirmButton")).toHaveText("Confirm Pending Action");
+  await page.locator("#confirmButton").click();
+  await expect.poll(() => confirmations.length).toBe(1);
+  await expect(page.locator("#status")).toContainText(/failed|error/i);
+  await page.locator("#confirmButton").click();
+  await expect.poll(() => confirmations.length).toBe(2);
+  await expect(page.locator("#status")).toContainText("pending confirmation changed");
+  await expect(page.locator("#confirmButton")).toHaveText("Apply Design");
+  await page.locator("#confirmButton").click();
+  await expect.poll(() => confirmations.length).toBe(3);
+  expect(confirmations.map(item => item.confirmation_kind)).toEqual(["operation", "operation", "design"]);
+  await expect(page.locator("#conversation")).toContainText("Design applied.");
+});
+
+test("planner confirms a work-item action through browser and MCP without applying the design", async ({ page, request }) => {
+  test.skip(!token || !mcpToken || !process.env.ARUVI_TEST_MODEL_URL || process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires an isolated server and simulated model");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", route => route.fulfill({contentType:"text/html",body:html}));
+  }
+  async function call(tool, action, args) {
+    const response = await request.post("/api/mcp", {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:tool,arguments:{action,arguments:args}}}});
+    const result = (await response.json()).result;
+    expect(result.isError,JSON.stringify(result)).not.toBeTruthy();
+    return result.structuredContent.result;
+  }
+  await call("aruvi_settings", "set_setting", {key:"workflow.auto_start_after_work_item_approval",value:"false"});
+  const product = await call("aruvi_catalog", "create_product", {name:`Planner operation ${Date.now()}`});
+  const work = await call("aruvi_work_items", "create_work_item", {product_id:product.id,title:"Approval work"});
+  const provider = await call("aruvi_models", "create_provider", {name:`Planner operation provider ${Date.now()}`,base_url:process.env.ARUVI_TEST_MODEL_URL.replace(/\/v1$/, "/planner-operation/v1")});
+  const model = await call("aruvi_models", "create_model_definition", {provider_id:provider.id,name:"fixture-model"});
+  try {
+    await page.goto("/remote");
+    await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
+    await expect(page.locator("#plannerProductSelect")).toBeEnabled();
+    await page.locator("#plannerProductSelect").selectOption(product.id);
+    await page.locator("#providerInput").fill(provider.id); await page.locator("#modelInput").fill("fixture-model");
+    await page.locator("#composer").fill("Approve Approval work"); await page.locator("#sendButton").click();
+    await expect(page.locator("#conversation")).toContainText("approve_work_item");
+    await expect(page.locator("#confirmButton")).toHaveText("Confirm Pending Action");
+    expect((await call("aruvi_work_items","get_work_item",{id:work.id})).status).toBe("draft");
+    const confirmed = page.waitForResponse(response => response.url().endsWith("/confirm"));
+    await page.locator("#confirmButton").click();
+    const response = await confirmed; expect(response.request().postDataJSON().confirmation_kind).toBe("operation");
+    const result = await response.json(); expect(result.status,JSON.stringify(result)).toBe("execution");
+    expect((await call("aruvi_work_items","get_work_item",{id:work.id})).status).toBe("approved");
+    await expect(page.locator("#confirmButton")).toHaveText("Apply Design");
+    await expect(page.locator("#draftTree")).toContainText(product.name);
+  } finally {
+    await call("aruvi_catalog","archive_product",{id:product.id});
+    await call("aruvi_models","delete_model_definition",{id:model.id});
+    await call("aruvi_models","delete_provider",{id:provider.id});
+  }
+});

@@ -131,7 +131,10 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
                 state.planner_service.clone(),
                 state,
                 args.required_string(&["session_id", "sessionId"], "session_id")?,
-                "confirm".to_string(),
+                crate::services::planner_text_turn::planner_confirmation_input(
+                    args.optional_string(&["confirmation_kind", "confirmationKind"])?
+                        .as_deref(),
+                )?,
                 None,
                 args.optional_string(&["product_id", "productId"])?,
             )

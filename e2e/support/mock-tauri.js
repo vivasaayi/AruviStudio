@@ -1031,6 +1031,11 @@
     const selectedNode = findDraftNodeById(session, session.selected_draft_node_id);
     const normalizedInput = userInput.toLowerCase();
 
+    if (normalizedInput === "approve fixture work") {
+      const product = ensureSelectedProductDraft(session, args);
+      return createPlannerResponse(session, "Review the work approval.", [{type:"approve_work_item", target:{productName:product.label, workItemTitle:"Fixture work"}}], [], product.id);
+    }
+
     if (!session.has_draft_plan && (normalizedInput.includes("design") || normalizedInput.includes("product area") || normalizedInput.includes("product"))) {
       const product = ensureSelectedProductDraft(session, args);
       const actions = product.children.map((productAreaId) => {
@@ -1242,6 +1247,13 @@
       throw new Error(`Unknown planner session: ${sessionId}`);
     }
 
+    if ((args.confirmationKind ?? args.confirmation_kind) === "operation") {
+      session.pending_plan = null;
+      session.has_pending_plan = false;
+      return {session_id:session.session_id,status:"execution",assistant_message:"Confirmed actions completed.",pending_plan:null,
+        tree_nodes:null,draft_tree_nodes:buildDraftTreeNodes(session),selected_draft_node_id:session.selected_draft_node_id,
+        execution_lines:["Approved work item fixture."],execution_errors:[],trace_events:[]};
+    }
     persistDraftNodeTree(session);
     session.draftNodes = {};
     session.draftRootIds = [];
@@ -1581,10 +1593,12 @@
   const invokeCalls = [];
   let productExportFailure = false;
   let plannerConfirmFailure = false;
+  let plannerConsumedFailure = false;
 
   window.__ARUVI_E2E__ = {
     setProductExportFailure(enabled) { productExportFailure = enabled; },
     setPlannerConfirmFailure(enabled) { plannerConfirmFailure = enabled; },
+    setPlannerConsumedFailure(enabled) { plannerConsumedFailure = enabled; },
     clearInvokeCalls() {
       invokeCalls.length = 0;
     },
@@ -1919,6 +1933,10 @@
         case "submit_planner_voice_turn_command":
           return ok(submitPlannerVoiceTurn(args || {}));
         case "confirm_planner_plan_command":
+          if (plannerConsumedFailure) {
+            const session = getPlannerSession(getArg(args, "sessionId", "session_id"));
+            return ok({status:"error",assistant_message:"Action failed",pending_plan:null,draft_tree_nodes:buildDraftTreeNodes(session),selected_draft_node_id:session.selected_draft_node_id,execution_lines:[],execution_errors:["Action failed"],trace_events:[]});
+          }
           if (plannerConfirmFailure) return ok({status:"error",assistant_message:"Catalog node changed; review the draft",execution_lines:[],execution_errors:["Catalog node changed; review the draft"],trace_events:[]});
           return ok(confirmPlannerPlan(args || {}));
         case "rename_planner_draft_node_command":

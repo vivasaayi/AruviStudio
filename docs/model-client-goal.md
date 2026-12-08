@@ -1,5 +1,40 @@
 # Shared model client and Aruvi Model Host integration
 
+## Planner operation confirmation (in validation)
+
+A public-route regression exposed a separate parity defect: when a Planner
+session had a staged product design and a pending work-item approval, HTTP
+confirmation applied the design rather than executing the approved action. The
+same confirmation service is used by MCP and desktop. The fix distinguishes
+pending non-design actions from design confirmation, executes the confirmed
+actions, and retains the staged design and selection. Browser and desktop
+labels now identify pending actions; the browser displays their structured
+contents for review. Both clients send an explicit confirmation kind, as can
+MCP and the mobile API client. Legacy confirmation remains accepted, with an
+immediate replay guard.
+
+The service consumes the pending operation and records its intended actions
+before execution to prevent silent replay after a lost response. A crash after
+consumption but before execution can leave the action unperformed; inspect the
+work item or workflow and conversation before requesting another action.
+Multiple actions may have partial outcomes, and automatic workflow start can
+fail after a task decision commits. Explicit operation confirmations reject retries
+when no operation is pending, but do not identify an individual proposal; a delayed
+request could confirm a newer operation. Legacy requests also cannot distinguish
+every delayed retry from a later design confirmation. Product scope is revalidated at
+confirmation, including legacy requests using the saved product root.
+
+Focused HTTP/MCP tests cover correct and wrong product scope, retained design,
+explicit design confirmation, stale retries, failures at claim/action/result
+recording, and simultaneous confirmations. A disposable native server with a
+simulated model passed browser proposal, action display, confirmation and MCP
+verification; a separate browser test covered a lost response and the next
+design confirmation. Desktop mock-runtime Planner browser tests passed 18,
+and the changed desktop command passed its native mock-runtime test. Frontend
+build and 143 unit tests passed; the full headless suite passed 409 tests with
+8 ignored. Clean-image validation is in progress. These tests do not establish native-window or live
+provider parity, exactly-once effects, or staging readiness.
+
 ## Planner task-decision atomicity (in validation)
 
 A field-level Planner comparison found that its task approval and rejection

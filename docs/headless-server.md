@@ -1117,8 +1117,25 @@ for ASCII characters; non-ASCII names must match their stored case.
 If a Planner session contains another product's staged design, a scoped turn or
 confirmation is rejected. Review and clear that design or start a new session
 before switching. MCP `confirm_planner_plan` and the mobile confirmation endpoint
-accept `product_id` (or `productId`) for the same check; omitting it preserves
-legacy unscoped behavior.
+accept `product_id` (or `productId`) for the same check. Without it, an
+operation confirmation uses the persisted product root and rejects the request
+if that root no longer identifies a product; design confirmation retains the
+legacy behavior. For `confirm_planner_plan`, callers can supply
+`confirmation_kind: "operation"` or `"design"` to require the reviewed kind;
+the HTTP confirmation endpoint accepts the same optional field. A confirmed
+operation is consumed before execution to avoid silently replaying it after a
+lost response. If execution or response recording is interrupted, inspect the
+work item or workflow and the Planner conversation before requesting another
+action. An interruption can occur after consumption but before execution, so
+confirmation does not guarantee the operation ran. The staged design is retained
+for separate confirmation. An explicit `operation` confirmation is rejected if
+no operation is pending. Omitting the kind keeps legacy confirmation behavior;
+an immediate repeated confirmation after an operation is rejected, but legacy
+requests have no request identifier and cannot distinguish every delayed retry
+from a later design confirmation. Prefer an explicit kind. Neither form identifies
+an individual proposal: a delayed confirmation could apply a newer operation of
+the same kind. Refresh and review the pending action immediately before acting,
+and avoid concurrent Planner clients for the same session.
 The hierarchy filter shows top-level work directly attached to the selected
 area or capability; it does not include descendants from nested nodes. A child
 opened from a matching parent can remain selected outside the filtered list.

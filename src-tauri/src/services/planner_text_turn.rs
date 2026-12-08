@@ -8,7 +8,7 @@ use crate::services::planner_execution::execute_plan;
 use crate::services::planner_response::push_trace;
 use crate::services::planner_session::{
     get_or_load_session, lock_planner_session, persist_draft_state, persist_proposal,
-    persist_session_exchange, PlannerConversationEntry, PlannerService,
+    persist_session_exchange, PlannerConversationEntry, PlannerService, PlannerSession,
 };
 use crate::services::planner_text_turn_commit::commit_confirmed_draft_plan;
 use crate::services::planner_text_turn_response::{
@@ -25,6 +25,17 @@ use crate::state::AppState;
 use serde_json::Value;
 use std::sync::Arc;
 use tokio::sync::Mutex;
+
+pub(crate) fn planner_confirmation_input(kind: Option<&str>) -> Result<String, AppError> {
+    match kind {
+        None => Ok("confirm".into()),
+        Some("operation") => Ok("confirm operation".into()),
+        Some("design") => Ok("confirm design".into()),
+        Some(_) => Err(AppError::Validation(
+            "Invalid planner confirmation kind".into(),
+        )),
+    }
+}
 
 pub async fn submit_planner_turn(
     planner_service: Arc<Mutex<PlannerService>>,
@@ -78,7 +89,12 @@ pub(crate) async fn submit_planner_turn_locked(
         ),
     );
 
-    if selected_draft_node_id != session.selected_draft_node_id {
+    let normalized = user_input.trim().to_lowercase();
+    let is_confirmation = matches!(
+        normalized.as_str(),
+        "yes" | "confirm" | "go ahead" | "confirm operation" | "confirm design"
+    );
+    if !is_confirmation && selected_draft_node_id != session.selected_draft_node_id {
         push_trace(
             &mut trace,
             "selection",
@@ -102,9 +118,79 @@ pub(crate) async fn submit_planner_turn_locked(
             .save_session(&session_id, session.clone());
     }
 
-    let normalized = user_input.trim().to_lowercase();
-    if matches!(normalized.as_str(), "yes" | "confirm" | "go ahead") && session.draft_plan.is_some()
-    {
+    if is_confirmation {
+        let pending_operation = session
+            .pending_plan
+            .as_ref()
+            .is_some_and(|plan| !has_draft_mutations(plan) && !plan.actions.is_empty());
+        if (normalized == "confirm operation" && !pending_operation)
+            || (normalized == "confirm design"
+                && (pending_operation || session.draft_plan.is_none()))
+        {
+            return Ok(planner_error_response(
+                session_id,
+                &session,
+                "The pending confirmation changed. Refresh and review it before confirming.".into(),
+                None,
+                trace,
+            ));
+        }
+        if normalized != "confirm design"
+            && !pending_operation
+            && session.pending_plan.is_none()
+            && session.conversation.last().is_some_and(|entry| {
+                entry.role == "assistant"
+                    && (entry.content.starts_with(OPERATION_STARTED)
+                        || entry.content.starts_with(OPERATION_COMPLETED)
+                        || entry.content.starts_with(OPERATION_FAILED))
+            })
+        {
+            return Ok(planner_error_response(session_id, &session, "The operation was already consumed. Review its result; explicitly confirm the staged design separately if needed.".into(), None, trace));
+        }
+        if let Some(plan) = session.pending_plan.as_ref() {
+            if !has_draft_mutations(plan) && !plan.actions.is_empty() {
+                let mut scoped = plan.clone();
+                if let Some(product) = selected_product.as_ref() {
+                    scope_plan_to_selected_product(&mut scoped, product)?;
+                } else {
+                    let root_id = session
+                        .draft_plan
+                        .as_ref()
+                        .and_then(|draft| {
+                            draft.nodes.iter().find(|node| {
+                                node.node_type == "product" && node.parent_id.is_none()
+                            })
+                        })
+                        .map(|node| node.id.as_str())
+                        .ok_or_else(|| {
+                            AppError::Validation(
+                                "Select the product before confirming this operation.".into(),
+                            )
+                        })?;
+                    let product = product_repo::get_product(&state.db, root_id)
+                        .await
+                        .map_err(|error| match error {
+                            AppError::NotFound(_) => AppError::Validation(
+                                "Select the product before confirming this operation.".into(),
+                            ),
+                            other => other,
+                        })?;
+                    scope_plan_to_selected_product(&mut scoped, &product)?;
+                }
+                session.pending_plan = Some(scoped);
+                return confirm_pending_operations(
+                    planner_service,
+                    state,
+                    session_id,
+                    &user_input,
+                    session,
+                    trace,
+                )
+                .await;
+            }
+        }
+    }
+    if is_confirmation && session.draft_plan.is_some() {
         return commit_confirmed_draft_plan(
             planner_service,
             state,
@@ -411,6 +497,106 @@ pub(crate) async fn submit_planner_turn_locked(
         selected_draft_node_id,
         execution_lines,
         execution_errors,
+        trace_events: trace,
+    })
+}
+
+const OPERATION_STARTED: &str = "Confirmed actions are being applied.";
+const OPERATION_COMPLETED: &str = "Confirmed actions completed.";
+const OPERATION_FAILED: &str = "Some confirmed actions failed.";
+
+// Consume a confirmed operation before invoking it. This avoids silently replaying
+// an external workflow action if its response is lost or the process stops.
+async fn confirm_pending_operations(
+    planner_service: Arc<Mutex<PlannerService>>,
+    state: &AppState,
+    session_id: String,
+    user_input: &str,
+    mut session: PlannerSession,
+    mut trace: Vec<crate::services::planner_types::PlannerTraceEvent>,
+) -> Result<PlannerTurnResponse, AppError> {
+    let plan = session
+        .pending_plan
+        .take()
+        .ok_or_else(|| AppError::Validation("No pending operation".into()))?;
+    let started = format!(
+        "{OPERATION_STARTED} If the result is unavailable, check their status before retrying.\nActions: {}",
+        serde_json::to_string(&plan.actions)?
+    );
+    persist_session_exchange(
+        &state.db,
+        &session_id,
+        None,
+        session.draft_plan.as_ref(),
+        session.selected_draft_node_id.as_deref(),
+        user_input,
+        &started,
+    )
+    .await?;
+    session.conversation.push(PlannerConversationEntry {
+        role: "user".into(),
+        content: user_input.into(),
+    });
+    session.conversation.push(PlannerConversationEntry {
+        role: "assistant".into(),
+        content: started.clone(),
+    });
+    planner_service
+        .lock()
+        .await
+        .save_session(&session_id, session.clone());
+
+    let (lines, errors) = execute_plan(state, &plan).await?;
+    let status = if errors.is_empty() {
+        "execution"
+    } else {
+        "error"
+    };
+    let message = if errors.is_empty() {
+        OPERATION_COMPLETED.to_string()
+    } else {
+        format!("{OPERATION_FAILED} Check their status before retrying.")
+    };
+    push_trace(
+        &mut trace,
+        "execution",
+        "Confirmed operation results",
+        format!("lines: {}\nerrors: {}", lines.join("; "), errors.join("; ")),
+    );
+    let mut recorded_message = message.clone();
+    for line in &lines {
+        recorded_message.push_str("\n");
+        recorded_message.push_str(line);
+    }
+    for error in &errors {
+        recorded_message.push_str("\nError: ");
+        recorded_message.push_str(error);
+    }
+    sqlx::query("INSERT INTO planner_conversation_entries (id, session_id, role, content) VALUES (?, ?, ?, ?)")
+        .bind(uuid::Uuid::new_v4().to_string()).bind(&session_id).bind("assistant").bind(&recorded_message)
+        .execute(&state.db).await?;
+    session.conversation.push(PlannerConversationEntry {
+        role: "assistant".into(),
+        content: recorded_message,
+    });
+    let draft_tree_nodes = session_draft_tree_nodes(&session);
+    let selected_draft_node_id = session.selected_draft_node_id.clone();
+    planner_service
+        .lock()
+        .await
+        .save_session(&session_id, session);
+    Ok(PlannerTurnResponse {
+        view_hint: None,
+        view_node_id: None,
+        session_id,
+        status: status.into(),
+        assistant_message: message,
+        pending_plan: None,
+        tree_nodes: None,
+        draft_tree_nodes,
+        selected_draft_node_id,
+        execution_lines: lines,
+        execution_errors: errors,
         trace_events: trace,
     })
 }

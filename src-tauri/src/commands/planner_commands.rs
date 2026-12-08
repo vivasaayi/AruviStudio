@@ -151,6 +151,7 @@ pub async fn confirm_planner_plan_command(
     state: State<'_, AppState>,
     session_id: Option<String>,
     product_id: Option<String>,
+    confirmation_kind: Option<String>,
 ) -> Result<PlannerTurnResponse, AppError> {
     let session_id =
         session_id.ok_or_else(|| AppError::Validation("missing planner session id".to_string()))?;
@@ -158,7 +159,9 @@ pub async fn confirm_planner_plan_command(
         state.planner_service.clone(),
         &state,
         session_id,
-        "confirm".to_string(),
+        crate::services::planner_text_turn::planner_confirmation_input(
+            confirmation_kind.as_deref(),
+        )?,
         None,
         product_id,
     )

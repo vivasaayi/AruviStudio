@@ -1315,6 +1315,7 @@
       draftTreeNodes: [],
       collapsedDraftNodes: new Set(),
       latestPlannerActions: [],
+      plannerConfirmationKind: null,
       products: [],
       productSummary: null,
       productSummaryProductId: "",
@@ -2528,7 +2529,14 @@
         localStorage.setItem(storageKeys.selectedNode, state.selectedNodeId);
       } else localStorage.removeItem(storageKeys.selectedNode);
       state.draftTreeNodes = response.draft_tree_nodes || [];
-      if (Array.isArray(response.pending_plan?.actions) && response.pending_plan.actions.length) state.latestPlannerActions = response.pending_plan.actions;
+      if (Array.isArray(response.pending_plan?.actions) && response.pending_plan.actions.length) {
+        state.latestPlannerActions = response.pending_plan.actions;
+        const operations = new Set(["approve_work_item", "reject_work_item", "approve_work_item_plan", "reject_work_item_plan", "approve_work_item_test_review", "start_workflow", "workflow_action", "report_status", "report_tree"]);
+        state.plannerConfirmationKind = response.pending_plan.actions.some((action) => operations.has(action.type)) ? "operation" : "design";
+      } else {
+        state.plannerConfirmationKind = response.draft_tree_nodes ? "design" : null;
+      }
+      el.confirmButton.textContent = state.plannerConfirmationKind === "operation" ? "Confirm Pending Action" : state.plannerConfirmationKind === "design" ? "Apply Design" : "Confirm";
       el.draftValidation.textContent = "Design changed. Validate again for current results.";
       const lines = [
         response.assistant_message,
@@ -2537,6 +2545,18 @@
       ].filter(Boolean);
       const bubble = appendMessage(target || el.conversation, "assistant", lines.join("\n"));
       if (response.status === "proposal" && response.pending_plan) {
+        if (Array.isArray(response.pending_plan.actions) && response.pending_plan.actions.length) {
+          const details = document.createElement("details");
+          details.open = true;
+          const summary = document.createElement("summary");
+          summary.textContent = "Actions to confirm";
+          const actions = document.createElement("pre");
+          actions.style.whiteSpace = "pre-wrap";
+          actions.style.overflowWrap = "anywhere";
+          actions.textContent = JSON.stringify(response.pending_plan.actions, null, 2);
+          details.append(summary, actions);
+          bubble.appendChild(details);
+        }
         const proposal = structuredClone({
           product_id: proposalProductId,
           plan: response.pending_plan, draft_tree_nodes: response.draft_tree_nodes || [],
@@ -3011,7 +3031,7 @@
         setBusy(true);
         setStatus("Confirming...", "warn");
         const response = await request("/api/mobile/planner/sessions/" + encodeURIComponent(state.sessionId) + "/confirm", {
-          method: "POST", body: { product_id: proposalProductId }
+          method: "POST", body: { product_id: proposalProductId, confirmation_kind: state.plannerConfirmationKind }
         });
         applyPlannerResponse(response, el.conversation, proposalProductId);
         if (response.status === "error") {
@@ -3044,6 +3064,8 @@
         });
         state.draftTreeNodes = [];
         state.latestPlannerActions = [];
+        state.plannerConfirmationKind = null;
+        el.confirmButton.textContent = "Confirm";
         state.selectedNodeId = "";
         el.draftValidation.textContent = "Design cleared. Validate again for current results.";
         localStorage.removeItem(storageKeys.selectedNode);
@@ -3064,6 +3086,8 @@
       state.selectedNodeId = "";
       state.draftTreeNodes = [];
       state.latestPlannerActions = [];
+      state.plannerConfirmationKind = null;
+      el.confirmButton.textContent = "Confirm";
       el.draftValidation.textContent = "Validate the staged design to see readiness and structural issues.";
       localStorage.removeItem(storageKeys.session);
       localStorage.removeItem(storageKeys.selectedNode);

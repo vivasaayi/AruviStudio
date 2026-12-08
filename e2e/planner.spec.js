@@ -62,9 +62,42 @@ test("planner supports deterministic create, refine, packet, and apply flow", as
   const confirmation = await page.evaluate(() => window.__ARUVI_E2E__.getInvokeCalls("confirm_planner_plan_command"));
   expect(confirmation).toHaveLength(1);
   expect(confirmation[0].args.productId).toBe("example-product-calculator");
+  expect(confirmation[0].args.confirmationKind).toBe("design");
 
   await page.getByTestId("nav-products").click();
   await expect(page.getByRole("heading", { name: "Products" })).toBeVisible();
+});
+
+test("planner labels an operation confirmation and retains the staged design", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Planner product").selectOption("example-product-calculator");
+  await page.getByTestId("planner-input").fill("approve fixture work");
+  await page.getByTestId("planner-send").click();
+  await page.getByTestId("planner-view-draft").click();
+  await expect(page.getByTestId("draft-commit")).toHaveText("Confirm Pending Action");
+  await page.getByTestId("draft-commit").click();
+  await expect(page.getByText("Confirmed actions completed.").first()).toBeVisible();
+  const confirmation = await page.evaluate(() => window.__ARUVI_E2E__.getInvokeCalls("confirm_planner_plan_command"));
+  expect(confirmation).toHaveLength(1);
+  expect(confirmation[0].args.confirmationKind).toBe("operation");
+  await page.getByTestId("planner-view-draft").click();
+  await expect(page.getByTestId("draft-node-draft-product-calculator")).toBeVisible();
+  await expect(page.getByTestId("draft-commit")).toHaveText("Apply Design");
+});
+
+test("planner clears a consumed action after failure while retaining the design", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Planner product").selectOption("example-product-calculator");
+  await page.getByTestId("planner-input").fill("approve fixture work");
+  await page.getByTestId("planner-send").click();
+  await page.getByTestId("planner-view-draft").click();
+  await page.evaluate(() => window.__ARUVI_E2E__.setPlannerConsumedFailure(true));
+  await expect(page.getByTestId("draft-commit")).toHaveText("Confirm Pending Action");
+  await page.getByTestId("draft-commit").click();
+  await expect(page.getByText(/Action failed/).first()).toBeVisible();
+  await page.getByTestId("planner-view-draft").click();
+  await expect(page.getByTestId("draft-node-draft-product-calculator")).toBeVisible();
+  await expect(page.getByTestId("draft-commit")).toHaveText("Apply Design");
 });
 
 test("planner retains its draft when a catalog conflict prevents confirmation", async ({ page }) => {

@@ -4374,6 +4374,8 @@ pub(crate) async fn mobile_stage_planner_catalog_node(
 pub(crate) struct MobilePlannerConfirmRequest {
     #[serde(alias = "productId")]
     product_id: Option<String>,
+    #[serde(alias = "confirmationKind")]
+    confirmation_kind: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -5562,11 +5564,11 @@ pub(crate) async fn mobile_confirm_planner_turn(
     if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await {
         return response;
     }
-    let product_id = if body.is_empty() {
-        None
+    let (product_id, confirmation_kind) = if body.is_empty() {
+        (None, None)
     } else {
         match serde_json::from_slice::<MobilePlannerConfirmRequest>(&body) {
-            Ok(body) => body.product_id,
+            Ok(body) => (body.product_id, body.confirmation_kind),
             Err(_) => {
                 return (
                     StatusCode::UNPROCESSABLE_ENTITY,
@@ -5576,11 +5578,17 @@ pub(crate) async fn mobile_confirm_planner_turn(
             }
         }
     };
+    let confirmation = match crate::services::planner_text_turn::planner_confirmation_input(
+        confirmation_kind.as_deref(),
+    ) {
+        Ok(value) => value,
+        Err(error) => return (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
+    };
     match submit_planner_turn(
         state.app_state.planner_service.clone(),
         &state.app_state,
         session_id,
-        "confirm".to_string(),
+        confirmation,
         None,
         product_id,
     )

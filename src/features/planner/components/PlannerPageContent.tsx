@@ -174,6 +174,7 @@ export function PlannerPageContent({
           designPacketError={designPacketError}
           onConfirmPendingPlan={onConfirmPendingPlan}
           draftTreeNodeCount={draftTreeNodes.length}
+          pendingPlan={pendingPlan}
           onBackToChat={onBackToChat}
           onDismissPendingPlan={onDismissPendingPlan}
           latestDraftPlan={latestDraftPlan}

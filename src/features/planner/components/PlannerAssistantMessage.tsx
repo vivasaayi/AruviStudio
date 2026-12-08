@@ -1,5 +1,6 @@
 import {
   buildProposalTreeNodes,
+  hasPlannerOperation,
   FormattedPlannerText,
   TreeNodeView,
   type PendingPlan,
@@ -83,7 +84,7 @@ export function PlannerAssistantMessage({
               {isExportingDesignPacket ? "Generating Packet..." : "Generate Review Packet"}
             </button>
             <button style={styles.btn} onClick={onConfirmPendingPlan} disabled={isPlannerBusy || (!pendingPlan && draftTreeNodes.length === 0)}>
-              {draftTreeNodes.length > 0 ? "Apply Current Design" : "Confirm Current Proposal"}
+              {hasPlannerOperation(pendingPlan?.plan) ? "Confirm Pending Action" : draftTreeNodes.length > 0 ? "Apply Current Design" : "Confirm Current Proposal"}
             </button>
             <button style={styles.btnGhost} onClick={onDismissPendingPlan} disabled={!pendingPlan && draftTreeNodes.length === 0}>
               {draftTreeNodes.length > 0 ? "Clear Current Design" : "Dismiss Current Proposal"}

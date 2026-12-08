@@ -5428,3 +5428,446 @@ async fn remote_work_creation_honors_explicit_area_and_capability_scope() {
     assert_eq!(concurrent["product_area_id"], "scope-sibling");
     assert_eq!(concurrent["source_node_id"], "scope-sibling");
 }
+
+#[tokio::test]
+async fn planner_confirmation_executes_pending_task_decision_over_http_and_mcp() {
+    use crate::services::planner_service::create_planner_session;
+    use crate::services::planner_turn_policy::seed_draft_with_product;
+    use crate::services::planner_types::PlannerPlan;
+
+    let state = make_test_state("planner_pending_task_decision").await;
+    settings_repo::set_setting(&state.db, "mobile.api_token", "planner-decision-token")
+        .await
+        .unwrap();
+    settings_repo::set_setting(
+        &state.db,
+        "workflow.auto_start_after_work_item_approval",
+        "false",
+    )
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO products (id,name) VALUES ('p','Product'),('p2','Other')")
+        .execute(&state.db)
+        .await
+        .unwrap();
+    let product = product_repo::get_product(&state.db, "p").await.unwrap();
+    let router = build_webhook_router(state.clone());
+    for (item_id, title, via_mcp) in [("http-w", "HTTP work", false), ("mcp-w", "MCP work", true)] {
+        sqlx::query(
+            "INSERT INTO work_items (id,product_id,title,status) VALUES (?, 'p', ?, 'draft')",
+        )
+        .bind(item_id)
+        .bind(title)
+        .execute(&state.db)
+        .await
+        .unwrap();
+        let info = create_planner_session(state.planner_service.clone(), &state.db, None, None)
+            .await
+            .unwrap();
+        let pending = PlannerPlan {
+            assistant_response: "Review approval".into(),
+            needs_confirmation: true,
+            clarification_question: None,
+            actions: vec![
+                json!({"type":"approve_work_item","target":{"productName":"Product","workItemTitle":title},"notes":"Reviewed"}),
+            ],
+        };
+        let draft = seed_draft_with_product(None, &product);
+        crate::services::planner_session::persist_proposal(
+            &state.db,
+            &info.session_id,
+            &pending,
+            Some(&draft),
+            Some("p"),
+            "Approve work",
+            "Review approval",
+        )
+        .await
+        .unwrap();
+        if via_mcp {
+            assert!(crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"product_id":"p2","confirmation_kind":"operation"}})).await.is_err());
+        } else {
+            let uri = format!("/api/mobile/planner/sessions/{}/confirm", info.session_id);
+            let (status, _) = send_json(
+                &router,
+                Method::POST,
+                &uri,
+                Some("planner-decision-token"),
+                Some(json!({"product_id":"p2", "confirmation_kind":"operation"})),
+            )
+            .await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+        }
+        assert_eq!(
+            crate::persistence::work_item_repo::get_work_item(&state.db, item_id)
+                .await
+                .unwrap()
+                .status
+                .to_string(),
+            "draft"
+        );
+        if via_mcp {
+            let result = crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"confirmation_kind":"operation"}})).await.unwrap();
+            assert_eq!(result["result"]["selected_draft_node_id"], "p");
+            assert!(result["result"]["execution_errors"]
+                .as_array()
+                .unwrap()
+                .is_empty());
+        } else {
+            let uri = format!("/api/mobile/planner/sessions/{}/confirm", info.session_id);
+            let (status, body) = send_json(
+                &router,
+                Method::POST,
+                &uri,
+                Some("planner-decision-token"),
+                Some(json!({"product_id":"p", "confirmation_kind":"operation"})),
+            )
+            .await;
+            assert_eq!(status, StatusCode::OK, "{body}");
+            assert_eq!(parse_json(&body)["selected_draft_node_id"], "p");
+            assert!(
+                parse_json(&body)["execution_errors"]
+                    .as_array()
+                    .unwrap()
+                    .is_empty(),
+                "{body}"
+            );
+        }
+        assert_eq!(
+            crate::persistence::work_item_repo::get_work_item(&state.db, item_id)
+                .await
+                .unwrap()
+                .status
+                .to_string(),
+            "approved"
+        );
+        assert_eq!(
+            crate::persistence::approval_repo::list_approvals(&state.db, item_id)
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
+        let record = crate::persistence::planner_repo::get_session(&state.db, &info.session_id)
+            .await
+            .unwrap();
+        assert!(record.pending_plan_json.is_none() && record.draft_plan_json.is_some());
+        let stale = crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"product_id":"p","confirmation_kind":"operation"}})).await.unwrap();
+        assert_eq!(stale["result"]["status"], "error");
+        let legacy_repeat = crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"product_id":"p"}})).await.unwrap();
+        assert_eq!(legacy_repeat["result"]["status"], "error");
+        let record = crate::persistence::planner_repo::get_session(&state.db, &info.session_id)
+            .await
+            .unwrap();
+        assert!(record.draft_plan_json.is_some());
+        let design = crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"product_id":"p","confirmation_kind":"design"}})).await.unwrap();
+        assert_eq!(design["result"]["status"], "execution");
+        assert_eq!(
+            crate::persistence::approval_repo::list_approvals(&state.db, item_id)
+                .await
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+}
+
+#[tokio::test]
+async fn planner_operation_confirmation_handles_persistence_and_action_failures_without_replay() {
+    use crate::services::planner_service::create_planner_session;
+    use crate::services::planner_turn_policy::seed_draft_with_product;
+    use crate::services::planner_types::PlannerPlan;
+
+    for failure in ["claim", "action", "result"] {
+        let state = make_test_state(failure).await;
+        settings_repo::set_setting(
+            &state.db,
+            "workflow.auto_start_after_work_item_approval",
+            "false",
+        )
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO products (id,name) VALUES ('p','Product')")
+            .execute(&state.db)
+            .await
+            .unwrap();
+        sqlx::query(
+            "INSERT INTO work_items (id,product_id,title,status) VALUES ('w','p','Work','draft')",
+        )
+        .execute(&state.db)
+        .await
+        .unwrap();
+        let product = product_repo::get_product(&state.db, "p").await.unwrap();
+        let info = create_planner_session(state.planner_service.clone(), &state.db, None, None)
+            .await
+            .unwrap();
+        let pending = PlannerPlan {
+            assistant_response: "Review approval".into(),
+            needs_confirmation: true,
+            clarification_question: None,
+            actions: vec![
+                json!({"type":"approve_work_item","target":{"productName":"Product","workItemTitle":"Work"}}),
+            ],
+        };
+        let draft = seed_draft_with_product(None, &product);
+        crate::services::planner_session::persist_proposal(
+            &state.db,
+            &info.session_id,
+            &pending,
+            Some(&draft),
+            Some("p"),
+            "Approve",
+            "Review approval",
+        )
+        .await
+        .unwrap();
+        let trigger = match failure {
+            "claim" => "CREATE TRIGGER fixture_fail BEFORE UPDATE OF pending_plan_json ON planner_sessions BEGIN SELECT RAISE(ABORT, 'fixture'); END",
+            "action" => "CREATE TRIGGER fixture_fail BEFORE UPDATE ON work_items BEGIN SELECT RAISE(ABORT, 'fixture'); END",
+            _ => "CREATE TRIGGER fixture_fail BEFORE INSERT ON planner_conversation_entries WHEN NEW.content LIKE 'Confirmed actions completed.%' BEGIN SELECT RAISE(ABORT, 'fixture'); END",
+        };
+        sqlx::query(trigger).execute(&state.db).await.unwrap();
+        let args = || json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"product_id":"p","confirmation_kind":"operation"}});
+        let first = crate::mcp::dispatch_tool(&state, "aruvi_planner", args()).await;
+        if failure == "action" {
+            assert_eq!(first.unwrap()["result"]["status"], "error");
+        } else {
+            assert!(first.is_err());
+        }
+        sqlx::query("DROP TRIGGER fixture_fail")
+            .execute(&state.db)
+            .await
+            .unwrap();
+        let record = crate::persistence::planner_repo::get_session(&state.db, &info.session_id)
+            .await
+            .unwrap();
+        assert!(record.draft_plan_json.is_some());
+        let approvals = crate::persistence::approval_repo::list_approvals(&state.db, "w")
+            .await
+            .unwrap();
+        if failure == "claim" {
+            assert!(record.pending_plan_json.is_some());
+            assert!(approvals.is_empty());
+        } else {
+            assert!(record.pending_plan_json.is_none());
+            assert_eq!(approvals.len(), usize::from(failure == "result"));
+            let retry = crate::mcp::dispatch_tool(&state, "aruvi_planner", args())
+                .await
+                .unwrap();
+            assert_eq!(retry["result"]["status"], "error");
+            assert_eq!(
+                crate::persistence::approval_repo::list_approvals(&state.db, "w")
+                    .await
+                    .unwrap()
+                    .len(),
+                approvals.len()
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn legacy_operation_confirmation_cannot_drift_to_a_renamed_products_replacement() {
+    use crate::services::planner_service::create_planner_session;
+    use crate::services::planner_turn_policy::seed_draft_with_product;
+    use crate::services::planner_types::PlannerPlan;
+
+    let state = make_test_state("planner_operation_product_identity").await;
+    sqlx::query("INSERT INTO products (id,name) VALUES ('p','Product')")
+        .execute(&state.db)
+        .await
+        .unwrap();
+    let product = product_repo::get_product(&state.db, "p").await.unwrap();
+    let info = create_planner_session(state.planner_service.clone(), &state.db, None, None)
+        .await
+        .unwrap();
+    let pending = PlannerPlan {
+        assistant_response: "Review approval".into(),
+        needs_confirmation: true,
+        clarification_question: None,
+        actions: vec![
+            json!({"type":"approve_work_item","target":{"productName":"Product","workItemTitle":"Work"}}),
+        ],
+    };
+    let draft = seed_draft_with_product(None, &product);
+    crate::services::planner_session::persist_proposal(
+        &state.db,
+        &info.session_id,
+        &pending,
+        Some(&draft),
+        Some("p"),
+        "Approve",
+        "Review approval",
+    )
+    .await
+    .unwrap();
+    sqlx::query("UPDATE products SET name='Renamed' WHERE id='p'")
+        .execute(&state.db)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO products (id,name) VALUES ('other','Product')")
+        .execute(&state.db)
+        .await
+        .unwrap();
+    sqlx::query("INSERT INTO work_items (id,product_id,title,status) VALUES ('other-w','other','Work','draft')").execute(&state.db).await.unwrap();
+    let result = crate::mcp::dispatch_tool(
+        &state,
+        "aruvi_planner",
+        json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id}}),
+    )
+    .await;
+    assert!(result.is_err());
+    assert_eq!(
+        crate::persistence::work_item_repo::get_work_item(&state.db, "other-w")
+            .await
+            .unwrap()
+            .status
+            .to_string(),
+        "draft"
+    );
+    assert!(
+        crate::persistence::approval_repo::list_approvals(&state.db, "other-w")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        crate::persistence::planner_repo::get_session(&state.db, &info.session_id)
+            .await
+            .unwrap()
+            .pending_plan_json
+            .is_some()
+    );
+}
+
+#[tokio::test]
+async fn confirmed_planner_report_does_not_apply_the_staged_design() {
+    use crate::services::planner_service::create_planner_session;
+    use crate::services::planner_turn_policy::seed_draft_with_product;
+    use crate::services::planner_types::PlannerPlan;
+    let state = make_test_state("planner_confirm_report").await;
+    sqlx::query("INSERT INTO products (id,name) VALUES ('p','Product')")
+        .execute(&state.db)
+        .await
+        .unwrap();
+    let product = product_repo::get_product(&state.db, "p").await.unwrap();
+    let info = create_planner_session(state.planner_service.clone(), &state.db, None, None)
+        .await
+        .unwrap();
+    let draft = seed_draft_with_product(None, &product);
+    let pending = PlannerPlan {
+        assistant_response: "Review report".into(),
+        needs_confirmation: true,
+        clarification_question: None,
+        actions: vec![json!({"type":"report_status","target":{"productName":"Product"}})],
+    };
+    crate::services::planner_session::persist_proposal(
+        &state.db,
+        &info.session_id,
+        &pending,
+        Some(&draft),
+        Some("p"),
+        "Status",
+        "Review report",
+    )
+    .await
+    .unwrap();
+    let result = crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"product_id":"p","confirmation_kind":"operation"}})).await.unwrap();
+    assert_eq!(result["result"]["status"], "execution");
+    assert!(result["result"]["execution_lines"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|line| line
+            .as_str()
+            .is_some_and(|text| text.contains("Status for"))));
+    let record = crate::persistence::planner_repo::get_session(&state.db, &info.session_id)
+        .await
+        .unwrap();
+    assert!(record.pending_plan_json.is_none() && record.draft_plan_json.is_some());
+}
+
+#[tokio::test]
+async fn concurrent_planner_operation_confirmations_execute_only_once() {
+    use crate::services::planner_service::create_planner_session;
+    use crate::services::planner_turn_policy::seed_draft_with_product;
+    use crate::services::planner_types::PlannerPlan;
+    let state = make_test_state("planner_concurrent_operation").await;
+    settings_repo::set_setting(
+        &state.db,
+        "workflow.auto_start_after_work_item_approval",
+        "false",
+    )
+    .await
+    .unwrap();
+    sqlx::query("INSERT INTO products (id,name) VALUES ('p','Product')")
+        .execute(&state.db)
+        .await
+        .unwrap();
+    sqlx::query(
+        "INSERT INTO work_items (id,product_id,title,status) VALUES ('w','p','Work','draft')",
+    )
+    .execute(&state.db)
+    .await
+    .unwrap();
+    let product = product_repo::get_product(&state.db, "p").await.unwrap();
+    let info = create_planner_session(state.planner_service.clone(), &state.db, None, None)
+        .await
+        .unwrap();
+    let draft = seed_draft_with_product(None, &product);
+    let pending = PlannerPlan {
+        assistant_response: "Review approval".into(),
+        needs_confirmation: true,
+        clarification_question: None,
+        actions: vec![
+            json!({"type":"approve_work_item","target":{"productName":"Product","workItemTitle":"Work"}}),
+        ],
+    };
+    crate::services::planner_session::persist_proposal(
+        &state.db,
+        &info.session_id,
+        &pending,
+        Some(&draft),
+        Some("p"),
+        "Approve",
+        "Review approval",
+    )
+    .await
+    .unwrap();
+    let args = json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"product_id":"p","confirmation_kind":"operation"}});
+    let (first, second) = tokio::join!(
+        crate::mcp::dispatch_tool(&state, "aruvi_planner", args.clone()),
+        crate::mcp::dispatch_tool(&state, "aruvi_planner", args)
+    );
+    let mut statuses = vec![
+        first.unwrap()["result"]["status"]
+            .as_str()
+            .unwrap()
+            .to_owned(),
+        second.unwrap()["result"]["status"]
+            .as_str()
+            .unwrap()
+            .to_owned(),
+    ];
+    statuses.sort();
+    assert_eq!(statuses, ["error", "execution"]);
+    assert_eq!(
+        crate::persistence::approval_repo::list_approvals(&state.db, "w")
+            .await
+            .unwrap()
+            .len(),
+        1
+    );
+    let record = crate::persistence::planner_repo::get_session(&state.db, &info.session_id)
+        .await
+        .unwrap();
+    assert!(record.pending_plan_json.is_none() && record.draft_plan_json.is_some());
+    let messages =
+        crate::persistence::planner_repo::list_conversation_entries(&state.db, &info.session_id)
+            .await
+            .unwrap();
+    assert!(messages
+        .iter()
+        .any(|entry| entry.content.contains("Actions:")
+            && entry.content.contains("approve_work_item")));
+}
