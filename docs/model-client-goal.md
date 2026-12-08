@@ -1,5 +1,31 @@
 # Shared model client and Aruvi Model Host integration
 
+## Scoped host upgrade and rollback rehearsal (2026-12-08)
+
+The running separate coding-validation host uses revision `583b730` and
+registry version 3. The inference-scope candidate `ffb4cfb` is descended from
+that revision but contains additional Model Host changes. A private SQLite
+backup of the running host's registry and an independently checked copy of its
+installed 7B coding model were used with synthetic credentials and separate
+loopback host processes. The candidate denied the inference token on a
+management route and completed real model inference; after it stopped, the
+prior host binary reopened the same copied registry and also completed real
+inference. Registry version and every copied model row were unchanged. The
+running validation host and shared host were not changed. The second registered
+model's file was not copied or tested, and this is not a real deployment or a
+guarantee for active requests or every rollback condition.
+
+The check is now repeatable via `bash scripts/test scoped-host-upgrade` with
+explicit registry, model and binary paths. Its full real-model run passed, and
+an unsafe model identifier was rejected before copying. The fixture clones or
+copies model data into private temporary storage, uses synthetic credentials,
+and removes its isolated processes and data. Before altering the actual host,
+its environment configuration, artifact build, user host choice and safe
+transition still need resolution. The candidate worktree's committed staging
+port also differs from the current shared organization reservation; the
+separate main checkout contains uncommitted environment-adoption changes that
+were not modified.
+
 ## Current-image provider and workflow revalidation (2026-12-08)
 
 The deployed `ac41759e` image passed the complete isolated 71-test workflow
@@ -52,6 +78,8 @@ Linux Python container; two real-launchd cases were skipped there. Rendering the
 and checking status confirmed no token in the plist and no installed service.
 The full `scripts/test unit` command passed with the portable watcher tests
 included; the dedicated live launchd run exercised the two additional cases.
+Hosted test runs `48041588337` and `48041595465` and clean ARM64/AMD64 image
+run `48041587564` passed for the watcher-service commit `8554c74e`.
 No persistent branch LaunchAgent has been installed, and logout/login startup
 has not been tested. The separate coding host itself is still not durable and
 the current foreground watcher still uses its existing management-capable

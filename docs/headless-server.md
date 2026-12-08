@@ -188,6 +188,18 @@ Add `--browser` to also check streaming in local Chrome; `ARUVI_CHROME_PATH` can
 select a different executable. The fixture passes its synthetic Studio token to
 the browser helper on stdin.
 
+To rehearse an existing native host's registry compatibility without stopping
+or changing it, use `bash scripts/test scoped-host-upgrade` with `--registry`,
+`--model-file`, `--model`, `--candidate`, `--previous`, and `--worker` paths.
+The model file must be named for the selected model ID with a `.gguf` suffix.
+The fixture snapshots the SQLite registry and clones or copies that one model
+into private temporary storage, so allow enough memory and disk for a second
+worker. It checks scoped inference with the candidate, then real inference with
+the previous binary, and compares the copied registry records before and after.
+The temporary host binds loopback and uses synthetic credentials. This is a
+single-model compatibility rehearsal; it does not deploy either binary or
+validate other model files, active jobs, or every rollback condition.
+
 The helper reads the selected host's private token without printing it, verifies
 model discovery from both the Mac and the Studio container, and updates the named
 provider without replacing its ID. Discovery rejects HTTP redirects. For the
