@@ -17,7 +17,8 @@ the preceding image is tagged `aruvi-studio-worktree-backup:pre-1f2fce1b`.
 
 Restart acceptance, product and PDF persistence, MCP and mobile authorization,
 origin protection, 13-section phone/desktop layout, Book preview, real 7B MCP
-and browser streaming, Piper/Whisper and browser WAV decoding passed. A
+and browser streaming, Piper/Whisper and browser WAV decoding passed. The large
+Book browser/MCP download and PDF-content fixture also passed on this image. A
 disposable exact-image workflow passed real model coding, skill filtering,
 workspace isolation, browser approval gates and generated-code assertions.
 Continuous browser voice passed with synthetic input, real speech/coding models
