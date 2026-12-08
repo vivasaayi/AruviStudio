@@ -80,6 +80,7 @@ test("planner labels an operation confirmation and retains the staged design", a
   const confirmation = await page.evaluate(() => window.__ARUVI_E2E__.getInvokeCalls("confirm_planner_plan_command"));
   expect(confirmation).toHaveLength(1);
   expect(confirmation[0].args.confirmationKind).toBe("operation");
+  expect(confirmation[0].args.expectedProposalId).toMatch(/^[0-9a-f-]{36}$/);
   await page.getByTestId("planner-view-draft").click();
   await expect(page.getByTestId("draft-node-draft-product-calculator")).toBeVisible();
   await expect(page.getByTestId("draft-commit")).toHaveText("Apply Design");

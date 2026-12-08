@@ -1,5 +1,30 @@
 # Shared model client and Aruvi Model Host integration
 
+## Planner proposal identity guard (in validation)
+
+Planner now assigns each model-generated proposal a fresh server-generated
+identifier, including successive proposals with identical actions. The
+confirmation service compares an optional `expected_proposal_id` under the
+session lock after validating product scope. Updated web and desktop clients
+send the reviewed operation's identifier and refuse to confirm a legacy pending
+operation that lacks one; MCP and the mobile API accept the same optional guard.
+Clients that omit the identifier retain their legacy, unguarded behavior. The
+identifier guards proposal replacement and consumption; it does not guard later
+changes to target work items or provide exactly-once execution. A spoken
+apply-design command now explicitly selects design confirmation rather than
+potentially confirming a pending operation.
+
+HTTP/MCP tests reject an outdated identifier and accept the reviewed one. A
+disposable native server and simulated model produced identical actions in two
+successive proposals with different identifiers; MCP rejected the old identifier,
+and the browser confirmed the second without applying the staged design. Browser
+tests also covered a lost response and replacement-proposal error, and 18 desktop
+Planner mock-runtime tests passed. Frontend build, 143 frontend tests, mobile
+client type checking, terminology checks and 409 headless Rust tests passed
+(8 ignored). Desktop-feature Cargo check and the final HTTP/MCP product-scope
+recheck also passed.
+Clean-image, deployed-branch, native-window and staging validation remain open.
+
 ## Planner confirmation branch deployment (2026-12-08)
 
 Commit `5498ef5ae5e10fcb317eb085afbb454f54b9c0ed` was pushed and clean-image

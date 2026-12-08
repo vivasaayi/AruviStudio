@@ -144,6 +144,7 @@ pub(crate) fn parse_final_response(raw: &str) -> Result<PlannerPlan, AppError> {
         ));
     }
     Ok(PlannerPlan {
+        proposal_id: None,
         assistant_response: parsed.assistant_response,
         needs_confirmation: parsed.needs_confirmation,
         clarification_question: parsed.clarification_question,

@@ -118,7 +118,7 @@ pub(super) fn legacy_tool_definitions() -> Vec<ToolDefinition> {
         ),
         action_tool(
             "aruvi_planner",
-            "Drive planner sessions, draft trees, repository analysis, and plan confirmation. confirm_planner_plan accepts confirmation_kind: operation or design to require the reviewed kind; it does not identify a specific proposal.",
+            "Drive planner sessions, draft trees, repository analysis, and plan confirmation. For a reviewed pending operation, pass confirmation_kind: operation and expected_proposal_id from pending_plan.proposal_id to reject a replaced or consumed proposal. Omitting the identifier preserves unguarded legacy behavior.",
             &[
                 "create_planner_session",
                 "stage_catalog_node",

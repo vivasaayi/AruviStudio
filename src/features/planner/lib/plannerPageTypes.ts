@@ -117,6 +117,7 @@ export type PlannerAction =
   | { type: "report_tree"; target?: { productName?: string } };
 
 export type PlannerPlan = {
+  proposal_id?: string | null;
   assistant_response: string;
   needs_confirmation: boolean;
   clarification_question: string | null;

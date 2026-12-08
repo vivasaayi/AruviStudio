@@ -5238,7 +5238,7 @@ test("planner distinguishes an interrupted operation confirmation from a later d
   const draft = [{id:"product-a",label:"Product A",node_type:"product",children:[]}];
   await page.route("**/api/mobile/planner/sessions/*/turn", route => route.fulfill({json:{
     session_id:"confirm-fixture",status:"proposal",assistant_message:"Review approval",
-    pending_plan:{assistant_response:"Review approval",needs_confirmation:true,clarification_question:null,actions:[{type:"approve_work_item"}]},
+    pending_plan:{proposal_id:"reviewed-fixture",assistant_response:"Review approval",needs_confirmation:true,clarification_question:null,actions:[{type:"approve_work_item"}]},
     draft_tree_nodes:draft,selected_draft_node_id:"product-a",execution_lines:[],execution_errors:[],trace_events:[]
   }}));
   const confirmations=[];
@@ -5270,6 +5270,7 @@ test("planner distinguishes an interrupted operation confirmation from a later d
   await page.locator("#confirmButton").click();
   await expect.poll(() => confirmations.length).toBe(3);
   expect(confirmations.map(item => item.confirmation_kind)).toEqual(["operation", "operation", "design"]);
+  expect(confirmations.map(item => item.expected_proposal_id)).toEqual(["reviewed-fixture", "reviewed-fixture", null]);
   await expect(page.locator("#conversation")).toContainText("Design applied.");
 });
 
@@ -5296,13 +5297,25 @@ test("planner confirms a work-item action through browser and MCP without applyi
     await expect(page.locator("#plannerProductSelect")).toBeEnabled();
     await page.locator("#plannerProductSelect").selectOption(product.id);
     await page.locator("#providerInput").fill(provider.id); await page.locator("#modelInput").fill("fixture-model");
+    const firstTurn = page.waitForResponse(response => response.url().endsWith("/turn"));
     await page.locator("#composer").fill("Approve Approval work"); await page.locator("#sendButton").click();
+    const first = await (await firstTurn).json();
     await expect(page.locator("#conversation")).toContainText("approve_work_item");
     await expect(page.locator("#confirmButton")).toHaveText("Confirm Pending Action");
+    const secondTurn = page.waitForResponse(response => response.url().endsWith("/turn"));
+    await page.locator("#composer").fill("Approve Approval work"); await page.locator("#sendButton").click();
+    const second = await (await secondTurn).json();
+    expect(first.pending_plan.proposal_id).toBeTruthy();
+    expect(second.pending_plan.proposal_id).toBeTruthy();
+    expect(first.pending_plan.proposal_id).not.toBe(second.pending_plan.proposal_id);
+    expect(first.pending_plan.actions).toEqual(second.pending_plan.actions);
+    const stale = await call("aruvi_planner", "confirm_planner_plan", {session_id:first.session_id,product_id:product.id,confirmation_kind:"operation",expected_proposal_id:first.pending_plan.proposal_id});
+    expect(stale.status).toBe("error");
     expect((await call("aruvi_work_items","get_work_item",{id:work.id})).status).toBe("draft");
     const confirmed = page.waitForResponse(response => response.url().endsWith("/confirm"));
     await page.locator("#confirmButton").click();
     const response = await confirmed; expect(response.request().postDataJSON().confirmation_kind).toBe("operation");
+    expect(response.request().postDataJSON().expected_proposal_id).toBe(second.pending_plan.proposal_id);
     const result = await response.json(); expect(result.status,JSON.stringify(result)).toBe("execution");
     expect((await call("aruvi_work_items","get_work_item",{id:work.id})).status).toBe("approved");
     await expect(page.locator("#confirmButton")).toHaveText("Apply Design");
@@ -5312,4 +5325,33 @@ test("planner confirms a work-item action through browser and MCP without applyi
     await call("aruvi_models","delete_model_definition",{id:model.id});
     await call("aruvi_models","delete_provider",{id:provider.id});
   }
+});
+
+test("planner refuses to confirm a replacement operation without a new review", async ({ page }) => {
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", route => route.fulfill({contentType:"text/html",body:html}));
+  }
+  await page.addInitScript(() => localStorage.setItem("aruvi.remote.token", "synthetic-token"));
+  await page.route("**/api/mobile/products", route => route.fulfill({json:[{id:"p",name:"Product"}]}));
+  await page.route("**/api/mobile/planner/sessions", route => route.fulfill({json:{session_id:"stale-fixture"}}));
+  const plan = id => ({proposal_id:id,assistant_response:"Review approval",needs_confirmation:true,clarification_question:null,actions:[{type:"approve_work_item"}]});
+  await page.route("**/api/mobile/planner/sessions/*/turn", route => route.fulfill({json:{session_id:"stale-fixture",status:"proposal",assistant_message:"Review approval",pending_plan:plan("first"),draft_tree_nodes:[],execution_lines:[],execution_errors:[],trace_events:[]}}));
+  const requests=[];
+  await page.route("**/api/mobile/planner/sessions/*/confirm", route => {
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({json:{session_id:"stale-fixture",status:"error",assistant_message:"The pending proposal changed. Refresh and review it before confirming.",pending_plan:plan("replacement"),draft_tree_nodes:[],execution_lines:[],execution_errors:["The pending proposal changed."],trace_events:[]}});
+  });
+  await page.goto("/remote");
+  await expect(page.locator("#plannerProductSelect")).toBeEnabled();
+  await page.locator("#plannerProductSelect").selectOption("p");
+  await page.locator("#composer").fill("Approve");
+  await page.locator("#sendButton").click();
+  await expect(page.locator("#confirmButton")).toHaveText("Confirm Pending Action");
+  await page.locator("#confirmButton").click();
+  await expect(page.locator("#status")).toContainText("pending proposal changed");
+  expect(requests[0].expected_proposal_id).toBe("first");
+  await page.locator("#confirmButton").click();
+  await expect(page.locator("#status")).toContainText("no proposal identifier");
+  expect(requests).toHaveLength(1);
 });

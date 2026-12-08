@@ -53,6 +53,28 @@ pub async fn submit_planner_turn(
         user_input,
         selected_draft_node_id,
         selected_product_id,
+        None,
+    )
+    .await
+}
+
+pub async fn confirm_planner_turn(
+    planner_service: Arc<Mutex<PlannerService>>,
+    state: &AppState,
+    session_id: String,
+    user_input: String,
+    selected_product_id: Option<String>,
+    expected_proposal_id: Option<String>,
+) -> Result<PlannerTurnResponse, AppError> {
+    let _session_guard = lock_planner_session(&planner_service, &state.db, &session_id).await?;
+    submit_planner_turn_locked(
+        planner_service,
+        state,
+        session_id,
+        user_input,
+        None,
+        selected_product_id,
+        expected_proposal_id,
     )
     .await
 }
@@ -64,6 +86,7 @@ pub(crate) async fn submit_planner_turn_locked(
     user_input: String,
     selected_draft_node_id: Option<String>,
     selected_product_id: Option<String>,
+    expected_proposal_id: Option<String>,
 ) -> Result<PlannerTurnResponse, AppError> {
     let mut trace = vec![];
     let mut session = get_or_load_session(&planner_service, &state.db, &session_id).await?;
@@ -74,6 +97,22 @@ pub(crate) async fn submit_planner_turn_locked(
     } else {
         None
     };
+    if let Some(expected) = expected_proposal_id.as_deref() {
+        if session
+            .pending_plan
+            .as_ref()
+            .and_then(|plan| plan.proposal_id.as_deref())
+            != Some(expected)
+        {
+            return Ok(planner_error_response(
+                session_id,
+                &session,
+                "The pending proposal changed. Refresh and review it before confirming.".into(),
+                None,
+                trace,
+            ));
+        }
+    }
     push_trace(
         &mut trace,
         "session",
@@ -276,6 +315,7 @@ pub(crate) async fn submit_planner_turn_locked(
     if let Some(product) = selected_product.as_ref() {
         scope_plan_to_selected_product(&mut plan, product)?;
     }
+    plan.proposal_id = Some(uuid::Uuid::new_v4().to_string());
     push_trace(
         &mut trace,
         "plan",

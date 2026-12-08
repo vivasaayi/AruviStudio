@@ -1132,10 +1132,14 @@ for separate confirmation. An explicit `operation` confirmation is rejected if
 no operation is pending. Omitting the kind keeps legacy confirmation behavior;
 an immediate repeated confirmation after an operation is rejected, but legacy
 requests have no request identifier and cannot distinguish every delayed retry
-from a later design confirmation. Prefer an explicit kind. Neither form identifies
-an individual proposal: a delayed confirmation could apply a newer operation of
-the same kind. Refresh and review the pending action immediately before acting,
-and avoid concurrent Planner clients for the same session.
+from a later design confirmation. Pending plans returned by the server include a
+server-generated `proposal_id`. To guard an operation, pass that exact value as
+`expected_proposal_id` with `confirmation_kind: "operation"`; MCP and HTTP
+reject it if the pending proposal was replaced or consumed. The browser and
+desktop send this value and require a new proposal when it is absent. Older
+clients that omit it retain legacy behavior and are not protected against a
+delayed confirmation of a replacement operation. A proposal identifier does
+not make execution exactly once or guard later changes to the target work item.
 The hierarchy filter shows top-level work directly attached to the selected
 area or capability; it does not include descendants from nested nodes. A child
 opened from a matching parent can remain selected outside the filtered list.

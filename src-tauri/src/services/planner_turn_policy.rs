@@ -141,6 +141,7 @@ pub(crate) fn heuristic_plan(input: &str) -> PlannerPlan {
         && (lower.contains("work item") || lower.contains("workitem") || lower.contains("tasks"))
     {
         return PlannerPlan {
+            proposal_id: None,
             assistant_response: "I'll show the current work items in a hierarchical tree."
                 .to_string(),
             needs_confirmation: false,
@@ -150,6 +151,7 @@ pub(crate) fn heuristic_plan(input: &str) -> PlannerPlan {
     }
     if lower.contains("status") {
         return PlannerPlan {
+            proposal_id: None,
             assistant_response: "I'll report the current status from local workspace data."
                 .to_string(),
             needs_confirmation: false,
@@ -158,6 +160,7 @@ pub(crate) fn heuristic_plan(input: &str) -> PlannerPlan {
         };
     }
     PlannerPlan {
+        proposal_id: None,
         assistant_response: "I need a configured model to turn open-ended planning conversation into structured suggestions.".to_string(),
         needs_confirmation: false,
         clarification_question: Some(

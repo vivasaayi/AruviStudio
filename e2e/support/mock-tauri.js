@@ -786,6 +786,7 @@
 
   function createPlannerPlan(message, actions) {
     return {
+      proposal_id: crypto.randomUUID(),
       assistant_response: message,
       needs_confirmation: false,
       clarification_question: null,

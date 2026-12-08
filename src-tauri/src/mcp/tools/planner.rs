@@ -127,7 +127,7 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
         ),
         "confirm_planner_plan" => action_result(
             "confirm_planner_plan",
-            submit_planner_turn(
+            crate::services::planner_text_turn::confirm_planner_turn(
                 state.planner_service.clone(),
                 state,
                 args.required_string(&["session_id", "sessionId"], "session_id")?,
@@ -135,8 +135,8 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
                     args.optional_string(&["confirmation_kind", "confirmationKind"])?
                         .as_deref(),
                 )?,
-                None,
                 args.optional_string(&["product_id", "productId"])?,
+                args.optional_string(&["expected_proposal_id", "expectedProposalId"])?,
             )
             .await?,
         ),

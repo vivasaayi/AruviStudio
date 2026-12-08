@@ -47,7 +47,10 @@ export function usePlannerPendingPlanActions({
     }
     void (async () => {
       const kind = hasPlannerOperation(pendingPlan?.plan) ? "operation" : "design";
-      const response = await confirmPlannerPlan(sessionId, selectedProductId, kind);
+      if (kind === "operation" && !pendingPlan?.plan.proposal_id) {
+        throw new Error("This action has no proposal identifier. Request and review it again before confirming.");
+      }
+      const response = await confirmPlannerPlan(sessionId, selectedProductId, kind, kind === "operation" ? pendingPlan?.plan.proposal_id ?? null : null);
       if (response.status === "error" || response.execution_errors.length > 0) {
         if ("pending_plan" in response && response.pending_plan === null) setPendingPlan(null);
         if ("draft_tree_nodes" in response) setDraftTreeNodes((response.draft_tree_nodes as unknown as PlannerTreeNode[] | null) ?? []);

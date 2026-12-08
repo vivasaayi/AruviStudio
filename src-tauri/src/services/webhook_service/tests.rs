@@ -5465,6 +5465,7 @@ async fn planner_confirmation_executes_pending_task_decision_over_http_and_mcp()
             .await
             .unwrap();
         let pending = PlannerPlan {
+            proposal_id: Some(format!("current-{item_id}")),
             assistant_response: "Review approval".into(),
             needs_confirmation: true,
             clarification_question: None,
@@ -5485,7 +5486,24 @@ async fn planner_confirmation_executes_pending_task_decision_over_http_and_mcp()
         .await
         .unwrap();
         if via_mcp {
-            assert!(crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"product_id":"p2","confirmation_kind":"operation"}})).await.is_err());
+            let stale = crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"product_id":"p","confirmation_kind":"operation","expected_proposal_id":"old-proposal"}})).await.unwrap();
+            assert_eq!(stale["result"]["status"], "error");
+        } else {
+            let uri = format!("/api/mobile/planner/sessions/{}/confirm", info.session_id);
+            let (status, body) = send_json(&router, Method::POST, &uri, Some("planner-decision-token"), Some(json!({"product_id":"p", "confirmation_kind":"operation", "expected_proposal_id":"old-proposal"}))).await;
+            assert_eq!(status, StatusCode::OK);
+            assert_eq!(parse_json(&body)["status"], "error");
+        }
+        assert_eq!(
+            crate::persistence::work_item_repo::get_work_item(&state.db, item_id)
+                .await
+                .unwrap()
+                .status
+                .to_string(),
+            "draft"
+        );
+        if via_mcp {
+            assert!(crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"product_id":"p2","confirmation_kind":"operation","expected_proposal_id":"old-proposal"}})).await.is_err());
         } else {
             let uri = format!("/api/mobile/planner/sessions/{}/confirm", info.session_id);
             let (status, _) = send_json(
@@ -5493,7 +5511,7 @@ async fn planner_confirmation_executes_pending_task_decision_over_http_and_mcp()
                 Method::POST,
                 &uri,
                 Some("planner-decision-token"),
-                Some(json!({"product_id":"p2", "confirmation_kind":"operation"})),
+                Some(json!({"product_id":"p2", "confirmation_kind":"operation", "expected_proposal_id":"old-proposal"})),
             )
             .await;
             assert_eq!(status, StatusCode::BAD_REQUEST);
@@ -5507,7 +5525,7 @@ async fn planner_confirmation_executes_pending_task_decision_over_http_and_mcp()
             "draft"
         );
         if via_mcp {
-            let result = crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"confirmation_kind":"operation"}})).await.unwrap();
+            let result = crate::mcp::dispatch_tool(&state, "aruvi_planner", json!({"action":"confirm_planner_plan","arguments":{"session_id":info.session_id,"confirmation_kind":"operation","expected_proposal_id":format!("current-{item_id}")}})).await.unwrap();
             assert_eq!(result["result"]["selected_draft_node_id"], "p");
             assert!(result["result"]["execution_errors"]
                 .as_array()
@@ -5520,7 +5538,7 @@ async fn planner_confirmation_executes_pending_task_decision_over_http_and_mcp()
                 Method::POST,
                 &uri,
                 Some("planner-decision-token"),
-                Some(json!({"product_id":"p", "confirmation_kind":"operation"})),
+                Some(json!({"product_id":"p", "confirmation_kind":"operation", "expected_proposal_id":format!("current-{item_id}")})),
             )
             .await;
             assert_eq!(status, StatusCode::OK, "{body}");
@@ -5602,6 +5620,7 @@ async fn planner_operation_confirmation_handles_persistence_and_action_failures_
             .await
             .unwrap();
         let pending = PlannerPlan {
+            proposal_id: None,
             assistant_response: "Review approval".into(),
             needs_confirmation: true,
             clarification_question: None,
@@ -5682,6 +5701,7 @@ async fn legacy_operation_confirmation_cannot_drift_to_a_renamed_products_replac
         .await
         .unwrap();
     let pending = PlannerPlan {
+        proposal_id: None,
         assistant_response: "Review approval".into(),
         needs_confirmation: true,
         clarification_question: None,
@@ -5756,6 +5776,7 @@ async fn confirmed_planner_report_does_not_apply_the_staged_design() {
         .unwrap();
     let draft = seed_draft_with_product(None, &product);
     let pending = PlannerPlan {
+        proposal_id: None,
         assistant_response: "Review report".into(),
         needs_confirmation: true,
         clarification_question: None,
@@ -5816,6 +5837,7 @@ async fn concurrent_planner_operation_confirmations_execute_only_once() {
         .unwrap();
     let draft = seed_draft_with_product(None, &product);
     let pending = PlannerPlan {
+        proposal_id: None,
         assistant_response: "Review approval".into(),
         needs_confirmation: true,
         clarification_question: None,

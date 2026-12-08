@@ -94,10 +94,10 @@ export class PlannerMobileClient {
     });
   }
 
-  confirmPlannerDraft(sessionId: string, confirmationKind: "design" | "operation" | null = null, productId: string | null = null) {
+  confirmPlannerDraft(sessionId: string, confirmationKind: "design" | "operation" | null = null, productId: string | null = null, expectedProposalId: string | null = null) {
     return this.request<PlannerTurnResponse>(`/api/mobile/planner/sessions/${sessionId}/confirm`, {
       method: "POST",
-      body: { confirmation_kind: confirmationKind, product_id: productId },
+      body: { confirmation_kind: confirmationKind, product_id: productId, expected_proposal_id: expectedProposalId },
     });
   }
 

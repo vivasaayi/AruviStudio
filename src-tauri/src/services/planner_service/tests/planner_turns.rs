@@ -2884,6 +2884,7 @@ async fn failed_proposal_conversation_rolls_back_plan_and_draft() {
     )
     .unwrap();
     let new_plan = crate::services::planner_types::PlannerPlan {
+        proposal_id: None,
         assistant_response: "New proposal".into(),
         needs_confirmation: true,
         clarification_question: None,

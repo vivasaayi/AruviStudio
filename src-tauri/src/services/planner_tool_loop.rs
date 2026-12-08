@@ -478,6 +478,7 @@ mod tests {
         create_test_product(&pool, "plan-a", "Selected product").await;
         let product = product_repo::get_product(&pool, "plan-a").await.unwrap();
         let plan = |action| PlannerPlan {
+            proposal_id: None,
             assistant_response: "Ready".into(),
             needs_confirmation: false,
             clarification_question: None,

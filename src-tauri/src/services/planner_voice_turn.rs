@@ -170,7 +170,8 @@ pub async fn submit_planner_voice_turn(
             planner_service,
             state,
             session_id,
-            "confirm".to_string(),
+            "confirm design".to_string(),
+            None,
             None,
             None,
         )
@@ -726,6 +727,7 @@ pub async fn submit_planner_voice_turn(
         spoken,
         session.selected_draft_node_id.clone(),
         selected_product_id,
+        None,
     )
     .await
 }

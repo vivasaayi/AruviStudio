@@ -3,6 +3,8 @@ use serde_json::Value;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlannerPlan {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proposal_id: Option<String>,
     pub assistant_response: String,
     pub needs_confirmation: bool,
     pub clarification_question: Option<String>,
