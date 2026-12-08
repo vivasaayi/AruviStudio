@@ -11,7 +11,19 @@ The scan still reports RUSTSEC-2023-0071 for RSA and 16 maintenance or
 soundness warnings; it could not update the local crates.io index. The
 previously selected Linux production dependency tree excluded RSA, but the
 lockfile finding remains open. The full npm audit reported zero vulnerabilities.
-The updated dependency still needs build, test and deployment acceptance.
+With the updated lockfile, Studio's headless library suite passed 398 tests
+with eight ignored and its desktop-feature library suite passed 440 tests with
+nine ignored. Both emitted the previously documented nonfatal local
+`rust-objcopy`/`libLLVM.dylib` stripping warning. Normal and build dependency
+trees did not select RSA for either the Linux ARM64 headless or macOS ARM64
+desktop targets; this is not a binary inspection or a clean lockfile scan.
+Clean-image and deployment acceptance of the update remain pending.
+
+The standalone model client's own lockfile was also updated in draft
+[PR #2](https://github.com/vivasaayi/aruvi-model-client/pull/2). Its 67 unit
+tests passed locally, its current RustSec scan reported no advisories (with
+the same crates.io index warning), and its Linux and macOS hosted checks
+passed. This lockfile change does not force downstream dependency resolution.
 
 ## Current native Docs export (2026-12-08)
 
