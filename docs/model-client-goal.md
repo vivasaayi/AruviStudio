@@ -1,5 +1,41 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current candidate deployment and VPS smoke (2026-12-07)
+
+Hosted clean-image run `47982795876` passed ARM64 and AMD64 for
+`1f2fce1befa3d8e9c46d781b8d61da06c0b38751`; the hosted test run
+`47982795816` also passed. The ARM64 archive SHA-256 was
+`4d90186bd2bb72c7cca111ac5f2f157c3d02ba3221d050cffe5d1643fa854b82`.
+All 24 OCI blobs, source label, architecture and 11 imported layers were
+verified. The worktree app
+and PDF containers now use image
+`sha256:9e8807d24f6b2af821a14ddde4977426010ce52bac8c8991c91477d16e0ba9c7`.
+Immediately before switching, SQLite `quick_check` passed and no jobs were
+running. The backup at `/private/tmp/aruvi-deploy-1f2fce1b/final-predeploy.db`
+has SHA-256 `c49e28495d83a1e0eedc4cf30f7e326fa0a1099032d52d8abd40f292ac400264`;
+the preceding image is tagged `aruvi-studio-worktree-backup:pre-1f2fce1b`.
+
+Restart acceptance, product and PDF persistence, MCP and mobile authorization,
+origin protection, 13-section phone/desktop layout, Book preview, real 7B MCP
+and browser streaming, Piper/Whisper and browser WAV decoding passed. A
+disposable exact-image workflow passed real model coding, skill filtering,
+workspace isolation, browser approval gates and generated-code assertions.
+Continuous browser voice passed with synthetic input, real speech/coding models
+and simulated playback. The dynamic endpoint was `127.0.0.1:55009` after
+restart. The worktree coding host and configuration watcher are not durable
+services, and physical audio and complete desktop parity remain open.
+
+The AMD64 archive SHA-256 was
+`93805cd2580730eeb4b8fc663363010b7fe1ff10dc3caa9225af32427357a2c4`.
+Its checksum, 24 OCI blobs, source revision and 11 layers were verified after
+transfer and import on the VPS. A temporary rootless container with tmpfs data
+and a loopback port passed health, MCP discovery, authentication and
+foreign-origin rejection. The container, imported image and transferred archive
+were removed; the existing Model Host staging and production services remained
+healthy. This is not persistent staging, ingress, real-model or PDF acceptance.
+The shared environment contract still requires an accepted merged revision on
+Mac integration before deploying the same revision to isolated VPS staging.
+
 ## Desktop Product Book edit shortcut (2026-12-07)
 
 The isolated native Tauri fixture became accessible again. With its older
@@ -19,6 +55,12 @@ remains unverified. A new clean candidate and deployment are needed for this
 source revision. On a subsequent fresh launch of that historical fixture, the
 overview's chapter stayed at “Loading sections” during a brief recheck; the
 cause and current-backend behavior were not established and need investigation.
+A further fixture launch returned `cgWindowNotFound`, preventing a repeat.
+The frontend unit suite passed 143 tests. A broader mocked-desktop Playwright
+run reported 87 passed only after its idle worker was interrupted after more
+than five minutes; the process exited 130. A subsequent one-worker run passed
+all 87 tests with exit status zero. The earlier parallel-run teardown remains
+unexplained. `npm audit --audit-level=high` reported zero vulnerabilities.
 
 ## Branch deployment revalidation (2026-12-07)
 
