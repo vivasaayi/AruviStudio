@@ -159,6 +159,80 @@ test("product overview edit preserves the selected capability across navigation"
   });
 });
 
+test("product overview loads delayed chapters and refreshes after capability edits", async ({ page }) => {
+  await page.goto("/product-overview");
+  await expect(page.getByRole("heading", { name: "Product Book" })).toBeVisible();
+  await page.evaluate(() => {
+    const bridge = window.__ARUVI_E2E__, original = bridge.invoke;
+    let first = true, editedName = null;
+    bridge.invoke = (command, args) => {
+      if (command === "update_capability") {
+        editedName = args.request.name;
+        return Promise.resolve({ id: args.request.id });
+      }
+      if (command !== "list_capabilities") return original(command, args);
+      const load = async () => (await original(command, args)).map((item) =>
+        item.id === "calc-expression-evaluation" && editedName ? { ...item, name: editedName } : item);
+      if (!first) return load();
+      first = false;
+      return new Promise((resolve, reject) => { window.__releaseChapter = () => load().then(resolve, reject); });
+    };
+  });
+  await page.getByText("Core Math Engine", { exact: true }).click();
+  await expect(page.getByText("Loading chapter sections...")).toBeVisible();
+  await page.evaluate(() => window.__releaseChapter());
+  await expect(page.getByText("Expression Evaluation", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Edit Capability", exact: true }).first().click();
+  await page.locator('input[value="Expression Evaluation"]').fill("Expression Evaluation revised");
+  await page.getByRole("button", { name: "Save Capability" }).click();
+  await expect(page.getByText("Edit Capability: Expression Evaluation", { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: "Product Overview", exact: true }).click();
+  await page.getByText("Core Math Engine", { exact: true }).click();
+  await expect(page.getByText("Expression Evaluation revised", { exact: true })).toBeVisible();
+});
+
+test("refreshing an open product chapter reloads its capabilities", async ({ page }) => {
+  await page.goto("/products");
+  await page.getByRole("button", { name: "Product Overview", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Product Book" })).toBeVisible();
+  await page.evaluate(() => {
+    const bridge = window.__ARUVI_E2E__, original = bridge.invoke;
+    window.__chapterName = "Expression Evaluation";
+    bridge.invoke = async (command, args) => {
+      const result = await original(command, args);
+      return command === "list_capabilities"
+        ? result.map((item) => item.id === "calc-expression-evaluation" ? { ...item, name: window.__chapterName } : item)
+        : result;
+    };
+  });
+  await page.getByText("Core Math Engine", { exact: true }).click();
+  await expect(page.getByText("Expression Evaluation", { exact: true })).toBeVisible();
+  await page.evaluate(() => { window.__chapterName = "Expression Evaluation refreshed"; });
+  await page.getByRole("button", { name: "Refresh Overview" }).click();
+  await expect(page.getByText("Expression Evaluation refreshed", { exact: true })).toBeVisible();
+});
+
+test("a failed chapter load can be retried by reopening it", async ({ page }) => {
+  await page.goto("/product-overview");
+  await expect(page.getByRole("heading", { name: "Product Book" })).toBeVisible();
+  await page.evaluate(() => {
+    const bridge = window.__ARUVI_E2E__, original = bridge.invoke;
+    let first = true;
+    bridge.invoke = (command, args) => {
+      if (command === "list_capabilities" && first) {
+        first = false;
+        return Promise.reject(new Error("temporary chapter failure"));
+      }
+      return original(command, args);
+    };
+  });
+  await page.getByText("Core Math Engine", { exact: true }).click();
+  await expect(page.getByText(/Unable to load chapter sections/)).toBeVisible();
+  await page.getByText("Core Math Engine", { exact: true }).click();
+  await page.getByText("Core Math Engine", { exact: true }).click();
+  await expect(page.getByText("Expression Evaluation", { exact: true })).toBeVisible();
+});
+
 test("product overview avoids full tree and work item loads until a chapter is opened", async ({ page }) => {
   await page.goto("/products");
 

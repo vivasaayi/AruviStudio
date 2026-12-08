@@ -73,6 +73,7 @@ export function getProductPageRefreshQueryKeys(scope: ProductPageRefreshScope): 
       return [
         ["products"],
         ["productOverviewProductAreas", selectedProductId],
+        ["productOverviewChapter", selectedProductId],
         ["productTreeSummary", selectedProductId],
         ["productWorkItemSummary"],
         ["productOverviewPageReferences"],

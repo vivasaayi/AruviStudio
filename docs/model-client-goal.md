@@ -1,5 +1,24 @@
 # Shared model client and Aruvi Model Host integration
 
+## Desktop chapter loading and refresh (2026-12-08)
+
+A current `081c0f04` native desktop binary and current development frontend
+were run in an isolated app bundle with a copied fixture database. A Book
+chapter opened its populated area editor, and an area rename persisted in the
+fixture. A capability rename persisted in management but its open chapter
+remained stale. Source inspection also found that a delayed load could be
+cancelled by its own state update, consistent with the earlier loading hang.
+Chapter loads now use a
+product- and area-scoped query invalidated by hierarchy changes and explicit
+overview refresh. Delayed completion, refresh after a change and retry after
+failure passed browser tests. With the updated development frontend and the
+current native backend, a second capability rename appeared immediately in the
+open chapter after save. This uses disposable data and is a narrow native sample,
+not complete desktop parity. The 14-test semantic-tree file, frontend build,
+143 frontend unit tests and terminology check passed; clean-image and deployed
+validation for this frontend change remain pending. The desktop-feature Rust
+library suite for `081c0f04` passed 440 tests with nine ignored.
+
 ## Docs rendering without a JavaScript runtime (2026-12-08)
 
 The production Docs path now passes the typed snapshot directly to Rust

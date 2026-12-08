@@ -1,5 +1,13 @@
 # Web and MCP parity audit
 
+On 2026-12-08, a current native backend and development frontend used a copied
+fixture to open and save a Book area and capability. This exposed a stale open
+chapter after capability edits; product-scoped chapter query invalidation now
+updates it, and a native recheck showed the changed name immediately. Browser
+fixtures also cover delayed loading, explicit refresh and retry. This is one
+desktop workflow, not full native/web parity; see the latest checkpoint in
+`model-client-goal.md` for the remaining deployment checks.
+
 **Current evidence:** The later checkpoints in [model-client-goal.md](model-client-goal.md)
 supersede the historical results in this document. They include real Model Host
 browser coding and speech generation, a browser repository-analysis flow with MCP
