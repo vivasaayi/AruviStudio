@@ -35,6 +35,14 @@ This does not negate earlier successful samples or prove general model quality.
 The client security revision is still in draft PR #2; merged integration,
 full parity and VPS staging remain open.
 
+A separate existing-module workflow on the same image passed browser plan and
+test approval, syntax and independent behavior checks, workspace override
+isolation, and delivery of the reviewed file to a disposable Git origin. A
+continuous browser-voice run used synthetic Piper audio, real Whisper and the
+local coding model; its nine-word transcript had zero word errors and its reply
+reached simulated browser speech. Physical audio was not exercised. These
+successful samples do not erase the earlier two-file failure.
+
 ## Shared-client security pin update (in validation)
 
 Studio and its independent consumer now pin the tested client security-PR
