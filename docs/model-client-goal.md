@@ -1,6 +1,31 @@
 # Shared model client and Aruvi Model Host integration
 
-## Coding skill context budget (in validation)
+## Skill-context branch deployment (2026-12-08)
+
+Hosted run `48093848633` passed the ARM64 clean image and its browser/MCP
+fixtures at runtime revision `2875830b93424690bede0bf30d588ed4fb1b43d7`;
+the AMD64 job remained in progress at this checkpoint. The archive SHA-256 is
+`ff71d9b8944f2eb66425e3fc79f8da64cb11d41d0b5be9efb1cfe0ef4149f42d`.
+All 24 OCI blob hashes and 11 imported layer identities were verified. An
+isolated container using this image and the real 7B model preserved the full
+long skill in every recorded coding request, passed the required comment,
+syntax and isolated behavior checks, used its work-item workspace override and
+delivered the reviewed file to a disposable Git origin. Earlier failed skill
+samples remain evidence of model variability.
+
+The worktree now runs image
+`sha256:2b8748a22fbe3105aa2b6d5f874c9fa5dc699349800c327667182d8122485ee1`
+at `http://127.0.0.1:55115/remote` (the port can change). Its predeployment
+SQLite backup passed `quick_check` and is at
+`/private/tmp/aruvi-deploy-2875830b/final-predeploy.db`, SHA-256
+`4124a17db403c97f91e1638d358a6ea6393be7039458f2da5f4c4366c8ac92d9`;
+the previous image is tagged `aruvi-studio-worktree-backup:pre-2875830b`.
+Persistence, PDF, mobile/MCP authentication and browser-origin checks passed
+across restart. Real 7B MCP coding and authenticated browser streaming chat
+passed on the deployed image. The hosted application test run remains in
+progress. Full parity, merged integration and VPS staging are not established.
+
+## Coding skill context budget
 
 The coding context now marks when the initial skill-instruction budget omits
 text. Follow-up task recaps use remaining space for skill instructions instead
@@ -12,8 +37,8 @@ boundary instructions, which might otherwise be displaced by a longer skill
 recap; path restrictions remain enforced by the backend. Focused tests cover
 bounded Unicode text, a saturated recap and a follow-up prompt containing both
 skill and boundary instructions. The full headless suite passed 403 tests with
-eight ignored after the boundary adjustment. Clean-image validation and
-deployment are pending. This does not ensure that a model follows instructions,
+eight ignored after the boundary adjustment. ARM64 image validation and
+branch deployment are recorded above. This does not ensure that a model follows instructions,
 and a finite context can still omit
 long requirements; reviewers should inspect prompts and generated work.
 
