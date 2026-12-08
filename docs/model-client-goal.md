@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current native Docs export (2026-12-08)
+
+A locally built `081c0f04` desktop binary and current development frontend
+ran in a separate ad-hoc-signed app bundle against a copied fixture database.
+The native UI exported Docs HTML using the runtime-free renderer. AruviStudio
+wrote its normal export file at
+`~/Documents/AruviStudio/exports/desktop-parity-fixture-overview.html`; the file
+was left in place. Its 15,993 bytes had SHA-256
+`a83642b1c1a76158910da3c4a70ad38a9a87b5d477126e1a62b85ee284413897`
+and included the fixture product and both edited hierarchy names. This checks
+one native export and does not establish full desktop/web parity or deployed
+container acceptance. The clean images for the later chapter-refresh candidate
+are still pending.
+
 ## Desktop chapter loading and refresh (2026-12-08)
 
 A current `081c0f04` native desktop binary and current development frontend
