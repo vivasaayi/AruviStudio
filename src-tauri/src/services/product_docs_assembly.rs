@@ -444,10 +444,17 @@ pub(super) fn render_with_product<'js>(
             29 => if area_count != 0 {
                 for i in 0..area_count {
                     out.check()?;
-                    let args = Object::new(context.clone())?;
-                    if native_areas.is_none() { args.set("area", areas.get::<Object>(i)?)?; } args.set("number", (i + 1) as u64)?;
-                    args.set("work", sorted.clone())?; args.set("refs", book_refs.clone())?;
-                    let html = super::product_docs_chapter::render_with_area(args, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())), native_refs.map(|items| (items, chosen.as_slice())), native_areas.map(|items| &items[i]))?; out.raw(&html)?;
+                    let native_chapter = native_areas.map(|items| super::product_docs_chapter::NativeChapter { area: &items[i], number: (i + 1) as u64 });
+                    let args = if native_chapter.is_some() && native_work.is_some() && native_refs.is_some() {
+                        None
+                    } else {
+                        let args = Object::new(context.clone())?;
+                        if native_areas.is_none() { args.set("area", areas.get::<Object>(i)?)?; }
+                        args.set("number", (i + 1) as u64)?;
+                        args.set("work", sorted.clone())?; args.set("refs", book_refs.clone())?;
+                        Some(args)
+                    };
+                    let html = super::product_docs_chapter::render_with_area(args, collator, out.remaining(), deadline, native_work.map(|items| (items, original_order.as_slice())), native_refs.map(|items| (items, chosen.as_slice())), native_chapter.as_ref())?; out.raw(&html)?;
                 }
             } else { out.raw("\n            <section class=\"section\">\n              <div class=\"section-header\">\n                <div class=\"eyebrow\">Product</div>\n                <h3>No Product Areas Yet</h3>\n                <p>Create the first product area in Aruvi Studio to turn the product into a navigable system map.</p>\n              </div>\n            </section>\n          ")?; },
             30 => out.escape(&generated)?,

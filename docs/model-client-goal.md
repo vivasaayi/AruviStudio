@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Typed Docs chapter inputs (2026-12-08)
+
+Docs assembly now sends a typed chapter number, area, work and references
+directly to the chapter renderer when the complete snapshot is available,
+without allocating a JavaScript object or arrays for each chapter. Partial and
+legacy inputs retain the value-container path. A fixture with hierarchy, work
+and references compared typed output against that path; missing work and an
+expired deadline were rejected. The full headless Rust library suite passed
+397 tests with eight ignored. The outer Docs assembly still creates QuickJS
+containers; this change does not complete its migration, and desktop-feature,
+clean-image and deployment validation remain pending. Scoped rebuildable Rust
+development artifacts were cleaned after testing when Mac free space fell
+below 2 GiB; no database or deployment data was removed.
+
 ## Current candidate deployment and VPS smoke (2026-12-07)
 
 Hosted clean-image run `47982795876` passed ARM64 and AMD64 for

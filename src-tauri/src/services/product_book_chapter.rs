@@ -145,18 +145,7 @@ pub(super) enum ScopedReferences<'js, 'a> {
     Native(&'a [crate::domain::product::ProductReference], Vec<usize>),
     Value(Array<'js>),
 }
-pub(super) fn scoped_references<'js, 'a>(
-    context: &Ctx<'js>,
-    values: &Array<'js>,
-    groups: &RefGroups,
-    scope: &str,
-    id: &str,
-    native: Option<NativeReferences<'a>>,
-) -> rquickjs::Result<ScopedReferences<'js, 'a>> {
-    scoped_references_optional(Some(context), Some(values), groups, scope, id, native)
-}
-
-fn scoped_references_optional<'js, 'a>(
+pub(super) fn scoped_references_optional<'js, 'a>(
     context: Option<&Ctx<'js>>,
     values: Option<&Array<'js>>,
     groups: &RefGroups,

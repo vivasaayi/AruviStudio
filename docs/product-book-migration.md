@@ -8,7 +8,9 @@ limitations and validation items below are not complete.
 The current source renders Book HTML, including print and EPUB modes, from
 typed Rust inputs without creating a QuickJS runtime. Docs rendering still
 uses QuickJS as a value container, and the desktop renderer remains a test
-oracle. The Book change has native fixture and test coverage, clean ARM64 and
+oracle. Docs chapters now accept the fully typed snapshot without creating
+per-chapter JavaScript containers; the outer Docs assembly still uses them.
+The Book change has native fixture and test coverage, clean ARM64 and
 AMD64 image validation, and a deployed-worktree preview check; see the latest
 checkpoint in `model-client-goal.md`. Earlier checkpoints below describe
 the value-container implementation as it existed at those points.
