@@ -1,5 +1,29 @@
 # Shared model client and Aruvi Model Host integration
 
+## Hierarchy transaction branch deployment (2026-12-08)
+
+Clean-image run `48139691012` passed ARM64 and AMD64 for revision
+`7d52c17cab608329486f32b3b1c4a1a9b465e25e`. Both logs show 73 workflow and
+89 remote tests passed, two separately run Planner cases, the CI fixture and the
+two-server semantic-template coordination fixture. The ARM64 archive SHA-256
+was `f4ea3f683402967e1098ae8a5ae70d8320b809048ed94c483242a8f44fd8df42`;
+all 24 OCI blobs and 11 imported layers were verified. The worktree app and
+PDF services run image
+`sha256:52268ab42f7a5baeb97b7a1730e3a0695b648b389b90a8d7a4fe786652f90507`
+at `http://127.0.0.1:55162/remote` (the port can change). A predeployment
+SQLite backup passed `quick_check` at
+`/private/tmp/aruvi-deploy-7d52c17c/final-predeploy.db`, SHA-256
+`e59d050eb6ab27f0c48429fd45595f01fe7ce865400c406eadcecd8a7141ec4c`.
+The previous image is retained as `aruvi-studio-worktree-backup:pre-7d52c17c`.
+
+Product persistence, mobile and MCP authentication, PDF and browser-origin
+protection passed after restart. The real local 7B model completed Copilot and
+coding through MCP, including isolated generated-code assertions and the
+token-limit error. A disposable product on the deployed worktree exercised
+MCP template creation and both area and child reorder, then was archived.
+These checks do not establish complete desktop parity, physical audio,
+merged Mac integration or VPS staging acceptance.
+
 ## Legacy hierarchy reorder atomicity (in validation)
 
 The working tree groups each legacy product-area or capability reorder into
@@ -11,8 +35,17 @@ the selected scope. A database regression injected a failure after the first
 sibling update for each operation and verified rollback and a successful retry.
 The headless application image built and its Rust library suite passed 413
 tests with eight ignored. A disposable container MCP fixture successfully
-reordered both areas and capabilities. The deployed worktree does not yet
-include this change; clean-image and deployment acceptance remain pending.
+reordered both areas and capabilities. The clean image and deployed worktree
+acceptance are recorded above.
+A disposable two-server MCP probe also injected a late error into each legacy
+reorder, verified the original order remained, and checked a successful retry.
+The capability rollback assertion failed against the preceding image, as
+expected. The probe is at `/private/tmp/aruvi-reorder-mcp-rollback.py` and is
+not a permanent test.
+The candidate subsequently passed all 73 isolated browser/MCP workflow tests,
+using simulated providers and a disposable Git remote, along with the
+two-server semantic-template coordination fixture and the guarded browser
+hierarchy reorder test.
 
 ## Semantic-template atomicity (in validation)
 
@@ -42,8 +75,10 @@ covers the late-failure rollback, retry and two-server ordering. It passed for
 the candidate and failed at the rollback assertion against the preceding image.
 The clean-image workflow runs it for both architectures. It does not cover mixed
 application versions or non-cooperating database writers.
-Clean-image validation and branch deployment are pending; the deployed
-worktree still runs the preceding version. An interrupted request after commit
+Clean-image run `48138041660` for `cd1af4fb` passed on ARM64 and AMD64,
+including that two-server fixture and the 72-test workflow suite. This revision
+predates the legacy reorder transaction; its later clean-image run is pending.
+Clean-image validation and worktree deployment are recorded above. An interrupted request after commit
 can still leave a successful template whose response the client did not see.
 
 ## Embedded BMP export work in progress (2026-12-08)
@@ -4241,13 +4276,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; typed production Docs and Book rendering, renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks and additional interactions are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `760651ca` is deployed in the worktree and passed clean ARM64 and AMD64 image validation and worktree acceptance. One hosted test run for that revision passed; another remained in progress at the deployment checkpoint. The desktop Rust suite passed 444 tests (nine ignored); the headless suite passed 402 (eight ignored) in earlier runs. The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA lockfile advisory and RustSec warnings are recorded above. |
+| Builds, tests and security | Runtime `7d52c17c` is deployed in the worktree and passed clean ARM64 and AMD64 image validation and worktree acceptance. Hosted test runs for that revision remain in progress. The desktop Rust suite passed 444 tests (nine ignored) in an earlier run; the current headless library suite passed 413 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA lockfile advisory and RustSec warnings are recorded above. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `760651ca` is deployed and validated in the Mac
+  merged revision. Runtime `7d52c17c` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
