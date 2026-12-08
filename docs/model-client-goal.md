@@ -32,9 +32,10 @@ overview refresh. Delayed completion, refresh after a change and retry after
 failure passed browser tests. With the updated development frontend and the
 current native backend, a second capability rename appeared immediately in the
 open chapter after save. This uses disposable data and is a narrow native sample,
-not complete desktop parity. The 14-test semantic-tree file, frontend build,
-143 frontend unit tests and terminology check passed; clean-image and deployed
-validation for this frontend change remain pending. The desktop-feature Rust
+not complete desktop parity. The full mocked-desktop browser suite passed 90
+tests with one worker; the frontend build, 143 frontend unit tests and
+terminology check also passed. Clean-image and deployed validation for this
+frontend change remain pending. The desktop-feature Rust
 library suite for `081c0f04` passed 440 tests with nine ignored.
 
 ## Docs rendering without a JavaScript runtime (2026-12-08)
