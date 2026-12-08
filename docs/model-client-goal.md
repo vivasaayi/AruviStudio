@@ -31,6 +31,14 @@ sent synthetic Piper audio through real Model Host Whisper and a local coding
 model; the nine-word fixture had zero transcription errors and the reply reached
 simulated browser speech. These samples do not establish control-by-control UI
 parity, physical microphone capture, audible playback or broad speech accuracy.
+Hosted test run `48139711985` for runtime revision `7d52c17c` passed its
+independent-client checks, frontend build and unit tests, standalone MCP SDK
+workflow, headless and desktop-feature Rust suites, integration tests and
+Playwright UI tests. Its headless library suite reported 413 passed and eight
+ignored; the default desktop-feature library suite reported 455 passed and
+nine ignored; Playwright reported 95 passed. These UI tests use the configured
+test harness and are not native-window acceptance. The second hosted test run,
+`48139690781`, also passed.
 
 ## Legacy hierarchy reorder atomicity (in validation)
 
@@ -4284,7 +4292,7 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; typed production Docs and Book rendering, renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks and additional interactions are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `7d52c17c` is deployed in the worktree and passed clean ARM64 and AMD64 image validation and worktree acceptance. Hosted test runs for that revision remain in progress. The desktop Rust suite passed 444 tests (nine ignored) in an earlier run; the current headless library suite passed 413 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA lockfile advisory and RustSec warnings are recorded above. |
+| Builds, tests and security | Runtime `7d52c17c` is deployed in the worktree and passed clean ARM64 and AMD64 image validation and worktree acceptance. Both hosted test runs passed. The desktop-feature Rust library suite passed 455 tests (nine ignored); the headless library suite passed 413 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA lockfile advisory and RustSec warnings are recorded above. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
