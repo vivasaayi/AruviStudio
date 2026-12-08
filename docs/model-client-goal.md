@@ -1,5 +1,18 @@
 # Shared model client and Aruvi Model Host integration
 
+## Rust dependency security refresh (2026-12-08)
+
+A fresh RustSec scan at advisory database commit
+`c12b32d91533e8987f841fbe08cb8b77da0058fb` identified three new
+`serde_json` advisories in the Studio lockfile: RUSTSEC-2026-0649,
+RUSTSEC-2026-0650 and RUSTSEC-2026-0659. The Studio lockfile now selects
+`serde_json` 1.0.157, which the same scan no longer flags for these issues.
+The scan still reports RUSTSEC-2023-0071 for RSA and 16 maintenance or
+soundness warnings; it could not update the local crates.io index. The
+previously selected Linux production dependency tree excluded RSA, but the
+lockfile finding remains open. The full npm audit reported zero vulnerabilities.
+The updated dependency still needs build, test and deployment acceptance.
+
 ## Current native Docs export (2026-12-08)
 
 A locally built `081c0f04` desktop binary and current development frontend
