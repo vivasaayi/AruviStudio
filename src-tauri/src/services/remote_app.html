@@ -3316,7 +3316,7 @@
         state.products = products;
         const retainedWorkEdit = selectedProductId && selectedProductId !== state.selectedProductId && workEditDirty();
         if (retainedWorkEdit) selectedProductId = null;
-        const missingWorkProduct = state.selectedProductId && workEditDirty() && !products.some((product) => product.id === state.selectedProductId);
+        const missingWorkProduct = state.selectedProductId && (workEditDirty() || productAreaDraftDirty()) && !products.some((product) => product.id === state.selectedProductId);
         if (selectedProductId) { state.selectedProductId = selectedProductId; localStorage.setItem(storageKeys.selectedProduct, selectedProductId); }
         renderProducts();
         if (state.selectedProductId && state.products.some((product) => product.id === state.selectedProductId)) {
@@ -3324,7 +3324,7 @@
         } else if (state.products[0] && !missingWorkProduct) {
           await loadProductSummary(state.products[0].id);
         }
-        setStatus(missingWorkProduct ? "Selected product is unavailable; unsaved work edit retained" : retainedWorkEdit ? "Product created; unsaved work edit retained" : "Connected", missingWorkProduct || retainedWorkEdit ? "warn" : "ok");
+        setStatus(missingWorkProduct ? (workEditDirty() ? "Selected product is unavailable; unsaved work edit retained" : "Selected product is unavailable; unsaved product area draft retained") : retainedWorkEdit ? "Product created; unsaved work edit retained" : "Connected", missingWorkProduct || retainedWorkEdit ? "warn" : "ok");
         return true;
       } catch (error) {
         setStatus(error.message || String(error), "error");
@@ -3611,19 +3611,23 @@
       if (productArchiveSubmit.disabled || !expected || expected.id !== state.selectedProductId) return;
       if (workEditDirty()) { setStatus("Save or discard the current work-item draft before archiving", "warn"); return; }
       if (!confirmDiscardProductTree()) return;
+      if (!confirmDiscardProductArea()) return;
       const revision = productTreeInputRevision;
+      const areaDraft = productAreaDraftValues(), areaScope = productAreaScopeGeneration;
       productArchiving = true; updateProductArchiveSubmit();
       try {
         const archived = await request(`/api/mobile/products/${encodeURIComponent(expected.id)}/archive`, {method:"POST", body:{expected}});
         const index = state.products.findIndex((item) => item.id === archived.id);
         if (index !== -1) state.products[index] = archived;
         renderProducts();
-        if (state.selectedProductId !== expected.id || productArchiveSnapshot !== expected || revision !== productTreeInputRevision || workEditDirty()) {
+        if (state.selectedProductId !== expected.id || productArchiveSnapshot !== expected || revision !== productTreeInputRevision || workEditDirty() || areaDraft !== productAreaDraftValues() || areaScope !== productAreaScopeGeneration) {
           setStatus("Product archived; newer changes were retained. Refresh after saving your drafts.", "warn"); return;
         }
         productArchiveSection.open = false; productArchiveSnapshot = null; productArchiveForm.reset();
         productEditSection.open = false; productEditSnapshot = null; productEditBaseline = "";
-        if (await loadProducts(() => revision === productTreeInputRevision && state.selectedProductId === expected.id && !workEditDirty())) setStatus("Product archived", "ok");
+        el.createAreaForm.reset(); productAreaScopeGeneration++;
+        const settledAreaScope = productAreaScopeGeneration;
+        if (await loadProducts(() => revision === productTreeInputRevision && state.selectedProductId === expected.id && !workEditDirty() && !productAreaDraftDirty() && settledAreaScope === productAreaScopeGeneration)) setStatus("Product archived", "ok");
         else setStatus("Product archived; newer changes were retained. Refresh after saving your drafts.", "warn");
       } catch (error) { setStatus(error.message || String(error), "error"); }
       finally { productArchiving = false; updateProductArchiveSubmit(); }
@@ -4148,8 +4152,8 @@
     function renderWorkProductOptions() {
       const previousProduct = el.workProductSelect.value;
       el.workProductSelect.innerHTML = "";
-      const missingWorkProduct = state.selectedProductId && workEditDirty() && !state.products.some((product) => product.id === state.selectedProductId);
-      if (missingWorkProduct) el.workProductSelect.add(new Option("Unavailable product (unsaved work edit)", state.selectedProductId, true, true));
+      const missingWorkProduct = state.selectedProductId && (workEditDirty() || productAreaDraftDirty()) && !state.products.some((product) => product.id === state.selectedProductId);
+      if (missingWorkProduct) el.workProductSelect.add(new Option(workEditDirty() ? "Unavailable product (unsaved work edit)" : "Unavailable product (unsaved product area draft)", state.selectedProductId, true, true));
       if (!state.products.length && !missingWorkProduct) {
         const option = document.createElement("option");
         option.value = "";

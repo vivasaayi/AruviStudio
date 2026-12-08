@@ -235,10 +235,61 @@ test("product area creation preserves a newer draft", async ({ page, request }) 
     await expect(name).toHaveValue('Draft during product creation');
     await expect(page.locator('#productStatus')).toHaveText(product.name);
     await page.unroute('**/api/mobile/products');
+    await page.route('**/api/mobile/products', async (route) => {
+      if (route.request().method() !== 'GET') return route.continue();
+      const response = await route.fetch();
+      await route.fulfill({response, json:(await response.json()).filter((item) => item.id !== product.id)});
+    });
+    await page.locator('#refreshProductsButton').click();
+    await expect(page.locator('#status')).toHaveText('Selected product is unavailable; unsaved product area draft retained');
+    await expect(name).toHaveValue('Draft during product creation');
+    await page.getByRole('button', {name:'Work', exact:true}).click();
+    await expect(page.locator('#workProductSelect option:checked')).toHaveText('Unavailable product (unsaved product area draft)');
+    await page.unroute('**/api/mobile/products');
   } finally {
     await call('archive_product', {id:product.id});
     await call('archive_product', {id:other.id});
     if (createdProductId) await call('archive_product', {id:createdProductId});
+  }
+});
+
+test("product archive preserves an area draft made while pending", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({contentType:"text/html", body:html}));
+  }
+  async function call(action, args) {
+    const response = await request.post('/api/mcp', {headers:{Authorization:`Bearer ${mcpToken}`}, data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'aruvi_catalog',arguments:{action,arguments:args}}}});
+    const data = await response.json(); expect(data.result?.isError).not.toBeTruthy(); return data.result.structuredContent.result;
+  }
+  const product = await call('create_product', {name:`Archive area draft ${Date.now()}`});
+  const other = await call('create_product', {name:`Archive area other ${Date.now()}`});
+  try {
+    await page.goto('/remote'); await page.locator('#tokenInput').fill(token); await page.locator('#saveButton').click();
+    await page.getByRole('button', {name:'Products', exact:true}).click();
+    await page.locator('#productList .product-card').filter({hasText:product.name}).click();
+    await page.locator('#productArchiveSection summary').click();
+    const form = page.locator('#productArchiveForm');
+    await form.getByLabel('Type product name to archive').fill(product.name);
+    await form.getByLabel('I understand this product will be archived.').check();
+    let release, notify;
+    const held = new Promise((resolve) => { notify = resolve; });
+    await page.route(`**/api/mobile/products/${product.id}/archive`, async (route) => {
+      const response = await route.fetch();
+      await new Promise((resolve) => { release = resolve; notify(); });
+      await route.fulfill({response});
+    });
+    await form.getByRole('button', {name:'Archive product'}).click(); await held;
+    await page.locator('#newAreaName').fill('Draft during archive'); release();
+    await expect(page.locator('#status')).toContainText('newer changes were retained');
+    await expect(page.locator('#newAreaName')).toHaveValue('Draft during archive');
+    expect((await call('get_product', {id:product.id})).status).toBe('archived');
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await page.locator('#productList .product-card').filter({hasText:other.name}).click();
+    await expect(page.locator('#newAreaName')).toHaveValue('Draft during archive');
+  } finally {
+    await call('archive_product', {id:product.id}); await call('archive_product', {id:other.id});
   }
 });
 

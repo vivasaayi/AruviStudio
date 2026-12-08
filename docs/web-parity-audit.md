@@ -6,6 +6,8 @@ away and back. A disposable browser/MCP fixture verified these cases and
 product creation while a new area draft changes; the full isolated web/MCP
 browser suite passed 82 tests with two skipped. The source change still needs
 clean-image and deployed validation.
+Additional focused checks cover an area draft entered during product archive
+and an unavailable selected product; the follow-up has not run the full suite.
 
 On 2026-12-08, a current native backend and development frontend used a copied
 fixture to open and save a Book area and capability. This exposed a stale open

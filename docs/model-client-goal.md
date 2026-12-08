@@ -14,6 +14,12 @@ tests with two skipped; PDF outage isolation also passed. The frontend suite
 passed 143 tests and the frontend build passed. This change has not yet
 passed a clean image build or been deployed to the worktree.
 
+A follow-up protects that same draft if product archiving finishes while the
+user is typing, and prevents a missing selected product from silently moving
+the draft to another product. Four targeted isolated browser cases passed,
+including existing work-edit and archive protections. The earlier full suite
+ran before this follow-up; clean-image and deployment validation remain open.
+
 ## Scoped credential with the real coding model (2026-12-08)
 
 An isolated Model Host candidate from the clean `codex/studio-inference-scope`
