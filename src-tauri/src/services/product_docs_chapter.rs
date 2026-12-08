@@ -1133,7 +1133,7 @@ mod tests {
                 .into_object()
                 .unwrap();
             let deadline = Instant::now() + Duration::from_secs(10);
-            let expected = render(object, &collator, 8 * 1024 * 1024, deadline).unwrap();
+            let expected = render(object.clone(), &collator, 8 * 1024 * 1024, deadline).unwrap();
             let native = NativeChapter {
                 area: &area,
                 number: 3,
@@ -1149,6 +1149,23 @@ mod tests {
             )
             .unwrap();
             assert_eq!(actual, expected);
+            for (native_work, native_refs) in [
+                (Some((&work[..], &work_order[..])), None),
+                (None, Some((&refs[..], &ref_order[..]))),
+                (None, None),
+            ] {
+                let mixed = render_with_area(
+                    Some(object.clone()),
+                    &collator,
+                    8 * 1024 * 1024,
+                    deadline,
+                    native_work,
+                    native_refs,
+                    Some(&native),
+                )
+                .unwrap();
+                assert_eq!(mixed, expected);
+            }
             assert!(render_with_area(
                 None,
                 &collator,

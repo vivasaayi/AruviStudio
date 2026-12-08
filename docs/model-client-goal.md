@@ -7,7 +7,10 @@ directly to the chapter renderer when the complete snapshot is available,
 without allocating a JavaScript object or arrays for each chapter. Partial and
 legacy inputs retain the value-container path. A fixture with hierarchy, work
 and references compared typed output against that path; missing work and an
-expired deadline were rejected. The full headless Rust library suite passed
+expired deadline were rejected. Additional comparisons passed for each mixed
+typed/value work and reference combination. The reduced-debug test build
+warned that `rust-objcopy` could not load `libLLVM.dylib` while stripping debug
+information; the test itself exited successfully. The full headless Rust library suite passed
 397 tests with eight ignored. The outer Docs assembly still creates QuickJS
 containers; this change does not complete its migration, and desktop-feature,
 clean-image and deployment validation remain pending. Scoped rebuildable Rust
