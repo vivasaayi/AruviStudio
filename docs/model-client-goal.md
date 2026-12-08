@@ -19,6 +19,14 @@ The desktop-feature Rust suite passed 444 tests with nine ignored, and all 143
 frontend unit tests passed. Clean-image, deployed and native-window validation
 remain pending.
 
+A disposable native Studio server and the real local 7B coding model then
+created two successive Planner proposals. Browser downloads preserved each
+proposal's own draft: the first contained the requested area without a capability,
+and the second included the subsequently requested capability. The catalog remained unchanged
+before confirmation, and MCP confirmation created the requested hierarchy.
+The optional `--proposal-snapshots` mode of `scripts/test host-planner` now
+provides the corresponding Docker fixture; its clean-image run is pending.
+
 ## Workspace guard and relay deployment (2026-12-08)
 
 The worktree app and PDF service now use the hosted clean ARM64 image from

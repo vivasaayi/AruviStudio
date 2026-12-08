@@ -81,6 +81,30 @@ try {
       throw new Error(`Selected-node response did not show Stock: ${plannerDiagnostic(result)}`);
     }
   }
+  if (fixture.proposal_snapshots) {
+    const buttons = page.getByRole("button", {name:"Download proposal snapshot"});
+    assert.equal(await buttons.count(), 2, "Expected two captured proposals");
+    async function downloadSnapshot(button) {
+      const ready = page.waitForEvent("download"); await button.click();
+      const chunks = []; for await (const chunk of await (await ready).createReadStream()) chunks.push(chunk);
+      return Buffer.concat(chunks).toString("utf8");
+    }
+    const earlier = await downloadSnapshot(buttons.first());
+    const later = await downloadSnapshot(buttons.last());
+    assert.match(earlier, /Inventory Management/i);
+    assert.match(earlier, /proposal snapshot/i);
+    async function draftNodes(html) {
+      return page.evaluate((source) => {
+        const doc = new DOMParser().parseFromString(source, "text/html");
+        const header = [...doc.querySelectorAll("h3")].find((node) => node.textContent === "Structured change set");
+        if (!header?.nextElementSibling) throw new Error("Packet change set is missing");
+        return JSON.parse(header.nextElementSibling.textContent).draftTree;
+      }, html);
+    }
+    const flatten = (nodes) => nodes.flatMap((node) => [node, ...flatten(node.children || [])]);
+    assert(!flatten(await draftNodes(earlier)).some((node) => node.node_type === "capability"));
+    assert(flatten(await draftNodes(later)).some((node) => node.node_type === "capability" && /stock/i.test(node.label)));
+  }
   const downloadReady = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download review packet" }).click();
   const download = await downloadReady;
