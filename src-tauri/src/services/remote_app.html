@@ -3342,7 +3342,9 @@
         return;
       }
       if (!confirmDiscardProductTree()) return;
+      if (!confirmDiscardProductArea()) return;
       const revision = productTreeInputRevision;
+      const areaDraft = productAreaDraftValues(), areaScope = productAreaScopeGeneration;
       el.createProductButton.disabled = true;
       try {
         const product = await request("/api/mobile/products", { method: "POST", body: {
@@ -3350,7 +3352,9 @@
         }});
         el.createProductForm.reset();
         await loadProducts(() => {
-          if (revision === productTreeInputRevision) return true;
+          if (revision === productTreeInputRevision && areaDraft === productAreaDraftValues() && areaScope === productAreaScopeGeneration) {
+            el.createAreaForm.reset(); productAreaScopeGeneration++; return true;
+          }
           setStatus("Product created; the current tree changed, so refresh after saving your draft", "warn"); return false;
         }, product.id);
       } catch (error) {
@@ -3799,7 +3803,12 @@
         switchTab("planner");
     }
 
-    let productTreeDirty = false, productTreeInputRevision = 0;
+    let productTreeDirty = false, productTreeInputRevision = 0, productAreaScopeGeneration = 0;
+    function productAreaDraftValues() {
+      return JSON.stringify([el.newAreaName.value, document.getElementById("newAreaPurpose").value, document.getElementById("newAreaDescription").value]);
+    }
+    function productAreaDraftDirty() { return JSON.parse(productAreaDraftValues()).some((value) => value !== ""); }
+    function confirmDiscardProductArea() { return !productAreaDraftDirty() || confirm("Discard the unsaved product area draft?"); }
     const referenceDrafts = new Set();
     const productTreeDirtyForms = new Map();
     for (const eventName of ["input", "change"]) el.productTree.addEventListener(eventName, (event) => {
@@ -3820,6 +3829,8 @@
       if (productId === state.selectedProductId) return true;
       if (!confirmDiscardWorkEdit()) return false;
       if (!confirmDiscardProductTree()) return false;
+      if (!confirmDiscardProductArea()) return false;
+      el.createAreaForm.reset(); productAreaScopeGeneration++;
       cancelWorkEdit();
       productEditSection.open = false; productEditSnapshot = null; productEditBaseline = "";
       productArchiveSection.open = false; productArchiveSnapshot = null; productArchiveForm.reset(); updateProductArchiveSubmit();
@@ -4108,16 +4119,22 @@
     async function createHierarchyNode(productId, areaId, parentId, name, purpose = null, details = {}, submittedForm = null) {
       if (!productId || !name.trim()) { setStatus("Enter a name", "error"); return; }
       const treeRevision = productTreeInputRevision;
+      const areaScope = productAreaScopeGeneration;
       try {
         await request("/api/mobile/products/" + encodeURIComponent(productId) + "/hierarchy", { method: "POST", body: { name: name.trim(), product_area_id: areaId, parent_capability_id: parentId, purpose, ...details } });
-        if (state.selectedProductId !== productId) return;
-        if (!areaId) { el.newAreaName.value = ""; document.getElementById("newAreaPurpose").value = ""; document.getElementById("newAreaDescription").value = ""; }
+        if (state.selectedProductId !== productId || (!areaId && areaScope !== productAreaScopeGeneration)) return;
+        let newerAreaDraft = false;
+        if (!areaId) {
+          const areaPurpose = document.getElementById("newAreaPurpose"), areaDescription = document.getElementById("newAreaDescription");
+          newerAreaDraft = el.newAreaName.value !== name || areaPurpose.value !== purpose || areaDescription.value !== details.description;
+          if (!newerAreaDraft) { el.newAreaName.value = ""; areaPurpose.value = ""; areaDescription.value = ""; }
+        }
         if (submittedForm && (productTreeDirtyForms.get(submittedForm) || 0) <= treeRevision) submittedForm.reset();
         if (!canRefreshTreeAfterMutation(submittedForm, treeRevision, "Product hierarchy updated")) return;
         await loadProductSummary(productId);
         const button = el.productTree.querySelector("button");
         if (button && state.selectedProductId === productId) await loadProductTree(productId, button);
-        setStatus("Product hierarchy updated", "ok");
+        setStatus(newerAreaDraft ? "Product hierarchy updated; newer product area draft remains unsaved" : "Product hierarchy updated", newerAreaDraft ? "warn" : "ok");
       } catch (error) { setStatus(error.message || String(error), "error"); }
     }
     async function createProductArea(event) {
@@ -7651,7 +7668,7 @@
       return el.providerProtocol.value !== "openai_compatible" ||
         [el.providerName, el.providerUrl, el.providerKey, el.newModelName, el.newModelContext, el.newModelTags, el.newModelNotes, el.localProviderName, el.localModelName, el.localModelPath].some((input) => input.value !== "");
     }
-    window.addEventListener("beforeunload", (event) => { if (modelSetupHasDraft() || bridgeBindDirty || productTreeDirty || referenceDrafts.size || productEditDirty() || workEditDirty() || openRepositoryFiles.some((file) => fileIsDirty(file)) || [el.composer, el.chatComposer, el.voiceComposer].some((box) => box.value.trim())) { event.preventDefault(); event.returnValue = ""; } });
+    window.addEventListener("beforeunload", (event) => { if (modelSetupHasDraft() || bridgeBindDirty || productTreeDirty || referenceDrafts.size || productEditDirty() || productAreaDraftDirty() || workEditDirty() || openRepositoryFiles.some((file) => fileIsDirty(file)) || [el.composer, el.chatComposer, el.voiceComposer].some((box) => box.value.trim())) { event.preventDefault(); event.returnValue = ""; } });
     el.repositoryForm.addEventListener("submit", registerWorkspace);
     el.repositoryAttachForm.addEventListener("submit", attachWorkspace);
     el.createWorkspaceForm.addEventListener("submit", createWorkspace);

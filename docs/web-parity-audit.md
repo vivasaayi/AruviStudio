@@ -1,5 +1,12 @@
 # Web and MCP parity audit
 
+The new product-area form retains newer input when a save completes, warns on
+reload or product-scope changes, and ignores a late response after switching
+away and back. A disposable browser/MCP fixture verified these cases and
+product creation while a new area draft changes; the full isolated web/MCP
+browser suite passed 82 tests with two skipped. The source change still needs
+clean-image and deployed validation.
+
 On 2026-12-08, a current native backend and development frontend used a copied
 fixture to open and save a Book area and capability. This exposed a stale open
 chapter after capability edits; product-scoped chapter query invalidation now

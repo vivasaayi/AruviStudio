@@ -151,6 +151,97 @@ test("Docs exports keep unsafe reference URLs as text", async ({ page, request }
   }
 });
 
+test("product area creation preserves a newer draft", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", (route) => route.fulfill({contentType:"text/html", body:html}));
+  }
+  async function call(action, args) {
+    const response = await request.post('/api/mcp', {headers:{Authorization:`Bearer ${mcpToken}`}, data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'aruvi_catalog',arguments:{action,arguments:args}}}});
+    const data = await response.json(); expect(data.result?.isError).not.toBeTruthy(); return data.result.structuredContent.result;
+  }
+  const product = await call('create_product', {name:`Area draft ${Date.now()}`});
+  const other = await call('create_product', {name:`Other area draft ${Date.now()}`});
+  let createdProductId;
+  try {
+    await page.goto('/remote'); await page.locator('#tokenInput').fill(token); await page.locator('#saveButton').click();
+    await page.getByRole('button', {name:'Products', exact:true}).click();
+    await page.locator('#productList .product-card').filter({hasText:product.name}).click();
+    const name = page.locator('#newAreaName'), purpose = page.locator('#newAreaPurpose'), description = page.locator('#newAreaDescription');
+    await name.fill('Submitted area'); await purpose.fill('Submitted purpose'); await description.fill('Submitted description');
+    let release, notify;
+    const held = new Promise((resolve) => { notify = resolve; });
+    await page.route(`**/api/mobile/products/${product.id}/hierarchy`, async (route) => {
+      const response = await route.fetch();
+      await new Promise((resolve) => { release = resolve; notify(); });
+      await route.fulfill({response});
+    });
+    await page.locator('#createAreaButton').click(); await held;
+    await name.fill('Next area'); await purpose.fill('Next purpose'); await description.fill('Next description');
+    release();
+    await expect(page.locator('#status')).toContainText('newer product area draft remains unsaved');
+    await expect(name).toHaveValue('Next area'); await expect(purpose).toHaveValue('Next purpose'); await expect(description).toHaveValue('Next description');
+    expect(await page.evaluate(() => { const event = new Event('beforeunload', {cancelable:true}); window.dispatchEvent(event); return event.defaultPrevented; })).toBe(true);
+    await page.unroute(`**/api/mobile/products/${product.id}/hierarchy`);
+    const tree = await request.get(`/api/mobile/products/${product.id}/tree`, {headers:{Authorization:`Bearer ${token}`}});
+    expect(tree.ok()).toBeTruthy();
+    expect(JSON.stringify(await tree.json())).toContain('Submitted area');
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await page.locator('#productList .product-card').filter({hasText:other.name}).click();
+    await expect(page.locator('#productStatus')).toHaveText(product.name); await expect(name).toHaveValue('Next area');
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.locator('#productList .product-card').filter({hasText:other.name}).click();
+    await expect(page.locator('#productStatus')).toHaveText(other.name); await expect(name).toHaveValue('');
+    await page.locator('#productList .product-card').filter({hasText:product.name}).click();
+    await expect(page.locator('#productStatus')).toHaveText(product.name);
+    await name.fill('Next area'); await purpose.fill('Next purpose'); await description.fill('Next description');
+    await page.locator('#createAreaButton').click();
+    await expect(page.locator('#status')).toHaveText('Product hierarchy updated');
+    await expect(name).toHaveValue(''); await expect(purpose).toHaveValue(''); await expect(description).toHaveValue('');
+    let releaseOld, notifyOld, finishOld;
+    const heldOld = new Promise((resolve) => { notifyOld = resolve; });
+    const settledOld = new Promise((resolve) => { finishOld = resolve; });
+    await page.route(`**/api/mobile/products/${product.id}/hierarchy`, async (route) => {
+      const response = await route.fetch();
+      await new Promise((resolve) => { releaseOld = resolve; notifyOld(); });
+      await route.fulfill({response}); finishOld();
+    });
+    await name.fill('Earlier submission'); await page.locator('#createAreaButton').click(); await heldOld;
+    page.once('dialog', (dialog) => dialog.accept());
+    await page.locator('#productList .product-card').filter({hasText:other.name}).click();
+    await expect(page.locator('#productStatus')).toHaveText(other.name);
+    await page.locator('#productList .product-card').filter({hasText:product.name}).click();
+    await expect(page.locator('#productStatus')).toHaveText(product.name);
+    await name.fill('Draft after switching back'); releaseOld(); await settledOld;
+    await expect(name).toHaveValue('Draft after switching back');
+    await page.unroute(`**/api/mobile/products/${product.id}/hierarchy`);
+    await page.locator('#newProductName').fill('Product created during area edit');
+    page.once('dialog', (dialog) => dialog.dismiss());
+    await page.locator('#createProductButton').click();
+    await expect(name).toHaveValue('Draft after switching back');
+    await name.fill('');
+    let releaseProduct, notifyProduct;
+    const heldProduct = new Promise((resolve) => { notifyProduct = resolve; });
+    await page.route('**/api/mobile/products', async (route) => {
+      if (route.request().method() !== 'POST') return route.continue();
+      const response = await route.fetch(); createdProductId = (await response.json()).id;
+      await new Promise((resolve) => { releaseProduct = resolve; notifyProduct(); });
+      await route.fulfill({response});
+    });
+    await page.locator('#createProductButton').click(); await heldProduct;
+    await name.fill('Draft during product creation'); releaseProduct();
+    await expect(page.locator('#status')).toContainText('Product created; the current tree changed');
+    await expect(name).toHaveValue('Draft during product creation');
+    await expect(page.locator('#productStatus')).toHaveText(product.name);
+    await page.unroute('**/api/mobile/products');
+  } finally {
+    await call('archive_product', {id:product.id});
+    await call('archive_product', {id:other.id});
+    if (createdProductId) await call('archive_product', {id:createdProductId});
+  }
+});
+
 test("browser previews Product Book HTML in an isolated frame", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
   if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {

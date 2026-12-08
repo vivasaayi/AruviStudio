@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Product area draft protection (2026-12-08)
+
+The browser's new product-area form previously cleared all three fields when a
+creation request returned, even if the user had already started another area.
+It now retains newer values, warns before leaving a draft for another product
+or browser reload, and ignores an old creation response after a product-scope
+round trip. Product creation also retains an area draft that changes while the
+new product is being created. A disposable browser/MCP fixture covered these
+cases, normal form clearing and actual created-area readback. The full isolated
+web/MCP browser suite with the updated source and deployed backend passed 82
+tests with two skipped; PDF outage isolation also passed. The frontend suite
+passed 143 tests and the frontend build passed. This change has not yet
+passed a clean image build or been deployed to the worktree.
+
 ## Scoped credential with the real coding model (2026-12-08)
 
 An isolated Model Host candidate from the clean `codex/studio-inference-scope`
