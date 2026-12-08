@@ -1,5 +1,22 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current-image model and workflow revalidation (2026-12-08)
+
+On the deployed `09b83143` worktree image, authenticated browser streaming
+returned a real local 7B coding-model response. A synthetic microphone test
+sent Piper speech through real Model Host Whisper and a real coding model in a
+continuous browser voice turn; the nine-word fixture had zero transcription
+errors and the reply reached simulated browser speech. This does not test a
+physical microphone or audible playback.
+
+A separate disposable container using the exact image completed a real 7B
+new-module workflow with browser plan and test approvals, enabled/disabled skill
+filtering and a work-item workspace override. The generated file passed syntax
+and independent behavior assertions, the product's default workspace remained
+unchanged, and the disposable Git remote remained unchanged before approval.
+The workflow completed delivery after review. This is one model sample, not a
+guarantee of coding quality or proof of full desktop parity or staging.
+
 ## CI diagnostics deployment and client recheck (2026-12-08)
 
 The worktree app and PDF renderer run the clean ARM64 image built from
