@@ -32,6 +32,10 @@ probes from Linux ARM64 and emulated Linux AMD64 containers. The coding host
 used `qwen25-coder-7b-q4`; the native integration host supplied
 `qwen-05b-comparison`, `piper-ljspeech` and `whisper-tiny-metal`. AMD64 was
 run under the Mac's container emulation, not on native AMD64 hardware.
+The macOS default-feature Rust library suite was then rebuilt against this pin:
+444 tests passed and nine were ignored, including tests requiring configured
+PDF/browser or captured desktop fixtures. Its temporary Cargo output was
+cleaned afterward. This is not native-window acceptance.
 
 ## Repeated-edit guard branch deployment (2026-12-08)
 
