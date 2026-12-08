@@ -49,6 +49,17 @@ nine ignored; Playwright reported 95 passed. These UI tests use the configured
 test harness and are not native-window acceptance. The second hosted test run,
 `48139690781`, also passed.
 
+An additional disposable container using this exact deployed image completed a
+real `qwen25-coder-7b-q4` workflow from planning through delivery. A headless
+browser approved the plan and test gates. The coding requests contained the
+enabled skill and excluded the disabled one; the generated JavaScript passed
+syntax and independent behavior assertions and contained the required skill
+fixture comment. The selected work-item workspace received the file while the
+product default workspace stayed unchanged. The disposable Git remote remained
+unchanged before test review and then contained the verified file after
+delivery. The fixture containers and volumes were removed. This is one model
+sample, not a guarantee of general model reliability or staging readiness.
+
 ## Legacy hierarchy reorder atomicity (in validation)
 
 The working tree groups each legacy product-area or capability reorder into
