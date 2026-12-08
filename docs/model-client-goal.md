@@ -1,5 +1,51 @@
 # Shared model client and Aruvi Model Host integration
 
+## Security-patched branch deployment (2026-12-08)
+
+Hosted clean-image run `48026894658` passed ARM64 and AMD64 for
+`8c672ffaeb6f34dfbe4e91279a9b5f01b678764c`; later Studio commits only update
+documentation and the disposable workflow test's error reporting. The ARM64
+archive SHA-256 was
+`51c71475778d080b664452374a8928d20570db4bd394a8a48621f328ecd188a1`.
+All 24 OCI blobs, the manifest digest, architecture, revision and 11 imported
+filesystem layers were checked. Docker identifies the manifest as
+`sha256:ddc0c8ded4d61f28b74bc6f1b17fdba8fdd4959444e799cdcfe38aea81a2371e`;
+the archive's image configuration digest is
+`sha256:f9301483b82f6192a53478e3a89dec687dff40baa583dd85dc61c6499870230b`.
+The app and PDF services use that image. Immediately before switching, the
+database passed `quick_check`, no workflow, agent or CLI runs were active,
+and all five imports were complete. The consistent backup at
+`/private/tmp/aruvi-deploy-8c672ffa/final-predeploy.db` passed `quick_check`
+and has SHA-256
+`145b85d9473ac30ea1865526dbe2546c2a761c5add38dc42eca40930cf95541b`.
+The previous image is tagged `aruvi-studio-worktree-backup:pre-8c672ffa`.
+
+The restarted deployment passed product persistence, MCP and mobile
+authentication, published-origin protection, PDF, 13-section phone and
+desktop layout, real 7B MCP coding and browser streaming, a real Piper/Whisper
+MCP round trip, browser audio decoding, and continuous browser voice with
+synthetic audio and simulated playback. The isolated exact-image large Book
+browser/MCP export and PDF-content fixture passed. Its first launch failed
+because Playwright's expected local browser was missing; the successful retry
+used the installed Chrome.
+
+A disposable real-model workflow without JSON mode twice exhausted its
+eight-step coding budget and left its Git remote unchanged; the second run
+showed repeated invalid model tool actions. The browser fixture now includes
+the server's error body when a workflow action fails. A further run with the
+previously documented JSON-mode configuration passed browser plan and test
+approvals, skill filtering, workspace isolation, syntax and independent
+generated-code checks. The model required corrective tool-contract feedback
+in that successful sample. This does not establish general model reliability.
+Strict all-target Clippy also passed for desktop and headless features with the
+updated dependency, with the previously documented local stripping warning.
+
+The current endpoint was `http://127.0.0.1:55019/remote` after restart; its
+port may change. The separate coding host and foreground configuration watcher
+are not durable services. Physical audio, complete desktop/web parity, merged
+Mac integration and isolated VPS staging remain unverified. The security
+findings and scan limitations below still apply.
+
 ## Rust dependency security refresh (2026-12-08)
 
 A fresh RustSec scan at advisory database commit
