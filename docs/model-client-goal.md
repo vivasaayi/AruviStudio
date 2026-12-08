@@ -1,5 +1,34 @@
 # Shared model client and Aruvi Model Host integration
 
+## Proposal identity and mixed-design branch deployment (2026-12-08)
+
+Clean-image run `48113298543` passed ARM64 for runtime revision
+`3e61dba5c1c723f298ed382589f09c75cd4c795b`; AMD64 remains in progress.
+The ARM64 fixture logs show the mixed design/tree-report scenario passed through
+the real server, with 88 remote tests passed and 3 skipped. The standalone
+browser/MCP operation-confirmation test was one of those skipped in this CI
+mode; its disposable native-server result is recorded below.
+
+The downloaded archive SHA-256 was
+`728b8792e8727f890dbbd38906e8a720c990eef367c54583faee9e71d1f89b96`.
+All 24 OCI blobs and 11 imported layers were verified against the archive.
+The branch app and PDF services run imported manifest
+`sha256:3942ca04710f2c2b14f3bbb8f84e0262495a17dbea3841dbea1c177666090505`
+at `http://127.0.0.1:55120/remote` (port can change). The predeployment SQLite
+backup passed `quick_check` and is at
+`/private/tmp/aruvi-deploy-3e61dba5/final-predeploy.db`, SHA-256
+`5f2f8ab24dccd3349e0e84c8d30f0fb05993636dbce6fef0db01fd63578834d1`.
+The previous image is tagged `aruvi-studio-worktree-backup:pre-3e61dba5`.
+
+Product persistence, PDF, MCP and mobile authentication, and published-origin
+checks passed across restart. A published-port browser MCP check rejected missing
+credentials and unrelated origins. Real local 7B Copilot and coding requests
+passed over MCP, including isolated generated-code assertions and the token-limit
+failure check. Obsolete, superseded application CI runs were canceled to free
+runner capacity; the current commit's checks remain active. These results do
+not establish full desktop parity, native-window/physical-audio acceptance,
+merged integration, or staging readiness.
+
 ## Planner design and tree-report classification (in validation)
 
 The server accepts a design mutation combined with `report_tree` and stages the
