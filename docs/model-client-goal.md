@@ -62,6 +62,14 @@ layout checks across 13 sections, and real local 7B MCP Copilot and coding
 checks passed. The current URL is `http://127.0.0.1:55096/remote`; its port
 can change on recreation.
 
+A disposable Aruvici protocol-candidate service at `33e5a08` also ran against
+this exact Studio image via the authenticated host relay. A headless browser
+cancelled a running fixture test before publication, retried it, inspected the
+verified OCI artifact and queued a distinct successful Rust/OCI build. MCP and
+browser checks rejected invalid relay credentials and a deploy operation. This
+uses a synthetic repository and an unmerged service candidate; it does not
+validate a deployed Aruvici service, a real product pipeline or staging.
+
 Before deployment, a disposable two-file workflow on this exact image stopped
 at the test gate because the real 7B model produced the first file but omitted
 `src/index.js`. The disposable remote remained unchanged. Prior native samples
