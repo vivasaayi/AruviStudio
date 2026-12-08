@@ -1,5 +1,14 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current-image speech round trip (2026-12-08)
+
+The deployed `62d63181` image passed real Model Host Piper speech generation
+and Whisper transcription through Studio MCP. A continuous browser fixture
+then sent synthetic Piper audio through real Whisper and the local 7B coding
+model; its nine-word transcript had zero word errors and the reply reached
+simulated browser speech. The fixture stopped cleanly. This does not validate a
+physical microphone, audible playback, broad speech accuracy, or staging.
+
 ## Backend-only Planner cleanup branch deployment (2026-12-08)
 
 Clean-image run `48124612778` passed ARM64 and AMD64 for runtime revision
