@@ -71,6 +71,7 @@ jobs:
           bash scripts/test-host-browser-fixture.sh workflow
           bash scripts/test-host-browser-fixture.sh remote
           bash scripts/test-host-browser-fixture.sh ci
+          bash scripts/test semantic-template-coordination
           bash scripts/test tls-mcp-proxy
       - name: Upload browser failure diagnostics
         if: failure()

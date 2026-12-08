@@ -10,6 +10,24 @@ injected a failure on the second work-item insert, then checked rollback and a
 successful retry. The headless application image built; its full Rust library
 suite passed 412 tests with eight ignored. A disposable application container
 passed an MCP fixture that checked the complete hierarchy and work-item links.
+The same candidate passed all 72 isolated browser/MCP workflow tests, using
+simulated providers and a disposable Git remote.
+An additional disposable MCP server injected a database failure on the second
+work-item insert: the MCP call returned an error and left catalog and work-item
+counts unchanged, then retry created all five nodes and two work items. The
+first attempt at this probe incorrectly assumed an empty seeded database; the
+corrected probe compared before and after counts. The probe lives at
+`/private/tmp/aruvi-semantic-mcp-rollback.py` and is not a permanent test.
+An extended disposable MCP probe also submitted two templates concurrently;
+both completed with distinct sibling sort positions and all expected nodes and
+work items. A further probe used two separate application containers sharing a
+disposable SQLite volume and sent one concurrent template request to each;
+both completed with distinct sibling positions and complete records. The
+reproducible `bash scripts/test semantic-template-coordination` fixture now
+covers the late-failure rollback, retry and two-server ordering. It passed for
+the candidate and failed at the rollback assertion against the preceding image.
+The clean-image workflow runs it for both architectures. It does not cover mixed
+application versions or non-cooperating database writers.
 Clean-image validation and branch deployment are pending; the deployed
 worktree still runs the preceding version. An interrupted request after commit
 can still leave a successful template whose response the client did not see.
