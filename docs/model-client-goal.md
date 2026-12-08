@@ -3,10 +3,13 @@
 ## Desktop fixture accessibility recheck (2026-12-08)
 
 Finder accessibility was available, but launching the pre-existing isolated
-`AruviStudioParity` bundle returned `cgWindowNotFound` from computer use. The
-fixture process was stopped. No application controls were inspected, and this
-older bundle does not establish current desktop parity. A current desktop-window
-comparison and physical microphone validation remain open.
+`AruviStudioParity` bundle returned `cgWindowNotFound` from computer use. A
+follow-up started the worktree frontend on its loopback development port first;
+selecting the fixture both by bundle path and identifier still returned the
+same error. Both fixture processes and the development server were stopped. No
+application controls were inspected, and this older bundle does not establish
+current desktop parity. A current desktop-window comparison and physical
+microphone validation remain open.
 
 ## Shared-client consumption documentation (2026-12-08)
 
