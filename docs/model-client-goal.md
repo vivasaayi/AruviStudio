@@ -1,5 +1,27 @@
 # Shared model client and Aruvi Model Host integration
 
+## Backend-only Planner cleanup branch deployment (2026-12-08)
+
+Clean-image run `48124612778` passed ARM64 and AMD64 for runtime revision
+`62d63181a8b88f03be8be3bca5c840d747d63b45`. ARM64 fixtures included the mixed
+design, guarded operation and simulated-voice browser/MCP scenarios. The
+verified ARM64 archive SHA-256 was
+`e5a10623a39cbd41c0383d014465a81f7a290654197a7dffbfc98cc28413d185`;
+all 24 OCI blobs and 11 imported layers were verified. The branch app and PDF
+services run imported manifest
+`sha256:39f4daf89085d28e4dfb75bc1ddb18c2e0ce925cc104344a6d364ddaff7f287a`
+at `http://127.0.0.1:55127/remote` (port can change). The predeployment SQLite
+backup passed `quick_check` and is at
+`/private/tmp/aruvi-deploy-62d63181/final-predeploy.db`, SHA-256
+`bbd7fad8f74a16f9119c74cd63d97ef7582d1ae1593e74b7faa6dfd267ccd886`.
+The prior image is retained as `aruvi-studio-worktree-backup:pre-62d63181`.
+
+Product persistence, PDF, MCP and mobile authentication, and published-origin
+checks passed across restart. Published-port browser MCP and real local 7B
+Copilot and coding through MCP passed, including isolated generated-code
+assertions. The cleanup removes unused TypeScript execution paths; native-window
+parity, merged integration and staging remain open.
+
 ## Removed unused Planner catalog execution helpers (2026-12-08)
 
 After removing the unused frontend Planner executor, the catalog resolution,
