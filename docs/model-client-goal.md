@@ -1,5 +1,14 @@
 # Shared model client and Aruvi Model Host integration
 
+## Whole-branch diff check (2026-12-08)
+
+`git diff --check origin/main...HEAD` reports one trailing blank line at EOF in
+`vendor/private-client/aruvi-model-client/LICENSE`. The vendored license is
+byte-for-byte identical to the standalone client license. This is a
+whitespace finding in a vendored license, not a runtime test failure; it remains
+an open cleanup item. Do not change the vendored copy independently of its
+upstream provenance or claim the whole-branch diff check is clean.
+
 ## Hierarchy transaction branch deployment (2026-12-08)
 
 Clean-image run `48139691012` passed ARM64 and AMD64 for revision
