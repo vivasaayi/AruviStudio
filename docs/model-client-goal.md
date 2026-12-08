@@ -1,5 +1,18 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current dependency audit recheck (2026-12-08)
+
+`npm audit --audit-level=high` reported zero vulnerabilities for Studio and the
+separately locked MCP SDK fixture. Cargo Audit 0.23.0 used RustSec database
+`35cac1c5054654c38bccc4e77818412dd03f1f3d`, refreshed without a newer commit,
+with yanked checks disabled. Studio's lockfile reported RUSTSEC-2023-0071 for
+RSA plus 14 unmaintained and 2 unsound warnings. The independent client and
+consumer lockfiles reported no advisories or warnings. Offline locked dependency
+trees did not select RSA for headless Linux ARM64, headless Linux AMD64 or the
+macOS ARM64 desktop feature set. These are lockfile and dependency-graph checks,
+not binary inspection, yanked-crate coverage or a complete security review; the
+lockfile finding and warnings remain release-review items.
+
 ## Current-image speech round trip (2026-12-08)
 
 The deployed `62d63181` image passed real Model Host Piper speech generation
