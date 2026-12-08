@@ -119,10 +119,14 @@ pub fn prepare_book_images(
                     "Product Book image is corrupt or exceeds the 2048-pixel limit".into(),
                 )
             })?;
-            let bytes = if format == ImageFormat::WebP {
+            let bytes = if matches!(format, ImageFormat::WebP | ImageFormat::Bmp) {
                 use image::ImageEncoder;
-                let (orientation, profile) = metadata.expect("WebP metadata was inspected");
-                decoded.apply_orientation(orientation);
+                let profile = if let Some((orientation, profile)) = metadata {
+                    decoded.apply_orientation(orientation);
+                    profile
+                } else {
+                    None
+                };
                 let rgba = decoded.into_rgba8();
                 let mut output = LimitedImageWriter(Vec::new());
                 let mut encoder = image::codecs::png::PngEncoder::new(&mut output);
@@ -248,7 +252,7 @@ fn is_animated_png(bytes: &[u8]) -> bool {
 }
 
 fn parse_source(source: &str) -> Result<(&'static str, ImageFormat, &'static str, &str), AppError> {
-    let (header, encoded) = source.split_once(',').ok_or_else(|| AppError::Validation("Only embedded PNG, JPEG, static GIF and static WebP images are currently supported in Product Book exports".into()))?;
+    let (header, encoded) = source.split_once(',').ok_or_else(|| AppError::Validation("Only embedded PNG, JPEG, BMP, static GIF and static WebP images are currently supported in Product Book exports".into()))?;
     if header.eq_ignore_ascii_case("data:image/png;base64") {
         Ok(("image/png", ImageFormat::Png, "png", encoded))
     } else if header.eq_ignore_ascii_case("data:image/jpeg;base64") {
@@ -257,8 +261,10 @@ fn parse_source(source: &str) -> Result<(&'static str, ImageFormat, &'static str
         Ok(("image/gif", ImageFormat::Gif, "gif", encoded))
     } else if header.eq_ignore_ascii_case("data:image/webp;base64") {
         Ok(("image/webp", ImageFormat::WebP, "webp", encoded))
+    } else if header.eq_ignore_ascii_case("data:image/bmp;base64") {
+        Ok(("image/bmp", ImageFormat::Bmp, "bmp", encoded))
     } else {
-        Err(AppError::Validation("Only embedded PNG, JPEG, static GIF and static WebP images are currently supported in Product Book exports".into()))
+        Err(AppError::Validation("Only embedded PNG, JPEG, BMP, static GIF and static WebP images are currently supported in Product Book exports".into()))
     }
 }
 
@@ -276,12 +282,47 @@ mod tests {
             ImageFormat::Png => "image/png",
             ImageFormat::Gif => "image/gif",
             ImageFormat::WebP => "image/webp",
+            ImageFormat::Bmp => "image/bmp",
             _ => "image/jpeg",
         };
         format!(
             "data:{mime};base64,{}",
             STANDARD.encode(output.into_inner())
         )
+    }
+
+    #[test]
+    fn bmp_is_converted_to_png_for_epub_and_pdf() {
+        let bmp = fixture(ImageFormat::Bmp, 2);
+        let html = format!("<img src=\"{bmp}\" /><img src=\"{bmp}\" />");
+        for target in [ImageTarget::Epub, ImageTarget::Pdf] {
+            let (rewritten, images) = prepare_book_images(&html, target).unwrap();
+            assert_eq!(images.len(), 1);
+            assert_eq!(images[0].media_type, "image/png");
+            assert_eq!(
+                image::guess_format(&images[0].bytes).unwrap(),
+                ImageFormat::Png
+            );
+            assert_eq!(
+                image::load_from_memory(&images[0].bytes).unwrap().width(),
+                2
+            );
+            assert!(!rewritten.contains("data:image/bmp"));
+            assert_eq!(
+                rewritten
+                    .matches(if matches!(target, ImageTarget::Pdf) {
+                        "data:image/png;base64,"
+                    } else {
+                        "images/"
+                    })
+                    .count(),
+                2
+            );
+            let oversized = format!("<img src=\"{}\" />", fixture(ImageFormat::Bmp, 2049));
+            assert!(prepare_book_images(&oversized, target).is_err());
+            let wrong_type = html.replace("image/bmp", "image/png");
+            assert!(prepare_book_images(&wrong_type, target).is_err());
+        }
     }
 
     #[test]

@@ -1,5 +1,21 @@
 # Shared model client and Aruvi Model Host integration
 
+## Embedded BMP export work in progress (2026-12-08)
+
+The working tree adds embedded BMP conversion to PNG for EPUB and PDF, using
+the existing image dimension, input and output limits. A disposable Rust
+harness using the project's image crate version passed four image tests,
+including conversion for both formats, duplicate references, oversized input
+and mismatched types. The ARM64 Docker application image built successfully.
+In a disposable container and isolated PDF service, a four-color BMP passed
+MCP EPUB and PDF export and an actual browser EPUB download; the EPUB packaged
+the image as PNG. The existing WebP export fixture also passed, as did the PDF
+outage check. The application image tests passed five cases, with the separate
+Chromium worker test ignored. Branch deployment remains pending; these checks
+do not establish visual fidelity or native-reader acceptance. BMP
+metadata is not preserved. Repository-relative and remote images remain
+unsupported.
+
 ## Current dependency audit recheck (2026-12-08)
 
 `npm audit --audit-level=high` reported zero vulnerabilities for Studio and the

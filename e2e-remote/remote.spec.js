@@ -732,6 +732,46 @@ test("WebP Product Book images export through MCP and the browser API", async ({
   } finally { await call("archive_product", { id:product.id }); }
 });
 
+test("BMP Product Book images export through MCP and browser download", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires mobile and MCP tokens");
+  test.setTimeout(60000);
+  const call = async (action, args) => {
+    const response = await request.post("/api/mcp", { headers: { Authorization: `Bearer ${mcpToken}` }, data: { jsonrpc:"2.0", id:1, method:"tools/call", params:{ name:"aruvi_catalog", arguments:{ action, arguments:args } } } });
+    expect(response.ok()).toBeTruthy();
+    const result = (await response.json()).result;
+    expect(result.isError, JSON.stringify(result)).not.toBeTruthy();
+    return result.structuredContent.result;
+  };
+  // A 2x2, 24-bit BMP with padded rows and four distinct pixels.
+  const bmp = Buffer.alloc(70);
+  bmp.write("BM"); bmp.writeUInt32LE(70, 2); bmp.writeUInt32LE(54, 10);
+  bmp.writeUInt32LE(40, 14); bmp.writeInt32LE(2, 18); bmp.writeInt32LE(2, 22);
+  bmp.writeUInt16LE(1, 26); bmp.writeUInt16LE(24, 28); bmp.writeUInt32LE(16, 34);
+  Buffer.from([0,0,255, 0,255,0, 0,0, 255,0,0, 255,255,255, 0,0]).copy(bmp, 54);
+  const source = `data:image/bmp;base64,${bmp.toString("base64")}`;
+  const name = `BMP export fixture ${Date.now()}`;
+  const product = await call("create_product", { name, description:`![BMP diagram](${source})` });
+  const checkEpub = (bytes) => {
+    const checked = execFileSync("python3", ["-c", "import io,sys,zipfile; z=zipfile.ZipFile(io.BytesIO(sys.stdin.buffer.read())); names=[n for n in z.namelist() if n.startswith('OEBPS/images/')]; assert len(names)==1 and names[0].endswith('.png'); assert z.read(names[0]).startswith(b'\\x89PNG\\r\\n\\x1a\\n'); assert b'BMP diagram' in z.read('OEBPS/book.xhtml'); print('converted PNG packaged')"], { input:bytes, encoding:"utf8" });
+    expect(checked).toContain("converted PNG packaged");
+  };
+  try {
+    const epub = await call("export_product_book", { product_id:product.id, format:"epub" });
+    checkEpub(Buffer.from(epub.data_base64, "base64"));
+    const pdf = await call("export_product_book", { product_id:product.id, format:"pdf" });
+    expect(Buffer.from(pdf.data_base64, "base64").subarray(0,5).toString()).toBe("%PDF-");
+    await page.goto("/remote");
+    await page.locator("#tokenInput").fill(token);
+    await page.locator("#saveButton").click();
+    await page.getByRole("button", { name:"Products", exact:true }).click();
+    await page.locator("#productList .product-card").filter({ has:page.getByText(name, { exact:true }) }).click();
+    await page.locator("#productBookFormat").selectOption("epub");
+    const downloadPromise = page.waitForEvent("download");
+    await page.locator("#productBookDownload").click();
+    checkEpub(await readFile(await (await downloadPromise).path()));
+  } finally { await call("archive_product", { id:product.id }); }
+});
+
 test("Product Book exports a valid excerpt when an emoji crosses the truncation boundary", async ({ request }) => {
   test.skip(!mcpToken, "Requires an MCP token");
   const call = async (tool, action, args) => {
