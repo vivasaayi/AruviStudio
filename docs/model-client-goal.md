@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## Rust debug artifact cleanup (2026-12-08)
+
+After the local checks finished and no Cargo or native Studio server process
+was running, `cargo clean --profile dev` removed 7.6 GiB of rebuildable debug
+artifacts from this checkout. The current native server was copied to
+`/private/tmp/aruvi-preserved-native-e8604d53/aruvi-studio-server` (SHA-256
+`c497262847980150fa3493520d567c1f3cf9e1b6c6d85ef94d863ba3479950cc`);
+the older desktop binary was also retained in that directory. Neither running
+container nor persistent data was removed. The Mac reported 40 GiB available
+after cleanup. Cargo will rebuild debug artifacts when needed.
+
 ## Planner proposal snapshot parity (in validation)
 
 The browser can now download the captured proposal and draft from an earlier
