@@ -1,5 +1,37 @@
 # Shared model client and Aruvi Model Host integration
 
+## CI diagnostics deployment and client recheck (2026-12-08)
+
+The worktree app and PDF renderer run the clean ARM64 image built from
+`09b831436ea7b46974d93d2edc79b6c7a8b7ec18`, Docker image ID
+`sha256:7c0d68354f5dcd1dcad25e5c14b6d7ad32031ae9836b6e38a187840d589f4bea`.
+Hosted image run `48046380941` passed ARM64 and AMD64; both hosted application
+test runs also passed. The downloaded ARM64 archive checksum, all 24 OCI blobs,
+source revision, architecture and imported manifest and 11 layers were checked.
+Before switching, the existing database passed `quick_check`, no recorded work
+was active, and a consistent backup at
+`/private/tmp/aruvi-deploy-09b83143/final-predeploy.db` passed `quick_check`
+with SHA-256 `1ad02fe0c76602d05392477c91f1add3d2047a0130da2ac7941819e7bb6d7ee0`.
+The prior image is retained as `aruvi-studio-worktree-backup:pre-09b83143`.
+
+After deployment, restart acceptance passed persistence, MCP/mobile credentials,
+published-origin protection and PDF rendering. The exact-image simulated CI
+browser fixture passed the new diagnostics copy and clipboard rejection checks,
+along with existing CI/MCP actions. The deployed app passed phone and desktop
+layout checks across 13 sections, published-port MCP origin checks, and a real
+7B general Copilot and coding request through MCP, including independent code
+assertions and token-limit handling. The current dynamic URL is
+`http://127.0.0.1:55063/remote`. These checks do not establish complete desktop
+parity, physical audio, a deployed Aruvici service, merged integration or VPS
+staging acceptance.
+
+The standalone client's draft security PR now also corrects its sharing guide
+to identify Studio's actual standalone pin. Its Linux and macOS checks passed.
+Studio's pin guard confirmed the manifest, consumer, lockfiles and vendored copy
+agree; a RustSec scan of the client lockfile found no advisory using the local
+2026-12-08 database, with the existing crates.io index warning. The updated
+client PR is not yet merged or consumed by Studio.
+
 ## CI diagnostics parity (2026-12-08)
 
 The browser CI run panel now copies the same selected diagnostic fields as the
