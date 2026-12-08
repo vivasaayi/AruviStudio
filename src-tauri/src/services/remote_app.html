@@ -7290,6 +7290,20 @@
         summary.style.overflowWrap = "anywhere";
         summary.textContent = JSON.stringify(run, null, 2);
         details.appendChild(summary);
+        const copyDiagnostics = document.createElement("button"), copyStatus = document.createElement("span");
+        copyDiagnostics.type = "button"; copyDiagnostics.className = "secondary"; copyDiagnostics.textContent = "Copy diagnostics";
+        copyStatus.setAttribute("role", "status");
+        copyDiagnostics.addEventListener("click", async () => {
+          try {
+            if (!navigator.clipboard?.writeText) throw new Error("Clipboard access requires HTTPS or localhost");
+            await navigator.clipboard.writeText(JSON.stringify({
+              run: run.id, target: run.target, commit: run.commit, plan_digest: run.plan_digest,
+              status: run.status, error: run.error, stages: run.stages, artifacts: run.artifacts,
+            }, null, 2));
+            copyStatus.textContent = "Diagnostics copied.";
+          } catch (error) { copyStatus.textContent = `Could not copy diagnostics: ${error.message || String(error)}`; }
+        });
+        details.append(copyDiagnostics, copyStatus);
         const feedbackList = document.createElement("pre");
         feedbackList.style.whiteSpace = "pre-wrap"; feedbackList.style.overflowWrap = "anywhere";
         async function refreshFeedback() {

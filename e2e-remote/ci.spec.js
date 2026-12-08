@@ -26,6 +26,11 @@ test("browser and MCP inspect a configured CI socket", async ({ page, request })
   await post("/api/mobile/ci/bindings/save", { ...selection, target_id: "unapproved-preview" });
   expect((await request.post("/api/mobile/ci/bindings/queue", { headers, data: { ...selection, target_id: "unapproved-preview", branch: "main" } })).status()).toBe(400);
   await page.addInitScript(() => {
+    window.__ciClipboard = { text: null, fail: false };
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async text => {
+      if (window.__ciClipboard.fail) throw new Error("Clipboard denied");
+      window.__ciClipboard.text = text;
+    } }, configurable: true });
     window.__ciArtifact = {bytes:[], closed:false, aborted:false};
     window.showSaveFilePicker = async () => ({createWritable: async () => ({
       write: async bytes => window.__ciArtifact.bytes.push(...bytes),
@@ -70,6 +75,13 @@ test("browser and MCP inspect a configured CI socket", async ({ page, request })
   await page.locator("#ciRevision").selectOption(queueResult.commit);
   await expect(page.locator("#ciBindings")).toContainText("CI fixture product");
   await page.getByRole("button", { name: /Run #42/ }).click();
+  await page.getByRole("button", { name: "Copy diagnostics" }).click();
+  await expect(page.locator("#ciRunDetails [role=status]")).toHaveText("Diagnostics copied.");
+  const diagnostics = JSON.parse(await page.evaluate(() => window.__ciClipboard.text));
+  expect(diagnostics).toEqual({ run: 42, commit: "a".repeat(40), status: "failed", stages: [{ name: "build", status: "failed" }], artifacts: [{ id: 88, kind: "archive" }] });
+  await page.evaluate(() => { window.__ciClipboard.fail = true; });
+  await page.getByRole("button", { name: "Copy diagnostics" }).click();
+  await expect(page.locator("#ciRunDetails [role=status]")).toHaveText("Could not copy diagnostics: Clipboard denied");
   await page.getByRole("button", { name: /Verify artifact #88/ }).click();
   await expect(page.locator("#ciRunDetails")).toContainText("fixture verified");
   const downloadEvent = page.waitForEvent("download");

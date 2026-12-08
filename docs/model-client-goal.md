@@ -1,5 +1,15 @@
 # Shared model client and Aruvi Model Host integration
 
+## CI diagnostics parity (2026-12-08)
+
+The browser CI run panel now copies the same selected diagnostic fields as the
+desktop panel and reports clipboard failures. The isolated CI browser fixture
+passed with source HTML against the previously deployed backend image, checking
+the copied JSON, denial feedback, CI operations and MCP reads. The updated HTML
+still needs a clean image build and deployment before it is available in the
+branch environment. This does not establish complete desktop parity or a
+deployed Aruvici integration.
+
 ## Scoped host upgrade and rollback rehearsal (2026-12-08)
 
 The running separate coding-validation host uses revision `583b730` and
