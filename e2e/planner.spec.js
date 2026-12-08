@@ -68,6 +68,19 @@ test("planner supports deterministic create, refine, packet, and apply flow", as
   await expect(page.getByRole("heading", { name: "Products" })).toBeVisible();
 });
 
+test("planner treats a design and tree report as a design confirmation", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Planner product").selectOption("example-product-calculator");
+  await page.getByTestId("planner-input").fill("design and report tree");
+  await page.getByTestId("planner-send").click();
+  await page.getByTestId("planner-view-draft").click();
+  await expect(page.getByTestId("draft-commit")).toHaveText("Apply Design");
+  await page.getByTestId("draft-commit").click();
+  await expect.poll(async () => (await page.evaluate(() => window.__ARUVI_E2E__.getInvokeCalls("confirm_planner_plan_command"))).length).toBe(1);
+  const calls = await page.evaluate(() => window.__ARUVI_E2E__.getInvokeCalls("confirm_planner_plan_command"));
+  expect(calls[0].args.confirmationKind).toBe("design");
+});
+
 test("planner labels an operation confirmation and retains the staged design", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Planner product").selectOption("example-product-calculator");

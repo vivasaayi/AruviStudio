@@ -1,5 +1,17 @@
 # Shared model client and Aruvi Model Host integration
 
+## Planner design and tree-report classification (in validation)
+
+The server accepts a design mutation combined with `report_tree` and stages the
+result as a design. The desktop and web classifiers previously treated any tree
+report as an operation, so their confirmation kind did not match the server's
+interpretation. Both clients now give draft mutations precedence and offer
+Apply Design; report-only proposals remain operation confirmations. The parser
+already has a native test accepting this combination. The frontend build and
+145 unit tests passed, along with 19 desktop Planner mock-runtime browser tests
+and three web browser confirmation tests. These UI tests use simulated responses;
+clean-image and deployed runtime validation remain pending.
+
 ## Planner proposal identity guard (in validation)
 
 Planner now assigns each model-generated proposal a fresh server-generated

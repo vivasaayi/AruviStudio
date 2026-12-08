@@ -1032,6 +1032,11 @@
     const selectedNode = findDraftNodeById(session, session.selected_draft_node_id);
     const normalizedInput = userInput.toLowerCase();
 
+    if (normalizedInput === "design and report tree") {
+      const product = ensureSelectedProductDraft(session, args);
+      return createPlannerResponse(session, "Review design and tree.", [{type:"create_product_area",name:"Area"},{type:"report_tree"}], ["Updated the design plan."], product.id);
+    }
+
     if (normalizedInput === "approve fixture work") {
       const product = ensureSelectedProductDraft(session, args);
       return createPlannerResponse(session, "Review the work approval.", [{type:"approve_work_item", target:{productName:product.label, workItemTitle:"Fixture work"}}], [], product.id);

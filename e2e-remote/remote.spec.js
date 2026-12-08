@@ -5355,3 +5355,31 @@ test("planner refuses to confirm a replacement operation without a new review", 
   await expect(page.locator("#status")).toContainText("no proposal identifier");
   expect(requests).toHaveLength(1);
 });
+
+test("planner applies a design that includes a tree report", async ({ page }) => {
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", route => route.fulfill({contentType:"text/html",body:html}));
+  }
+  await page.addInitScript(() => localStorage.setItem("aruvi.remote.token", "synthetic-token"));
+  await page.route("**/api/mobile/products", route => route.fulfill({json:[{id:"p",name:"Product"}]}));
+  await page.route("**/api/mobile/planner/sessions", route => route.fulfill({json:{session_id:"mixed-fixture"}}));
+  await page.route("**/api/mobile/planner/sessions/*/turn", route => route.fulfill({json:{
+    session_id:"mixed-fixture",status:"proposal",assistant_message:"Review design",pending_plan:{proposal_id:"mixed",assistant_response:"Review design",needs_confirmation:true,clarification_question:null,actions:[{type:"create_product_area",name:"Area"},{type:"report_tree"}]},
+    draft_tree_nodes:[{id:"p",label:"Product",node_type:"product",children:[]}],execution_lines:[],execution_errors:[],trace_events:[]
+  }}));
+  let confirmation;
+  await page.route("**/api/mobile/planner/sessions/*/confirm", route => {
+    confirmation=route.request().postDataJSON();
+    return route.fulfill({json:{session_id:"mixed-fixture",status:"execution",assistant_message:"Design applied",pending_plan:null,draft_tree_nodes:null,execution_lines:[],execution_errors:[],trace_events:[]}});
+  });
+  await page.goto("/remote");
+  await expect(page.locator("#plannerProductSelect")).toBeEnabled();
+  await page.locator("#plannerProductSelect").selectOption("p");
+  await page.locator("#composer").fill("Design and show tree");
+  await page.locator("#sendButton").click();
+  await expect(page.locator("#confirmButton")).toHaveText("Apply Design");
+  await page.locator("#confirmButton").click();
+  await expect.poll(() => confirmation?.confirmation_kind).toBe("design");
+  expect(confirmation.expected_proposal_id).toBeNull();
+});
