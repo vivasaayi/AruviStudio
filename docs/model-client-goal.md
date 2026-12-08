@@ -1,5 +1,27 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current-image CI relay and native-window recheck (2026-12-08)
+
+The current native headless Studio server and the Aruvici protocol candidate
+`33e5a08` were rebuilt from their respective clean tracked sources. With the
+deployed `ac41759e` image, a disposable CI service and repository passed MCP
+health, targets and runs, browser API health, and the authenticated
+Docker-to-host relay; invalid relay credentials and deploy requests were
+rejected. The browser cancelled a real running Rust test before package
+publication and retried it, and a second browser-queued Rust/OCI build
+completed with artifact integrity verification. The fixture used a small
+synthetic repository and temporary service, not the deployed Aruvici instance
+or a production pipeline. Both local Rust builds exited successfully with the
+previously recorded nonfatal `rust-objcopy` stripping warning.
+
+An isolated native app bundle was prepared with a copied fixture database,
+separate data directory and keychain service. Its process started, but
+computer use returned `cgWindowNotFound` when selecting both the bundle path
+and its running bundle identifier. No native controls were observed in this
+attempt. The fixture process and its Vite server were stopped; the copied data
+remains under `/private/tmp/aruvi-parity-native-HD5HBA`. This does not replace
+native-window interaction or physical-audio acceptance.
+
 ## Current draft-protection deployment (2026-12-08)
 
 Hosted clean-image run `48035177304` passed ARM64 and AMD64 for

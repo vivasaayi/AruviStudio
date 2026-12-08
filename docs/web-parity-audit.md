@@ -7,6 +7,9 @@ product creation while a new area draft changes; the full isolated web/MCP
 browser suite passed 83 tests with two skipped after the archive and unavailable
 product follow-up. Both clean images passed, and exact-image browser fixtures
 rechecked creation and archive races and Book preview on the deployed worktree.
+The deployed image also passed a disposable real Aruvici-candidate relay and
+build fixture, including browser cancellation, retry and artifact verification;
+the deployed CI service itself remains unverified.
 
 On 2026-12-08, a current native backend and development frontend used a copied
 fixture to open and save a Book area and capability. This exposed a stale open
