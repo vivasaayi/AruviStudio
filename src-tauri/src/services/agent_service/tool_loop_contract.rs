@@ -118,6 +118,7 @@ pub(super) fn build_coding_tool_prompt(
     prompt.push_str(
         "\n- repo.replace_range -> {\"path\":\"relative/path.ext\",\"start_line\":10,\"end_line\":22,\"content\":\"replacement text\"}",
     );
+    prompt.push_str("\n  This replaces every line from start_line through end_line, inclusive; it does not insert before them. To keep any selected line, include it in the replacement content. Read the current lines before choosing the range.");
     prompt.push_str("\n  Include only replacement lines for the selected range, not unchanged neighboring lines. If an adjacent duplicate is intentional, set allow_adjacent_duplicate=true.");
     prompt.push_str(" If repeating an already successful replacement is intentional, read the current range and set allow_repeat=true.");
     prompt.push_str(
@@ -507,6 +508,8 @@ mod configured_tool_tests {
         assert!(changed.contains("If the requested implementation is complete"));
         assert!(no_changes.contains("Allowed tools: repo.apply_patch, repo.list_tree, repo.read_file, repo.replace_range, repo.search, repo.write_file"));
         assert!(changed.contains("do not add a duplicate definition"));
+        assert!(no_changes.contains("it does not insert before them"));
+        assert!(no_changes.contains("include it in the replacement content"));
         assert!(changed.contains(
             "Inspect the resulting file for unintended duplicate definitions and missing exports"
         ));

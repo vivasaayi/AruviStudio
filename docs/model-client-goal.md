@@ -13,6 +13,10 @@ earlier successful sample or establish a general failure rate.
 The coding tool's repeated-replacement guard now retains the last successful
 replacement across reads. Repeating it requires `allow_repeat=true`, and when
 reading is available the relevant current lines must still have been read.
+The coding prompt also states that line replacement removes the inclusive
+selected range and requires retained lines to be included in the new content;
+the failed existing-module sample had removed the original export while trying
+to insert a function.
 This addresses the observed repeated-edit sequence, not every way a model can
 produce invalid or incorrect code. Focused guard and simulated tool-loop tests
 passed as part of the headless Rust suite (402 passed, eight ignored), and
