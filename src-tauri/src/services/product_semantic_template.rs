@@ -2,8 +2,10 @@ use crate::domain::product::{
     HierarchyNodeType, SemanticTemplateApplicationResult, SemanticTemplateKind,
 };
 use crate::error::AppError;
-use crate::persistence::{product_repo, work_item_repo};
-use sqlx::SqlitePool;
+use crate::persistence::{
+    product_capability_repo, product_repo, work_item_repo, work_item_write_repo,
+};
+use sqlx::{SqliteConnection, SqlitePool};
 
 pub(crate) struct ApplySemanticTemplateInput<'a> {
     pub(crate) product_area_id: &'a str,
@@ -69,6 +71,8 @@ pub async fn apply_semantic_template(
         ));
     }
 
+    // Treat the complete generated hierarchy and its work items as one operation.
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     let priority = input.priority.unwrap_or("medium");
     let risk = input.risk.unwrap_or("medium");
     let chapter_description = if input.description.trim().is_empty() {
@@ -81,8 +85,8 @@ pub async fn apply_semantic_template(
         "{} has definition, examples, implementation guidance, and test guidance captured.",
         trimmed_name
     );
-    let topic_node = product_repo::create_capability(
-        pool,
+    let topic_node = product_capability_repo::create_capability_in_conn(
+        &mut tx,
         create_capability_input(CapabilityInputSpec {
             id: &topic_id,
             product_area_id: input.product_area_id,
@@ -117,8 +121,8 @@ pub async fn apply_semantic_template(
     let definition_id = uuid::Uuid::new_v4().to_string();
     let definition_description =
         format!("Explain what {trimmed_name} is and when it should be used.");
-    let definition_node = product_repo::create_capability(
-        pool,
+    let definition_node = product_capability_repo::create_capability_in_conn(
+        &mut tx,
         product_repo::CreateCapabilityInput {
             explanation: input.explanation,
             ..create_capability_input(CapabilityInputSpec {
@@ -139,8 +143,8 @@ pub async fn apply_semantic_template(
     let examples_id = uuid::Uuid::new_v4().to_string();
     let examples_description =
         format!("Capture worked examples and expected behaviors for {trimmed_name}.");
-    let examples_node = product_repo::create_capability(
-        pool,
+    let examples_node = product_capability_repo::create_capability_in_conn(
+        &mut tx,
         product_repo::CreateCapabilityInput {
             examples: input.examples,
             ..create_capability_input(CapabilityInputSpec {
@@ -160,8 +164,8 @@ pub async fn apply_semantic_template(
     .await?;
     let implementation_id = uuid::Uuid::new_v4().to_string();
     let implementation_description = format!("Describe how {trimmed_name} should be implemented.");
-    let implementation_node = product_repo::create_capability(
-        pool,
+    let implementation_node = product_capability_repo::create_capability_in_conn(
+        &mut tx,
         product_repo::CreateCapabilityInput {
             implementation_notes: input.implementation_notes,
             ..create_capability_input(CapabilityInputSpec {
@@ -181,8 +185,8 @@ pub async fn apply_semantic_template(
     .await?;
     let tests_id = uuid::Uuid::new_v4().to_string();
     let tests_description = format!("Describe how {trimmed_name} should be validated.");
-    let tests_node = product_repo::create_capability(
-        pool,
+    let tests_node = product_capability_repo::create_capability_in_conn(
+        &mut tx,
         product_repo::CreateCapabilityInput {
             test_guidance: input.test_guidance,
             ..create_capability_input(CapabilityInputSpec {
@@ -201,7 +205,7 @@ pub async fn apply_semantic_template(
     )
     .await?;
 
-    let product_id = resolve_product_id_for_product_area(pool, input.product_area_id).await?;
+    let product_id = resolve_product_id_for_product_area(&mut tx, input.product_area_id).await?;
     let implementation_work_item_id = uuid::Uuid::new_v4().to_string();
     let implementation_title = format!("Implement {trimmed_name}");
     let implementation_problem =
@@ -209,8 +213,8 @@ pub async fn apply_semantic_template(
     let implementation_acceptance = format!(
         "{trimmed_name} is implemented and matches the documented behavior, examples, and edge cases."
     );
-    let implementation_work_item = work_item_repo::create_work_item(
-        pool,
+    let implementation_work_item = work_item_write_repo::create_work_item_in_conn(
+        &mut tx,
         work_item_repo::CreateWorkItemInput {
             id: &implementation_work_item_id,
             product_id: &product_id,
@@ -238,8 +242,8 @@ pub async fn apply_semantic_template(
     );
     let test_acceptance =
         format!("Coverage validates happy paths, edge cases, and regressions for {trimmed_name}.");
-    let test_work_item = work_item_repo::create_work_item(
-        pool,
+    let test_work_item = work_item_write_repo::create_work_item_in_conn(
+        &mut tx,
         work_item_repo::CreateWorkItemInput {
             id: &test_work_item_id,
             product_id: &product_id,
@@ -260,6 +264,7 @@ pub async fn apply_semantic_template(
     )
     .await?;
 
+    tx.commit().await?;
     Ok(SemanticTemplateApplicationResult {
         template_kind,
         parent_node_id: input
@@ -283,12 +288,73 @@ pub async fn apply_semantic_template(
 }
 
 async fn resolve_product_id_for_product_area(
-    pool: &SqlitePool,
+    conn: &mut SqliteConnection,
     product_area_id: &str,
 ) -> Result<String, AppError> {
     sqlx::query_scalar("SELECT product_id FROM product_areas WHERE id=?")
         .bind(product_area_id)
-        .fetch_optional(pool)
+        .fetch_optional(conn)
         .await?
         .ok_or_else(|| AppError::NotFound(format!("Product Area {product_area_id} not found")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn semantic_template_rolls_back_hierarchy_and_work_items_on_late_failure() {
+        let directory = tempfile::tempdir().unwrap();
+        let url = format!("sqlite://{}", directory.path().join("test.db").display());
+        let pool = crate::persistence::db::create_pool(&url).await.unwrap();
+        sqlx::query("INSERT INTO products (id, name) VALUES ('p', 'Product')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO product_areas (id, product_id, name) VALUES ('a', 'p', 'Area')")
+            .execute(&pool)
+            .await
+            .unwrap();
+        // Fail after the chapter, four children, and first work item have been inserted.
+        sqlx::query("CREATE TRIGGER fail_template_test BEFORE INSERT ON work_items WHEN NEW.work_item_type = 'test' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END")
+            .execute(&pool).await.unwrap();
+        let input = || ApplySemanticTemplateInput {
+            product_area_id: "a",
+            parent_capability_id: None,
+            template_kind: "operator_chapter",
+            name: "Example",
+            description: "",
+            priority: None,
+            risk: None,
+            explanation: "definition",
+            examples: "examples",
+            implementation_notes: "implementation",
+            test_guidance: "tests",
+        };
+        assert!(apply_semantic_template(&pool, input()).await.is_err());
+        for table in ["capabilities", "work_items"] {
+            let count: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM {table}"))
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+            assert_eq!(count, 0, "{table} must not contain a partial template");
+        }
+        sqlx::query("DROP TRIGGER fail_template_test")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let created = apply_semantic_template(&pool, input()).await.unwrap();
+        assert_eq!(created.created_nodes.len(), 4);
+        assert_eq!(created.created_work_items.len(), 2);
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM capabilities")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 5);
+        let count: i64 = sqlx::query_scalar("SELECT count(*) FROM work_items")
+            .fetch_one(&pool)
+            .await
+            .unwrap();
+        assert_eq!(count, 2);
+    }
 }

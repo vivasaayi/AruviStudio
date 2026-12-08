@@ -591,6 +591,15 @@ product actions still need comparison.
 
 #### Product hierarchy details
 
+The shared semantic chapter template is available through the desktop command,
+Planner's `apply_capability_template` operation and MCP's `aruvi_catalog`
+action of the same name. It creates one chapter, four child nodes and two work
+items. The shared operation now uses one SQLite write transaction; a database
+test injects a failure on the second work item and verifies that the earlier
+inserts roll back, then verifies a successful retry. A disposable container MCP
+test checks the created hierarchy and linked work items. This is not a direct
+browser template form or native-window acceptance.
+
 The browser now also supports the desktop product-area purpose field during
 creation and editing, with expected-value conflict checks. The desktop
 capability/feature editor exposes acceptance criteria and technical

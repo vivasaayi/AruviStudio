@@ -43,6 +43,37 @@ test("MCP discovers and invokes catalog read parity tools", async ({ request }) 
   expect(legacy).toEqual(summary);
 });
 
+test("MCP applies a complete semantic chapter template", async ({ request }) => {
+  test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server");
+  const headers = { Authorization: `Bearer ${process.env.ARUVI_MCP_API_TOKEN}` };
+  const invoke = async (name, arguments_) => {
+    const response = await request.post("/api/mcp", { headers, data: {
+      jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: arguments_ },
+    } });
+    expect(response.ok()).toBeTruthy();
+    const rpc = (await response.json()).result;
+    expect(rpc.isError, JSON.stringify(rpc)).not.toBeTruthy();
+    return rpc.structuredContent.result;
+  };
+  const product = await invoke("catalog.products.create", { name: "Semantic template fixture" });
+  const area = await invoke("catalog.product_areas.create", { productId: product.id, name: "Area" });
+  const result = await invoke("aruvi_catalog", { action: "apply_capability_template", arguments: {
+    product_area_id: area.id, template_kind: "operator_chapter", name: "Transactions",
+    explanation: "Definition", examples: "Examples", implementation_notes: "Implementation", test_guidance: "Tests",
+  } });
+  expect(result.parent_node_id).toBe(area.id);
+  expect(result.created_nodes).toHaveLength(4);
+  expect(result.created_work_items).toHaveLength(2);
+  const capabilities = await invoke("catalog.capabilities.list_for_product", { productId: product.id });
+  expect(capabilities).toHaveLength(5);
+  expect(capabilities.filter(item => item.parent_capability_id === result.topic_node.id)).toHaveLength(4);
+  for (const item of result.created_work_items) {
+    const saved = await invoke("aruvi_work_items", { action: "get_work_item", arguments: { id: item.id } });
+    expect(saved.product_id).toBe(product.id);
+    expect(result.created_nodes.map(node => node.id)).toContain(saved.capability_id);
+  }
+});
+
 test("quiet hours block a voice fallback when WhatsApp is unavailable", async ({ request, page }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires the disposable fixture with blocked HTTPS egress");
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MCP_API_TOKEN}` };

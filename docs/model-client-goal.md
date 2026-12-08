@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Semantic-template atomicity (in validation)
+
+The shared semantic-template operation creates a chapter, four child nodes and
+two work items. Previously each insert committed separately, so a late failure
+could leave a partial template. The working tree groups them in one SQLite
+write transaction for desktop, Planner and MCP callers. A regression test
+injected a failure on the second work-item insert, then checked rollback and a
+successful retry. The headless application image built; its full Rust library
+suite passed 412 tests with eight ignored. A disposable application container
+passed an MCP fixture that checked the complete hierarchy and work-item links.
+Clean-image validation and branch deployment are pending; the deployed
+worktree still runs the preceding version. An interrupted request after commit
+can still leave a successful template whose response the client did not see.
+
 ## Embedded BMP export work in progress (2026-12-08)
 
 The working tree adds embedded BMP conversion to PNG for EPUB and PDF, using
