@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## Provider transport source audit (2026-12-08)
+
+A source search for direct `reqwest::Client`, `reqwest::get` and
+`reqwest::post` calls in Studio found production clients for managed local
+model-file downloads, Twilio and the PDF sidecar. The inspected model gateway
+and remote speech paths construct clients from `aruvi-model-client`; Studio
+still owns local Whisper execution and model-file registration/downloads.
+This is a targeted source audit, not a proof that every possible network call
+or provider behavior has been covered. It does not move third-party hosting to
+Model Host or remove the existing local speech feature.
+
 ## Current native parity fixture prepared (2026-12-08)
 
 A current macOS ARM64 desktop debug executable was built from source revision
