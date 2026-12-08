@@ -20,11 +20,19 @@ browser/MCP cases passed, the two-container content and root guard fixture
 passed, and the PDF outage failed closed. The deployed app passed phone and
 desktop layouts across 13 sections, browser-origin checks, and real 7B MCP
 Copilot and coding assertions. Its dynamic URL was
-`http://127.0.0.1:55081/remote`. The real large-artifact relay test passed on
-the preceding `51ca5189` image with the same application code, as described
-below; the underlying intermittent networking issue remains unproven. Hosted
-application test runs for `4de55d79` were still running when checked. Native
-window and physical audio, merged integration and VPS staging remain open.
+`http://127.0.0.1:55081/remote`. A disposable fixture using this exact image
+then passed a real 7B product-to-delivery workflow, browser plan and test
+approvals, enabled/disabled skill filtering, workspace override isolation,
+and generated-code syntax and behavior checks. The deployed app also passed
+real browser streaming and a synthetic Piper-to-Whisper continuous voice turn.
+
+The exact image subsequently streamed and verified a real 268,435,457-byte
+artifact through Docker Studio and the authenticated host CI relay in 513
+writes; tampered bytes were rejected. The save picker and Aruvici service were
+disposable fixtures, and the intermittent networking issue's cause remains
+unknown. Hosted application test runs `48055740142` and `48055726810` passed.
+Native-window and physical-audio acceptance, merged integration and VPS staging
+remain open.
 
 ## ARM64 container revalidation (2026-12-08)
 
