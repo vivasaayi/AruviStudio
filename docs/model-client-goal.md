@@ -1,5 +1,13 @@
 # Shared model client and Aruvi Model Host integration
 
+## Desktop fixture accessibility recheck (2026-12-08)
+
+Finder accessibility was available, but launching the pre-existing isolated
+`AruviStudioParity` bundle returned `cgWindowNotFound` from computer use. The
+fixture process was stopped. No application controls were inspected, and this
+older bundle does not establish current desktop parity. A current desktop-window
+comparison and physical microphone validation remain open.
+
 ## Shared-client consumption documentation (2026-12-08)
 
 The standalone client provenance still said Studio had not migrated, and its
@@ -14,8 +22,8 @@ The client's rebuildable debug artifacts were cleaned, reclaiming 257 MiB.
 
 ## Guarded voice branch deployment (2026-12-08)
 
-Clean-image run `48118402653` passed ARM64 for runtime revision
-`eb82f21eaa0166e4a8d1c4324641049d1abaccf6`; AMD64 remains in progress.
+Clean-image run `48118402653` passed ARM64 and AMD64 for runtime revision
+`eb82f21eaa0166e4a8d1c4324641049d1abaccf6`.
 Its isolated container fixture ran both the guarded operation and manual voice
 confirmation browser/MCP scenarios separately; both passed. The voice test
 used a simulated transcript, not a physical microphone.
