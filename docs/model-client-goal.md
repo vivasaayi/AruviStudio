@@ -1,5 +1,30 @@
 # Shared model client and Aruvi Model Host integration
 
+## Opt-in worktree watcher service (2026-12-08)
+
+`scripts/native-model-host-watcher` can render, install, inspect and remove a
+per-worktree macOS LaunchAgent for the existing recovery watcher. The caller
+must explicitly select the Model Host checkout, installed model and credential
+scope. The plist stores paths and configuration but no token; the watcher reads
+the host's private environment at runtime. The agent uses private worktree logs,
+refuses an existing service or file, checks ownership before removal, and keeps
+its file if launchd state cannot safely be established. It does not start Docker
+or Model Host, install a model or assign agent bindings.
+
+Seven focused tests passed, including real launchd bootstrap and full
+install/status/restart/remove using disposable paths and a synthetic watcher. Existing
+watcher tests passed 24 cases, and its isolated Docker recovery fixture passed
+against the current branch image. The portable unit cases also passed in a
+Linux Python container; two real-launchd cases were skipped there. Rendering the actual branch configuration
+and checking status confirmed no token in the plist and no installed service.
+The full `scripts/test unit` command passed with the portable watcher tests
+included; the dedicated live launchd run exercised the two additional cases.
+No persistent branch LaunchAgent has been installed, and logout/login startup
+has not been tested. The separate coding host itself is still not durable and
+the current foreground watcher still uses its existing management-capable
+credential; selecting the long-term host and deploying its inference-only
+credential remain open.
+
 ## Current-image CI relay and native-window recheck (2026-12-08)
 
 The current native headless Studio server and the Aruvici protocol candidate

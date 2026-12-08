@@ -240,6 +240,43 @@ entirely between polls can be missed. If a restored database contains the same
 provider but a missing or stale credential, run the one-shot command to rotate
 the configured credential.
 
+On macOS, an optional per-worktree LaunchAgent can run that watcher at login:
+
+```sh
+# Inspect the configuration first. Select the host, installed model and scope.
+scripts/native-model-host-watcher render --host /path/to/aruvi-model-host-worktree \
+  --model YOUR_INSTALLED_CODING_MODEL_ID --credential-scope inference
+# Install only after selecting a host and confirming that it supports that scope.
+scripts/native-model-host-watcher install --host /path/to/aruvi-model-host-worktree \
+  --model YOUR_INSTALLED_CODING_MODEL_ID --credential-scope inference
+scripts/native-model-host-watcher status
+scripts/native-model-host-watcher remove
+```
+
+Use `--environment integration` if the selected host is its native integration
+environment. `--credential-scope management` is available for older hosts but
+explicitly grants Studio the host's management-capable credential. The scope is
+required; inference never falls back to management. The generated plist contains
+paths, model and provider names, but no token. The watcher reads credentials
+from the selected host's private environment file. Its logs are private files in
+the Studio worktree state directory; removal leaves those logs in place. The
+manager refuses to overwrite an existing agent, and removes only an agent it
+can identify as belonging to this worktree. If launchd state cannot be checked,
+it retains the file for inspection.
+
+Stop any existing foreground watcher for the same provider before installing the
+agent. The service retries while Docker, Studio or the host is unavailable; it
+does not start Docker or the Model Host, install models, assign agent bindings,
+or make a worktree host persistent. The checkout, Python interpreter and host
+paths must remain available at login. Remove and recreate the service after
+moving them or changing its configuration, and remove it before deleting the
+worktree. The agent runs the checkout's current watcher script, so later edits
+to that script also affect it. A transient launchd install, restart
+and removal fixture and the watcher's isolated recovery tests have been run; automatic start across an
+actual logout/login remains unverified. `status` reports registration and file
+presence, not model availability, synchronization success or credential scope
+enforcement. No login agent is installed by default.
+
 To exercise the browser workflow without changing the running service's data, run
 `scripts/test-container-workflow.sh` after `bash scripts/env worktree up`. It starts a
 temporary server and repository on the worktree network and a simulated model provider, then checks task creation,

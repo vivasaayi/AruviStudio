@@ -24,11 +24,12 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Verify shared model client pin
+      - name: Verify shared client and watcher
         run: |
           set -euo pipefail
           python3 -m unittest discover -s validation -p test_check_yanked_crates.py
           bash scripts/test shared-client-pin
+          bash scripts/test native-model-host-watcher
 
       - name: Install Linux dependencies
         run: |
