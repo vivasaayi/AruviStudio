@@ -37,6 +37,14 @@ Piper audio, real Whisper and the local coding model; the transcript had one
 word error in nine and the reply reached simulated browser speech. Physical
 microphone capture and audible playback were not exercised.
 
+For the same runtime revision, hosted test run `48069685388` passed both the
+headless binary check and an official TypeScript MCP SDK standalone-stdio
+lifecycle/workflow using a simulated provider. Separately, a native server at
+that revision used the official SDK over HTTP for a real 7B existing-module
+workflow; both approval gates, syntax and isolated behavior checks, and delivery
+of the reviewed file to a disposable Git origin passed. This is not a real-model
+stdio test or staging acceptance.
+
 ## Real coding model failures and repeated-edit guard (in validation)
 
 Two disposable workflows using the current `e8604d53` image and the real local
