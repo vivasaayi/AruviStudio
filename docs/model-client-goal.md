@@ -22,8 +22,11 @@ SQLite backup passed `quick_check` and is at
 the previous image is tagged `aruvi-studio-worktree-backup:pre-2875830b`.
 Persistence, PDF, mobile/MCP authentication and browser-origin checks passed
 across restart. Real 7B MCP coding and authenticated browser streaming chat
-passed on the deployed image. The hosted application test run remains in
-progress. Full parity, merged integration and VPS staging are not established.
+passed on the deployed image. A continuous browser voice fixture used synthetic
+Piper audio, real Whisper and the local 7B model; its nine-word transcript had
+zero word errors and its reply reached simulated browser speech. Physical audio
+capture and playback were not exercised. The hosted application test run remains
+in progress. Full parity, merged integration and VPS staging are not established.
 
 ## Coding skill context budget
 
