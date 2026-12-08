@@ -5,6 +5,7 @@ import contextlib
 import importlib.machinery
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 import select
@@ -16,13 +17,14 @@ import tempfile
 import time
 import urllib.error
 import urllib.request
+from real_coding_review import build_multifile_review, build_multifile_syntax_check
 
 root = Path(__file__).resolve().parent.parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("binary", type=Path, help="Tauri-free aruvi-studio-server binary")
 parser.add_argument("host_worktree", type=Path, help="Running native Model Host checkout")
 parser.add_argument("--model", default="qwen25-coder-7b-q4")
-parser.add_argument("--scenario", choices=("new-module", "extend-module"), default="new-module")
+parser.add_argument("--scenario", choices=("new-module", "extend-module", "multi-file"), default="new-module")
 parser.add_argument("--sdk-dir", type=Path, help="Official MCP TypeScript SDK package directory")
 args = parser.parse_args()
 
@@ -153,15 +155,22 @@ try:
         for agent in call("aruvi_agents", "list_agent_definitions", {}):
             if agent["enabled"]:
                 call("aruvi_agents", "set_primary_agent_model_binding", {"agent_id": agent["id"], "model_id": model["id"]})
+        syntax_check = data / "check-multifile.cjs"
+        if args.scenario == "multi-file":
+            syntax_check.write_text(build_multifile_syntax_check())
+        test_argv = [node, str(syntax_check)] if args.scenario == "multi-file" else [node, "--check", "src/math.js"]
         for key, value in [("workflow.auto_start_after_work_item_approval", "false"), ("workflow.auto_approve_plan", "false"),
-                           ("workflow.auto_approve_test_review", "false"), ("workflow.test_argv", json.dumps([node, "--check", "src/math.js"]))]:
+                           ("workflow.auto_approve_test_review", "false"), ("workflow.test_argv", json.dumps(test_argv))]:
             call("aruvi_settings", "set_setting", {"key": key, "value": value})
         product = call("aruvi_catalog", "create_product", {"name": "Isolated real coding workflow"})
         registered = call("aruvi_repositories", "register_repository", {"name": "Real workflow fixture", "local_path": str(repo), "default_branch": "main"})
         call("aruvi_repositories", "attach_repository", {"scope_type": "product", "scope_id": product["id"], "repository_id": registered["id"], "is_default": True})
         description = ("Edit the existing src/math.js. Preserve sumEven and add clamp(value, min, max). Return min if value is below min, max if above max, otherwise return value. Throw RangeError if min is greater than max. Export both functions through module.exports."
-                       if args.scenario == "extend-module" else "Create src/math.js containing function sumEven(numbers) that returns the sum of even integers, and export it as module.exports = { sumEven }. Return 0 for an empty array.")
-        item = call("aruvi_work_items", "create_work_item", {"product_id": product["id"], "title": "Extend math module" if args.scenario == "extend-module" else "Add sumEven", "description": description, "work_item_type": "task"})
+                       if args.scenario == "extend-module" else
+                       "Create src/math.js exporting sumEven(numbers), the sum of even integers, returning 0 for an empty array. Create src/index.js that imports sumEven from ./math and exports both sumEven and squareEvenSum(numbers). squareEvenSum must call the imported sumEven and return the square of its result. Use CommonJS module.exports."
+                       if args.scenario == "multi-file" else "Create src/math.js containing function sumEven(numbers) that returns the sum of even integers, and export it as module.exports = { sumEven }. Return 0 for an empty array.")
+        title = {"extend-module": "Extend math module", "multi-file": "Create linked math modules", "new-module": "Add sumEven"}[args.scenario]
+        item = call("aruvi_work_items", "create_work_item", {"product_id": product["id"], "title": title, "description": description, "work_item_type": "task"})
         call("aruvi_checkpoints", "approve_work_item", {"work_item_id": item["id"]})
         run_id = call("aruvi_workflows", "start_work_item_workflow", {"work_item_id": item["id"]})["workflow_run_id"]
         run = call("aruvi_workflows", "get_workflow_run", {"workflow_run_id": run_id})
@@ -170,7 +179,11 @@ try:
         print("Real-model workflow reached plan approval.", flush=True)
         def origin_unchanged():
             prior = git(environment, "--git-dir", origin, "show", "main:src/math.js", check=False)
-            return prior.returncode != 0 if args.scenario == "new-module" else prior.returncode == 0 and prior.stdout == original
+            if args.scenario == "extend-module":
+                return prior.returncode == 0 and prior.stdout == original
+            if prior.returncode == 0:
+                return False
+            return args.scenario != "multi-file" or git(environment, "--git-dir", origin, "cat-file", "-e", "main:src/index.js", check=False).returncode != 0
 
         try:
             call("aruvi_workflows", "handle_workflow_user_action", {"workflow_run_id": run_id, "action": "approve"})
@@ -185,15 +198,21 @@ try:
         if not origin_unchanged():
             raise RuntimeError("Fixture origin changed before test review")
         code = call("aruvi_repositories", "read_repository_file", {"repository_id": registered["id"], "relative_path": "src/math.js"})["content"]
+        index_code = call("aruvi_repositories", "read_repository_file", {"repository_id": registered["id"], "relative_path": "src/index.js"})["content"] if args.scenario == "multi-file" else None
+        if any(not source or len(source.encode()) > 8192 for source in ([code, index_code] if index_code is not None else [code])):
+            raise RuntimeError("Generated file missing or oversized")
+        if any(len(re.findall(r"\bfunction\s+" + name + r"\s*\(", source)) > 1 for source in ([code, index_code] if index_code is not None else [code]) for name in ("sumEven", "clamp", "squareEvenSum")):
+            raise RuntimeError("Generated code contains duplicate fixture functions")
         sentinel = "review-passed-" + secrets.token_hex(16)
         clamp_assertions = "const c=module.exports.clamp;a.equal(c(-5,0,10),0);a.equal(c(5,0,10),5);a.equal(c(12,0,10),10);a.throws(()=>c(3,9,1),RangeError);" if args.scenario == "extend-module" else ""
         assertions = "\n;(()=>{const a=require('node:assert/strict');a.equal(module.exports.sumEven([1,2,3,4]),6);a.equal(module.exports.sumEven([]),0);a.equal(module.exports.sumEven([-2,3,8]),6);" + clamp_assertions + "console.log(" + json.dumps(sentinel) + ");})();\n"
+        review_code = build_multifile_review(code, index_code) + "\nconsole.log(" + json.dumps(sentinel) + ");\n" if index_code is not None else code + assertions
         review_container = "aruvi-native-review-" + secrets.token_hex(8)
         review_owner = secrets.token_hex(16)
         if subprocess.run(["docker", "inspect", review_container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0:
             raise RuntimeError("Review container name already exists")
         try:
-            review = subprocess.run(["docker", "run", "--rm", "-i", "--name", review_container, "--label", "aruvi.fixture.owner=" + review_owner, "--network", "none", "--read-only", "--memory", "256m", "--cpus", "1", "--pids-limit", "32", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "65534:65534", image, "node"], input=code + assertions, text=True, capture_output=True, timeout=30)
+            review = subprocess.run(["docker", "run", "--rm", "-i", "--name", review_container, "--label", "aruvi.fixture.owner=" + review_owner, "--network", "none", "--read-only", "--memory", "256m", "--cpus", "1", "--pids-limit", "32", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "65534:65534", image, "node"], input=review_code, text=True, capture_output=True, timeout=30)
             if review.returncode or sentinel not in review.stdout.splitlines():
                 raise RuntimeError("Generated code failed isolated behavioral review")
         finally:
@@ -207,6 +226,8 @@ try:
         delivered = git(environment, "--git-dir", origin, "show", "main:src/math.js").stdout
         if delivered != code:
             raise RuntimeError("Fixture origin did not receive the reviewed file")
+        if index_code is not None and git(environment, "--git-dir", origin, "show", "main:src/index.js").stdout != index_code:
+            raise RuntimeError("Fixture origin did not receive the reviewed entry file")
         print("Real-model MCP workflow delivered the reviewed file to the disposable Git origin.")
         stop(server)
         server = None

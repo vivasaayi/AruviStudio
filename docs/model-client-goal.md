@@ -37,6 +37,12 @@ vary between runs.
 After adding the native fixture's origin check for workflow errors, another
 new-module run also passed. The error-path check itself was not exercised by
 that successful run.
+The same native server and model subsequently passed a separate two-file
+scenario with `--scenario multi-file`: both files passed syntax checks, a
+network-isolated review checked their behavior and import relationship, the
+origin was unchanged before approval, and both reviewed files were delivered.
+This single success does not erase the earlier failure or establish general
+model reliability; clean-image and container revalidation remain pending.
 
 ## Planner snapshot image and branch acceptance (2026-12-08)
 
