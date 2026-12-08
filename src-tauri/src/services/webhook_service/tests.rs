@@ -1852,6 +1852,117 @@ async fn workspace_write_guards_reject_a_changed_repository_root() {
 }
 
 #[tokio::test]
+async fn planner_proposal_packet_requires_auth_and_uses_captured_snapshot() {
+    let state = make_test_state("planner_proposal_packet").await;
+    settings_repo::set_setting(&state.db, "mobile.api_token", "proposal-packet-token")
+        .await
+        .unwrap();
+    settings_repo::set_setting(&state.db, "catalog.hide_example_products", "true")
+        .await
+        .unwrap();
+    let router = build_webhook_router(state.clone());
+    let uri = "/api/mobile/planner/proposal-packet";
+    let body = json!({
+        "product_id":null,
+        "plan":{"assistant_response":"Old proposal", "needs_confirmation":true, "clarification_question":null, "actions":[]},
+        "draft_tree_nodes":[{"id":"old", "label":"Old <design>", "meta":null, "node_type":"product", "summary":null, "source":null, "confidence":null, "evidence":[], "children":[]}],
+        "assistant_text":"Old proposal"
+    });
+    assert_eq!(
+        send_json(&router, Method::POST, uri, None, Some(body.clone()))
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
+    let (status, result) = send_json(
+        &router,
+        Method::POST,
+        uri,
+        Some("proposal-packet-token"),
+        Some(body.clone()),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{result}");
+    let html = parse_json(&result)["html"].as_str().unwrap().to_string();
+    assert!(
+        html.contains("Old &lt;design&gt;")
+            && html.contains("Old proposal")
+            && html.contains("proposal snapshot")
+    );
+    let (status, product) = send_json(
+        &router,
+        Method::POST,
+        "/api/mobile/products",
+        Some("proposal-packet-token"),
+        Some(json!({"name":"Scoped product"})),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let mut scoped = body.clone();
+    scoped["product_id"] = parse_json(&product)["id"].clone();
+    let (status, packet) = send_json(
+        &router,
+        Method::POST,
+        uri,
+        Some("proposal-packet-token"),
+        Some(scoped),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{packet}");
+    assert!(parse_json(&packet)["html"]
+        .as_str()
+        .unwrap()
+        .contains("Active product: Scoped product"));
+    let example = crate::mcp::dispatch_tool(
+        &state, "aruvi_catalog",
+        json!({"action":"create_product", "arguments":{"name":"Hidden example", "tags":["example_product"]}}),
+    ).await.unwrap();
+    let mut hidden = body.clone();
+    hidden["product_id"] = example["result"]["id"].clone();
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            uri,
+            Some("proposal-packet-token"),
+            Some(hidden.clone())
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+    settings_repo::set_setting(&state.db, "catalog.hide_example_products", "false")
+        .await
+        .unwrap();
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            uri,
+            Some("proposal-packet-token"),
+            Some(hidden)
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let mut missing = body;
+    missing["product_id"] = json!("missing-product");
+    assert_eq!(
+        send_json(
+            &router,
+            Method::POST,
+            uri,
+            Some("proposal-packet-token"),
+            Some(missing)
+        )
+        .await
+        .0,
+        StatusCode::BAD_REQUEST
+    );
+}
+
+#[tokio::test]
 async fn mcp_file_writes_can_guard_against_browser_changes() {
     let state = make_test_state("mcp_file_content_guard").await;
     settings_repo::set_setting(&state.db, "mobile.api_token", "workspace-guard-token")

@@ -1,6 +1,8 @@
 //! Bounded renderer for a caller-supplied, non-session Planner snapshot.
 use crate::error::AppError;
+use crate::persistence::{product_repo, settings_repo, work_item_repo};
 use crate::services::planner_review_packet::DesignReviewPacket;
+use crate::services::planner_types::{PlannerPlan, PlannerTreeNode};
 #[cfg(test)]
 use rquickjs::{Context, Function, Object, Runtime};
 use serde_json::Value;
@@ -114,6 +116,80 @@ pub async fn render_snapshot(snapshot: Value) -> Result<DesignReviewPacket, AppE
     })
     .await
     .map_err(|e| AppError::Internal(format!("Planner packet renderer task failed: {e}")))?
+}
+
+#[derive(serde::Deserialize)]
+pub(crate) struct ProposalPacketInput {
+    pub product_id: Option<String>,
+    pub plan: PlannerPlan,
+    pub draft_tree_nodes: Vec<PlannerTreeNode>,
+    pub assistant_text: String,
+}
+
+/// Render a captured proposal with current, explicitly scoped catalog context.
+pub(crate) async fn render_proposal_packet(
+    db: &sqlx::SqlitePool,
+    input: ProposalPacketInput,
+) -> Result<DesignReviewPacket, AppError> {
+    let mut products = product_repo::list_products(db).await?;
+    if settings_repo::get_bool_setting(
+        db,
+        crate::services::product_service::HIDE_EXAMPLE_PRODUCTS_KEY,
+        true,
+    )
+    .await?
+    {
+        products.retain(|product| !product.is_example_product());
+    }
+    let selected = match input.product_id.as_deref() {
+        Some(id) => Some(
+            products
+                .iter()
+                .find(|product| product.id == id)
+                .ok_or_else(|| {
+                    AppError::Validation(
+                        "The proposal product is unavailable; cannot export its context".into(),
+                    )
+                })?,
+        ),
+        None => None,
+    };
+    let trees = match selected {
+        Some(product) => vec![product_repo::get_product_tree(db, &product.id).await?],
+        None => vec![],
+    };
+    let mut work = match selected {
+        Some(product) => {
+            work_item_repo::list_work_items_page(
+                db,
+                work_item_repo::WorkItemListQuery {
+                    product_id: Some(&product.id),
+                    limit: Some(51),
+                    ..Default::default()
+                },
+            )
+            .await?
+        }
+        None => vec![],
+    };
+    let has_more = work.len() > 50;
+    work.truncate(50);
+    let title = input
+        .draft_tree_nodes
+        .first()
+        .map(|node| node.label.as_str())
+        .or_else(|| selected.map(|product| product.name.as_str()))
+        .unwrap_or("Design Review Packet");
+    let validation =
+        crate::services::planner_validation::validate_planner_tree(&input.draft_tree_nodes);
+    let snapshot = serde_json::json!({
+        "snapshotKind":"proposal", "title":title, "generatedAt":chrono::Utc::now().to_rfc3339(),
+        "activeProductName":selected.map(|product| &product.name), "currentProducts":products,
+        "currentProductTrees":trees, "currentWorkItems":work, "currentWorkItemsHasMore":has_more,
+        "draftTreeNodes":input.draft_tree_nodes, "plan":input.plan, "validation":validation,
+        "selectedNode":null, "latestAssistantText":input.assistant_text,
+    });
+    render_snapshot(snapshot).await
 }
 
 #[cfg(test)]

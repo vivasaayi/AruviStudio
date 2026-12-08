@@ -1316,6 +1316,47 @@ test("remote UI connects and opens each operational section", async ({ page }) =
   expect(errors).toEqual([]);
 });
 
+test("planner exports the selected proposal snapshot after a later proposal", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires an authenticated disposable server");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", route => route.fulfill({contentType:"text/html", body:html}));
+  }
+  async function catalog(action, args) {
+    const response = await request.post('/api/mcp', {headers:{Authorization:`Bearer ${mcpToken}`}, data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'aruvi_catalog',arguments:{action,arguments:args}}}});
+    const result = (await response.json()).result; expect(result.isError, JSON.stringify(result)).not.toBeTruthy(); return result.structuredContent.result;
+  }
+  const product = await catalog('create_product', {name:`Proposal context ${Date.now()}`});
+  try {
+  await page.route("**/api/mobile/planner/sessions", route => route.fulfill({json:{session_id:"proposal-fixture"}}));
+  let turn = 0;
+  await page.route("**/api/mobile/planner/sessions/*/turn", route => {
+    const label = ++turn === 1 ? "Earlier proposal fixture" : "Later proposal fixture";
+    return route.fulfill({json:{session_id:"proposal-fixture",status:"proposal",assistant_message:label,
+      pending_plan:{assistant_response:label,needs_confirmation:true,clarification_question:null,actions:[]},
+      draft_tree_nodes:[{id:`draft-${turn}`,label,meta:null,node_type:"product",summary:null,source:null,confidence:null,evidence:[],children:[]}],
+      selected_draft_node_id:null,execution_lines:[],execution_errors:[],trace_events:[]}});
+  });
+  await page.goto("/remote"); await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
+  await expect(page.locator("#plannerProductSelect")).toBeEnabled();
+  await page.locator("#plannerProductSelect").selectOption(product.id);
+  for (const prompt of ["First", "Second"]) {
+    await page.locator("#composer").fill(prompt);
+    await page.locator("#sendButton").click();
+    await expect(page.getByRole("button",{name:"Download proposal snapshot"})).toHaveCount(prompt === "First" ? 1 : 2);
+  }
+  await catalog('update_product', {id:product.id, name:'Updated proposal context'});
+  await page.locator("#plannerProductSelect").selectOption("");
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("button",{name:"Download proposal snapshot"}).first().click();
+  const packet = await readFile(await (await downloading).path(), "utf8");
+  expect(packet).toContain("Earlier proposal fixture");
+  expect(packet).not.toContain("Later proposal fixture");
+  expect(packet).toContain("proposal snapshot");
+  expect(packet).toContain("Active product: Updated proposal context");
+  } finally { await catalog('archive_product', {id:product.id}); }
+});
+
 test("planner sends its explicit product scope", async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem("aruvi.remote.token", "synthetic-token"); localStorage.setItem("aruvi.remote.selected_product", "product-a"); localStorage.setItem("aruvi.remote.selected_node", "old-node"); });
   await page.route("**/api/mobile/products", (route) => route.fulfill({ json: [{ id: "product-a", name: "Product A" }, { id: "product-b", name: "Product B" }] }));

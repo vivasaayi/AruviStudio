@@ -5406,6 +5406,25 @@ pub(crate) async fn mobile_analyze_planner_repository(
     }
 }
 
+pub(crate) async fn mobile_export_planner_proposal_packet(
+    State(state): State<WebhookState>,
+    headers: HeaderMap,
+    Json(body): Json<crate::services::planner_packet_snapshot::ProposalPacketInput>,
+) -> impl IntoResponse {
+    if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await {
+        return response;
+    }
+    match crate::services::planner_packet_snapshot::render_proposal_packet(
+        &state.app_state.db,
+        body,
+    )
+    .await
+    {
+        Ok(packet) => Json(packet).into_response(),
+        Err(error) => (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
+    }
+}
+
 pub(crate) async fn mobile_export_planner_review_packet(
     State(state): State<WebhookState>,
     headers: HeaderMap,

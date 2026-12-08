@@ -1,5 +1,22 @@
 # Shared model client and Aruvi Model Host integration
 
+## Planner proposal snapshot parity (in validation)
+
+The browser can now download the captured proposal and draft from an earlier
+Planner message, even after later proposals or product selection changes. The
+server renders that snapshot with current catalog context for the product
+selected when the proposal request began, and the packet labels the context as
+collected at export time. A missing product rejects the export rather than
+silently switching scope. Snapshots live in the page session and are not an
+immutable audit history. Existing staged-design export is unchanged.
+
+Native endpoint tests cover authentication, missing and selected product scope,
+hidden-example settings and safe HTML rendering. A disposable browser test creates two proposals,
+changes the product name and selection, and confirms the first download retains
+its earlier proposal and original scope with current catalog context. The
+headless Rust suite passed 402 tests with eight ignored; strict Clippy passed.
+Clean-image, deployed and native-window validation remain pending.
+
 ## Workspace guard and relay deployment (2026-12-08)
 
 The worktree app and PDF service now use the hosted clean ARM64 image from

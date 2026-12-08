@@ -1670,6 +1670,7 @@
       [el.renameDraftNodeButton, el.addDraftChildButton, el.deleteDraftNodeButton].forEach((button) => { button.disabled = nextBusy || !state.sessionId || !hasSelectedDraftNode(state.draftTreeNodes); });
       el.validateDraftButton.disabled = nextBusy || !state.sessionId;
       el.exportDraftButton.disabled = nextBusy || !state.sessionId || !state.draftTreeNodes.length;
+      document.querySelectorAll(".proposal-packet-button").forEach((button) => { button.disabled = nextBusy; });
       el.clearButton.disabled = nextBusy || !state.sessionId;
       el.editWorkButton.disabled = nextBusy || !state.delivery || state.delivery.work_item.id !== state.selectedWorkItemId;
       el.approveWorkButton.disabled = nextBusy || !state.selectedWorkItemId;
@@ -2513,7 +2514,7 @@
       (el.draftTree.querySelector(".tree-node.selected") || el.draftTree).scrollIntoView({ block: "center" });
     }
 
-    function applyPlannerResponse(response, target) {
+    function applyPlannerResponse(response, target, proposalProductId = state.selectedProductId || null) {
       state.sessionId = response.session_id || state.sessionId;
       if (!response.view_hint && Array.isArray(response.trace_events) && response.trace_events.length) {
         el.plannerTraceContent.textContent = response.trace_events.map((event) =>
@@ -2534,20 +2535,42 @@
         ...(response.execution_lines || []),
         ...(response.execution_errors && response.execution_errors.length ? ["Errors: " + response.execution_errors.join(" | ")] : [])
       ].filter(Boolean);
-      appendMessage(target || el.conversation, "assistant", lines.join("\n"));
+      const bubble = appendMessage(target || el.conversation, "assistant", lines.join("\n"));
+      if (response.status === "proposal" && response.pending_plan) {
+        const proposal = structuredClone({
+          product_id: proposalProductId,
+          plan: response.pending_plan, draft_tree_nodes: response.draft_tree_nodes || [],
+          assistant_text: response.assistant_message || "",
+        });
+        const button = document.createElement("button");
+        button.type = "button"; button.className = "secondary proposal-packet-button"; button.disabled = state.busy; button.textContent = "Download proposal snapshot";
+        button.addEventListener("click", async () => {
+          if (state.busy) return;
+          try {
+            setBusy(true);
+            const packet = await request("/api/mobile/planner/proposal-packet", {method:"POST", body:proposal});
+            downloadPlannerPacket(packet); setStatus("Proposal snapshot downloaded", "ok");
+          } catch (error) { setStatus(error.message || String(error), "error"); }
+          finally { setBusy(false); }
+        });
+        bubble.appendChild(document.createElement("br")); bubble.appendChild(button);
+      }
       renderDraftTree();
       updateSessionStatus();
     }
 
+    function downloadPlannerPacket(packet) {
+      const url = URL.createObjectURL(new Blob([packet.html], { type: "text/html;charset=utf-8" }));
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = packet.filename; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    }
     async function exportDraftPacket() {
       if (state.busy || !state.sessionId || !state.draftTreeNodes.length) return;
       try {
         setBusy(true);
         const packet = await request("/api/mobile/planner/sessions/" + encodeURIComponent(state.sessionId) + "/review-packet");
-        const url = URL.createObjectURL(new Blob([packet.html], { type: "text/html;charset=utf-8" }));
-        const anchor = document.createElement("a");
-        anchor.href = url; anchor.download = packet.filename; document.body.appendChild(anchor); anchor.click(); anchor.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        downloadPlannerPacket(packet);
         setStatus("Review packet downloaded", "ok");
       } catch (error) { setStatus(error.message || String(error), "error"); }
       finally { setBusy(false); }
@@ -2579,6 +2602,7 @@
     async function editDraftNode(action) {
       if (state.busy || !state.sessionId || !state.selectedNodeId) return;
       const nodeId = state.selectedNodeId;
+      const proposalProductId = state.selectedProductId || null;
       const name = el.draftNodeName.value.trim();
       if (action !== "delete" && !name) { setStatus("Enter a draft node name", "warn"); return; }
       if (action === "delete" && !window.confirm("Delete the selected draft node and its children?")) return;
@@ -2590,7 +2614,7 @@
         });
         state.selectedNodeId = response.selected_draft_node_id || "";
         if (!state.selectedNodeId) localStorage.removeItem(storageKeys.selectedNode);
-        applyPlannerResponse(response, el.conversation);
+        applyPlannerResponse(response, el.conversation, proposalProductId);
         el.draftNodeName.value = "";
         setStatus("Draft updated", "ok");
       } catch (error) { setStatus(error.message || String(error), "error"); }
@@ -2695,7 +2719,7 @@
         const response = await request("/api/mobile/planner/sessions/" + encodeURIComponent(sessionId) + "/analyze-repository", {
           method: "POST", body: { repository_id: repositoryId, product_id: productId, selected_draft_node_id: selectedNodeId }
         });
-        applyPlannerResponse(response, el.conversation);
+        applyPlannerResponse(response, el.conversation, productId);
         setStatus(response.status === "error" ? "Analysis failed" : "Workspace analyzed", response.status === "error" ? "error" : "ok");
       } catch (error) { setStatus(error.message || String(error), "error"); }
       finally { setBusy(false); }
@@ -2935,7 +2959,7 @@
             product_id: plannerProductId
           }
         });
-        applyPlannerResponse(response, config.target);
+        applyPlannerResponse(response, config.target, plannerProductId);
         if (response.status === "error") {
           if ((mode === "planner" || plannerVoice) && !config.box.value) config.box.value = prompt;
           setStatus(response.assistant_message || "Planner request failed", "error");
@@ -2982,13 +3006,14 @@
         setStatus("Choose a planner product scope before confirming", "warn");
         return;
       }
+      const proposalProductId = el.plannerProductSelect.value || null;
       try {
         setBusy(true);
         setStatus("Confirming...", "warn");
         const response = await request("/api/mobile/planner/sessions/" + encodeURIComponent(state.sessionId) + "/confirm", {
-          method: "POST", body: { product_id: el.plannerProductSelect.value || null }
+          method: "POST", body: { product_id: proposalProductId }
         });
-        applyPlannerResponse(response, el.conversation);
+        applyPlannerResponse(response, el.conversation, proposalProductId);
         if (response.status === "error") {
           setStatus(response.assistant_message || "Planner confirmation failed", "error");
           return;
@@ -3808,7 +3833,7 @@
             const response = await request("/api/mobile/planner/sessions/" + encodeURIComponent(sessionId) + "/catalog-node", {
               method:"POST", body:{product_id:productId, node_type:catalogNode.node_kind === "product" ? "product" : catalogNode.node_kind === "work_item" ? "work_item" : catalogNode.node_kind === "product_area" ? "product_area" : "capability", node_id:catalogNode.id}
             });
-            applyPlannerResponse(response, el.conversation);
+            applyPlannerResponse(response, el.conversation, productId);
             if (state.selectedProductId !== productId || state.activeTab !== originalTab || el.composer.value !== originalDraft) {
               setStatus("Catalog node staged; open Planner to review it.", "warn"); return;
             }

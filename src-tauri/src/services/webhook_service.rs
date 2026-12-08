@@ -28,15 +28,15 @@ use crate::services::webhook_mobile_api::{
     mobile_delete_routing_policy, mobile_delete_scoped_reference, mobile_delete_skill,
     mobile_delete_team, mobile_detach_repository, mobile_direct_contact,
     mobile_discover_provider_models, mobile_edit_planner_draft,
-    mobile_export_planner_review_packet, mobile_export_product_book, mobile_generate_speech,
-    mobile_get_model_call, mobile_get_product_tree, mobile_get_product_tree_summary,
-    mobile_get_workflow_test_config, mobile_healthcheck, mobile_inspect_agent_model,
-    mobile_inspect_repository, mobile_install_local_model, mobile_list_agent_bindings,
-    mobile_list_agents, mobile_list_model_calls, mobile_list_models, mobile_list_product_areas,
-    mobile_list_products, mobile_list_providers, mobile_list_repositories,
-    mobile_list_repository_attachments, mobile_list_routing_policies,
-    mobile_list_scoped_references, mobile_list_skill_links, mobile_list_skills,
-    mobile_list_team_assignments, mobile_list_team_members, mobile_list_teams,
+    mobile_export_planner_proposal_packet, mobile_export_planner_review_packet,
+    mobile_export_product_book, mobile_generate_speech, mobile_get_model_call,
+    mobile_get_product_tree, mobile_get_product_tree_summary, mobile_get_workflow_test_config,
+    mobile_healthcheck, mobile_inspect_agent_model, mobile_inspect_repository,
+    mobile_install_local_model, mobile_list_agent_bindings, mobile_list_agents,
+    mobile_list_model_calls, mobile_list_models, mobile_list_product_areas, mobile_list_products,
+    mobile_list_providers, mobile_list_repositories, mobile_list_repository_attachments,
+    mobile_list_routing_policies, mobile_list_scoped_references, mobile_list_skill_links,
+    mobile_list_skills, mobile_list_team_assignments, mobile_list_team_members, mobile_list_teams,
     mobile_model_call_snapshot, mobile_move_hierarchy_adjacent, mobile_planner_defaults,
     mobile_planner_match_actions, mobile_planner_suggestions, mobile_portfolio_action,
     mobile_provider_stream_usage, mobile_provider_transcription_mode,
@@ -883,6 +883,10 @@ pub(crate) fn build_webhook_router(app_state: AppState) -> Router {
         .route(
             "/api/mobile/planner/sessions/:session_id/review-packet",
             get(mobile_export_planner_review_packet),
+        )
+        .route(
+            "/api/mobile/planner/proposal-packet",
+            post(mobile_export_planner_proposal_packet),
         )
         .route(
             "/api/mobile/planner/sessions/:session_id/validation",

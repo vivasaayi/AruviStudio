@@ -484,6 +484,12 @@ This native renderer does not impose a separate hard per-render heap cap. The
 diagram is offline. For a persisted
 staged design, prefer `export_planner_review_packet`, which reads the session
 and checks its state. The snapshot action does not create or change catalog data.
+The web Planner also sends its in-memory proposal plan, draft, original product
+scope and assistant text to authenticated `POST /api/mobile/planner/proposal-packet`.
+The server collects current catalog context for that scope, honors the hidden
+example-product setting and rejects an unavailable product. This endpoint uses
+the normal 2 MiB JSON request limit and does not persist proposal snapshots;
+its packet labels the catalog context as collected at export time.
 
 On macOS, `bash scripts/test native-database-override /path/to/aruvi-studio-server`
 uses a disposable native server and temporary databases to check override,
