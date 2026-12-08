@@ -1,5 +1,36 @@
 # Shared model client and Aruvi Model Host integration
 
+## Branch deployment revalidation (2026-12-07)
+
+The user cleared rebuildable Rust development artifacts and the Mac had about
+14 GiB free before deployment. Hosted test runs `47599431863` and `47599425938`
+and clean ARM64/AMD64 image run `47599425992` passed for source
+`9ff3d9ceebdb3dc4e9ccdeca8700f4042c3f0333`. The ARM64 archive SHA-256 was
+`86a8c5fa1b651cc9d40b3e81c4c24f4fe2514c6276f7f4c7884c71725b6d2fbc`.
+Its 24 OCI blobs, source label, architecture and 11 imported layers were
+verified. The worktree app and PDF containers run image
+`sha256:aa99e921b3f6c2f440dbc9859cd438098fb93729eee3b708a7760c1b0a03d342`.
+Before the switch the SQLite database passed `quick_check`, no active jobs
+were found, and a verified backup was saved at
+`/private/tmp/aruvi-deploy-9ff3d9ce/final-predeploy.db` (SHA-256
+`bb4430d5feb78ef9a9c1a07ea4e54d5a159affad160927b79a2781273a5dc039`).
+The previous image is retained as `aruvi-studio-worktree-backup:pre-9ff3d9ce`.
+
+Acceptance passed after restart for persistence, product, PDF, mobile and MCP
+authorization and origin protection. Phone and desktop layout checks covered 13
+sections, and the isolated exact-image Product Book preview passed. Real 7B
+model MCP coding and browser streaming, a real Piper/Whisper MCP round trip,
+and browser WAV decoding passed. A disposable exact-image workflow used real
+model inference, browser approvals, skill filtering and a workspace override;
+its generated module passed behavioral assertions. Continuous browser voice
+passed with synthetic audio, real Whisper and coding inference, and simulated
+speech playback. The endpoint was `http://127.0.0.1:55004/remote` after the
+restart; the dynamic port may change. The coding host and its Studio watcher
+remain worktree/foreground processes, not durable services. These checks do not
+prove physical audio, full native-window parity, merged integration or VPS
+staging acceptance. The VPS was reachable with healthy existing Model Host
+staging and production containers; no VPS deployment or routing was changed.
+
 ## Book rendering without a JavaScript runtime (2026-12-05)
 
 The production Book HTML path now passes the typed snapshot directly into
