@@ -250,15 +250,13 @@ fn build_skill_context(
         .take(1_000)
         .collect();
     let mut instructions = String::new();
-    let mut remaining = instruction_budget;
-    for skill in skills.iter().filter(|skill| {
+    let mut count = 0usize;
+    let mut truncated = false;
+    'skills: for skill in skills.iter().filter(|skill| {
         skill.enabled
             && selected.contains(skill.id.as_str())
             && !skill.instructions.trim().is_empty()
     }) {
-        if remaining == 0 {
-            break;
-        }
         let header = format!(
             "Skill: {}\n",
             skill.name.chars().take(256).collect::<String>()
@@ -267,11 +265,21 @@ fn build_skill_context(
             .chars()
             .chain(skill.instructions.trim().chars())
             .chain(std::iter::once('\n'))
-            .take(remaining)
         {
+            if count == instruction_budget {
+                truncated = true;
+                break 'skills;
+            }
             instructions.push(character);
-            remaining -= 1;
+            count += 1;
         }
+    }
+    if truncated {
+        const MARKER: &str = " [skills truncated]";
+        let marker: String = MARKER.chars().take(instruction_budget).collect();
+        let keep = instruction_budget.saturating_sub(marker.chars().count());
+        instructions = instructions.chars().take(keep).collect();
+        instructions.push_str(&marker);
     }
     (agent_skills, team_skills, instructions)
 }
@@ -325,6 +333,7 @@ mod skill_context_tests {
         let (_, _, capped) =
             build_skill_context(&skills, &[agent("active")], &[], "agent", None, 20);
         assert_eq!(capped.chars().count(), 20);
+        assert!(capped.contains("[skills truncated]"));
         assert!(!capped.contains("disabled"));
     }
 }

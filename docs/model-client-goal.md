@@ -1,5 +1,20 @@
 # Shared model client and Aruvi Model Host integration
 
+## Coding skill context budget (in validation)
+
+The coding context now marks when the initial skill-instruction budget omits
+text. Follow-up task recaps use remaining space for skill instructions instead
+of always limiting them to 300 characters, within the existing 3,500-character
+recap budget. If earlier task fields consume the available space, the recap
+marks truncation and reserves room to show that skill instructions were
+omitted. Focused tests cover bounded Unicode text and a saturated recap;
+the full headless suite passed 403 tests with eight ignored. Clean-image
+validation and deployment are pending. This does not ensure that a model follows instructions, and a finite context can still omit
+long requirements; reviewers should inspect prompts and generated work.
+
+Hosted application run `48086668120` passed on the previous runtime revision,
+including the previously failing independent Docker consumer and Playwright.
+
 ## Real-model Planner and coding review on deployed image (2026-12-08)
 
 On the deployed `b08c7a65` image, an isolated real 7B browser/MCP Planner
@@ -17,10 +32,10 @@ prove the generated output satisfies a skill. The fixture's comment check is a
 task-specific check, not a general skill-compliance validator.
 
 A source audit also found a distinct prompt-budget limitation: selected skill
-instructions are bounded to at most 4,000 characters when the coding context is
-built, and the repeated coding-task recap includes at most 300 characters of
-that field. The recap marks its own truncation, but the initial context builder
-can silently omit text or later skills when its budget is exhausted. The
+instructions were bounded to at most 4,000 characters when the coding context was
+built, and the repeated coding-task recap included at most 300 characters of
+that field. The prior context builder could silently omit text or later skills
+when its budget was exhausted. The follow-up change is documented above. The
 short instruction in the failed fixture did appear in every recorded request,
 so this truncation does not explain that particular failure. Longer or numerous
 skill instructions need a design that exposes omissions and preserves the

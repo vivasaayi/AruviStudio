@@ -430,6 +430,10 @@ mod configured_tool_tests {
             "work_item_constraints".to_string(),
             "CONSTRAINT_MARKER".to_string(),
         );
+        context.insert(
+            "skill_instructions".to_string(),
+            format!("{} SKILL_END_MARKER", "s".repeat(600)),
+        );
         let recap = crate::services::agent_prompt::coding_task_recap(&context);
         let prompt = build_coding_tool_prompt(
             &"large prompt ".repeat(2_000),
@@ -442,6 +446,7 @@ mod configured_tool_tests {
         );
         assert!(prompt.contains("ACCEPTANCE_MARKER\nsecond line"));
         assert!(prompt.contains("CONSTRAINT_MARKER"));
+        assert!(prompt.contains("SKILL_END_MARKER"));
         let task_part = prompt
             .split("\n\nYou are in a tool execution loop")
             .next()

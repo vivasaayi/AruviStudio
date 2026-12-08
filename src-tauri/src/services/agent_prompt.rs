@@ -181,7 +181,6 @@ pub(crate) fn coding_task_recap(context: &HashMap<String, String>) -> String {
         ("work_item_acceptance_criteria", 550),
         ("work_item_constraints", 450),
         ("implementation_plan", 500),
-        ("skill_instructions", 300),
     ] {
         if let Some(value) = context.get(key).filter(|value| !value.is_empty()) {
             recap.push_str(key);
@@ -190,6 +189,38 @@ pub(crate) fn coding_task_recap(context: &HashMap<String, String>) -> String {
             recap.extend(chars.by_ref().take(limit));
             if chars.next().is_some() {
                 recap.push_str(" [truncated]");
+            }
+            recap.push('\n');
+        }
+    }
+    if let Some(value) = context
+        .get("skill_instructions")
+        .filter(|value| !value.is_empty())
+    {
+        const PREFIX: &str = "skill_instructions: ";
+        const MARKER: &str = " [truncated]";
+        let overhead = PREFIX.chars().count() + 1;
+        let reserve = overhead + MARKER.chars().count();
+        let max_previous = 3_500usize.saturating_sub(reserve);
+        if recap.chars().count() > max_previous {
+            let notice = " [truncated]\n";
+            let keep = max_previous.saturating_sub(notice.chars().count());
+            recap = recap.chars().take(keep).collect();
+            recap.push_str(notice);
+        }
+        let available = 3_500usize.saturating_sub(recap.chars().count());
+        if available >= overhead {
+            recap.push_str(PREFIX);
+            let capacity = available - overhead;
+            let is_truncated = value.chars().count() > capacity;
+            let keep = if is_truncated {
+                capacity.saturating_sub(MARKER.chars().count())
+            } else {
+                capacity
+            };
+            recap.extend(value.chars().take(keep));
+            if is_truncated {
+                recap.extend(MARKER.chars().take(capacity - keep));
             }
             recap.push('\n');
         }
@@ -235,6 +266,35 @@ mod skill_prompt_tests {
         append_context(&mut prompt, &context, "coding");
         assert!(prompt.starts_with("Context:\nskill_instructions: "));
         assert_eq!(prompt.matches('é').count(), 4_000);
+    }
+
+    #[test]
+    fn coding_recap_preserves_skill_instructions_when_budget_permits() {
+        let mut context = HashMap::new();
+        context.insert("skill_instructions".into(), "é".repeat(600));
+        let recap = coding_task_recap(&context);
+        assert_eq!(recap.matches('é').count(), 600);
+        assert!(!recap.contains("[truncated]"));
+        context.insert("skill_instructions".into(), "é".repeat(4_000));
+        let recap = coding_task_recap(&context);
+        assert!(recap.contains("[truncated]"));
+        assert!(recap.chars().count() <= 3_500);
+        for key in [
+            "prompt_template_instructions",
+            "work_item_title",
+            "work_item_type",
+            "work_item_problem_statement",
+            "work_item_description",
+            "work_item_acceptance_criteria",
+            "work_item_constraints",
+            "implementation_plan",
+        ] {
+            context.insert(key.into(), "x".repeat(2_000));
+        }
+        let recap = coding_task_recap(&context);
+        assert!(recap.contains("skill_instructions: "));
+        assert!(recap.contains("[truncated]"));
+        assert!(recap.chars().count() <= 3_500);
     }
 
     #[test]
