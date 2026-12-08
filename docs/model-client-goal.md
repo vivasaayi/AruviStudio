@@ -1,5 +1,22 @@
 # Shared model client and Aruvi Model Host integration
 
+## Current-image scoped Model Host revalidation (2026-12-08)
+
+A disposable native Model Host candidate `ffb4cfb`, with a private copy of
+the real 7B coding model and a fresh inference-only credential, was tested
+against the exact deployed Studio image `09b83143`. The credential discovered
+the model and was denied access to the management API. Studio MCP completion
+and general Copilot, browser API streaming and headless-browser streaming all
+passed; generated JavaScript passed independent assertions in a network-isolated
+container. The temporary host and data were removed. This does not deploy the
+host candidate or change the management-capable credential used by the current
+coding-validation host and foreground watcher.
+
+An isolated native Studio bundle was also retried with its own fixture database
+and loopback frontend. Its process started, but computer use again reported
+`cgWindowNotFound`, so no native controls were observed; the fixture and frontend
+were stopped. Native-window parity and physical audio remain unverified.
+
 ## Current-image model and workflow revalidation (2026-12-08)
 
 On the deployed `09b83143` worktree image, authenticated browser streaming
