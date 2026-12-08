@@ -31,6 +31,15 @@ model instruction-following failure; syntax success and prompt inclusion do not
 prove the generated output satisfies a skill. The fixture's comment check is a
 task-specific check, not a general skill-compliance validator.
 
+A later disposable baseline on the previous `b08c7a65` image used an
+instruction longer than 300 characters. The full text appeared in all captured
+coding requests because the follow-up prompt also retained some original
+context; this sample therefore does not establish truncation on that image.
+The generated file again omitted the required comment despite a passing syntax
+gate, and the fixture stopped before approval and delivery with the disposable
+remote unchanged. Longer instructions are not guaranteed to survive when the
+original prompt exceeds the retained context budget.
+
 A source audit also found a distinct prompt-budget limitation: selected skill
 instructions were bounded to at most 4,000 characters when the coding context was
 built, and the repeated coding-task recap included at most 300 characters of
