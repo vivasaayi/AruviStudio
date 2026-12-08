@@ -20,8 +20,23 @@ to insert a function.
 This addresses the observed repeated-edit sequence, not every way a model can
 produce invalid or incorrect code. Focused guard and simulated tool-loop tests
 passed as part of the headless Rust suite (402 passed, eight ignored), and
-strict headless Clippy passed. Clean-image, real-model revalidation and branch
-deployment of the fix remain pending.
+strict headless Clippy passed. Clean-image validation, real-model container
+revalidation and branch deployment of the fix remain pending.
+
+A freshly built native server at `e65d30d5` subsequently completed a separate
+real 7B-model MCP product-to-delivery fixture. Its generated JavaScript passed
+syntax and isolated behavior checks, the disposable origin stayed unchanged
+until test approval, and the reviewed file was delivered afterward. This is a
+single new-module sample; it does not establish that the earlier multi-file or
+existing-module failures are fixed, or validate the container image. A second
+native run extended the existing math module, preserved its original function,
+passed independent behavior checks for both functions and delivered the reviewed
+file after approval. `--scenario extend-module` on the native fixture repeats
+this task. The earlier failure remains part of the evidence; model behavior can
+vary between runs.
+After adding the native fixture's origin check for workflow errors, another
+new-module run also passed. The error-path check itself was not exercised by
+that successful run.
 
 ## Planner snapshot image and branch acceptance (2026-12-08)
 

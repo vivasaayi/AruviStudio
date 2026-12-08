@@ -22,6 +22,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("binary", type=Path, help="Tauri-free aruvi-studio-server binary")
 parser.add_argument("host_worktree", type=Path, help="Running native Model Host checkout")
 parser.add_argument("--model", default="qwen25-coder-7b-q4")
+parser.add_argument("--scenario", choices=("new-module", "extend-module"), default="new-module")
 parser.add_argument("--sdk-dir", type=Path, help="Official MCP TypeScript SDK package directory")
 args = parser.parse_args()
 
@@ -74,7 +75,13 @@ try:
         git(environment, "-C", repo, "config", "user.name", "Isolated fixture")
         git(environment, "-C", repo, "config", "user.email", "fixture@example.invalid")
         (repo / "README.md").write_text("Isolated coding fixture\n")
+        original = "function sumEven(numbers) { return numbers.filter(n => n % 2 === 0).reduce((a, b) => a + b, 0); }\nmodule.exports = { sumEven };\n"
+        if args.scenario == "extend-module":
+            (repo / "src").mkdir()
+            (repo / "src/math.js").write_text(original)
         git(environment, "-C", repo, "add", "README.md")
+        if args.scenario == "extend-module":
+            git(environment, "-C", repo, "add", "src/math.js")
         git(environment, "-C", repo, "commit", "-q", "-m", "initial")
         git(environment, "-C", repo, "remote", "add", "origin", origin)
         git(environment, "-C", repo, "push", "-q", "-u", "origin", "main")
@@ -152,22 +159,35 @@ try:
         product = call("aruvi_catalog", "create_product", {"name": "Isolated real coding workflow"})
         registered = call("aruvi_repositories", "register_repository", {"name": "Real workflow fixture", "local_path": str(repo), "default_branch": "main"})
         call("aruvi_repositories", "attach_repository", {"scope_type": "product", "scope_id": product["id"], "repository_id": registered["id"], "is_default": True})
-        item = call("aruvi_work_items", "create_work_item", {"product_id": product["id"], "title": "Add sumEven", "description": "Create src/math.js containing function sumEven(numbers) that returns the sum of even integers, and export it as module.exports = { sumEven }. Return 0 for an empty array.", "work_item_type": "task"})
+        description = ("Edit the existing src/math.js. Preserve sumEven and add clamp(value, min, max). Return min if value is below min, max if above max, otherwise return value. Throw RangeError if min is greater than max. Export both functions through module.exports."
+                       if args.scenario == "extend-module" else "Create src/math.js containing function sumEven(numbers) that returns the sum of even integers, and export it as module.exports = { sumEven }. Return 0 for an empty array.")
+        item = call("aruvi_work_items", "create_work_item", {"product_id": product["id"], "title": "Extend math module" if args.scenario == "extend-module" else "Add sumEven", "description": description, "work_item_type": "task"})
         call("aruvi_checkpoints", "approve_work_item", {"work_item_id": item["id"]})
         run_id = call("aruvi_workflows", "start_work_item_workflow", {"work_item_id": item["id"]})["workflow_run_id"]
         run = call("aruvi_workflows", "get_workflow_run", {"workflow_run_id": run_id})
         if run["current_stage"] != "pending_plan_approval":
             raise RuntimeError("Workflow did not reach plan approval")
         print("Real-model workflow reached plan approval.", flush=True)
-        call("aruvi_workflows", "handle_workflow_user_action", {"workflow_run_id": run_id, "action": "approve"})
+        def origin_unchanged():
+            prior = git(environment, "--git-dir", origin, "show", "main:src/math.js", check=False)
+            return prior.returncode != 0 if args.scenario == "new-module" else prior.returncode == 0 and prior.stdout == original
+
+        try:
+            call("aruvi_workflows", "handle_workflow_user_action", {"workflow_run_id": run_id, "action": "approve"})
+        except (RuntimeError, OSError, urllib.error.URLError):
+            if not origin_unchanged():
+                raise RuntimeError("Fixture origin changed during failed workflow")
+            print("Failed workflow left the disposable Git origin unchanged.", flush=True)
+            raise
         run = call("aruvi_workflows", "get_workflow_run", {"workflow_run_id": run_id})
         if run["current_stage"] != "pending_test_review":
             raise RuntimeError("Workflow did not reach test review")
-        if git(environment, "--git-dir", origin, "cat-file", "-e", "main:src/math.js", check=False).returncode == 0:
+        if not origin_unchanged():
             raise RuntimeError("Fixture origin changed before test review")
         code = call("aruvi_repositories", "read_repository_file", {"repository_id": registered["id"], "relative_path": "src/math.js"})["content"]
         sentinel = "review-passed-" + secrets.token_hex(16)
-        assertions = "\n;(()=>{const a=require('node:assert/strict');a.equal(module.exports.sumEven([1,2,3,4]),6);a.equal(module.exports.sumEven([]),0);a.equal(module.exports.sumEven([-2,3,8]),6);console.log(" + json.dumps(sentinel) + ");})();\n"
+        clamp_assertions = "const c=module.exports.clamp;a.equal(c(-5,0,10),0);a.equal(c(5,0,10),5);a.equal(c(12,0,10),10);a.throws(()=>c(3,9,1),RangeError);" if args.scenario == "extend-module" else ""
+        assertions = "\n;(()=>{const a=require('node:assert/strict');a.equal(module.exports.sumEven([1,2,3,4]),6);a.equal(module.exports.sumEven([]),0);a.equal(module.exports.sumEven([-2,3,8]),6);" + clamp_assertions + "console.log(" + json.dumps(sentinel) + ");})();\n"
         review_container = "aruvi-native-review-" + secrets.token_hex(8)
         review_owner = secrets.token_hex(16)
         if subprocess.run(["docker", "inspect", review_container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0:
