@@ -1,5 +1,17 @@
 # Shared model client and Aruvi Model Host integration
 
+## Shared-client consumption documentation (2026-12-08)
+
+The standalone client provenance still said Studio had not migrated, and its
+README example showed an older pin. Client commit `7f962d4` corrects both
+statements on draft PR #2. The repository's current Studio dependency and the
+independent consumer, their lockfiles, and the vendored copy were checked with
+`scripts/check-model-client-pin.py`; they agree on
+`cefeb7a8be69b1bcf0d7fbc9d02714fc1171c4e3`. The newer client PR commit is
+documentation only; Studio remains pinned to the tested earlier revision. No
+crate was published. Client PR integration and final versioning remain open.
+The client's rebuildable debug artifacts were cleaned, reclaiming 257 MiB.
+
 ## Guarded voice branch deployment (2026-12-08)
 
 Clean-image run `48118402653` passed ARM64 for runtime revision
