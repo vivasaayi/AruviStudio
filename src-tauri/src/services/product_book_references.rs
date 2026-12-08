@@ -469,6 +469,7 @@ pub(super) fn filter(
 }
 
 /// Filter typed references against the existing hierarchy scope map.
+#[cfg(test)]
 pub(super) fn filter_native(
     product_id: &str,
     nodes: Array<'_>,

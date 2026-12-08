@@ -1,5 +1,21 @@
 # Shared model client and Aruvi Model Host integration
 
+## Docs rendering without a JavaScript runtime (2026-12-08)
+
+The production Docs path now passes the typed snapshot directly to Rust
+assembly without creating a QuickJS runtime or value containers. QuickJS
+error types and test-only comparison paths remain. The bounded input and
+output checks and cooperative deadline remain, but native allocations are
+not a strict process-memory cap and individual operations may not be
+interruptible. The public renderer matched the legacy path in three locales;
+a captured desktop fixture with more than 2,000 work items matched the typed
+production Docs output as well as the existing Book comparisons. The headless
+library suite passed 398 tests with eight ignored, the non-test headless
+library check and strict all-target headless Clippy passed. The local
+reduced-debug toolchain repeated its `rust-objcopy`/`libLLVM.dylib` warning;
+the checks exited successfully. Desktop-feature, clean-image, deployed UI/MCP,
+integration and staging validation for this change remain pending.
+
 ## Typed Docs assembly arrays (2026-12-08)
 
 Docs assembly no longer creates sorted-work or reference arrays in QuickJS

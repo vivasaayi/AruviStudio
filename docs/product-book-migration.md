@@ -5,16 +5,11 @@ Browser and MCP exports now cover Docs HTML, Book HTML, EPUB and PDF using the
 shared renderer. Full parity and release readiness remain open because the
 limitations and validation items below are not complete.
 
-The current source renders Book HTML, including print and EPUB modes, from
-typed Rust inputs without creating a QuickJS runtime. Docs rendering still
-uses QuickJS as a value container, and the desktop renderer remains a test
-oracle. Docs chapters now accept the fully typed snapshot without creating
-per-chapter JavaScript containers; the outer Docs assembly still uses them.
-The assembly also skips sorted-work and reference arrays when typed inputs are
-available; other outer containers remain.
-The Book change has native fixture and test coverage, clean ARM64 and
-AMD64 image validation, and a deployed-worktree preview check; see the latest
-checkpoint in `model-client-goal.md`. Earlier checkpoints below describe
+The current source renders Docs and Book HTML, including Book print and EPUB
+modes, from typed Rust inputs without creating a QuickJS runtime. QuickJS error
+types and test-only legacy comparison paths remain; the desktop renderer is a
+test oracle. The Docs change has native fixture and test coverage but has not
+yet passed clean-image or deployment checks. Earlier checkpoints below describe
 the value-container implementation as it existed at those points.
 
 The current web source provides a Docs/Book HTML preview in a sandboxed frame
@@ -130,8 +125,8 @@ ID passed a browser check against the rebuilt server.
   all rich text, reference, index, numbering, layout and trim semantics. Compare
   output against desktop fixtures and inspect representative rendered pages.
   Production now calls the Rust assembly directly; the bundled TypeScript
-  renderer remains a test-only comparison oracle. Docs still uses a QuickJS
-  assembly value container; Book now renders without a QuickJS runtime. An authenticated MCP `aruvi_catalog` action
+  renderer remains a test-only comparison oracle. Docs and Book now render
+  typed production snapshots without a QuickJS runtime. An authenticated MCP `aruvi_catalog` action
   `render_product_book` returns Docs or Book HTML; Book output also includes
   table of contents and trim metadata. Book supports web, print and EPUB modes
   and all three trim presets; Docs supports web mode.
@@ -139,8 +134,7 @@ ID passed a browser check against the rebuilt server.
   from their generation timestamps (`scripts/test-product-book-renderer`).
   Bundled output is checked against source in the frontend test suite. The
   renderer limits input to 64 MiB, output to 256 MiB, execution to 30
-  seconds, and simultaneous snapshots/renders to two. Docs additionally limits
-  its JavaScript heap to 256 MiB. Serialization now stops
+  seconds, and simultaneous snapshots/renders to two. Serialization now stops
   at the input limit. The source snapshot also has the conservative raw-data and
   row limits described above; neither limit is a strict process-memory cap.
   Locale-aware sorting uses ICU4X in a native callback. Browser and desktop
@@ -148,20 +142,18 @@ ID passed a browser check against the rebuilt server.
   defaulting to `en-US` when omitted. This default replaces the earlier
   codepoint ordering. ICU and browser Unicode data versions may differ, so
   identical sorting for every language and browser version is not guaranteed.
-  Native callback allocations are outside the JavaScript heap limit, and the
+  Native allocations are not covered by a strict process-memory limit, and the
   execution deadline cannot interrupt an individual native comparison.
   Rich-text blocks, inline escaping and backtick formatting now run in Rust;
   the desktop implementation remains the comparison oracle. The native
-  callbacks bound their output at 256 MiB and check the shared deadline while
-  rendering. Their allocations and QuickJS argument/result copies are outside
-  a single strict process-memory cap, and individual native operations cannot
-  be forcibly interrupted. Docs continues to use QuickJS values during assembly;
-  Book uses native inputs.
+  renderers bound their output at 256 MiB and check the shared deadline while
+  rendering. Their allocations are outside a single strict process-memory cap,
+  and individual native operations cannot be forcibly interrupted.
   Contents item numbering and tree construction, contents and web-sidebar HTML,
   and hierarchy-index collection and sorting now run in Rust. Index sorting
   is stable and checks the deadline between ICU
   comparisons. A single comparison and JSON serialization cannot be forcibly
-  interrupted, and the native copies are outside the JavaScript heap limit.
+  interrupted, and native copies are outside a strict process-memory cap.
   Delivery work-item sorting and parent planning also run in Rust; assembly
   attaches the original items to the native plan without a JSON round trip. Duplicate IDs or
   non-finite sort values fail rather than producing an ambiguous tree. Sorting
@@ -177,8 +169,8 @@ ID passed a browser check against the rebuilt server.
   added large comparison, which also passed independently. A desktop export
   comparison and five browser/MCP Product Book checks passed against a freshly
   built native server. Clean-image and worktree deployment remain pending.
-  As with other native
-  callbacks, its allocations are outside the QuickJS heap limit. A sort and
+  As with other native operations, its allocations are outside a strict
+  process-memory cap. A sort and
   an individual collation comparison cannot be interrupted; an expired deadline
   is reported after sorting to keep the comparator consistent. Nested delivery work-item lists now render in Rust
   for both desktop overview and Book variants. The shared excerpt truncation replaces a split UTF-16

@@ -3,8 +3,7 @@ use crate::persistence::product_book_repo::ProductBookSource;
 use icu_collator::{options::CollatorOptions, Collator, CollatorBorrowed};
 use icu_locale_core::Locale;
 #[cfg(test)]
-use rquickjs::Function;
-use rquickjs::{Context, Object, Runtime};
+use rquickjs::{Context, Function, Object, Runtime};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use sqlx::SqlitePool;
@@ -99,7 +98,7 @@ struct RenderRequest<'a> {
     trim_preset: ProductBookTrim,
 }
 
-/// Limit concurrent snapshots and runtimes, and keep CPU work off async workers.
+/// Limit concurrent snapshots and renders, and keep CPU work off async workers.
 #[cfg(test)]
 pub async fn render_product_book_for_product(
     pool: &SqlitePool,
@@ -190,8 +189,7 @@ fn render_product_book_with_locale(
             "Docs output supports web mode only".into(),
         ));
     }
-    // Preserve the original full-source JSON budget without copying source data
-    // into the temporary value container.
+    // Preserve the full-source JSON budget without building a serialized copy.
     validate_input_size(
         &RenderRequest {
             source,
@@ -537,57 +535,18 @@ fn render_source_native(
             "trimPreset": trim,
         }));
     }
-    let runtime = Runtime::new()
-        .map_err(|e| AppError::Internal(format!("Product Book runtime unavailable: {e}")))?;
-    runtime.set_memory_limit(MAX_RUNTIME_BYTES);
-    runtime.set_max_stack_size(1024 * 1024);
-    runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
-    // Production only uses objects and arrays as temporary assembly containers;
-    // the richer context is reserved for the desktop comparison oracle.
-    let context = Context::base(&runtime)
-        .map_err(|e| AppError::Internal(format!("Product Book context unavailable: {e}")))?;
-    context
-        .with(|ctx| -> rquickjs::Result<Value> {
-            let tree = Object::new(ctx.clone())?;
-            tree.set("roots", rquickjs::Array::new(ctx.clone())?)?;
-            tree.set("product_areas", rquickjs::Array::new(ctx.clone())?)?;
-            let input = Object::new(ctx.clone())?;
-            input.set("tree", tree)?;
-            input.set("workItems", rquickjs::Array::new(ctx.clone())?)?;
-            input.set("references", rquickjs::Array::new(ctx.clone())?)?;
-            input.set("workValuesOmitted", true)?;
-            input.set("referenceValuesOmitted", true)?;
-            input.set("areaValuesOmitted", true)?;
-            input.set("rootValuesOmitted", true)?;
-            input.set("generatedAt", format_generation_time(chrono::Local::now()))?;
-            let work = Some(source.work_items.as_slice());
-            let refs = Some(source.references.as_slice());
-            let roots = Some(source.tree.roots.as_slice());
-            let areas = Some(source.tree.product_areas.as_slice());
-            let product = Some(&source.tree.product);
-            match format {
-                ProductBookFormat::Docs => {
-                    let html = super::product_docs_assembly::render_with_product(
-                        input,
-                        &collator,
-                        RenderBudget {
-                            limit: MAX_RUNTIME_BYTES,
-                            deadline,
-                        },
-                        work,
-                        refs,
-                        NativeHierarchy {
-                            roots,
-                            areas,
-                            product,
-                        },
-                    )?;
-                    Ok(serde_json::json!({"html": html}))
-                }
-                ProductBookFormat::Book => unreachable!("Book output is rendered above"),
-            }
-        })
-        .map_err(|e| AppError::Internal(format!("Product Book rendering failed: {e}")))
+    let generated_at = format_generation_time(chrono::Local::now());
+    let html = super::product_docs_assembly::render_native(
+        source,
+        &collator,
+        RenderBudget {
+            limit: MAX_RUNTIME_BYTES,
+            deadline,
+        },
+        &generated_at,
+    )
+    .map_err(|e| AppError::Internal(format!("Product Book rendering failed: {e}")))?;
+    Ok(serde_json::json!({"html": html}))
 }
 
 // Assemble directly in Rust. QuickJS remains as the bounded value container
@@ -857,6 +816,11 @@ mod tests {
         let items: Vec<crate::domain::work_item::WorkItem> =
             serde_json::from_value(source["work_items"].clone()).unwrap();
         assert!(!items.is_empty());
+        let snapshot = ProductBookSource {
+            tree: serde_json::from_value(source["tree"].clone()).unwrap(),
+            work_items: items.clone(),
+            references: serde_json::from_value(source["references"].clone()).unwrap(),
+        };
         for locale in ["en-US", "sv-SE", "tr-TR"] {
             for format in ["docs", "book"] {
                 let request =
@@ -879,6 +843,20 @@ mod tests {
                     remove_generation_time(typed["html"].as_str().unwrap(), format),
                     remove_generation_time(legacy["html"].as_str().unwrap(), format)
                 );
+                if format == "docs" {
+                    let native = render_product_book_with_locale(
+                        &snapshot,
+                        ProductBookFormat::Docs,
+                        ProductBookRenderMode::Web,
+                        ProductBookTrim::Trade,
+                        Some(locale),
+                    )
+                    .unwrap();
+                    assert_eq!(
+                        remove_generation_time(native["html"].as_str().unwrap(), format),
+                        remove_generation_time(legacy["html"].as_str().unwrap(), format)
+                    );
+                }
                 if format == "book" {
                     assert_eq!(typed["tocItems"], legacy["tocItems"]);
                 }
@@ -1754,6 +1732,21 @@ mod tests {
             work_items: serde_json::from_value(normalized["work_items"].clone()).unwrap(),
             references: serde_json::from_value(normalized["references"].clone()).unwrap(),
         };
+        let docs_request = serde_json::json!({ "source": normalized, "format": "docs", "renderMode": "web", "trimPreset": "trade-6x9" });
+        let docs_expected = render_request(&docs_request.to_string()).unwrap();
+        let docs_actual = render_product_book_with_locale(
+            &snapshot,
+            ProductBookFormat::Docs,
+            ProductBookRenderMode::Web,
+            ProductBookTrim::Trade,
+            Some("en-US"),
+        )
+        .unwrap();
+        assert_eq!(
+            remove_generation_time(docs_actual["html"].as_str().unwrap(), "docs"),
+            remove_generation_time(docs_expected["html"].as_str().unwrap(), "docs"),
+            "typed production docs"
+        );
         for (mode_name, mode) in [
             ("web", ProductBookRenderMode::Web),
             ("print", ProductBookRenderMode::Print),
