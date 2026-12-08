@@ -28,6 +28,15 @@ sample failed behavior review. These samples demonstrate variable model quality,
 not reliable task completion; review gates remain necessary. Full desktop
 parity, physical audio, merged integration and VPS staging remain open.
 
+A separate disposable existing-module workflow on this exact image passed:
+browser approval of both gates, syntax and independent behavior checks,
+work-item workspace override isolation, and delivery to a disposable Git
+origin. Real Piper speech generation and Whisper transcription passed through
+the deployed MCP service. A continuous browser-voice fixture used synthetic
+Piper audio, real Whisper and the local coding model; the transcript had one
+word error in nine and the reply reached simulated browser speech. Physical
+microphone capture and audible playback were not exercised.
+
 ## Real coding model failures and repeated-edit guard (in validation)
 
 Two disposable workflows using the current `e8604d53` image and the real local
