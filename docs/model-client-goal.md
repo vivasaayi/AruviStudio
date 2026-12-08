@@ -104,6 +104,11 @@ remained unpersisted before confirmation; MCP confirmation saved it under the
 original area without replacing or duplicating that area. The response required
 three model calls, including two format retries. Fixture containers and volumes
 were removed. This sample does not establish general Planner reliability.
+Another disposable fixture on the same image analyzed a synthetic inventory
+workspace through the browser using the real 7B model, then confirmed the draft
+through MCP. It completed in one model call with no format or draft retries;
+the fixture containers and volumes were removed. This is one small repository,
+not evidence for arbitrary codebases.
 
 ## Legacy hierarchy reorder atomicity (in validation)
 
