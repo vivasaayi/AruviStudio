@@ -11,7 +11,9 @@ executable was copied into an ad-hoc-signed isolated fixture app at
 `/private/tmp/aruvi-desktop-parity-current/AruviStudioCurrent.app`, with a
 separate database and loopback-only tokens. Its backend and the source-copy Vite
 server on port 14210 responded successfully; a headless browser connected to
-the native backend and displayed a disposable fixture product. The earlier
+the native backend, displayed a disposable fixture product, and saved its
+vision; MCP read back the saved value from the same native process. The
+configured `http://localhost:14210/` URL also returned 200. The earlier
 native-window retry used port 1420, but this executable and current configuration
 use 14210. The current console reports locked, so no native window was inspected.
 The temporary Cargo target was cleaned after copying the executable, reclaiming
