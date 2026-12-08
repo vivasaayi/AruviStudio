@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-aruvi-model-client = { git = "https://github.com/vivasaayi/aruvi-model-client.git", rev = "604d75801cdc4f74ff3046ed74902b07a4468e36" }
+aruvi-model-client = { git = "https://github.com/vivasaayi/aruvi-model-client.git", rev = "cefeb7a8be69b1bcf0d7fbc9d02714fc1171c4e3" }
 
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 

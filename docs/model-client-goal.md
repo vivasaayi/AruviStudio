@@ -1,5 +1,29 @@
 # Shared model client and Aruvi Model Host integration
 
+## Shared-client security pin update (in validation)
+
+Studio and its independent consumer now pin the tested client security-PR
+commit `cefeb7a8be69b1bcf0d7fbc9d02714fc1171c4e3`; the selective vendor and
+both lockfiles were updated together. The client source is still in draft
+[PR #2](https://github.com/vivasaayi/aruvi-model-client/pull/2), not merged to
+its default branch. It raises the `serde_json` minimum to 1.0.157. Studio
+already resolved 1.0.157, while the independent consumer had resolved 1.0.154.
+Against RustSec database `35cac1c5054654c38bccc4e77818412dd03f1f3d` with
+yanked checks disabled, the former consumer lockfile reported
+RUSTSEC-2026-0649, -0650 and -0659; the updated consumer lockfile reported no
+findings. The Studio lockfile still reported RUSTSEC-2023-0071 for RSA and 16
+warnings. This is a lockfile scan, not a full reachability or security review.
+
+The pin guard passed; all 16 non-normalized vendor files matched the client
+commit, and Cargo metadata confirmed normalized manifest dependency semantics.
+The offline packaged client passed 67 tests; the independent consumer passed 33
+tests on macOS and 33 in its Linux Docker fixture. Studio's offline headless
+server and MCP checks passed. The updated independent client also passed real
+7B Model Host discovery, completion, streaming, JSON mode and token-limit
+checks, plus a separate synthetic Piper/Whisper round trip against the native
+integration host. Clean application images, branch deployment and the client
+PR's integration into its default branch remain pending.
+
 ## Repeated-edit guard branch deployment (2026-12-08)
 
 Hosted clean-image run `48069685480` passed ARM64 and AMD64 for runtime

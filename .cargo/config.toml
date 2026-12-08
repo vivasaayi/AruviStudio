@@ -1,6 +1,6 @@
-[source."git+https://github.com/vivasaayi/aruvi-model-client.git?rev=604d75801cdc4f74ff3046ed74902b07a4468e36"]
+[source."git+https://github.com/vivasaayi/aruvi-model-client.git?rev=cefeb7a8be69b1bcf0d7fbc9d02714fc1171c4e3"]
 git = "https://github.com/vivasaayi/aruvi-model-client.git"
-rev = "604d75801cdc4f74ff3046ed74902b07a4468e36"
+rev = "cefeb7a8be69b1bcf0d7fbc9d02714fc1171c4e3"
 replace-with = "vendored-private-client"
 
 [source.vendored-private-client]

@@ -1,9 +1,10 @@
 # Aruvi Model Client
 
-This standalone candidate contains reusable model transports without depending on
-Studio or Tauri. It was extracted from AruviStudio with its client history and is
-not yet the canonical source for other projects. Applications own provider settings, credentials, telemetry and
-workflow policy. The repository's PolyForm Noncommercial license applies.
+This standalone repository contains reusable model transports without depending on
+Studio or Tauri. It was extracted from AruviStudio with its client history, and
+Studio consumes a pinned revision of this repository. Applications own provider
+settings, credentials, telemetry and workflow policy. The repository's PolyForm
+Noncommercial license applies.
 
 The fallible OpenAI-compatible constructor and gateway factory reject invalid
 base URLs, embedded credentials, queries and fragments before any request. The
@@ -237,9 +238,8 @@ advertised capability. Studio exposes the same read-only operation as
 `aruvi_models` action `discover_provider_models` and in its model setup forms;
 discovery never registers a model automatically.
 
-The existing Studio Git-pinned consumer (which does not yet use this standalone
-candidate) can be exercised against an already-running native Model Host from
-the Studio checkout:
+Studio's Git-pinned consumer can be exercised against an already-running native
+Model Host from the Studio checkout:
 
 ```sh
 bash scripts/test host-shared-client /path/to/aruvi-model-host-worktree --model YOUR_INSTALLED_CODING_MODEL_ID
@@ -263,14 +263,14 @@ that deployment has the selected model installed and resources available.
 standard input (an empty input selects no authentication). It prints only chunk
 and character counts. Avoid putting keys in command arguments, logs, or Git.
 
-## Standalone candidate and consumption
+## Consumption and versioning
 
-This private Git repository is a standalone candidate extracted from AruviStudio,
+This private Git repository was extracted from AruviStudio and is
 not a published crate. Its history comes from the Studio client subtree; see
 [PROVENANCE.md](PROVENANCE.md). The crate is marked `publish = false` until a
-compatibility policy and release process are established. Studio and existing
-consumers continue to use the Studio checkout and its pinned revision until the
-standalone source is integrated and validated.
+compatibility policy and release process are established. Studio pins the
+standalone repository and keeps a verified vendored copy for offline container
+builds; when updating the pin, update and verify that copy and both lockfiles.
 
 To evaluate the candidate in a local Rust project, use a path dependency pointing
 to the actual checkout and commit the consuming application's lockfile:
@@ -286,11 +286,15 @@ authorized access to this private repository, pin an immutable tested Git commit
 verify it from an independent checkout, and retain the prior lockfile for rollback.
 Automated builds need a separately provisioned read-only credential or a verified
 vendored dependency; a public repository's default GitHub token does not provide
-access to this private repository. For example, the locally tested source pin is:
+access to this private repository. For example, Studio's tested source pin is:
 
 ```toml
-aruvi-model-client = { git = "https://github.com/vivasaayi/aruvi-model-client.git", rev = "6c6efc2ac224542133b71ca0ee5123b0bdd20b00" }
+aruvi-model-client = { git = "https://github.com/vivasaayi/aruvi-model-client.git", rev = "604d75801cdc4f74ff3046ed74902b07a4468e36" }
 ```
+
+That Studio pin predates the current manifest's `serde_json` 1.0.157 minimum;
+a consumer using it must resolve and audit its own lockfile for the patched
+dependency. Use a later tested revision to receive the minimum automatically.
 
 The manifest's `0.1.0`
 version is provisional and does not by itself establish compatibility. Do not
