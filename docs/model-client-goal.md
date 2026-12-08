@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Planner task-decision atomicity (in validation)
+
+A field-level Planner comparison found that its task approval and rejection
+inserted a decision and updated the work-item status in separate operations.
+A forced status-update failure reproduced a decision record without the status
+change. Planner now uses the same transactional decision service as desktop
+for those two actions. Focused tests force both status-update and decision-insert
+failures for approval and rejection and check rollback, then check successful
+decisions. The full headless suite passed 404 tests with eight ignored;
+clean-image validation and deployment are pending. Automatic workflow start is still a subsequent operation: a start or settings
+error can occur after the decision has committed. This Planner path does not
+supply a reviewed snapshot; browser guarded decisions have additional stale and
+active-execution checks.
+
 ## Legacy Planner executor inventory (2026-12-08)
 
 A source-reference scan found `executePlannerAction` and `executePlannerPlan`
