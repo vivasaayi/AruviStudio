@@ -1,5 +1,49 @@
 # Shared model client and Aruvi Model Host integration
 
+## Workspace guard and relay deployment (2026-12-08)
+
+The worktree app and PDF service now use the hosted clean ARM64 image from
+`4de55d79f833b5baabc9355d8edef87da33640ef`, Docker image ID
+`sha256:52300fde707ff1f08da6d6ce5e344336ecbce7bbad4520dada66235e4be87d36`.
+Hosted image run `48055726860` passed ARM64 and AMD64. The downloaded ARM64
+archive SHA-256 was `7822e9c6499176851da8da763b256894d19389c2f37b8d417326730bdd595afc`;
+all 24 OCI blobs, the revision, architecture, imported manifest, config and
+11 layers were verified. The running database and consistent predeploy backup
+passed `quick_check`, with no recorded active jobs. The backup is
+`/private/tmp/aruvi-deploy-4de55d79/final-predeploy.db`, SHA-256
+`a441e26b205753a0cb78f081910a9cc69cbe0c24f1e5d6ac852b8e618a9ac6b5`;
+the preceding image is tagged `aruvi-studio-worktree-backup:pre-4de55d79`.
+
+Restart acceptance passed persistence, PDF, MCP/mobile authentication and
+published-origin protection. On the exact image, the portfolio and workspace
+browser/MCP cases passed, the two-container content and root guard fixture
+passed, and the PDF outage failed closed. The deployed app passed phone and
+desktop layouts across 13 sections, browser-origin checks, and real 7B MCP
+Copilot and coding assertions. Its dynamic URL was
+`http://127.0.0.1:55081/remote`. The real large-artifact relay test passed on
+the preceding `51ca5189` image with the same application code, as described
+below; the underlying intermittent networking issue remains unproven. Hosted
+application test runs for `4de55d79` were still running when checked. Native
+window and physical audio, merged integration and VPS staging remain open.
+
+## ARM64 container revalidation (2026-12-08)
+
+Hosted clean-image run `48055014177` passed both architectures for
+`51ca51892735f794c4893773f75cb6eed7c15813`. The ARM64 archive checksum and
+all 24 OCI blob hashes, architecture and source revision were checked; Docker
+imported manifest `sha256:f238a137b35afb9d0277be76b0b40f6d5a016509f4276f19441d1bcc5c2afa62`.
+Two disposable Linux Studio containers sharing a database passed five concurrent
+browser/MCP content-guard races and the workspace-root conflict checks. An
+independent disposable Aruvici service and authenticated host relay streamed
+and verified a real 268,435,457-byte artifact through this Docker Studio image
+in 513 writes; the browser rejected tampered bytes. Its save picker was
+simulated. The earlier intermittent relay failure's cause remains unknown, so
+this successful run does not guarantee connectivity under all conditions.
+
+The later test-only `4de55d79` image passed clean validation and is now running
+in the worktree as recorded above. Native-window, physical audio, accepted
+integration and VPS staging remain open.
+
 ## VPS staging preflight recheck (2026-12-08)
 
 Read-only checks found the `dockerapps` Studio operations checkout clean at
@@ -35,13 +79,14 @@ also passed against the rebuilt native backend, including the MCP conflict case.
 Its disposable repository remains at `/private/tmp/aruvi-mcp-guard-pb85B0`
 (18 MiB); automatic review rejected recursive cleanup. The complete headless
 Rust library suite passed 401 tests with eight ignored, and strict headless
-Clippy passed. Clean-image and deployed validation remain pending.
+Clippy passed. Clean-image and worktree validation passed as recorded above.
 
 An additional disposable fixture raced a browser save and MCP write against
 the same baseline through two native server processes sharing a database. In
 five races exactly one writer succeeded and its contents persisted. A matching
 two-container fixture rejected the preceding `09b83143` image, which does not
-implement the MCP content guard; a passing run on the new image is still needed.
+implement the MCP content guard. The new image passed the same two-container
+fixture as recorded above.
 
 ## CI relay connection resilience (in validation)
 
@@ -59,19 +104,21 @@ recovery after failed connections and no replay after an accepted connection
 closes without a response. A rebuilt native server streamed the same large
 artifact through a real disposable relay, verified its digest and rejected
 tampered bytes. The headless Rust library suite passed 399 tests with eight
-ignored before the final additional no-replay test. Clean-image and Docker
-validation of the retry are pending; the change cannot guarantee recovery from
+ignored before the final additional no-replay test. Clean-image and disposable
+Docker validation and worktree deployment passed as recorded above. The change
+cannot guarantee recovery from
 longer outages or resolve an unknown underlying Docker networking problem.
 
-## Portfolio summary parity (in validation)
+## Portfolio summary parity
 
 The web portfolio summary now shows the desktop's strategy and domain counts,
 unlinked product names, product description or vision, status, lifecycle, health
 and strategy labels. The isolated browser/MCP portfolio fixture passed with
 current HTML and the deployed backend image, including scoped counts, updates
 and HTML-like text rendered as text. The complete isolated remote suite passed
-83 tests with two skipped, and its PDF outage check passed. Clean-image and
-deployed validation remain pending; native-window parity is not established.
+83 tests with two skipped, and its PDF outage check passed. The clean image
+and deployed branch validations are recorded above; native-window parity is not
+established.
 
 ## Current-image scoped Model Host revalidation (2026-12-08)
 
@@ -3334,13 +3381,13 @@ An individual passing scenario does not prove the whole row.
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; typed production Docs and Book rendering, renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks and additional interactions are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `09b83143` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 440 tests (nine ignored); the current headless suite passed 401 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Complete the clean builds and acceptance for the later MCP guard and relay fixes; pass checks for the final merged revision and finish dependency/security review. The remaining RSA advisory and RustSec warnings are recorded above. |
+| Builds, tests and security | Runtime `4de55d79` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 440 tests (nine ignored); the current headless suite passed 401 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA advisory and RustSec warnings are recorded above. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `09b83143` is deployed and validated in the Mac
+  merged revision. Runtime `4de55d79` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific

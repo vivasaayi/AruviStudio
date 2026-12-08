@@ -405,7 +405,9 @@ An expanded disposable fixture also streamed that real file through Docker
 Studio and the host relay. One run passed, but two earlier runs stopped safely
 with a transient relay connection failure. Studio now makes bounded retries
 before any request bytes are sent; its rebuilt native server passed the large
-relay transfer. Clean-image and Docker revalidation of that retry remain pending.
+relay transfer. The clean `51ca5189` ARM64 image subsequently passed the real
+large-file transfer through Docker and the relay; the same application code is
+now deployed in the worktree. The intermittent networking cause remains unknown.
 
 The `promotion_readiness` operation used by Studio exists in the separate
 `codex/studio-ci-protocol` Aruvici branch but was not found in the
@@ -630,8 +632,9 @@ strategy labels.
 Selecting a displayed product loads its summary. A disposable native-server
 browser test covered parent and child scopes, selection and removing a selected
 scope. Clean-image and deployed-worktree validation are recorded in the goal
-checkpoint. An isolated browser/MCP fixture exercised the added summary fields,
-strategy changes and safe text rendering; clean-image deployment is pending.
+checkpoint. The clean `4de55d79` image's browser/MCP fixture exercised the added
+summary fields, strategy changes and safe text rendering; that image is deployed
+in the worktree.
 The current source also renders strategy nodes in hierarchy order with individual
 and global expand/collapse controls. A native-server browser/MCP fixture checked
 three levels, preservation of unsaved edit fields while toggling, refresh and a
