@@ -16,7 +16,9 @@ was then created in the same isolated fixture, and the native Product Book
 shortcut opened its correctly populated editor. This native sample used a
 historical backend, not a newly built desktop bundle; broader desktop parity
 remains unverified. A new clean candidate and deployment are needed for this
-source revision.
+source revision. On a subsequent fresh launch of that historical fixture, the
+overview's chapter stayed at “Loading sections” during a brief recheck; the
+cause and current-backend behavior were not established and need investigation.
 
 ## Branch deployment revalidation (2026-12-07)
 
