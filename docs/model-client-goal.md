@@ -13,6 +13,10 @@ yanked checks disabled, the former consumer lockfile reported
 RUSTSEC-2026-0649, -0650 and -0659; the updated consumer lockfile reported no
 findings. The Studio lockfile still reported RUSTSEC-2023-0071 for RSA and 16
 warnings. This is a lockfile scan, not a full reachability or security review.
+Cargo's offline normal/build dependency graphs for headless Linux ARM64,
+headless Linux AMD64, headless macOS ARM64 and default-feature macOS ARM64
+did not select `rsa`. This does not remove the lockfile finding or prove other
+feature combinations and targets are unaffected.
 
 The pin guard passed; all 16 non-normalized vendor files matched the client
 commit, and Cargo metadata confirmed normalized manifest dependency semantics.
