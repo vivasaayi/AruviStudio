@@ -16,6 +16,10 @@ vision; MCP read back the saved value from the same native process. The
 configured `http://localhost:14210/` URL also returned 200. The earlier
 native-window retry used port 1420, but this executable and current configuration
 use 14210. The current console reports locked, so no native window was inspected.
+Against this same native application backend, three authenticated headless
+browser/MCP tests passed: Book preview, task editing with a conflicting edit,
+and hierarchy reordering with MCP conflict protection. These use synthetic
+fixture products and do not exercise native window controls.
 The temporary Cargo target was cleaned after copying the executable, reclaiming
 2.1 GiB; the fixture app, data and Vite process are retained pending the window
 comparison. This does not validate a signed release or microphone capture.
