@@ -20,6 +20,14 @@ Against this same native application backend, three authenticated headless
 browser/MCP tests passed: Book preview, task editing with a conflicting edit,
 and hierarchy reordering with MCP conflict protection. These use synthetic
 fixture products and do not exercise native window controls.
+The same source copy also built native headless server and standalone MCP
+executables. The official TypeScript MCP SDK exercised stdio product, area and
+work-item creation, update, archival and persistence after restart; a separate
+stdio SDK workflow reached delivery to a disposable local Git origin with a
+simulated model provider. Standard and legacy framing also passed. Cargo emitted
+the same `rust-objcopy` warning; its temporary target was cleaned afterward,
+reclaiming 1.2 GiB. These checks do not establish native-window acceptance or
+live cloud-provider behavior.
 The temporary Cargo target was cleaned after copying the executable, reclaiming
 2.1 GiB; the fixture app, data and Vite process are retained pending the window
 comparison. This does not validate a signed release or microphone capture.
