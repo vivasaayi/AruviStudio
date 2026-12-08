@@ -96,6 +96,9 @@ advisories (with the same crates.io index warning). Linux and macOS hosted
 checks passed for both the lockfile and minimum-version changes. Consumers must update their client revision and resolve
 their lockfiles to receive that constraint. Studio currently pins the earlier
 client revision but independently selects the patched `serde_json` version.
+An isolated downstream Cargo fixture using the client candidate rejected an
+exact `serde_json` 1.0.149 requirement and resolved successfully with an exact
+1.0.157 requirement; this checks dependency resolution, not all consumers.
 
 ## Current native Docs export (2026-12-08)
 
@@ -3013,18 +3016,18 @@ An individual passing scenario does not prove the whole row.
 
 | Requirement | Current evidence | Still needed |
 | --- | --- | --- |
-| Reusable Rust model client | `crates/aruvi-model-client` supports the documented protocols and can be consumed by a Git-pinned independent project. The packaged client and independent consumer passed their recorded test suites. | Final ownership/versioning and dependency review; do not publish a release under this goal. |
-| Local Model Host text and speech | Real local coding, discovery, streaming and synthetic Piper/Whisper scenarios passed through the client and Studio, including MCP and browser checks. | Revalidate the accepted merged integration and VPS staging deployments; the current host credential has management capability. |
+| Reusable Rust model client | The independent `aruvi-model-client` repository is consumed by Studio at a pinned Git revision, with a vendored private-client copy for the container build. The client and independent consumer passed their recorded test suites; its security update is in draft PR #2. | Review and integrate the client security PR and finish ownership/versioning and dependency review; do not publish a release under this goal. |
+| Local Model Host text and speech | Real local coding, discovery, streaming and synthetic Piper/Whisper scenarios passed through the client and Studio, including MCP and browser checks. A disposable candidate host also passed real 7B coding with an inference-only token and denied management access. | Revalidate the accepted merged integration and VPS staging deployments; the running coding host and watcher still use a management-capable credential and are not durable. |
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
-| Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks, additional interactions, and remaining runtime value-container migration are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `a0bbb617` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 438 tests (nine ignored), the headless suite passed 396 (eight ignored), and the independent client package and consumer passed 67 and 33 tests. The corresponding pull-request full test run passed; the push run was still in progress at the most recent checkpoint. | Pass checks for the final merged revision and finish release dependency/security review. Prior RustSec warnings are recorded below. |
+| Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; typed production Docs and Book rendering, renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks and additional interactions are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
+| Builds, tests and security | Runtime `8c672ffa` is deployed in the worktree and passed clean ARM64 and AMD64 image validation. The desktop Rust suite passed 440 tests (nine ignored), the headless suite passed 398 (eight ignored), and the independent client package and consumer passed 67 and 33 tests in their recorded runs. The hosted test runs for `8c672ffa` passed. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA advisory and RustSec warnings are recorded above. |
 | Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
 
 ## Remaining acceptance work
 
 - [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `a0bbb617` is deployed and validated in the Mac
+  merged revision. Runtime `8c672ffa` is deployed and validated in the Mac
   worktree; the merged integration and staging revisions remain to be checked.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
