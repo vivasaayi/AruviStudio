@@ -16,6 +16,16 @@ model instruction-following failure; syntax success and prompt inclusion do not
 prove the generated output satisfies a skill. The fixture's comment check is a
 task-specific check, not a general skill-compliance validator.
 
+A source audit also found a distinct prompt-budget limitation: selected skill
+instructions are bounded to at most 4,000 characters when the coding context is
+built, and the repeated coding-task recap includes at most 300 characters of
+that field. The recap marks its own truncation, but the initial context builder
+can silently omit text or later skills when its budget is exhausted. The
+short instruction in the failed fixture did appear in every recorded request,
+so this truncation does not explain that particular failure. Longer or numerous
+skill instructions need a design that exposes omissions and preserves the
+requirements that must be reviewed; this remains open.
+
 ## Planner fix branch deployment (2026-12-08)
 
 Hosted clean-image run `48085675431` passed ARM64 and AMD64, including
