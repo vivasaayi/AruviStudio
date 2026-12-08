@@ -17,6 +17,17 @@ deployment are pending. This does not ensure that a model follows instructions,
 and a finite context can still omit
 long requirements; reviewers should inspect prompts and generated work.
 
+A disposable native server built from `2875830b` (binary SHA-256
+`be0a3fb24a861252a9d6fe301d4470cfbd1359a9ad4d1f2cbf7454a58e7ef89a`)
+ran an existing-module workflow through MCP and the real local 7B model. Every
+captured coding request, including follow-ups, contained the full longer-than-
+300-character skill and the configured natural-language boundary. The generated
+file passed syntax and isolated behavioral checks, the remote was unchanged
+before review, and the reviewed file reached a disposable Git origin after
+approval. This sample does not prove arbitrary skill compliance or replace the
+prior failures. Its temporary Rust build output was cleaned. The clean container
+image remains in validation.
+
 Hosted application run `48086668120` passed on the previous runtime revision,
 including the previously failing independent Docker consumer and Playwright.
 
