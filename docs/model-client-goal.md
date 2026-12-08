@@ -36,6 +36,11 @@ The macOS default-feature Rust library suite was then rebuilt against this pin:
 444 tests passed and nine were ignored, including tests requiring configured
 PDF/browser or captured desktop fixtures. Its temporary Cargo output was
 cleaned afterward. This is not native-window acceptance.
+For the branch through `11a43ec5` relative to `origin/main` `1edb9dd`,
+Gitleaks 8.30.1 scanned 990 commits with redaction and reported no leaks. Both
+the full and production-only npm audits reported zero vulnerabilities, and the
+SQLx SQLite vendor-provenance check passed. These checks do not replace the
+remaining RustSec and release review.
 
 ## Repeated-edit guard branch deployment (2026-12-08)
 
