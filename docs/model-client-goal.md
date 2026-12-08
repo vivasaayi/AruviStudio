@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## Legacy Planner executor inventory (2026-12-08)
+
+A source-reference scan found `executePlannerAction` and `executePlannerPlan`
+only in `src/features/planner/lib/plannerExecution.ts`, with the module
+re-exported by `plannerPageModel.tsx`; no callers appeared elsewhere in the
+repository scan. This is a candidate for removal after the remaining parity
+and native acceptance work, not proof that every action is equivalent. The
+backend Planner execution service and its browser/MCP routes remain the
+relevant paths for the current web workflow. Recheck references and run the
+frontend and Planner suites before removing the legacy module.
+
 ## Skill-context branch deployment (2026-12-08)
 
 Hosted run `48093848633` passed the ARM64 clean image and its browser/MCP
