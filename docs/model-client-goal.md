@@ -8,14 +8,17 @@ The ARM64 archive SHA-256 is
 `ae4d6619c0df0e9dcdc14734267c7f4753c4d85ed4ce87a6f649cc9dfdb777d4`;
 24 OCI blob hashes and all 11 imported layer identities were verified. The
 worktree runs image `sha256:919a5eb3f86265cc74ea34a29f3410ec6ee50143447751477f327f179f863d24`
-at `http://127.0.0.1:55108/remote` (the port may change). A consistent
+at `http://127.0.0.1:55109/remote` after acceptance restart (the port may change). A consistent
 predeployment backup at `/private/tmp/aruvi-deploy-b08c7a65/final-predeploy.db`
 passed `quick_check` and has SHA-256
 `ef07b9fc99a1fe0ff717295dfabb9f09ce2b00fadf2fbf4461644042c9d5d46f`;
 the previous image is tagged `aruvi-studio-worktree-backup:pre-b08c7a65`.
 Product persistence, PDF, MCP/mobile authentication and origin protection
 passed after restart. Real 7B model requests passed MCP general Copilot, coding
-and token-limit checks and authenticated browser streaming chat. The later
+and token-limit checks and authenticated browser streaming chat. After the
+restart, browser speech generated and decoded non-silent Piper audio, and an
+MCP synthetic speech round trip passed through Piper and Whisper. Physical
+microphone and speaker behavior remains unverified. The later
 commit `2e7f7fe8` changes the independent consumer test and this checkpoint,
 not application runtime source. The new hosted application run passed its
 previously failing consumer step but remains in progress. Complete parity,
