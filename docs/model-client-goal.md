@@ -1,5 +1,26 @@
 # Shared model client and Aruvi Model Host integration
 
+## Planner fix branch deployment (2026-12-08)
+
+Hosted clean-image run `48085675431` passed ARM64 and AMD64, including
+browser/MCP fixtures, at runtime revision `b08c7a65bb1a2cfec34ea32df199ac78d7678678`.
+The ARM64 archive SHA-256 is
+`ae4d6619c0df0e9dcdc14734267c7f4753c4d85ed4ce87a6f649cc9dfdb777d4`;
+24 OCI blob hashes and all 11 imported layer identities were verified. The
+worktree runs image `sha256:919a5eb3f86265cc74ea34a29f3410ec6ee50143447751477f327f179f863d24`
+at `http://127.0.0.1:55108/remote` (the port may change). A consistent
+predeployment backup at `/private/tmp/aruvi-deploy-b08c7a65/final-predeploy.db`
+passed `quick_check` and has SHA-256
+`ef07b9fc99a1fe0ff717295dfabb9f09ce2b00fadf2fbf4461644042c9d5d46f`;
+the previous image is tagged `aruvi-studio-worktree-backup:pre-b08c7a65`.
+Product persistence, PDF, MCP/mobile authentication and origin protection
+passed after restart. Real 7B model requests passed MCP general Copilot, coding
+and token-limit checks and authenticated browser streaming chat. The later
+commit `2e7f7fe8` changes the independent consumer test and this checkpoint,
+not application runtime source. The new hosted application run passed its
+previously failing consumer step but remains in progress. Complete parity,
+merged integration and staging remain open.
+
 ## Independent consumer CI test isolation (2026-12-08)
 
 Hosted application run `48085675428` failed two Docker consumer tests: a
@@ -19,8 +40,7 @@ explicit capability lookup also matched the feature. The backend now limits
 capability matches to capability rows, consistent with the existing feature
 filter. The focused Rust regression and the disposable native browser/MCP
 regression pass; the latter failed against the prior deployed image. The full
-headless Rust suite passed 402 tests with eight ignored. This fix is pending
-clean-image build and branch deployment. Full parity, merged Mac
+headless Rust suite passed 402 tests with eight ignored. The clean-image build and branch deployment are documented above. Full parity, merged Mac
 integration and VPS staging remain open; the shared-client security change and
 model-host choices are still pending.
 
