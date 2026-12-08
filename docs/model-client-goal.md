@@ -1,5 +1,19 @@
 # Shared model client and Aruvi Model Host integration
 
+## Legacy hierarchy reorder atomicity (in validation)
+
+The working tree groups each legacy product-area or capability reorder into
+one SQLite transaction. Previously each sibling update committed separately,
+so an error or competing writer could expose a partial order. The input format
+and legacy last-write-wins behavior remain; unlike the guarded browser/MCP
+operation, these calls do not compare the displayed order or reject IDs outside
+the selected scope. A database regression injected a failure after the first
+sibling update for each operation and verified rollback and a successful retry.
+The headless application image built and its Rust library suite passed 413
+tests with eight ignored. A disposable container MCP fixture successfully
+reordered both areas and capabilities. The deployed worktree does not yet
+include this change; clean-image and deployment acceptance remain pending.
+
 ## Semantic-template atomicity (in validation)
 
 The shared semantic-template operation creates a chapter, four child nodes and

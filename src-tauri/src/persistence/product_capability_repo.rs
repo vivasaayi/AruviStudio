@@ -374,6 +374,7 @@ pub async fn reorder_capabilities(
     ordered_ids: &[String],
 ) -> Result<(), AppError> {
     debug!(product_area_id = %product_area_id, parent_capability_id = ?parent_capability_id, item_count = ordered_ids.len(), "persist reorder_capabilities");
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     for (index, id) in ordered_ids.iter().enumerate() {
         let mut query = String::from("UPDATE capabilities SET sort_order=?, updated_at=datetime('now') WHERE id=? AND product_area_id=?");
         if parent_capability_id.is_some() {
@@ -388,8 +389,9 @@ pub async fn reorder_capabilities(
         if let Some(parent_id) = parent_capability_id {
             q = q.bind(parent_id);
         }
-        q.execute(pool).await?;
+        q.execute(&mut *tx).await?;
     }
+    tx.commit().await?;
     Ok(())
 }
 

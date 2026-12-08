@@ -74,6 +74,31 @@ test("MCP applies a complete semantic chapter template", async ({ request }) => 
   }
 });
 
+test("MCP legacy hierarchy reorder persists complete sibling order", async ({ request }) => {
+  test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires a disposable server");
+  const headers = { Authorization: `Bearer ${process.env.ARUVI_MCP_API_TOKEN}` };
+  const invoke = async (name, arguments_) => {
+    const response = await request.post("/api/mcp", { headers, data: {
+      jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: arguments_ },
+    } });
+    expect(response.ok()).toBeTruthy();
+    const rpc = (await response.json()).result;
+    expect(rpc.isError, JSON.stringify(rpc)).not.toBeTruthy();
+    return rpc.structuredContent.result;
+  };
+  const product = await invoke("catalog.products.create", { name: "Legacy order fixture" });
+  const a = await invoke("catalog.product_areas.create", { productId: product.id, name: "First" });
+  const b = await invoke("catalog.product_areas.create", { productId: product.id, name: "Second" });
+  const c = await invoke("catalog.capabilities.create", { productAreaId: a.id, name: "First capability" });
+  const d = await invoke("catalog.capabilities.create", { productAreaId: a.id, name: "Second capability" });
+  await invoke("aruvi_catalog", { action: "reorder_product_areas", arguments: { product_id: product.id, ordered_ids: [b.id, a.id] } });
+  await invoke("aruvi_catalog", { action: "reorder_capabilities", arguments: { product_area_id: a.id, ordered_ids: [d.id, c.id] } });
+  const tree = await invoke("aruvi_catalog", { action: "get_product_tree", arguments: { product_id: product.id } });
+  expect(tree.product_areas.map(item => item.product_area.id)).toEqual([b.id, a.id]);
+  const capabilities = await invoke("catalog.capabilities.list_for_product", { productId: product.id });
+  expect(capabilities.map(item => item.id)).toEqual([d.id, c.id]);
+});
+
 test("quiet hours block a voice fallback when WhatsApp is unavailable", async ({ request, page }) => {
   test.skip(process.env.ARUVI_ISOLATED_WORKFLOW !== "1", "Requires the disposable fixture with blocked HTTPS egress");
   const headers = { Authorization: `Bearer ${process.env.ARUVI_MCP_API_TOKEN}` };

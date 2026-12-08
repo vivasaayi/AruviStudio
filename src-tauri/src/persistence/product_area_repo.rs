@@ -143,13 +143,15 @@ pub async fn reorder_product_areas(
     ordered_ids: &[String],
 ) -> Result<(), AppError> {
     debug!(product_id = %product_id, item_count = ordered_ids.len(), "persist reorder_product_areas");
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
     for (index, id) in ordered_ids.iter().enumerate() {
         sqlx::query("UPDATE product_areas SET sort_order=?, updated_at=datetime('now') WHERE id=? AND product_id=?")
             .bind(index as i64)
             .bind(id)
             .bind(product_id)
-            .execute(pool)
+            .execute(&mut *tx)
             .await?;
     }
+    tx.commit().await?;
     Ok(())
 }

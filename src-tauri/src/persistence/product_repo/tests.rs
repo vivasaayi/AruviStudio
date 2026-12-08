@@ -490,3 +490,68 @@ async fn reset_preserves_delivery_and_reconciles_scopes_atomically() {
             .unwrap();
     assert_eq!(keep_scope, ("product_area".into(), "keep-area".into()));
 }
+
+#[tokio::test]
+async fn legacy_hierarchy_reorders_roll_back_after_a_late_database_error() {
+    let pool = create_test_pool("legacy_hierarchy_atomic").await;
+    create_test_product(&pool, "atomic-product", "Product").await;
+    sqlx::query("INSERT INTO product_areas (id, product_id, name, sort_order) VALUES ('a', 'atomic-product', 'A', 0), ('b', 'atomic-product', 'B', 1)")
+        .execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO capabilities (id, product_area_id, name, sort_order) VALUES ('c', 'a', 'C', 0), ('d', 'a', 'D', 1)")
+        .execute(&pool).await.unwrap();
+    sqlx::query("CREATE TRIGGER fail_area_reorder BEFORE UPDATE ON product_areas WHEN OLD.id='a' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END")
+        .execute(&pool).await.unwrap();
+    let order = vec!["b".to_string(), "a".to_string()];
+    assert!(reorder_product_areas(&pool, "atomic-product", &order)
+        .await
+        .is_err());
+    let positions: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT id, sort_order FROM product_areas WHERE product_id='atomic-product' ORDER BY id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(positions, vec![("a".into(), 0), ("b".into(), 1)]);
+    sqlx::query("DROP TRIGGER fail_area_reorder")
+        .execute(&pool)
+        .await
+        .unwrap();
+    reorder_product_areas(&pool, "atomic-product", &order)
+        .await
+        .unwrap();
+    let positions: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM product_areas WHERE product_id='atomic-product' ORDER BY sort_order",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(positions, order);
+
+    sqlx::query("CREATE TRIGGER fail_capability_reorder BEFORE UPDATE ON capabilities WHEN OLD.id='c' BEGIN SELECT RAISE(ABORT, 'fixture failure'); END")
+        .execute(&pool).await.unwrap();
+    let order = vec!["d".to_string(), "c".to_string()];
+    assert!(reorder_capabilities(&pool, "a", None, &order)
+        .await
+        .is_err());
+    let positions: Vec<(String, i64)> = sqlx::query_as(
+        "SELECT id, sort_order FROM capabilities WHERE product_area_id='a' ORDER BY id",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(positions, vec![("c".into(), 0), ("d".into(), 1)]);
+    sqlx::query("DROP TRIGGER fail_capability_reorder")
+        .execute(&pool)
+        .await
+        .unwrap();
+    reorder_capabilities(&pool, "a", None, &order)
+        .await
+        .unwrap();
+    let positions: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM capabilities WHERE product_area_id='a' ORDER BY sort_order",
+    )
+    .fetch_all(&pool)
+    .await
+    .unwrap();
+    assert_eq!(positions, order);
+}

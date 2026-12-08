@@ -600,6 +600,12 @@ inserts roll back, then verifies a successful retry. A disposable container MCP
 test checks the created hierarchy and linked work items. This is not a direct
 browser template form or native-window acceptance.
 
+The legacy desktop and MCP area/capability reorder operations now commit each
+sibling order in one SQLite transaction. Injected late errors roll back earlier
+updates, and a disposable MCP fixture verified successful ordering. These
+legacy requests still do not compare a displayed snapshot or reject IDs outside
+their scope; browser and guarded MCP reorder use the stronger checked operation.
+
 The browser now also supports the desktop product-area purpose field during
 creation and editing, with expected-value conflict checks. The desktop
 capability/feature editor exposes acceptance criteria and technical
