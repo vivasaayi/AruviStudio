@@ -119,18 +119,44 @@ test("product management renders every child task for the selected story", async
 test("product overview edit preserves the selected product area across navigation", async ({ page }) => {
   await page.goto("/product-overview");
   await expect(page.getByRole("heading", { name: "Product Book" })).toBeVisible();
+  await page.evaluate(() => {
+    const bridge = window.__ARUVI_E2E__, original = bridge.invoke;
+    bridge.invoke = (command, args) => {
+      if (command !== "update_product_area") return original(command, args);
+      window.__savedArea = args.request;
+      return Promise.resolve({ id: args.request.id });
+    };
+  });
   await page.getByRole("button", { name: "Edit Product Area", exact: true }).first().click();
   await expect(page.getByText("Edit Product Area: Core Math Engine", { exact: true })).toBeVisible();
   await expect(page.locator('input[value="Core Math Engine"]')).toBeVisible();
+  await page.locator('input[value="Core Math Engine"]').fill("Core Math Engine revised");
+  await page.getByRole("button", { name: "Save Product Area" }).click();
+  await expect.poll(() => page.evaluate(() => window.__savedArea)).toMatchObject({
+    id: "calc-core-math-engine", name: "Core Math Engine revised",
+  });
 });
 
 test("product overview edit preserves the selected capability across navigation", async ({ page }) => {
   await page.goto("/product-overview");
+  await page.evaluate(() => {
+    const bridge = window.__ARUVI_E2E__, original = bridge.invoke;
+    bridge.invoke = (command, args) => {
+      if (command !== "update_capability") return original(command, args);
+      window.__savedCapability = args.request;
+      return Promise.resolve({ id: args.request.id });
+    };
+  });
   await page.getByText("Core Math Engine", { exact: true }).click();
   await expect(page.getByText("Expression Evaluation", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Edit Capability", exact: true }).first().click();
   await expect(page.getByText("Edit Capability: Expression Evaluation", { exact: true })).toBeVisible();
   await expect(page.locator('input[value="Expression Evaluation"]')).toBeVisible();
+  await page.locator('input[value="Expression Evaluation"]').fill("Expression Evaluation revised");
+  await page.getByRole("button", { name: "Save Capability" }).click();
+  await expect.poll(() => page.evaluate(() => window.__savedCapability)).toMatchObject({
+    id: "calc-expression-evaluation", name: "Expression Evaluation revised",
+  });
 });
 
 test("product overview avoids full tree and work item loads until a chapter is opened", async ({ page }) => {

@@ -62,6 +62,9 @@ run reported 87 passed only after its idle worker was interrupted after more
 than five minutes; the process exited 130. A subsequent one-worker run passed
 all 87 tests with exit status zero. The earlier parallel-run teardown remains
 unexplained. `npm audit --audit-level=high` reported zero vulnerabilities.
+The area and capability shortcut regression tests now also submit edited names
+to intercepted Tauri commands and verify the exact original record IDs. These
+are mocked command checks; the native fixture's save operation was not exercised.
 
 ## Branch deployment revalidation (2026-12-07)
 
