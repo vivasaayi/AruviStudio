@@ -11,10 +11,36 @@ In a disposable container and isolated PDF service, a four-color BMP passed
 MCP EPUB and PDF export and an actual browser EPUB download; the EPUB packaged
 the image as PNG. The existing WebP export fixture also passed, as did the PDF
 outage check. The application image tests passed five cases, with the separate
-Chromium worker test ignored. Branch deployment remains pending; these checks
-do not establish visual fidelity or native-reader acceptance. BMP
+Chromium worker test ignored. These checks do not establish broad visual
+fidelity or native-reader acceptance. BMP
 metadata is not preserved. Repository-relative and remote images remain
 unsupported.
+
+The locally built ARM64 candidate subsequently passed 89 remote browser tests
+with four skipped, followed by both Planner confirmation tests separately,
+and the PDF outage check. All 71 isolated workflow tests passed, as did the
+CI-socket browser fixture and Docker-to-Mac simulated model discovery and MCP
+completion. These fixtures use disposable data and simulated external services;
+they do not establish full desktop parity or staging acceptance. Hosted clean
+ARM64 and AMD64 image validation for commit `760651ca` passed in run
+`48131763330`; one hosted test run also passed and another remains in progress.
+
+The imported ARM64 archive for commit
+`760651ca0ff6de2a57b66f91b74fa46e70e46efe` had SHA-256
+`037ed8943d7f03dc9b3c366bbbd179b7c431846de3a25c133a7f205f6f1ebec0`.
+Its 24 OCI blobs and 11 imported layers were verified. The worktree app and
+PDF services run imported image
+`sha256:9800a4c488950683b77ca45e87fc02c53b3435f6b368a22cf2ac33028ff17799`
+at `http://127.0.0.1:55135/remote` (the port can change). The predeployment
+SQLite backup passed `quick_check` and is at
+`/private/tmp/aruvi-deploy-760651ca/final-predeploy.db`, SHA-256
+`43531f5b003dc15c9decd2d13499a581159c2b80de78fe1988b50d58a9c4378a`;
+the prior image is retained as `aruvi-studio-worktree-backup:pre-760651ca`.
+Product persistence, PDF, mobile/MCP authentication and browser-origin checks
+passed across restart. A real local 7B model completed Copilot and coding
+through MCP; generated code passed isolated assertions and a token-limited
+response produced the expected error. This does not establish merged Mac
+integration, VPS staging, physical audio or complete desktop parity.
 
 ## Current dependency audit recheck (2026-12-08)
 
