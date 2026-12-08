@@ -5383,3 +5383,43 @@ test("planner applies a design that includes a tree report", async ({ page }) =>
   await expect.poll(() => confirmation?.confirmation_kind).toBe("design");
   expect(confirmation.expected_proposal_id).toBeNull();
 });
+
+test("mixed design and tree report applies through a real server", async ({page, request}) => {
+  test.skip(!token || !mcpToken || !process.env.ARUVI_TEST_MODEL_URL || process.env.ARUVI_TEST_MIXED_ISOLATED !== "1", "Requires an isolated server and simulated model");
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === "1") {
+    const html = await readFile("src-tauri/src/services/remote_app.html", "utf8");
+    await page.route("**/remote", route => route.fulfill({contentType:"text/html",body:html}));
+  }
+  async function call(tool, action, args) {
+    const response = await request.post("/api/mcp", {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:"2.0",id:1,method:"tools/call",params:{name:tool,arguments:{action,arguments:args}}}});
+    const result = (await response.json()).result;
+    expect(result.isError,JSON.stringify(result)).not.toBeTruthy();
+    return result.structuredContent.result;
+  }
+  const product = await call("aruvi_catalog", "create_product", {name:`Mixed planner ${Date.now()}`});
+  const provider = await call("aruvi_models", "create_provider", {name:`Mixed provider ${Date.now()}`,base_url:process.env.ARUVI_TEST_MODEL_URL.replace(/\/v1$/, "/planner-mixed/v1")});
+  const model = await call("aruvi_models", "create_model_definition", {provider_id:provider.id,name:"mixed-fixture"});
+  try {
+    await page.goto("/remote");
+    await page.locator("#tokenInput").fill(token); await page.locator("#saveButton").click();
+    await expect(page.locator("#plannerProductSelect")).toBeEnabled();
+    await page.locator("#plannerProductSelect").selectOption(product.id);
+    await page.locator("#providerInput").fill(provider.id); await page.locator("#modelInput").fill("mixed-fixture");
+    await page.locator("#composer").fill("Create an area and show the tree"); await page.locator("#sendButton").click();
+    await expect(page.locator("#conversation")).toContainText("Review the design and tree.");
+    await expect(page.locator("#confirmButton")).toHaveText("Apply Design");
+    let tree = await call("aruvi_catalog","get_product_tree",{product_id:product.id});
+    expect(tree.product_areas).toHaveLength(0);
+    const confirmed = page.waitForResponse(response => response.url().endsWith("/confirm"));
+    await page.locator("#confirmButton").click();
+    const response = await confirmed;
+    expect(response.request().postDataJSON().confirmation_kind).toBe("design");
+    const result = await response.json(); expect(result.status,JSON.stringify(result)).toBe("execution");
+    tree = await call("aruvi_catalog","get_product_tree",{product_id:product.id});
+    expect(tree.product_areas.map(entry => entry.product_area.name)).toContain("Mixed report area");
+  } finally {
+    await call("aruvi_catalog","archive_product",{id:product.id});
+    await call("aruvi_models","delete_model_definition",{id:model.id});
+    await call("aruvi_models","delete_provider",{id:provider.id});
+  }
+});

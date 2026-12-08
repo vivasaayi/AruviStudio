@@ -78,6 +78,7 @@ if [[ $mode == remote ]]; then
       db.close();
 NODE
   fi
+  export ARUVI_TEST_MIXED_ISOLATED=1
   export ARUVI_TEST_INSPECT=1 ARUVI_TEST_REPOSITORY_PATH=/repositories/remote-fixture ARUVI_TEST_SECOND_REPOSITORY_PATH=/repositories/remote-fixture/second
   "$root/node_modules/.bin/playwright" test -c playwright.remote.config.js remote.spec.js "$@"
   docker stop "$pdf" >/dev/null

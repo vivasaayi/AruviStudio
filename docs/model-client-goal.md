@@ -9,8 +9,14 @@ interpretation. Both clients now give draft mutations precedence and offer
 Apply Design; report-only proposals remain operation confirmations. The parser
 already has a native test accepting this combination. The frontend build and
 145 unit tests passed, along with 19 desktop Planner mock-runtime browser tests
-and three web browser confirmation tests. These UI tests use simulated responses;
-clean-image and deployed runtime validation remain pending.
+and three web browser confirmation tests. A disposable native server with the
+current browser source and a simulated model also staged a design with a tree
+report, verified the catalog was unchanged, and applied it through the browser;
+MCP then observed the new area. An initial container attempt paired the new
+client with the older deployed server and failed because that server did not
+accept the new confirmation field. The isolated container fixture now includes
+the matching-version scenario; its clean-image run and deployed runtime
+validation remain pending.
 
 ## Planner proposal identity guard (in validation)
 
