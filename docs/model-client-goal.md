@@ -1,5 +1,17 @@
 # Shared model client and Aruvi Model Host integration
 
+## Removed unused frontend Planner executor (2026-12-08)
+
+The legacy TypeScript `plannerExecution` action dispatcher and its barrel export
+were removed after a repository scan found no callers. Desktop, web and MCP
+confirmation paths continue to use the shared Rust Planner service. The frontend
+build, 146 unit tests, terminology guard and 20 desktop Planner mock-runtime
+browser tests passed. A disposable container based on the deployed image also
+passed the guarded browser/MCP operation and simulated-voice confirmation
+fixtures and the PDF outage check. These checks confirm this dead-code removal;
+they do not prove every desktop action or native window has parity. Clean-image
+validation of the new source revision and merged integration remain pending.
+
 ## Shared client default-branch integration (2026-12-08)
 
 The standalone client security and documentation PR #2 was merged to its
