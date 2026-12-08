@@ -42,8 +42,20 @@ headless binary check and an official TypeScript MCP SDK standalone-stdio
 lifecycle/workflow using a simulated provider. Separately, a native server at
 that revision used the official SDK over HTTP for a real 7B existing-module
 workflow; both approval gates, syntax and isolated behavior checks, and delivery
-of the reviewed file to a disposable Git origin passed. This is not a real-model
-stdio test or staging acceptance.
+of the reviewed file to a disposable Git origin passed. Those checks did not
+establish real-model stdio or staging acceptance.
+
+The native real-model fixture now supports `--transport stdio` with the official
+SDK and a standalone MCP binary. A freshly built native binary passed the SDK
+stdio product/area/work-item lifecycle and persistence test. Two real 7B
+existing-module stdio workflows reached plan approval: the first failed the
+independent behavioral review before delivery, while the second passed syntax
+and behavior checks and delivered the reviewed file to its disposable Git
+origin. The bridge and standalone process exited after each run. A later HTTP
+regression through the updated bridge reached plan approval but the workflow
+action returned a redacted MCP `tool_error`; its cause was not established and
+the disposable origin remained unchanged. These samples do not establish
+consistent model quality or staging acceptance.
 
 ## Real coding model failures and repeated-edit guard (in validation)
 
