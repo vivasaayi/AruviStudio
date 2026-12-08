@@ -5309,6 +5309,7 @@ test("planner confirms a work-item action through browser and MCP without applyi
     expect(second.pending_plan.proposal_id).toBeTruthy();
     expect(first.pending_plan.proposal_id).not.toBe(second.pending_plan.proposal_id);
     expect(first.pending_plan.actions).toEqual(second.pending_plan.actions);
+    await expect(page.locator("#conversation details > summary").filter({hasText:"Actions to confirm"})).toHaveCount(2);
     const stale = await call("aruvi_planner", "confirm_planner_plan", {session_id:first.session_id,product_id:product.id,confirmation_kind:"operation",expected_proposal_id:first.pending_plan.proposal_id});
     expect(stale.status).toBe("error");
     expect((await call("aruvi_work_items","get_work_item",{id:work.id})).status).toBe("draft");

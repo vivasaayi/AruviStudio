@@ -1,5 +1,16 @@
 # Shared model client and Aruvi Model Host integration
 
+## Container Planner confirmation coverage (2026-12-08)
+
+The deployed `3e61dba5` ARM64 image passed a disposable Docker browser/MCP
+fixture for successive identical operation proposals: MCP rejected the first
+identifier after replacement, the browser confirmed the second, and the staged
+design remained. The isolated PDF-renderer outage check also passed. The remote
+fixture now runs this case separately after its parallel suite because it
+changes a global workflow setting. Previously the full clean-image remote
+suite skipped it. A clean CI run including the new fixture wiring is pending;
+this local container test does not establish native-window or staging acceptance.
+
 ## Proposal identity and mixed-design branch deployment (2026-12-08)
 
 Clean-image run `48113298543` passed ARM64 for runtime revision

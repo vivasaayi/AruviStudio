@@ -81,6 +81,12 @@ NODE
   export ARUVI_TEST_MIXED_ISOLATED=1
   export ARUVI_TEST_INSPECT=1 ARUVI_TEST_REPOSITORY_PATH=/repositories/remote-fixture ARUVI_TEST_SECOND_REPOSITORY_PATH=/repositories/remote-fixture/second
   "$root/node_modules/.bin/playwright" test -c playwright.remote.config.js remote.spec.js "$@"
+  # This test changes a global workflow setting. Run it separately, after the
+  # parallel remote suite, against the same disposable database and model.
+  if (( $# == 0 )) || [[ "${ARUVI_TEST_PLANNER_CONFIRM_ONLY:-0}" == 1 ]]; then
+    ARUVI_ISOLATED_WORKFLOW=1 "$root/node_modules/.bin/playwright" test -c playwright.remote.config.js remote.spec.js \
+      -g 'planner confirms a work-item action through browser and MCP without applying the design' --workers=1
+  fi
   docker stop "$pdf" >/dev/null
   source "$root/scripts/test-remote-fixture-outage.sh"
 elif [[ $mode == workflow ]]; then
