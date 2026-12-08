@@ -8,9 +8,10 @@ limitations and validation items below are not complete.
 The current source renders Docs and Book HTML, including Book print and EPUB
 modes, from typed Rust inputs without creating a QuickJS runtime. QuickJS error
 types and test-only legacy comparison paths remain; the desktop renderer is a
-test oracle. The Docs change has native fixture and test coverage but has not
-yet passed clean-image or deployment checks. Earlier checkpoints below describe
-the value-container implementation as it existed at those points.
+test oracle. The Docs change passed native fixture and test coverage, clean
+ARM64 and AMD64 image acceptance, and the isolated large Book browser/MCP and
+PDF-content fixture on the current worktree image. Earlier checkpoints below
+describe the value-container implementation as it existed at those points.
 
 The current web source provides a Docs/Book HTML preview in a sandboxed frame
 using the authenticated export endpoint. Chapter controls open the corresponding
@@ -24,10 +25,10 @@ browser fixture verifies these actions, script and external-resource blocking,
 stale product results and unavailable hierarchy data. Editing opens the existing
 product tree form rather than an inline form. EPUB and PDF remain downloads.
 The preview scenario passed against clean ARM64 and AMD64 images at revision
-`4474a91`, including chapter actions and draft protection. That ARM64 image is
-running in the worktree; the preview scenario itself ran against an isolated
-fixture, not the worktree's persistent data. See `model-client-goal.md` for
-deployment evidence.
+`4474a91`, including chapter actions and draft protection. The preview scenario
+also passed against the isolated `8c672ffa` image fixture; neither used the
+worktree's persistent data. Later worktree deployment evidence is recorded in
+`model-client-goal.md`.
 
 The chapter edit shortcut asks before replacing changed product-tree forms and
 does not replace them if the user edits again or closes the preview while its
