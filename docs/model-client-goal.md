@@ -31,6 +31,13 @@ browser/MCP export, preview interaction and PDF-content fixtures passed. The
 large export fixture's first launch failed
 because Playwright's expected local browser was missing; the successful retry
 used the installed Chrome.
+Two additional disposable browser Planner fixtures used the real 7B model to
+analyze a repository and to add a capability beneath a selected draft area;
+both confirmed the resulting design through MCP. The repository scenario used
+one model call with no format or draft retries; the selected-node scenario used
+three calls with no recorded format or draft retries. A third scenario added a
+capability under an existing catalog area and confirmed it through MCP; it
+used two calls and one format retry. These are small samples.
 
 A disposable real-model workflow without JSON mode twice exhausted its
 eight-step coding budget and left its Git remote unchanged; the second run
@@ -72,8 +79,7 @@ The standalone model client's lockfile and minimum `serde_json` dependency
 were also updated in draft [PR #2](https://github.com/vivasaayi/aruvi-model-client/pull/2).
 Its 67 unit tests passed locally and its current RustSec scan reported no
 advisories (with the same crates.io index warning). Linux and macOS hosted
-checks passed for the lockfile update; checks for the later minimum-version
-change are pending. Consumers must update their client revision and resolve
+checks passed for both the lockfile and minimum-version changes. Consumers must update their client revision and resolve
 their lockfiles to receive that constraint. Studio currently pins the earlier
 client revision but independently selects the patched `serde_json` version.
 
