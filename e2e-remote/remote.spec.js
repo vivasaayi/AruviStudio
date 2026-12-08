@@ -4459,8 +4459,8 @@ test("browser manages portfolio strategy and product dependencies", async ({ pag
     return body.result.structuredContent.result;
   }
   const suffix = Date.now();
-  const a = await call('create_product', {name:`Portfolio A ${suffix}`});
-  const b = await call('create_product', {name:`Portfolio B ${suffix}`});
+  const a = await call('create_product', {name:`Portfolio A ${suffix}`, description:'<img src=x> Product summary', lifecycle:'active', health:'watch'});
+  const b = await call('create_product', {name:`Portfolio B ${suffix}`, vision:'Portfolio vision'});
   const areaA = await call('create_product_area', {product_id:a.id, name:'Alpha area'});
   const areaB = await call('create_product_area', {product_id:b.id, name:'Beta area'});
   const capA = await call('create_capability', {product_area_id:areaA.id, name:'Alpha capability'});
@@ -4471,6 +4471,14 @@ test("browser manages portfolio strategy and product dependencies", async ({ pag
     await page.getByRole('button',{name:'Products',exact:true}).click();
     await expect(page.locator('#productList')).toContainText(a.name);
     await page.locator('#portfolioSection summary').click();
+    await expect(page.locator('#portfolioUnlinkedProducts')).toContainText(a.name);
+    await expect(page.locator('#portfolioUnlinkedProducts')).toContainText(b.name);
+    const aCard = page.locator('#portfolioScopeProducts .tool-card').filter({has:page.getByRole('button',{name:a.name,exact:true})});
+    const bCard = page.locator('#portfolioScopeProducts .tool-card').filter({has:page.getByRole('button',{name:b.name,exact:true})});
+    await expect(aCard).toContainText('<img src=x> Product summary');
+    await expect(aCard.locator('img')).toHaveCount(0);
+    await expect(aCard).toContainText('active · active · watch');
+    await expect(bCard).toContainText('Portfolio vision');
     await page.getByLabel('Strategy name').fill(`Strategy ${suffix}`);
     const creation = page.waitForResponse(r => r.url().endsWith('/api/mobile/portfolio') && r.request().postDataJSON()?.action === 'create_strategy_node');
     await page.getByRole('button',{name:'Add strategy node'}).click();
@@ -4500,6 +4508,9 @@ test("browser manages portfolio strategy and product dependencies", async ({ pag
     await expect(page.locator('#strategyLinks')).toContainText(a.name);
     await page.getByRole('button',{name:'Link product'}).click();
     await expect(page.locator('#strategyLinks')).toContainText('primary');
+    await expect(page.locator('#portfolioUnlinkedProducts')).not.toContainText(a.name);
+    await expect(page.locator('#portfolioUnlinkedProducts')).toContainText(b.name);
+    await expect(aCard).toContainText(`Primary: ${node.name}`);
     const createStrategy = page.locator('#strategyCreate');
     await createStrategy.getByLabel('Strategy name').fill(`Portfolio child ${suffix}`);
     await createStrategy.getByLabel('Strategy description').fill('Keep this draft');
@@ -4514,6 +4525,7 @@ test("browser manages portfolio strategy and product dependencies", async ({ pag
     const grandchild = await call('create_strategy_node',{parent_node_id:child.id,node_kind:'sub_domain',name:`Portfolio grandchild ${suffix}`});
     await call('link_product_to_strategy',{product_id:b.id,strategy_node_id:child.id,is_primary:false});
     await page.getByRole('button',{name:'Refresh portfolio'}).click();
+    await expect(page.locator('#portfolioMetrics')).toContainText('Strategic product areas: 1 · Domains: 1');
     const rootCard = page.locator('#strategyList .tool-card').filter({has:page.getByText(`${node.name} · strategic_product_area · root`,{exact:true})});
     const childCard = page.locator('#strategyList .tool-card').filter({has:page.getByText(`${child.name} · domain · parent: ${node.name}`,{exact:true})});
     const grandchildCard = page.locator('#strategyList .tool-card').filter({has:page.getByText(`${grandchild.name} · sub_domain · parent: ${child.name}`,{exact:true})});

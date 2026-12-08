@@ -1,5 +1,15 @@
 # Shared model client and Aruvi Model Host integration
 
+## Portfolio summary parity (in validation)
+
+The web portfolio summary now shows the desktop's strategy and domain counts,
+unlinked product names, product description or vision, status, lifecycle, health
+and strategy labels. The isolated browser/MCP portfolio fixture passed with
+current HTML and the deployed backend image, including scoped counts, updates
+and HTML-like text rendered as text. The complete isolated remote suite passed
+83 tests with two skipped, and its PDF outage check passed. Clean-image and
+deployed validation remain pending; native-window parity is not established.
+
 ## Current-image scoped Model Host revalidation (2026-12-08)
 
 A disposable native Model Host candidate `ffb4cfb`, with a private copy of

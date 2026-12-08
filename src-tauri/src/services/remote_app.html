@@ -663,6 +663,8 @@
             <div class="panel-body stack">
               <p class="empty">Changes apply immediately. Refresh before editing if another user may have changed the portfolio.</p>
               <button type="button" class="secondary" id="portfolioRefresh">Refresh portfolio</button>
+              <div id="portfolioMetrics" class="empty" aria-live="polite"></div>
+              <div id="portfolioUnlinkedProducts" class="empty"></div>
               <label><span class="label">View products in strategy</span><select id="portfolioScope"><option value="">All products</option></select></label>
               <div id="portfolioScopeSummary" class="empty"></div>
               <div id="portfolioScopeProducts" class="tool-list"></div>
@@ -3166,13 +3168,25 @@
       while (changed) { changed = false; for (const node of portfolioNodes) if (ids.has(node.parent_node_id) && !ids.has(node.id)) { ids.add(node.id); changed = true; } }
       const linked = new Set(portfolioLinks.filter((link) => !scope || ids.has(link.strategy_node_id)).map((link) => link.product_id));
       const products = scope ? state.products.filter((product) => linked.has(product.id)) : state.products;
-      const unlinked = state.products.filter((product) => !portfolioLinks.some((link) => link.product_id === product.id)).length;
-      portfolioElement("portfolioScopeSummary").textContent = `${products.length} product(s) in scope · ${unlinked} unlinked product(s)`;
+      const unlinked = state.products.filter((product) => !portfolioLinks.some((link) => link.product_id === product.id));
+      const areas = portfolioNodes.filter((node) => node.node_kind === "strategic_product_area").length;
+      const domains = portfolioNodes.filter((node) => node.node_kind === "domain").length;
+      portfolioElement("portfolioMetrics").textContent = `Strategic product areas: ${areas} · Domains: ${domains} · Products: ${state.products.length} · Unlinked products: ${unlinked.length}`;
+      portfolioElement("portfolioUnlinkedProducts").textContent = unlinked.length ? `Unlinked products: ${unlinked.map((product) => product.name).join(", ")}` : "All products are placed in strategy.";
+      portfolioElement("portfolioScopeSummary").textContent = `${products.length} product(s) in scope · ${unlinked.length} unlinked product(s)`;
       const list = portfolioElement("portfolioScopeProducts"); list.replaceChildren();
       if (!products.length) { const empty = document.createElement("p"); empty.className = "empty"; empty.textContent = "No products in this strategy scope."; list.appendChild(empty); return; }
       for (const product of products) {
         const button = portfolioButton(product.name, () => { if ((product.id === state.selectedProductId ? confirmDiscardProductTree() : prepareProductScopeChange(product.id))) void loadProductSummary(product.id).catch((error) => setStatus(error.message || String(error), "error")); });
-        list.appendChild(button);
+        const card = document.createElement("div"), description = document.createElement("div"), details = document.createElement("div");
+        card.className = "tool-card";
+        description.textContent = product.description || product.vision || "No product description yet.";
+        const strategyLabels = portfolioLinks.filter((link) => link.product_id === product.id).map((link) => {
+          const node = portfolioNodes.find((item) => item.id === link.strategy_node_id);
+          return `${link.is_primary ? "Primary: " : ""}${node?.name || link.strategy_node_id}`;
+        });
+        details.textContent = [product.status, product.lifecycle, product.health, ...strategyLabels].filter(Boolean).join(" · ");
+        card.append(button, description, details); list.appendChild(card);
       }
     }
     async function portfolioChange(action, args) {

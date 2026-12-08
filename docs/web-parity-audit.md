@@ -619,11 +619,14 @@ legacy desktop/MCP updates that omit a snapshot remain last-write-wins, and
 browser strategy deletion compares the confirmed subtree and its links under a write lock. Browser link and unlink operations compare the product's complete link set under the same lock, including changes to the primary link. Legacy desktop/MCP link actions can still omit the optional snapshot.
 Native-window acceptance and broader comparison remain open. This is not complete portfolio parity.
 The browser portfolio now also offers an all-products or strategy-scope view,
-including products linked to descendant nodes and an unlinked-product count.
+including products linked to descendant nodes, desktop summary counts, unlinked
+product names, and each product's description, status, lifecycle, health and
+strategy labels.
 Selecting a displayed product loads its summary. A disposable native-server
 browser test covered parent and child scopes, selection and removing a selected
 scope. Clean-image and deployed-worktree validation are recorded in the goal
-checkpoint.
+checkpoint. An isolated browser/MCP fixture exercised the added summary fields,
+strategy changes and safe text rendering; clean-image deployment is pending.
 The current source also renders strategy nodes in hierarchy order with individual
 and global expand/collapse controls. A native-server browser/MCP fixture checked
 three levels, preservation of unsaved edit fields while toggling, refresh and a
