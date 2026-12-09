@@ -2,14 +2,16 @@ use crate::domain::repository::{Repository, RepositoryAttachment, RepositoryTree
 use crate::error::AppError;
 use crate::persistence::repository_repo;
 use crate::services::repo_service;
+use crate::services::repo_service::lock_repository_root;
+use crate::services::workspace_registry::{
+    register_repository_for_state, update_repository_for_state,
+};
 use crate::state::AppState;
-use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use tauri::State;
 
 pub(crate) mod exports;
 pub mod workspace;
-pub(crate) use workspace::create_local_workspace_for_scope;
 
 #[tauri::command]
 pub async fn register_repository(
@@ -22,66 +24,6 @@ pub async fn register_repository(
     register_repository_for_state(&state, name, local_path, remote_url, default_branch).await
 }
 
-pub(crate) async fn register_repository_for_state(
-    state: &AppState,
-    name: String,
-    local_path: String,
-    remote_url: String,
-    default_branch: String,
-) -> Result<Repository, AppError> {
-    let local_path = normalize_repository_path(&local_path)?;
-    if let Some(existing) =
-        repository_repo::find_repository_by_local_path(&state.db, &local_path).await?
-    {
-        return Ok(existing);
-    }
-    for existing in repository_repo::list_repositories(&state.db).await? {
-        if normalize_repository_path(&existing.local_path)
-            .ok()
-            .as_deref()
-            == Some(local_path.as_str())
-        {
-            return Ok(existing);
-        }
-    }
-    let id = uuid::Uuid::new_v4().to_string();
-    repository_repo::create_repository(
-        &state.db,
-        &id,
-        &name,
-        &local_path,
-        &remote_url,
-        &default_branch,
-    )
-    .await
-}
-
-fn normalize_repository_path(raw: &str) -> Result<String, AppError> {
-    let path = Path::new(raw.trim());
-    if !path.is_absolute() {
-        return Err(AppError::Validation(
-            "workspace path must be absolute".into(),
-        ));
-    }
-    let normalized = std::fs::canonicalize(path).unwrap_or_else(|_| {
-        path.components()
-            .fold(PathBuf::new(), |mut output, component| {
-                match component {
-                    Component::ParentDir => {
-                        output.pop();
-                    }
-                    Component::CurDir => {}
-                    other => output.push(other.as_os_str()),
-                }
-                output
-            })
-    });
-    normalized
-        .into_os_string()
-        .into_string()
-        .map_err(|_| AppError::Validation("workspace path must be valid UTF-8".into()))
-}
-
 #[tauri::command]
 pub async fn update_repository(
     state: State<'_, AppState>,
@@ -91,61 +33,17 @@ pub async fn update_repository(
     remote_url: String,
     default_branch: String,
 ) -> Result<Repository, AppError> {
-    let trimmed_name = name.trim();
-    let trimmed_path = local_path.trim();
-    let trimmed_branch = default_branch.trim();
-
-    if trimmed_name.is_empty() {
-        return Err(AppError::Validation(
-            "Workspace name is required".to_string(),
-        ));
-    }
-    if trimmed_path.is_empty() {
-        return Err(AppError::Validation("Local path is required".to_string()));
-    }
-    if trimmed_branch.is_empty() {
-        return Err(AppError::Validation(
-            "Default branch is required".to_string(),
-        ));
-    }
-    let normalized_path = normalize_repository_path(trimmed_path)?;
-    for other in repository_repo::list_repositories(&state.db).await? {
-        if other.id != id
-            && normalize_repository_path(&other.local_path).ok().as_deref()
-                == Some(normalized_path.as_str())
-        {
-            return Err(AppError::Validation(
-                "Another workspace is already registered for this local path".into(),
-            ));
-        }
-    }
-
-    let existing = repository_repo::get_repository(&state.db, &id).await?;
-    let repository = repository_repo::update_repository(
-        &state.db,
-        &id,
-        trimmed_name,
-        &normalized_path,
-        remote_url.trim(),
-        trimmed_branch,
+    update_repository_for_state(
+        &state,
+        id,
+        name,
+        local_path,
+        remote_url,
+        default_branch,
+        None,
     )
-    .await?;
-
-    if existing.default_branch != repository.default_branch {
-        sqlx::query(
-            "UPDATE work_items
-             SET branch_name=?, updated_at=datetime('now')
-             WHERE active_repo_id=?
-               AND (branch_name IS NULL OR branch_name=?)",
-        )
-        .bind(&repository.default_branch)
-        .bind(&repository.id)
-        .bind(&existing.default_branch)
-        .execute(&state.db)
-        .await?;
-    }
-
-    Ok(repository)
+    .await?
+    .ok_or_else(|| AppError::Validation("Workspace changed or was removed".into()))
 }
 
 #[tauri::command]
@@ -298,6 +196,62 @@ pub async fn list_repository_tree(
     )
 }
 
+#[derive(serde::Serialize)]
+pub struct RepositoryFileSnapshot {
+    pub content: String,
+    pub workspace_root: String,
+}
+
+#[tauri::command]
+pub async fn get_repository_root_snapshot(
+    state: State<'_, AppState>,
+    repository_id: String,
+) -> Result<String, AppError> {
+    let (transaction, root) = lock_repository_root(&state, &repository_id, None).await?;
+    transaction.commit().await?;
+    Ok(root)
+}
+
+#[tauri::command]
+pub async fn read_repository_file_snapshot(
+    state: State<'_, AppState>,
+    repository_id: String,
+    relative_path: String,
+    expected_root: Option<String>,
+) -> Result<RepositoryFileSnapshot, AppError> {
+    let (transaction, root) =
+        lock_repository_root(&state, &repository_id, expected_root.as_deref()).await?;
+    let content = repo_service::read_repository_file(&root, &relative_path)?;
+    transaction.commit().await?;
+    Ok(RepositoryFileSnapshot {
+        content,
+        workspace_root: root,
+    })
+}
+
+#[tauri::command]
+pub async fn write_repository_file_guarded(
+    state: State<'_, AppState>,
+    repository_id: String,
+    relative_path: String,
+    expected_root: String,
+    expected_content: String,
+    content: String,
+) -> Result<(), AppError> {
+    let (transaction, root) =
+        lock_repository_root(&state, &repository_id, Some(&expected_root)).await?;
+    let current = repo_service::read_repository_file(&root, &relative_path)?;
+    if current != expected_content {
+        return Err(AppError::Validation(
+            "File changed since it was opened. Copy or discard your edits, then reopen the file."
+                .into(),
+        ));
+    }
+    repo_service::write_repository_file(&root, &relative_path, &content)?;
+    transaction.commit().await?;
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn read_repository_file(
     state: State<'_, AppState>,
@@ -348,30 +302,114 @@ pub async fn apply_repository_patch(
 
 #[tauri::command]
 pub async fn matching_repository_files(
-    state: State<'_, AppState>, repository_id: String, relative_path: String, open_paths: Vec<String>, open_repository_id: Option<String>,
+    state: State<'_, AppState>,
+    repository_id: String,
+    relative_path: String,
+    open_paths: Vec<String>,
+    open_repository_id: Option<String>,
+    expected_root: Option<String>,
+    open_expected_root: Option<String>,
 ) -> Result<Vec<String>, AppError> {
-    let repository = repository_repo::get_repository(&state.db, &repository_id).await?;
-    let open_repository = match open_repository_id {
-        Some(id) if id != repository_id => repository_repo::get_repository(&state.db, &id).await?,
-        _ => repository.clone(),
+    let (mut transaction, root) =
+        lock_repository_root(&state, &repository_id, expected_root.as_deref()).await?;
+    let open_root = match open_repository_id {
+        Some(id) if id != repository_id => {
+            sqlx::query_scalar::<_, String>("SELECT local_path FROM repositories WHERE id=?")
+                .bind(id)
+                .fetch_optional(&mut *transaction)
+                .await?
+                .ok_or_else(|| AppError::NotFound("Workspace not found".into()))?
+        }
+        _ => root.clone(),
     };
-    crate::services::repo_file_service::matching_repository_files(&repository.local_path, &relative_path, &open_repository.local_path, &open_paths)
+    if open_expected_root
+        .as_deref()
+        .is_some_and(|expected| expected != open_root)
+    {
+        return Err(AppError::Validation(
+            "An open file's workspace path changed. Reopen the workspace before applying a patch"
+                .into(),
+        ));
+    }
+    let matches = crate::services::repo_file_service::matching_repository_files(
+        &root,
+        &relative_path,
+        &open_root,
+        &open_paths,
+    )?;
+    transaction.commit().await?;
+    Ok(matches)
 }
 
 #[tauri::command]
 pub async fn preview_repository_patch(
-    state: State<'_, AppState>, repository_id: String, relative_path: String, patch: String, base_sha256: Option<String>,
+    state: State<'_, AppState>,
+    repository_id: String,
+    relative_path: String,
+    patch: String,
+    base_sha256: Option<String>,
 ) -> Result<crate::services::repo_file_service::RepositoryPatchPreview, AppError> {
     let repository = repository_repo::get_repository(&state.db, &repository_id).await?;
-    repo_service::preview_repository_patch(&repository.local_path, &relative_path, &patch, base_sha256.as_deref())
+    repo_service::preview_repository_patch(
+        &repository.local_path,
+        &relative_path,
+        &patch,
+        base_sha256.as_deref(),
+    )
+}
+
+#[derive(serde::Serialize)]
+pub struct RepositoryPatchSnapshot {
+    #[serde(flatten)]
+    pub preview: crate::services::repo_file_service::RepositoryPatchPreview,
+    pub workspace_root: String,
+}
+
+#[tauri::command]
+pub async fn preview_repository_patch_snapshot(
+    state: State<'_, AppState>,
+    repository_id: String,
+    relative_path: String,
+    patch: String,
+    base_sha256: Option<String>,
+    expected_root: Option<String>,
+) -> Result<RepositoryPatchSnapshot, AppError> {
+    let (transaction, root) =
+        lock_repository_root(&state, &repository_id, expected_root.as_deref()).await?;
+    let preview = repo_service::preview_repository_patch(
+        &root,
+        &relative_path,
+        &patch,
+        base_sha256.as_deref(),
+    )?;
+    transaction.commit().await?;
+    Ok(RepositoryPatchSnapshot {
+        preview,
+        workspace_root: root,
+    })
 }
 
 #[tauri::command]
 pub async fn apply_reviewed_repository_patch(
-    state: State<'_, AppState>, repository_id: String, relative_path: String, patch: String, base_sha256: String, expected_exists: bool,
+    state: State<'_, AppState>,
+    repository_id: String,
+    relative_path: String,
+    patch: String,
+    base_sha256: String,
+    expected_exists: bool,
+    expected_root: Option<String>,
 ) -> Result<String, AppError> {
-    let repository = repository_repo::get_repository(&state.db, &repository_id).await?;
-    repo_service::apply_reviewed_repository_patch(&repository.local_path, &relative_path, &patch, &base_sha256, expected_exists)
+    let (transaction, root) =
+        lock_repository_root(&state, &repository_id, expected_root.as_deref()).await?;
+    let result = repo_service::apply_reviewed_repository_patch(
+        &root,
+        &relative_path,
+        &patch,
+        &base_sha256,
+        expected_exists,
+    )?;
+    transaction.commit().await?;
+    Ok(result)
 }
 
 #[cfg(test)]

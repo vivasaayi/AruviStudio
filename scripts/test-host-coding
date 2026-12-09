@@ -21,12 +21,20 @@ try:
     providers = [provider for provider in call("list_providers", {}) if provider["name"] == name]
     if len(providers) != 1:
         raise ValueError("Expected one configured coding validation provider")
+    general = call("run_general_copilot", {
+        "provider_id": providers[0]["id"], "model_name": model,
+        "messages": [{"role": "user", "content": "Briefly explain what a Rust ownership rule does."}],
+        "temperature": 0.1, "max_tokens": 1024,
+    })
+    if not general.get("content", "").strip():
+        raise ValueError("General Copilot returned an empty model response")
+    print("General Copilot returned a real model reply through Studio MCP")
     response = call("run_model_chat_completion", {
         "provider_id": providers[0]["id"], "model": model,
         "messages": [
             {"role": "system", "content": "You are a programming assistant. Return only the requested JavaScript function without markdown or explanations."},
             {"role": "user", "content": "Write function sumEven(numbers) that returns the sum of the even integers in numbers. Return 0 for an empty array."},
-        ], "temperature": 0.1, "max_tokens": 200,
+        ], "temperature": 0.1, "max_tokens": 512,
     })
     code = response["content"]
     fenced = re.search(r"```(?:javascript|js)?\s*\n(.*?)```", code, re.DOTALL | re.IGNORECASE)
@@ -60,5 +68,10 @@ console.log('Coding fixture passed');
         raise ValueError("Token-limited request did not produce the expected truncation error")
     print(f"Coding fixture and token-limit error passed through Studio MCP; output tokens: {response.get('token_count_output')}")
 except (OSError, KeyError, ValueError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
-    print(f"Coding fixture failed: {type(error).__name__}: {error if not isinstance(error, subprocess.CalledProcessError) else 'MCP call failed'}", file=sys.stderr)
+    # Never forward arbitrary provider errors, URLs or response text into logs.
+    if isinstance(error, subprocess.CalledProcessError):
+        detail = 'MCP completion exceeded its token limit' if 'truncated by a token limit' in (error.stderr or '').lower() else 'MCP call failed'
+    else:
+        detail = str(error) if isinstance(error, ValueError) else 'fixture operation failed'
+    print(f"Coding fixture failed: {type(error).__name__}: {detail}", file=sys.stderr)
     sys.exit(1)

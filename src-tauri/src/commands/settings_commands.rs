@@ -52,12 +52,17 @@ pub async fn get_active_database_path(state: State<'_, AppState>) -> Result<Stri
 }
 
 #[tauri::command]
-pub async fn get_database_path_override(state: State<'_, AppState>) -> Result<Option<String>, AppError> {
+pub async fn get_database_path_override(
+    state: State<'_, AppState>,
+) -> Result<Option<String>, AppError> {
     crate::services::settings_database_service::get_database_path_override(&state).await
 }
 
 #[tauri::command]
-pub async fn set_database_path_override(state: State<'_, AppState>, db_path: String) -> Result<(), AppError> {
+pub async fn set_database_path_override(
+    state: State<'_, AppState>,
+    db_path: String,
+) -> Result<(), AppError> {
     crate::services::settings_database_service::set_database_path_override(&state, db_path).await
 }
 

@@ -26,6 +26,8 @@ export type IndexEntry = {
 };
 
 export function renderBookContentsHtml(tocTree: BookTocNode[]): string {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_contents?: (nodes: BookTocNode[]) => string }).__aruvi_product_book_contents;
+  if (native) return native(tocTree);
   return tocTree.map((node) => renderBookContentsNode(node)).join("");
 }
 
@@ -33,7 +35,7 @@ function renderBookContentsNode(node: BookTocNode): string {
   return `
     <div class="toc-group">
       <div class="toc-${node.level === 0 ? "product_area" : "capability"}">
-        <a class="inline-link" href="#${node.id}">${escapeHtml(node.title)}</a>
+        <a class="inline-link" href="#${escapeHtml(node.id)}">${escapeHtml(node.title)}</a>
         <span>${node.children.length > 0 ? `${node.children.length} sections` : ""}</span>
       </div>
       ${node.children.length > 0 ? `<div class="toc-children">${node.children.map((child) => renderBookContentsNode(child)).join("")}</div>` : ""}
@@ -42,6 +44,8 @@ function renderBookContentsNode(node: BookTocNode): string {
 }
 
 export function collectNodeIndex(nodes: HierarchyTreeNode[]): IndexEntry[] {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_index?: (nodes: HierarchyTreeNode[]) => string }).__aruvi_product_book_index;
+  if (native) return JSON.parse(native(nodes)) as IndexEntry[];
   const entries: IndexEntry[] = [];
   const visit = (node: HierarchyTreeNode) => {
     entries.push({
@@ -61,6 +65,8 @@ export function buildBookTocItems(
   hasProductLevelWorkItems: boolean,
   includeBackMatter: boolean,
 ): ProductOverviewTocItem[] {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_toc_items?: (nodes: HierarchyTreeNode[], hasWork: boolean, backMatter: boolean) => string }).__aruvi_product_book_toc_items;
+  if (native) return JSON.parse(native(tree?.roots ?? [], hasProductLevelWorkItems, includeBackMatter)) as ProductOverviewTocItem[];
   const items: ProductOverviewTocItem[] = [
     { id: PRODUCT_OVERVIEW_TOP_ID, title: "Title Page", level: 0 },
     { id: BOOK_PUBLISHING_DETAILS_ID, title: "Publishing Details", level: 0 },
@@ -106,6 +112,8 @@ function getTreeNodeSectionId(node: HierarchyTreeNode) {
 }
 
 export function buildBookTocTree(items: ProductOverviewTocItem[]): BookTocNode[] {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_toc_tree?: (items: ProductOverviewTocItem[]) => string }).__aruvi_product_book_toc_tree;
+  if (native) return JSON.parse(native(items)) as BookTocNode[];
   const roots: BookTocNode[] = [];
   const stack: BookTocNode[] = [];
 
@@ -129,6 +137,8 @@ export function buildBookTocTree(items: ProductOverviewTocItem[]): BookTocNode[]
 }
 
 export function renderWebSidebar(productName: string, tocTree: BookTocNode[]) {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_sidebar?: (title: string, nodes: BookTocNode[]) => string }).__aruvi_product_book_sidebar;
+  if (native) return native(productName, tocTree);
   return `
     <aside class="book-sidebar">
       <div class="book-sidebar-inner">
@@ -146,7 +156,7 @@ export function renderWebSidebar(productName: string, tocTree: BookTocNode[]) {
 function renderWebSidebarNode(node: BookTocNode): string {
   return `
     <div class="book-sidebar-node">
-      <a class="book-sidebar-link" href="#${node.id}">${escapeHtml(node.title)}</a>
+      <a class="book-sidebar-link" href="#${escapeHtml(node.id)}">${escapeHtml(node.title)}</a>
       ${node.children.length > 0
         ? `<div class="book-sidebar-children">${node.children.map((child) => renderWebSidebarNode(child)).join("")}</div>`
         : ""}

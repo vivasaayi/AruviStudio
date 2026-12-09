@@ -99,7 +99,10 @@ function WorkItemCard({
         backgroundColor: tone.backgroundColor,
         borderLeft: `4px solid ${tone.accentColor}`,
       }}
-      onClick={() => onOpenWorkItem(node.workItem)}
+      onClick={(event) => {
+        event.stopPropagation();
+        onOpenWorkItem(node.workItem);
+      }}
     >
       <div style={styles.workItemHeader}>
         <div style={{ minWidth: 0 }}>

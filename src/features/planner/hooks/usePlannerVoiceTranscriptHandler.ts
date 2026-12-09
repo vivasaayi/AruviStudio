@@ -16,6 +16,7 @@ import {
   normalize,
   parseVoiceNodeReference,
   resolveVoiceNodeReference,
+  type PendingPlan,
   type PlannerMessage,
   type PlannerMutationResult,
   type PlannerTreeNode,
@@ -25,6 +26,7 @@ type PlannerView = "conversation" | "draft" | "trace";
 
 type PlannerVoiceTranscriptHandlerInput = {
   autoSpeak: boolean;
+  pendingPlan: PendingPlan | null;
   draftTreeNodes: PlannerTreeNode[];
   latestTraceEvents: PlannerTraceEvent[];
   selectedProductId: string | null;
@@ -48,6 +50,7 @@ type PlannerVoiceTranscriptHandlerInput = {
 
 export function usePlannerVoiceTranscriptHandler({
   autoSpeak,
+  pendingPlan,
   draftTreeNodes,
   latestTraceEvents,
   selectedProductId,
@@ -185,6 +188,7 @@ export function usePlannerVoiceTranscriptHandler({
     const response = await submitPlannerVoiceTurn({
       sessionId: activeSessionId,
       transcript: spoken,
+      expectedProposalId: pendingPlan?.plan.proposal_id ?? null,
       selectedDraftNodeId,
       productId: selectedProductId,
     });
@@ -197,6 +201,7 @@ export function usePlannerVoiceTranscriptHandler({
     expandAllDraftNodes,
     latestTraceEvents.length,
     modelName,
+    pendingPlan,
     onPlannerMutationSuccess,
     providerId,
     selectedDraftNodeId,

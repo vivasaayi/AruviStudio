@@ -41,7 +41,11 @@ pub struct PlannerContactResult {
     pub reason: String,
 }
 
-fn voice_blocked_by_quiet_hours(channel: ChannelKind, allow_after_hours: bool, in_quiet_hours: bool) -> bool {
+fn voice_blocked_by_quiet_hours(
+    channel: ChannelKind,
+    allow_after_hours: bool,
+    in_quiet_hours: bool,
+) -> bool {
     channel == ChannelKind::Voice && !allow_after_hours && in_quiet_hours
 }
 
@@ -70,9 +74,13 @@ async fn ensure_channel_session(
     }
 
     let (provider_id, model_name) = resolve_default_planner_model(state).await?;
-    let product_id = settings_repo::get_setting(&state.db, "planner.channel_product_id").await?
-        .map(|value| value.trim().to_owned()).filter(|value| !value.is_empty());
-    if let Some(id) = product_id.as_deref() { crate::persistence::product_repo::get_product(&state.db, id).await?; }
+    let product_id = settings_repo::get_setting(&state.db, "planner.channel_product_id")
+        .await?
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    if let Some(id) = product_id.as_deref() {
+        crate::persistence::product_repo::get_product(&state.db, id).await?;
+    }
     let session = create_planner_session(
         state.planner_service.clone(),
         &state.db,
@@ -146,7 +154,11 @@ pub async fn route_planner_contact(
     let mut selected_channel =
         select_initial_channel(&policy, explicit_channel, content, &mut reason_parts);
 
-    if voice_blocked_by_quiet_hours(selected_channel, allow_after_hours, policy.in_call_quiet_hours) {
+    if voice_blocked_by_quiet_hours(
+        selected_channel,
+        allow_after_hours,
+        policy.in_call_quiet_hours,
+    ) {
         if whatsapp_available {
             selected_channel = ChannelKind::Whatsapp;
             reason_parts.push(format!(
@@ -208,11 +220,18 @@ pub async fn route_planner_contact(
 
     // Channel availability can change a WhatsApp selection into a voice call.
     // Enforce quiet hours again after all fallback decisions and before I/O.
-    if voice_blocked_by_quiet_hours(selected_channel, allow_after_hours, policy.in_call_quiet_hours) {
+    if voice_blocked_by_quiet_hours(
+        selected_channel,
+        allow_after_hours,
+        policy.in_call_quiet_hours,
+    ) {
         return Ok(PlannerContactResult {
             channel: "voice".to_string(),
             status: "blocked".to_string(),
-            reason: format!("{} and WhatsApp fallback is not configured", quiet_hours_summary(&policy)),
+            reason: format!(
+                "{} and WhatsApp fallback is not configured",
+                quiet_hours_summary(&policy)
+            ),
         });
     }
     if selected_channel == ChannelKind::Voice && looks_like_whatsapp_destination(destination) {
@@ -253,9 +272,25 @@ mod tests {
 
     #[test]
     fn quiet_hours_guard_applies_to_final_channel() {
-        assert!(voice_blocked_by_quiet_hours(ChannelKind::Voice, false, true));
-        assert!(!voice_blocked_by_quiet_hours(ChannelKind::Whatsapp, false, true));
-        assert!(!voice_blocked_by_quiet_hours(ChannelKind::Voice, true, true));
-        assert!(!voice_blocked_by_quiet_hours(ChannelKind::Voice, false, false));
+        assert!(voice_blocked_by_quiet_hours(
+            ChannelKind::Voice,
+            false,
+            true
+        ));
+        assert!(!voice_blocked_by_quiet_hours(
+            ChannelKind::Whatsapp,
+            false,
+            true
+        ));
+        assert!(!voice_blocked_by_quiet_hours(
+            ChannelKind::Voice,
+            true,
+            true
+        ));
+        assert!(!voice_blocked_by_quiet_hours(
+            ChannelKind::Voice,
+            false,
+            false
+        ));
     }
 }

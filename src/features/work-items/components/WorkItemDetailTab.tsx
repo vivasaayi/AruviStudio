@@ -4,7 +4,6 @@ import type { ExternalCliRun, Repository, WorkItem, WorkflowRun } from "../../..
 import {
   describeWorkItemRuntime,
   EXTERNAL_CLI_PROVIDERS,
-  getWorkItemExecutionSteps,
   type ExternalCliProvider,
 } from "../lib/workItemListPageHelpers";
 import { styles } from "../lib/workItemListPageStyles";
@@ -13,6 +12,7 @@ type WorkflowReadiness = {
   blockers: string[];
   warnings: string[];
   checks: string[];
+  suggested_steps: string[];
 };
 
 type WorkItemDetailTabProps = {
@@ -131,8 +131,8 @@ export function WorkItemDetailTab({
       />
       <WorkItemDetailCards
         workItem={workItem}
-        resolvedRepository={resolvedRepository}
         latestWorkflowRun={latestWorkflowRun}
+        suggestedSteps={workflowReadiness.suggested_steps}
       />
     </>
   );
@@ -222,12 +222,12 @@ function WorkspaceReadinessCard({
 
 function WorkItemDetailCards({
   workItem,
-  resolvedRepository,
   latestWorkflowRun,
+  suggestedSteps,
 }: {
   workItem: WorkItem;
-  resolvedRepository: Repository | null;
   latestWorkflowRun: WorkflowRun | null | undefined;
+  suggestedSteps: string[];
 }) {
   return (
     <>
@@ -236,9 +236,10 @@ function WorkItemDetailCards({
         <div style={styles.detailValue}>{workItem.description || "No description yet."}</div>
       </div>
       <div style={styles.detailCard}>
-        <div style={styles.detailLabel}>Execution Steps</div>
+        <div style={styles.detailLabel}>Suggested Execution Steps</div>
+        <div style={styles.smallText}>Guidance only; actual workflow stages may differ.</div>
         <div style={styles.list}>
-          {getWorkItemExecutionSteps(workItem, resolvedRepository?.name ?? null).map((step, index) => (
+          {suggestedSteps.map((step, index) => (
             <div key={`${workItem.id}-step-${index}`} style={styles.listItem}>
               <div style={styles.detailValue}>{index + 1}. {step}</div>
             </div>

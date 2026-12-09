@@ -79,6 +79,11 @@ export function buildProductOverviewBookBundle(
   const renderMode = options.renderMode ?? "web";
   const includeFrontMatter = options.includeFrontMatter ?? true;
   const includeBackMatter = options.includeBackMatter ?? true;
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_assembly?: (input: unknown) => string }).__aruvi_product_book_assembly;
+  if (native) {
+    const assembled = JSON.parse(native({ product, tree, workItems, references, trimPreset, renderMode, includeFrontMatter, includeBackMatter, generatedAt: new Date().toLocaleString() }));
+    return { ...assembled, trimPreset };
+  }
   const allWorkItems = sortWorkItems(workItems);
   const metrics = buildWorkItemMetrics(allWorkItems);
   const rootSectionCount = tree?.roots.length ?? 0;
@@ -183,6 +188,9 @@ function renderFrontMatter({
   tocTree: BookTocNode[];
   renderMode: BookExportRenderMode;
 }) {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_front_matter?: (input: unknown) => string }).__aruvi_product_book_front_matter;
+  if (native) return native({ product, metrics, rootSectionCount, totalNodeCount, productLevelWorkItems, references, generatedAt, tocTree, renderMode });
+
   const productReferences = filterReferencesForScope(references, { scopeType: "product", scopeId: product.id });
 
   return `
@@ -262,6 +270,9 @@ function renderBackMatter({
   nodeIndex: IndexEntry[];
   renderMode: BookExportRenderMode;
 }) {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_back_matter?: (input: unknown) => string }).__aruvi_product_book_back_matter;
+  if (native) return native({ product, generatedAt, trimPreset, totalNodeCount, metrics, referenceAtlas, nodeIndex, renderMode });
+
   return `
     <section class="page" id="${BOOK_REFERENCE_ATLAS_ID}">
       <div class="chapter-kicker">Back Matter</div>
@@ -270,7 +281,7 @@ function renderBackMatter({
       ${referenceAtlas.length > 0 ? `
         <div class="reference-list">
           ${referenceAtlas.map((entry) => `
-            <div class="reference-item" id="reference-${entry.id}">
+            <div class="reference-item" id="reference-${escapeHtml(entry.id)}">
               <div class="meta-label">${escapeHtml(entry.kindLabel)}</div>
               <h3 style="margin-top: 6px;">${escapeHtml(entry.title)}</h3>
               <div class="reference-path">${escapeHtml(entry.pathLabel)}</div>
@@ -289,7 +300,7 @@ function renderBackMatter({
       <div class="index-list">
         ${nodeIndex.map((entry) => `
           <div class="index-item">
-            <a href="#${entry.id}" class="inline-link"><strong>${escapeHtml(entry.title)}</strong></a>
+            <a href="#${escapeHtml(entry.id)}" class="inline-link"><strong>${escapeHtml(entry.title)}</strong></a>
             <div class="index-path">${escapeHtml(entry.kindLabel)} · ${escapeHtml(entry.pathLabel)}</div>
           </div>
         `).join("")}

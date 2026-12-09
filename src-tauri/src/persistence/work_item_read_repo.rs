@@ -51,7 +51,10 @@ pub async fn get_work_item(pool: &SqlitePool, id: &str) -> Result<WorkItem, AppE
     get_work_item_in_conn(&mut conn, id).await
 }
 
-pub(crate) async fn get_work_item_in_conn(conn: &mut SqliteConnection, id: &str) -> Result<WorkItem, AppError> {
+pub(crate) async fn get_work_item_in_conn(
+    conn: &mut SqliteConnection,
+    id: &str,
+) -> Result<WorkItem, AppError> {
     sqlx::query_as::<_, WorkItem>(&format!(
         "SELECT {WORK_ITEM_SELECT_COLUMNS} FROM work_items WHERE id=?"
     ))
@@ -70,14 +73,22 @@ pub async fn list_work_items_page(
 
 /// Export all items for one product, including children. Unlike interactive
 /// list pages this must never silently stop at the pagination limit.
-pub async fn list_product_export_work_items(pool: &SqlitePool, product_id: &str) -> Result<Vec<WorkItem>, AppError> {
-    if product_id.trim().is_empty() { return Err(AppError::Validation("A product ID is required".into())); }
+pub async fn list_product_export_work_items(
+    pool: &SqlitePool,
+    product_id: &str,
+) -> Result<Vec<WorkItem>, AppError> {
+    if product_id.trim().is_empty() {
+        return Err(AppError::Validation("A product ID is required".into()));
+    }
     crate::persistence::product_repo::get_product(pool, product_id).await?;
     let mut conn = pool.acquire().await?;
     list_product_export_work_items_in_conn(&mut conn, product_id).await
 }
 
-pub(crate) async fn list_product_export_work_items_in_conn(conn: &mut SqliteConnection, product_id: &str) -> Result<Vec<WorkItem>, AppError> {
+pub(crate) async fn list_product_export_work_items_in_conn(
+    conn: &mut SqliteConnection,
+    product_id: &str,
+) -> Result<Vec<WorkItem>, AppError> {
     sqlx::query_as::<_, WorkItem>(&format!("SELECT {WORK_ITEM_SELECT_COLUMNS} FROM work_items WHERE product_id=? ORDER BY sort_order, created_at DESC, id"))
         .bind(product_id).fetch_all(&mut *conn).await.map_err(Into::into)
 }
@@ -264,7 +275,7 @@ pub async fn get_sub_work_items_page(
         "SELECT {WORK_ITEM_SELECT_COLUMNS}
          FROM work_items
          WHERE parent_work_item_id=?
-         ORDER BY sort_order
+         ORDER BY sort_order, id
          LIMIT ? OFFSET ?"
     ))
     .bind(parent_work_item_id)
@@ -318,7 +329,7 @@ async fn list_work_items_internal(
     if top_level_only {
         sql.push_str(" AND parent_work_item_id IS NULL");
     }
-    sql.push_str(" ORDER BY sort_order, created_at DESC");
+    sql.push_str(" ORDER BY sort_order, created_at DESC, id");
     sql.push_str(" LIMIT ? OFFSET ?");
 
     let mut query_builder = sqlx::query_as::<_, WorkItem>(&sql);

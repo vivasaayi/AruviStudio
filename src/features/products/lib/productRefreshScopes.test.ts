@@ -23,6 +23,7 @@ describe("productRefreshScopes", () => {
     expect(queryKeys).toEqual([
       ["products"],
       ["productOverviewProductAreas", "product-1"],
+      ["productOverviewChapter", "product-1"],
       ["productTreeSummary", "product-1"],
       ["productWorkItemSummary"],
       ["productOverviewPageReferences"],

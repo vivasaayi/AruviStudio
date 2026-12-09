@@ -15,7 +15,7 @@ use crate::services::planner_session::{
     PlannerConversationEntry, PlannerService,
 };
 use crate::services::planner_turn_policy::{
-    scope_plan_to_selected_product, seed_draft_with_product,
+    ensure_draft_product_scope, scope_plan_to_selected_product, seed_draft_with_product,
 };
 use crate::services::planner_types::PlannerTurnResponse;
 use sqlx::SqlitePool;
@@ -35,6 +35,11 @@ pub async fn analyze_repository_for_planner(
     let _session_guard = lock_planner_session(&planner_service, db, &session_id).await?;
     let mut trace = vec![];
     let mut session = get_or_load_session(&planner_service, db, &session_id).await?;
+    let selected_product_id = selected_product_id.ok_or_else(|| {
+        AppError::Validation("Select a product before analyzing a repository.".to_string())
+    })?;
+    let selected_product = product_repo::get_product(db, &selected_product_id).await?;
+    ensure_draft_product_scope(db, session.draft_plan.as_ref(), &selected_product).await?;
     push_trace(
         &mut trace,
         "session",
@@ -71,10 +76,6 @@ pub async fn analyze_repository_for_planner(
     let model_name = session.model_name.clone().ok_or_else(|| {
         AppError::Validation("Configure a planner model before analyzing a repository.".to_string())
     })?;
-    let selected_product_id = selected_product_id.ok_or_else(|| {
-        AppError::Validation("Select a product before analyzing a repository.".to_string())
-    })?;
-    let selected_product = product_repo::get_product(db, &selected_product_id).await?;
     let seeded_draft = seed_draft_with_product(session.draft_plan.clone(), &selected_product);
     session.draft_plan = Some(seeded_draft);
     if session.selected_draft_node_id.is_none() {
@@ -200,10 +201,12 @@ pub async fn analyze_repository_for_planner(
                 ))
             } else {
                 annotate_repository_analysis_plan(&repo_snapshot, &mut plan);
-                scope_plan_to_selected_product(&mut plan, &selected_product);
+                scope_plan_to_selected_product(&mut plan, &selected_product)?;
                 if !plan.actions.is_empty() {
                     if let Err(error) = apply_actions_to_draft(
-                        session.draft_plan.clone(), session.selected_draft_node_id.as_deref(), &plan.actions,
+                        session.draft_plan.clone(),
+                        session.selected_draft_node_id.as_deref(),
+                        &plan.actions,
                     ) {
                         draft_failure = matches!(error, AppError::Validation(_));
                         return Err(error);
@@ -220,8 +223,16 @@ pub async fn analyze_repository_for_planner(
             Err(error) if attempt < 2 && matches!(error, AppError::Validation(_)) => {
                 push_trace(
                     &mut trace,
-                    if draft_failure { "draft_retry" } else { "format_retry" },
-                    if draft_failure { "Invalid repository analysis draft actions" } else { "Invalid repository analysis response" },
+                    if draft_failure {
+                        "draft_retry"
+                    } else {
+                        "format_retry"
+                    },
+                    if draft_failure {
+                        "Invalid repository analysis draft actions"
+                    } else {
+                        "Invalid repository analysis response"
+                    },
                     error.to_string(),
                 );
                 messages.push(ChatMessage {
@@ -233,7 +244,10 @@ pub async fn analyze_repository_for_planner(
                 } else {
                     "Correct the previous response. Return the required final JSON envelope. Every action must have top-level type, name, and target fields; do not return draft nodes or put type inside details. Example action: {\"type\":\"create_product_area\",\"name\":\"Inventory\",\"target\":{\"productName\":\"Selected product name\"}}. If evidence is insufficient, return an empty actions array and a nonempty clarification_question."
                 };
-                messages.push(ChatMessage { role: "user".to_string(), content: format!("Validation error: {}. {}", error, guidance) });
+                messages.push(ChatMessage {
+                    role: "user".to_string(),
+                    content: format!("Validation error: {}. {}", error, guidance),
+                });
             }
             Err(error) => return Err(error),
         }
@@ -277,11 +291,20 @@ pub async fn analyze_repository_for_planner(
     )?;
     session.draft_plan = Some(updated_draft.clone());
     session.pending_plan = Some(plan.clone());
-    let user_message = format!("Analyze repository {} into a design packet.", repository.name);
+    let user_message = format!(
+        "Analyze repository {} into a design packet.",
+        repository.name
+    );
     persist_proposal(
-        db, &session_id, &plan, Some(&updated_draft), session.selected_draft_node_id.as_deref(),
-        &user_message, &plan.assistant_response,
-    ).await?;
+        db,
+        &session_id,
+        &plan,
+        Some(&updated_draft),
+        session.selected_draft_node_id.as_deref(),
+        &user_message,
+        &plan.assistant_response,
+    )
+    .await?;
     session.conversation.push(PlannerConversationEntry {
         role: "user".to_string(),
         content: user_message,

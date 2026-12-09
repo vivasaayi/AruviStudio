@@ -14,7 +14,7 @@ async fn planner_commands_validate_required_session_ids() {
     let clear = clear_planner_pending_command(state.clone(), None)
         .await
         .expect_err("clear should require session id");
-    let confirm = confirm_planner_plan_command(state.clone(), None)
+    let confirm = confirm_planner_plan_command(state.clone(), None, None, None, None)
         .await
         .expect_err("confirm should require session id");
     let rename = rename_planner_draft_node_command(
@@ -68,6 +68,7 @@ async fn planner_commands_validate_other_required_fields() {
     let voice = submit_planner_voice_turn_command(
         state.clone(),
         Some("session-1".to_string()),
+        None,
         None,
         None,
         None,

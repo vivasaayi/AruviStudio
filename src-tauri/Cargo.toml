@@ -9,14 +9,23 @@ default-run = "aruvi-studio"
 name = "aruvi_studio_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+default = ["desktop"]
+desktop = ["dep:tauri-build", "dep:tauri", "dep:tauri-plugin-shell", "dep:tauri-plugin-fs"]
+
+[[bin]]
+name = "aruvi-studio"
+path = "src/main.rs"
+required-features = ["desktop"]
+
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+tauri-build = { version = "2", optional = true }
 
 [dependencies]
-aruvi-model-client = { path = "../crates/aruvi-model-client" }
-tauri = { version = "2", features = ["test"] }
-tauri-plugin-shell = "2"
-tauri-plugin-fs = "2"
+aruvi-model-client = { git = "https://github.com/vivasaayi/aruvi-model-client.git", rev = "cefeb7a8be69b1bcf0d7fbc9d02714fc1171c4e3" }
+tauri = { version = "2", features = ["test"], optional = true }
+tauri-plugin-shell = { version = "2", optional = true }
+tauri-plugin-fs = { version = "2", optional = true }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sqlx = { version = "0.8", features = ["runtime-tokio", "sqlite", "migrate"] }
@@ -46,7 +55,9 @@ hound = "3.5"
 tempfile = "3.26"
 zip = { version = "9.5.1", default-features = false, features = ["deflate"] }
 rquickjs = { version = "0.14.0", default-features = false }
-image = { version = "0.25.8", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25.8", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
+icu_collator = "=2.1.1"
+icu_locale_core = "=2.1.1"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

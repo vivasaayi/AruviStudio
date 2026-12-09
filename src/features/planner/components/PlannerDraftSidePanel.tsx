@@ -1,5 +1,7 @@
 import type { PlannerDraftChildType } from "../../../lib/types";
 import {
+  hasPlannerOperation,
+  type PendingPlan,
   type DraftValidationSummary,
   type PlannerAction,
   type PlannerPlan,
@@ -38,6 +40,7 @@ type PlannerDraftSidePanelProps = {
   designPacketError: string | null;
   onConfirmPendingPlan: () => void;
   draftTreeNodeCount: number;
+  pendingPlan: PendingPlan | null;
   onBackToChat: () => void;
   onDismissPendingPlan: () => void;
   latestDraftPlan: PlannerPlan | null;
@@ -72,6 +75,7 @@ export function PlannerDraftSidePanel({
   designPacketError,
   onConfirmPendingPlan,
   draftTreeNodeCount,
+  pendingPlan,
   onBackToChat,
   onDismissPendingPlan,
   latestDraftPlan,
@@ -136,7 +140,7 @@ export function PlannerDraftSidePanel({
             </button>
           ) : null}
           <button data-testid="draft-commit" style={styles.btn} onClick={onConfirmPendingPlan} disabled={draftTreeNodeCount === 0 || isPlannerBusy}>
-            Apply Design
+            {hasPlannerOperation(pendingPlan?.plan) ? "Confirm Pending Action" : "Apply Design"}
           </button>
           <button style={styles.btnGhost} onClick={onBackToChat}>
             Back to Chat

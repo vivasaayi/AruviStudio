@@ -10,10 +10,14 @@ pub async fn create_pool(database_url: &str) -> Result<SqlitePool, sqlx::Error> 
 
     let pool = SqlitePoolOptions::new()
         .max_connections(5)
-        .after_release(|connection, _| Box::pin(async move {
-            sqlx::query("PRAGMA foreign_keys = ON").execute(connection).await?;
-            Ok(true)
-        }))
+        .after_release(|connection, _| {
+            Box::pin(async move {
+                sqlx::query("PRAGMA foreign_keys = ON")
+                    .execute(connection)
+                    .await?;
+                Ok(true)
+            })
+        })
         .connect_with(options)
         .await?;
 
@@ -41,7 +45,9 @@ async fn repair_legacy_workflow_stage_history_fk(pool: &SqlitePool) -> Result<()
     }
 
     let mut connection = pool.acquire().await?;
-    sqlx::query("PRAGMA foreign_keys = OFF").execute(&mut *connection).await?;
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut *connection)
+        .await?;
     let repair = async {
         let mut tx = connection.begin().await?;
         sqlx::query("ALTER TABLE workflow_stage_history RENAME TO workflow_stage_history_legacy_fix")
@@ -77,8 +83,13 @@ async fn repair_legacy_workflow_stage_history_fk(pool: &SqlitePool) -> Result<()
         .await?;
         tx.commit().await
     }.await;
-    let restore = sqlx::query("PRAGMA foreign_keys = ON").execute(&mut *connection).await;
-    if let Err(error) = restore { connection.close().await?; return Err(error); }
+    let restore = sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut *connection)
+        .await;
+    if let Err(error) = restore {
+        connection.close().await?;
+        return Err(error);
+    }
     repair
 }
 

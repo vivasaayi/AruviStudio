@@ -85,32 +85,35 @@ async fn plan_approval_continues_to_coding_and_records_history_and_artifacts() {
     .await
     .expect("failed to disable auto test review for manual-gate test");
 
-    AgentService::set_test_model_outputs_for_any_workflow(vec![
-        "requirement analysis complete".to_string(),
-        "planning complete".to_string(),
-        json!({
-            "type": "tool_call",
-            "tool": "repo.write_file",
-            "reason": "implement approved plan",
-            "arguments": {
-                "path": "src/generated.rs",
-                "content": "pub fn generated() -> &'static str { \"ok\" }\n"
-            }
-        })
-        .to_string(),
-        json!({
-            "type": "final",
-            "summary": "coding complete",
-            "result": "implemented"
-        })
-        .to_string(),
-        "unit test generation complete".to_string(),
-        "integration test generation complete".to_string(),
-        "ui test planning complete".to_string(),
-        "qa validation complete".to_string(),
-        "security review complete".to_string(),
-        "performance review complete".to_string(),
-    ]);
+    AgentService::set_test_model_outputs_for_any_workflow(
+        &pool,
+        vec![
+            "requirement analysis complete".to_string(),
+            "planning complete".to_string(),
+            json!({
+                "type": "tool_call",
+                "tool": "repo.write_file",
+                "reason": "implement approved plan",
+                "arguments": {
+                    "path": "src/generated.rs",
+                    "content": "pub fn generated() -> &'static str { \"ok\" }\n"
+                }
+            })
+            .to_string(),
+            json!({
+                "type": "final",
+                "summary": "coding complete",
+                "result": "implemented"
+            })
+            .to_string(),
+            "unit test generation complete".to_string(),
+            "integration test generation complete".to_string(),
+            "ui test planning complete".to_string(),
+            "qa validation complete".to_string(),
+            "security review complete".to_string(),
+            "performance review complete".to_string(),
+        ],
+    );
 
     let workflow_run = workflow_service
         .start_work_item_workflow(&work_item.id)
@@ -122,6 +125,44 @@ async fn plan_approval_continues_to_coding_and_records_history_and_artifacts() {
         .await
         .expect("failed to refresh workflow after start");
     assert_eq!(at_plan_gate.current_stage, "pending_plan_approval");
+
+    let approvals_before = crate::persistence::approval_repo::list_approvals(&pool, &work_item.id)
+        .await
+        .unwrap()
+        .len();
+    assert!(workflow_service
+        .handle_user_action_checked(
+            &workflow_run.id,
+            UserAction::Approve,
+            None,
+            Some(("pending_task_approval", "running"))
+        )
+        .await
+        .is_err());
+    assert!(workflow_service
+        .handle_user_action_checked(
+            &workflow_run.id,
+            UserAction::Approve,
+            None,
+            Some(("pending_plan_approval", "paused"))
+        )
+        .await
+        .is_err());
+    assert_eq!(
+        workflow_service
+            .get_workflow_run(&workflow_run.id)
+            .await
+            .unwrap()
+            .current_stage,
+        "pending_plan_approval"
+    );
+    assert_eq!(
+        crate::persistence::approval_repo::list_approvals(&pool, &work_item.id)
+            .await
+            .unwrap()
+            .len(),
+        approvals_before
+    );
 
     let artifacts_before_approval = artifact_repo::list_work_item_artifacts(&pool, &work_item.id)
         .await
@@ -147,6 +188,18 @@ async fn plan_approval_continues_to_coding_and_records_history_and_artifacts() {
         )
         .await
         .expect("failed to approve plan and continue workflow");
+
+    let approvals = crate::persistence::approval_repo::list_approvals(&pool, &work_item.id)
+        .await
+        .unwrap();
+    assert!(approvals
+        .iter()
+        .any(
+            |approval| approval.workflow_run_id.as_deref() == Some(workflow_run.id.as_str())
+                && approval.approval_type.to_string() == "plan_approval"
+                && approval.status.to_string() == "approved"
+                && approval.notes.contains("approve test plan")
+        ));
 
     let post_approval = workflow_service
         .get_workflow_run(&workflow_run.id)
@@ -194,6 +247,6 @@ async fn plan_approval_continues_to_coding_and_records_history_and_artifacts() {
         "generated file content did not match expected coding output"
     );
 
-    AgentService::set_test_model_outputs_for_any_workflow(Vec::new());
+    AgentService::set_test_model_outputs_for_any_workflow(&pool, Vec::new());
     let _ = std::fs::remove_dir_all(temp_root);
 }

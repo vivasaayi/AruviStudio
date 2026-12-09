@@ -9,7 +9,7 @@ BINARY_PATH="${REPO_ROOT}/src-tauri/target/debug/aruvi-studio-mcp"
 cd "${REPO_ROOT}"
 
 if [[ ! -x "${BINARY_PATH}" ]]; then
-  cargo build --manifest-path src-tauri/Cargo.toml --bin aruvi-studio-mcp
+  cargo build --manifest-path src-tauri/Cargo.toml --no-default-features --bin aruvi-studio-mcp
 fi
 
 exec "${BINARY_PATH}" "$@"

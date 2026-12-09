@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { getHierarchyNodeKindLabel } from "../../../lib/hierarchyLabels";
 import type { Capability, Product, ProductArea, ProductAreaTree, ProductReference, WorkItem } from "../../../lib/types";
 import {
@@ -44,37 +45,20 @@ export function ProductOverviewProductAreaChapter({
   onPlanFromItem,
 }: ProductOverviewProductAreaChapterProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [loadedProductAreaTree, setLoadedProductAreaTree] = useState<ProductAreaTree | null>(null);
-  const [loadState, setLoadState] = useState<"idle" | "loading" | "loaded" | "error">("idle");
   const rootLabel = getHierarchyNodeKindLabel(productAreaTree.product_area.node_kind);
-  const renderedProductAreaTree = loadedProductAreaTree ?? productAreaTree;
   const shouldLazyLoad = productAreaTree.features.length === 0 && !!onLoadProductAreaTree;
-
-  useEffect(() => {
-    if (!isOpen || !shouldLazyLoad || loadState !== "idle" || !onLoadProductAreaTree) {
-      return;
-    }
-
-    let cancelled = false;
-    setLoadState("loading");
-    onLoadProductAreaTree(productAreaTree.product_area)
-      .then((nextTree) => {
-        if (cancelled) {
-          return;
-        }
-        setLoadedProductAreaTree(nextTree);
-        setLoadState("loaded");
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setLoadState("error");
-        }
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isOpen, loadState, onLoadProductAreaTree, productAreaTree.product_area, shouldLazyLoad]);
+  const chapter = useQuery({
+    queryKey: ["productOverviewChapter", product.id, productAreaTree.product_area.id],
+    queryFn: () => onLoadProductAreaTree!(productAreaTree.product_area),
+    enabled: isOpen && shouldLazyLoad,
+    staleTime: Infinity,
+    retry: false,
+  });
+  const renderedProductAreaTree = useMemo(() => shouldLazyLoad && chapter.data
+    ? { ...chapter.data, product_area: productAreaTree.product_area }
+    : productAreaTree, [chapter.data, productAreaTree, shouldLazyLoad]);
+  const loadState = !shouldLazyLoad ? "loaded" : chapter.isFetching ? "loading"
+    : chapter.isError ? "error" : chapter.data ? "loaded" : "idle";
 
   const productAreaWorkItems = buildScopedWorkItemTree(
     allWorkItems.filter((workItem) => workItem.product_area_id === renderedProductAreaTree.product_area.id && !workItem.capability_id),

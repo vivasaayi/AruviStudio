@@ -164,12 +164,12 @@ class WatchTests(unittest.TestCase):
         self.assertNotIn("synthetic-token", errors.getvalue())
 
     def test_refresh_restores_host_completion_profile_and_rejects_other_urls(self):
-        existing = {"id": "provider", "name": "Fixture", "provider_type": "openai_compatible", "protocol": "openai_compatible", "base_url": "http://host.docker.internal:10001/v1", "completion_profile": "openai_reasoning"}
+        existing = {"id": "provider", "name": "Fixture", "provider_type": "openai_compatible", "protocol": "openai_compatible", "base_url": "http://host.docker.internal:10001/v1", "completion_profile": "openai_reasoning", "enabled": True}
         def action(name, args):
             if name == "list_providers": return [existing]
             if name == "update_provider": return {"id": "provider", "name": "Fixture"}
             if name == "discover_provider_models": return {"models": [{"id": "coding"}]}
-            if name == "list_model_definitions": return [{"provider_id": "provider", "name": "coding"}]
+            if name == "list_model_definitions": return [{"provider_id": "provider", "name": "coding", "enabled": True}]
             raise AssertionError(name)
         discovery = {"data": [{"id": "coding", "task": "text"}]}
         with mock.patch.object(module, "discover_host", return_value=discovery), mock.patch.object(module, "mcp", side_effect=action) as mcp:
@@ -208,11 +208,15 @@ class WatchTests(unittest.TestCase):
         with mock.patch.object(sys, "argv", ["configure-native-model-host", ".", "--watch", "--poll-seconds", "1"]), \
              mock.patch.object(module, "read_host_state", side_effect=state), \
              mock.patch.object(module, "configure", return_value=result) as configure, \
+             mock.patch.object(module, "probe_studio") as probe, \
+             mock.patch.object(module, "probe_host_model") as host_probe, \
              mock.patch.object(module.time, "sleep", side_effect=stop_after_four_sleeps), \
              contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()) as errors:
             with self.assertRaises(KeyboardInterrupt):
                 module.main()
         self.assertEqual(configure.call_count, 2)
+        self.assertEqual(probe.call_count, 1)
+        host_probe.assert_called_once_with(10001, "synthetic-one", "qwen25-coder-15b-q4")
         self.assertEqual([call.args[:2] for call in configure.call_args_list], [(10001, "synthetic-one"), (10002, "synthetic-two")])
         self.assertEqual([call.kwargs["rotate_credential"] for call in configure.call_args_list], [True, True])
         self.assertIn("retrying", errors.getvalue())
@@ -276,17 +280,101 @@ class WatchTests(unittest.TestCase):
         self.assertEqual(configure.call_count, 2)
         self.assertEqual([call.kwargs["rotate_credential"] for call in configure.call_args_list], [True, False])
 
+    def test_studio_outage_is_detected_and_revalidated_without_rotating_key(self):
+        state = (10001, "synthetic-token", 101)
+        failure = subprocess.CalledProcessError(1, "private-command", output="synthetic-token", stderr="synthetic-token")
+        with mock.patch.object(sys, "argv", ["configure-native-model-host", ".", "--watch", "--poll-seconds", "1"]), \
+             mock.patch.object(module, "read_host_state", return_value=state), \
+             mock.patch.object(module, "configure", return_value={"provider": "Fixture"}) as configure, \
+             mock.patch.object(module, "probe_studio", side_effect=failure) as probe, \
+             mock.patch.object(module.time, "sleep", side_effect=[None, None, KeyboardInterrupt()]), \
+             contextlib.redirect_stdout(io.StringIO()) as output, contextlib.redirect_stderr(io.StringIO()) as errors:
+            with self.assertRaises(KeyboardInterrupt):
+                module.main()
+        self.assertEqual(probe.call_count, 1)
+        self.assertEqual([call.kwargs["rotate_credential"] for call in configure.call_args_list], [True, False])
+        self.assertIn("retrying", errors.getvalue())
+        self.assertNotIn("synthetic-token", errors.getvalue() + output.getvalue())
+
+    def test_live_host_model_loss_triggers_revalidation(self):
+        state = (10001, "synthetic-token", 101)
+        with mock.patch.object(sys, "argv", ["configure-native-model-host", ".", "--watch", "--poll-seconds", "1"]), \
+             mock.patch.object(module, "read_host_state", return_value=state), \
+             mock.patch.object(module, "configure", return_value={"provider": "Fixture"}) as configure, \
+             mock.patch.object(module, "probe_studio"), \
+             mock.patch.object(module, "probe_host_model", side_effect=module.SetupError("Requested model is not an installed text model on the selected host")), \
+             mock.patch.object(module.time, "sleep", side_effect=[None, None, KeyboardInterrupt()]), \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()) as errors:
+            with self.assertRaises(KeyboardInterrupt):
+                module.main()
+        self.assertEqual([call.kwargs["rotate_credential"] for call in configure.call_args_list], [True, False])
+        self.assertIn("not an installed text model", errors.getvalue())
+        self.assertNotIn("synthetic-token", errors.getvalue())
+
+    def test_host_model_probe_rejects_bad_discovery(self):
+        for response in [None, {}, {"data": {}}, {"data": [None]}, {"data": [{"id": "coding", "task": "audio"}]}]:
+            with self.subTest(response=response), mock.patch.object(module, "discover_host", return_value=response), self.assertRaises(module.SetupError):
+                module.probe_host_model(10001, "synthetic-token", "coding")
+        with mock.patch.object(module, "discover_host", return_value={"data": [{"id": "coding", "task": "text"}]}):
+            module.probe_host_model(10001, "synthetic-token", "coding")
+
+    def test_studio_probe_detects_replaced_provider_and_model(self):
+        expected = {"provider_id": "p1", "provider": "Fixture", "base_url": "http://host.docker.internal:10001/v1", "model": "coding"}
+        provider = {"id": "p1", "name": "Fixture", "base_url": expected["base_url"], "provider_type": "openai_compatible", "protocol": "openai_compatible", "enabled": True}
+        model = {"provider_id": "p1", "name": "coding", "enabled": True}
+        with mock.patch.object(module, "mcp", side_effect=[[provider], [model]]):
+            module.probe_studio(expected)
+        for responses in [({},), ([],), ([dict(provider, base_url="http://host.docker.internal:2/v1")],), ([provider], []), ([provider], {})]:
+            with self.subTest(responses=responses), mock.patch.object(module, "mcp", side_effect=responses), self.assertRaises(module.SetupError):
+                module.probe_studio(expected)
+        for responses, message in [(([dict(provider, enabled=False)],), "provider is disabled"),
+                                   (([provider], [dict(model, enabled=False)]), "model is disabled")]:
+            with self.subTest(message=message), mock.patch.object(module, "mcp", side_effect=responses), self.assertRaisesRegex(module.SetupError, message):
+                module.probe_studio(expected)
+
+    def test_configure_respects_disabled_provider_and_model(self):
+        provider = {"id": "p1", "name": "Fixture", "base_url": "http://host.docker.internal:10001/v1", "provider_type": "openai_compatible", "protocol": "openai_compatible", "enabled": False}
+        discovery = {"data": [{"id": "coding", "task": "text"}]}
+        with mock.patch.object(module, "discover_host", return_value=discovery), mock.patch.object(module, "mcp", return_value=[provider]) as mcp:
+            with self.assertRaisesRegex(module.SetupError, "provider is disabled"):
+                module.configure(10001, "synthetic-token", "coding", "Fixture")
+            mcp.assert_called_once_with("list_providers", {})
+        provider["enabled"] = True
+        def action(name, args):
+            return {"list_providers": [provider], "update_provider": provider,
+                    "discover_provider_models": {"models": [{"id": "coding"}]},
+                    "list_model_definitions": [{"provider_id": "p1", "name": "coding", "enabled": False}]}[name]
+        with mock.patch.object(module, "discover_host", return_value=discovery), mock.patch.object(module, "mcp", side_effect=action) as mcp:
+            with self.assertRaisesRegex(module.SetupError, "model is disabled"):
+                module.configure(10001, "synthetic-token", "coding", "Fixture")
+            self.assertFalse(any(call.args[0] == "create_model_definition" for call in mcp.call_args_list))
+
+    def test_missing_provider_triggers_reconfiguration(self):
+        state = (10001, "synthetic-token", 101)
+        with mock.patch.object(sys, "argv", ["configure-native-model-host", ".", "--watch", "--poll-seconds", "1"]), \
+             mock.patch.object(module, "read_host_state", return_value=state), \
+             mock.patch.object(module, "configure", return_value={"provider": "Fixture"}) as configure, \
+             mock.patch.object(module, "probe_studio", side_effect=module.SetupError("Watched Studio provider is missing or changed")), \
+             mock.patch.object(module.time, "sleep", side_effect=[None, None, KeyboardInterrupt()]), \
+             contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(KeyboardInterrupt):
+                module.main()
+        self.assertEqual([call.kwargs["rotate_credential"] for call in configure.call_args_list], [True, False])
+
     def test_new_process_on_same_endpoint_is_revalidated_without_key_rotation(self):
         states = [(10001, "synthetic-token", 101), (10001, "synthetic-token", 102), (10001, "synthetic-token", 102)]
         with mock.patch.object(sys, "argv", ["configure-native-model-host", ".", "--watch", "--poll-seconds", "1"]), \
              mock.patch.object(module, "read_host_state", side_effect=states), \
              mock.patch.object(module, "configure", return_value={"provider": "Fixture"}) as configure, \
+             mock.patch.object(module, "probe_studio") as probe, \
+             mock.patch.object(module, "probe_host_model"), \
              mock.patch.object(module.time, "sleep", side_effect=[None, None, KeyboardInterrupt()]), \
              contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
             with self.assertRaises(KeyboardInterrupt):
                 module.main()
         self.assertEqual(configure.call_count, 2)
         self.assertEqual([call.kwargs["rotate_credential"] for call in configure.call_args_list], [True, False])
+        self.assertEqual(probe.call_count, 1)
 
 
 if __name__ == "__main__":

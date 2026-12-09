@@ -4,6 +4,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { clearPlannerPending, confirmPlannerPlan } from "../../../lib/tauri";
 import {
   makeId,
+  hasPlannerOperation,
   type ExecutionResult,
   type PendingPlan,
   type PlannerMessage,
@@ -45,7 +46,17 @@ export function usePlannerPendingPlanActions({
       return;
     }
     void (async () => {
-      const response = await confirmPlannerPlan(sessionId);
+      const kind = hasPlannerOperation(pendingPlan?.plan) ? "operation" : "design";
+      if (kind === "operation" && !pendingPlan?.plan.proposal_id) {
+        throw new Error("This action has no proposal identifier. Request and review it again before confirming.");
+      }
+      const response = await confirmPlannerPlan(sessionId, selectedProductId, kind, kind === "operation" ? pendingPlan?.plan.proposal_id ?? null : null);
+      if (response.status === "error" || response.execution_errors.length > 0) {
+        if ("pending_plan" in response && response.pending_plan === null) setPendingPlan(null);
+        if ("draft_tree_nodes" in response) setDraftTreeNodes((response.draft_tree_nodes as unknown as PlannerTreeNode[] | null) ?? []);
+        if ("selected_draft_node_id" in response) setSelectedDraftNodeId(response.selected_draft_node_id ?? null);
+        throw new Error(response.execution_errors.join(" | ") || response.assistant_message || "Planner confirmation failed");
+      }
       const execution: ExecutionResult = {
         lines: response.execution_lines,
         errors: response.execution_errors,
@@ -65,7 +76,7 @@ export function usePlannerPendingPlanActions({
           id: makeId(),
           role: "assistant",
           content: [
-            "Applied design to catalog.",
+            response.assistant_message || "Confirmation completed.",
             ...execution.lines,
             ...(execution.errors.length ? [`Errors: ${execution.errors.join(" | ")}`] : []),
           ].join("\n"),
@@ -77,8 +88,8 @@ export function usePlannerPendingPlanActions({
         },
       ]);
       setPendingPlan(null);
-      setDraftTreeNodes([]);
-      setSelectedDraftNodeId(null);
+      setDraftTreeNodes((response.draft_tree_nodes as unknown as PlannerTreeNode[] | null) ?? []);
+      setSelectedDraftNodeId(response.selected_draft_node_id ?? null);
       setPlannerView("conversation");
       void queryClient.invalidateQueries({ queryKey: ["products"] });
       void queryClient.invalidateQueries({ queryKey: ["plannerWorkItems", selectedProductId] });
@@ -91,6 +102,7 @@ export function usePlannerPendingPlanActions({
         ...current,
         { id: makeId(), role: "assistant", content: String(error), meta: "Planner error", kind: "error" },
       ]);
+      setPlannerView("conversation");
     });
   };
 

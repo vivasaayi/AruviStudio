@@ -16,9 +16,13 @@ pub struct ModelProvider {
     pub updated_at: String,
 }
 
-fn default_completion_profile() -> String { "standard".to_string() }
+fn default_completion_profile() -> String {
+    "standard".to_string()
+}
 
-fn default_protocol() -> String { "openai_compatible".to_string() }
+fn default_protocol() -> String {
+    "openai_compatible".to_string()
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::Type)]
 #[serde(rename_all = "snake_case")]

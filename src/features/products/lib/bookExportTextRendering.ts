@@ -1,4 +1,6 @@
 export function renderRichTextHtml(text: string) {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_rich_text?: (value: string) => string }).__aruvi_product_book_rich_text;
+  if (native) return native(text);
   const normalized = text.replace(/\r\n/g, "\n").trim();
   if (!normalized) {
     return "";
@@ -104,6 +106,8 @@ export function renderRichTextHtml(text: string) {
 }
 
 export function renderInlineRichText(text: string) {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_inline?: (value: string) => string }).__aruvi_product_book_inline;
+  if (native) return native(text);
   return escapeHtml(text).replace(/`([^`]+)`/g, (_match, code) => `<code class="book-inline-code">${escapeHtml(code)}</code>`);
 }
 
@@ -166,7 +170,8 @@ export function summarizeText(text: string, maxLength = 220) {
   if (normalized.length <= maxLength) {
     return normalized;
   }
-  return `${normalized.slice(0, maxLength - 1).trimEnd()}…`;
+  const excerpt = normalized.slice(0, maxLength - 1).trimEnd().replace(/[\uD800-\uDBFF]$/, "\uFFFD");
+  return `${excerpt}…`;
 }
 
 export function escapeHtml(value: string) {

@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Manage an opt-in, per-worktree macOS Model Host synchronization agent.
+
+No credential is written to the plist. The watcher reads the selected host's
+private environment file at runtime. Installing requires an explicit host,
+model and credential scope; rendering alone does not register a service.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import platform
+import plistlib
+import re
+import stat
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def plan(root=ROOT):
+    result = subprocess.run(["bash", "scripts/env", "worktree", "plan"], cwd=root,
+                            text=True, capture_output=True, check=True, timeout=20)
+    value = json.loads(result.stdout)
+    if value.get("product") != "aruvi-studio" or value.get("environment") != "worktree":
+        raise ValueError("Expected an AruviStudio worktree plan")
+    if Path(value["source"]).resolve() != root.resolve():
+        raise ValueError("Worktree plan does not match this checkout")
+    project = value["project"]
+    if not re.fullmatch(r"aruvi-studio-worktree-[0-9a-f]{12}", project):
+        raise ValueError("Unexpected worktree identity")
+    return value
+
+
+def identity(value, home):
+    suffix = value["project"].rsplit("-", 1)[1]
+    label = "com.aruvi.studio.host-sync." + suffix
+    return label, home / "Library" / "LaunchAgents" / (label + ".plist")
+
+
+def private_state(path):
+    info = path.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        raise ValueError("Worktree state directory must be private and owned by the current user")
+
+
+def document(root, value, home, python, host, environment, model, name, scope, poll, org_root=None):
+    private_state(Path(value["state"]))
+    if not (root / "scripts" / "configure-native-model-host").is_file() or not python.is_file():
+        raise ValueError("Watcher script or Python interpreter is unavailable")
+    host = host.expanduser().resolve(strict=True)
+    if not host.is_dir() or not (host / "scripts" / "env").is_file():
+        raise ValueError("Expected a Model Host checkout with scripts/env")
+    if not model.strip() or not name.strip() or not 1 <= poll <= 300:
+        raise ValueError("Model, provider name and a poll interval from 1 to 300 are required")
+    if environment not in ("worktree", "integration", "staging") or scope not in ("inference", "management"):
+        raise ValueError("Invalid host environment or credential scope")
+    label, _ = identity(value, home)
+    path = [str(home / ".docker" / "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+    env = {"HOME": str(home), "PATH": ":".join(path)}
+    if org_root:
+        env["ORG_DEV_ROOT"] = str(Path(org_root).expanduser().resolve(strict=True))
+    state = Path(value["state"])
+    return {
+        "Label": label,
+        "ProgramArguments": [str(python), str(root / "scripts" / "configure-native-model-host"), str(host),
+                             "--environment", environment, "--model", model, "--name", name,
+                             "--credential-scope", scope, "--watch", "--poll-seconds", str(poll)],
+        "WorkingDirectory": str(root), "EnvironmentVariables": env,
+        "RunAtLoad": True, "KeepAlive": True, "ThrottleInterval": 10,
+        "StandardOutPath": str(state / "native-host-sync.stdout.log"),
+        "StandardErrorPath": str(state / "native-host-sync.stderr.log"),
+    }
+
+
+def private_log(path):
+    flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND | getattr(os, "O_NOFOLLOW", 0)
+    fd = os.open(path, flags, 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError("Watcher log must be a private file owned by the current user")
+    finally:
+        os.close(fd)
+
+
+def managed(path, label, root):
+    fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    with os.fdopen(fd, "rb") as handle:
+        info = os.fstat(handle.fileno())
+        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError("LaunchAgent file is not a private owned regular file")
+        value = plistlib.load(handle)
+    args = value.get("ProgramArguments", [])
+    if (value.get("Label") != label or value.get("WorkingDirectory") != str(root)
+            or len(args) < 2 or args[1] != str(root / "scripts" / "configure-native-model-host")):
+        raise ValueError("LaunchAgent file does not belong to this worktree")
+    return value
+
+
+def launchctl(*args):
+    return subprocess.run(["/bin/launchctl", *args], capture_output=True, text=True, timeout=20)
+
+
+def registered_at(result, path):
+    return result.returncode == 0 and any(line.strip() == "path = " + str(path) for line in result.stdout.splitlines())
+
+
+def service_lookup(service):
+    result = launchctl("print", service)
+    # launchctl returns 113 for a missing service in an existing GUI domain.
+    # Other errors are not evidence that the service is absent.
+    if result.returncode not in (0, 113):
+        raise ValueError("launchd could not inspect the worktree watcher")
+    return result
+
+
+def rollback_install(path, created, service):
+    """Remove only our candidate, retaining it if launchd state is uncertain."""
+    try:
+        if launchctl("print", f"gui/{os.getuid()}").returncode != 0: return False
+        live = service_lookup(service)
+        if registered_at(live, path) and launchctl("bootout", service).returncode != 0: return False
+        if registered_at(live, path) and service_lookup(service).returncode != 113: return False
+        current = path.lstat()
+        if (current.st_dev, current.st_ino) != (created.st_dev, created.st_ino): return False
+        path.unlink()
+        return True
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return False
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("render", "install", "status", "remove"))
+    parser.add_argument("--host", type=Path, help="Native Model Host checkout")
+    parser.add_argument("--environment", choices=("worktree", "integration", "staging"), default="worktree")
+    parser.add_argument("--model", help="Installed text model ID")
+    parser.add_argument("--name", default="Aruvi Model Host (Studio Coding Validation)")
+    parser.add_argument("--credential-scope", choices=("inference", "management"))
+    parser.add_argument("--poll-seconds", type=int, default=10)
+    args = parser.parse_args()
+    if platform.system() != "Darwin":
+        parser.error("This helper requires macOS launchd")
+    try:
+        root, home = ROOT.resolve(), Path.home().resolve()
+        value = plan(root)
+        label, path = identity(value, home)
+        service = f"gui/{os.getuid()}/{label}"
+        if args.action in ("render", "install"):
+            if not args.host or not args.model or not args.credential_scope:
+                parser.error("render and install require --host, --model and --credential-scope")
+            doc = document(root, value, home, Path(sys.executable).resolve(), args.host,
+                           args.environment, args.model, args.name, args.credential_scope,
+                           args.poll_seconds, os.environ.get("ORG_DEV_ROOT"))
+            if args.action == "render":
+                sys.stdout.buffer.write(plistlib.dumps(doc)); return 0
+            if launchctl("print", f"gui/{os.getuid()}").returncode != 0:
+                raise ValueError("The current user's launchd session is unavailable")
+            if service_lookup(service).returncode == 0:
+                raise ValueError("A service with this worktree identity is already registered")
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            directory = path.parent.lstat()
+            if not stat.S_ISDIR(directory.st_mode) or directory.st_uid != os.getuid() or directory.st_mode & 0o022:
+                raise ValueError("LaunchAgents directory must be owned by the current user and not group/world writable")
+            private_log(Path(doc["StandardOutPath"])); private_log(Path(doc["StandardErrorPath"]))
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+            created = os.fstat(fd)
+            try:
+                with os.fdopen(fd, "wb") as output: plistlib.dump(doc, output)
+                result = launchctl("bootstrap", f"gui/{os.getuid()}", str(path))
+                if result.returncode != 0:
+                    raise ValueError("launchd could not start the worktree watcher")
+                if not registered_at(service_lookup(service), path):
+                    raise ValueError("launchd did not register the expected worktree watcher")
+            except BaseException:
+                if not rollback_install(path, created, service):
+                    print("Watcher service: launchd state is uncertain; managed file retained for inspection", file=sys.stderr)
+                raise
+            print(json.dumps({"installed": True, "label": label, "plist": str(path)})); return 0
+        installed = path.exists() or path.is_symlink()
+        if installed: managed(path, label, root)
+        if launchctl("print", f"gui/{os.getuid()}").returncode != 0:
+            raise ValueError("The current user's launchd session is unavailable")
+        live = service_lookup(service)
+        registered = live.returncode == 0
+        if args.action == "remove":
+            if not installed:
+                if registered: raise ValueError("Registered service has no managed LaunchAgent file")
+                print(json.dumps({"installed": False, "registered": False, "label": label})); return 0
+            if registered:
+                if not registered_at(live, path): raise ValueError("Registered service is not loaded from this LaunchAgent")
+                if launchctl("bootout", service).returncode != 0: raise ValueError("launchd could not stop the worktree watcher")
+                if service_lookup(service).returncode != 113: raise ValueError("Watcher is still registered; LaunchAgent file retained")
+            path.unlink()
+            print(json.dumps({"installed": False, "registered": False, "label": label})); return 0
+        print(json.dumps({"installed": installed, "registered": registered,
+                          "registered_from_managed_file": installed and registered_at(live, path),
+                          "label": label, "plist": str(path)}))
+        return 0
+    except (OSError, ValueError, KeyError, TypeError, plistlib.InvalidFileException,
+            subprocess.SubprocessError) as error:
+        print("Watcher service: " + str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,4 +1,5 @@
 import type { PlannerTurnResponse } from "../../../lib/types";
+import { hasPlannerOperation } from "./plannerConfirmation";
 import type {
   ExecutionResult,
   PlannerMutationResult,
@@ -25,7 +26,7 @@ export function mapPlannerResponseToMutationResult(
   const responseSelectedDraftNodeId = response.selected_draft_node_id ?? null;
   const traceEvents = response.trace_events ?? [];
 
-  if (response.status === "proposal" && responseDraftTreeNodes) {
+  if (response.status === "proposal" && responseDraftTreeNodes && !hasPlannerOperation(backendPlan)) {
     return {
       mode: "draft_updated",
       userInput,

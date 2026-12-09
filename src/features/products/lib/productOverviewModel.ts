@@ -45,6 +45,17 @@ export function sortWorkItems(workItems: WorkItem[]) {
 }
 
 export function buildScopedWorkItemTree(workItems: WorkItem[]): WorkItemNode[] {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_work_tree?: (items: WorkItem[]) => string }).__aruvi_product_book_work_tree;
+  if (native) {
+    const plan: [number, number | null][] = JSON.parse(native(workItems));
+    const nodes = plan.map(([index]) => ({ workItem: workItems[index], children: [] as WorkItemNode[] }));
+    const roots: WorkItemNode[] = [];
+    plan.forEach(([, parent], index) => {
+      if (parent === null) roots.push(nodes[index]);
+      else nodes[parent].children.push(nodes[index]);
+    });
+    return roots;
+  }
   if (workItems.length === 0) {
     return [];
   }
@@ -166,6 +177,8 @@ export function getCapabilitySectionId(capability: Capability) {
 }
 
 export function buildProductOverviewToc(tree: ProductTree | undefined, hasProductLevelWorkItems: boolean): ProductOverviewTocItem[] {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_docs_toc_items?: (nodes: HierarchyTreeNode[], hasWork: boolean) => string }).__aruvi_product_docs_toc_items;
+  if (native) return JSON.parse(native(tree?.roots ?? [], hasProductLevelWorkItems));
   const items: ProductOverviewTocItem[] = [{ id: PRODUCT_OVERVIEW_TOP_ID, title: "Overview", level: 0 }];
 
   if (hasProductLevelWorkItems) {

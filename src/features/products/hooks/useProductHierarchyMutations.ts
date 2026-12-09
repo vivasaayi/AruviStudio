@@ -117,6 +117,7 @@ export function useProductHierarchyMutations({
       queryClient.invalidateQueries({ queryKey: ["products"] }),
       queryClient.invalidateQueries({ queryKey: ["productTree", selectedProductId] }),
       queryClient.invalidateQueries({ queryKey: ["productOverviewProductAreas", selectedProductId] }),
+      queryClient.invalidateQueries({ queryKey: ["productOverviewChapter", selectedProductId] }),
       queryClient.invalidateQueries({ queryKey: ["productTreeSummary", selectedProductId] }),
       queryClient.invalidateQueries({ queryKey: ["sidebarProductTree", selectedProductId] }),
     ]);

@@ -33,6 +33,184 @@ const CAPABILITY_TREE_SELECT_COLUMNS: &str = "
     c.created_at AS created_at,
     c.updated_at AS updated_at";
 
+/// Atomically reorder one complete sibling group if it still matches the
+/// caller's snapshot. Area and parent identifiers are scoped to the product.
+pub(crate) async fn reorder_hierarchy_checked(
+    pool: &SqlitePool,
+    product_id: &str,
+    area_id: Option<&str>,
+    parent_id: Option<&str>,
+    expected: &[String],
+    ordered: &[String],
+) -> Result<bool, AppError> {
+    use std::collections::HashSet;
+    if product_id.is_empty()
+        || (area_id.is_none() && parent_id.is_some())
+        || expected.is_empty()
+        || expected.len() > 1000
+        || expected.len() != ordered.len()
+    {
+        return Err(AppError::Validation("Invalid hierarchy order".into()));
+    }
+    let originals: HashSet<_> = expected.iter().collect();
+    let desired: HashSet<_> = ordered.iter().collect();
+    if originals.len() != expected.len() || desired.len() != ordered.len() || originals != desired {
+        return Err(AppError::Validation(
+            "Order must contain each sibling exactly once".into(),
+        ));
+    }
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM products WHERE id=?)")
+        .bind(product_id)
+        .fetch_one(&mut *tx)
+        .await?;
+    if !exists {
+        return Ok(false);
+    }
+    let current: Vec<String> = if let Some(area) = area_id {
+        let valid: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM product_areas WHERE id=? AND product_id=?)",
+        )
+        .bind(area)
+        .bind(product_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !valid {
+            return Ok(false);
+        }
+        if let Some(parent) = parent_id {
+            let valid: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM capabilities WHERE id=? AND product_area_id=?)",
+            )
+            .bind(parent)
+            .bind(area)
+            .fetch_one(&mut *tx)
+            .await?;
+            if !valid {
+                return Ok(false);
+            }
+        }
+        sqlx::query_scalar("SELECT id FROM capabilities WHERE product_area_id=? AND parent_capability_id IS ? ORDER BY sort_order, name")
+            .bind(area).bind(parent_id).fetch_all(&mut *tx).await?
+    } else {
+        sqlx::query_scalar("SELECT id FROM product_areas WHERE product_id=? ORDER BY sort_order")
+            .bind(product_id)
+            .fetch_all(&mut *tx)
+            .await?
+    };
+    if current != expected {
+        return Ok(false);
+    }
+    for (index, id) in ordered.iter().enumerate() {
+        if let Some(area) = area_id {
+            sqlx::query("UPDATE capabilities SET sort_order=?, updated_at=datetime('now') WHERE id=? AND product_area_id=? AND parent_capability_id IS ?")
+                .bind(index as i64).bind(id).bind(area).bind(parent_id).execute(&mut *tx).await?;
+        } else {
+            sqlx::query("UPDATE product_areas SET sort_order=?, updated_at=datetime('now') WHERE id=? AND product_id=?")
+                .bind(index as i64).bind(id).bind(product_id).execute(&mut *tx).await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(true)
+}
+
+/// Move one item across its displayed neighbor under a write lock. Unlike a
+/// complete-order snapshot, the request stays small for large sibling groups.
+/// Changes elsewhere in the group are allowed if the two items remain adjacent.
+pub(crate) struct AdjacentHierarchyMove<'a> {
+    pub product_id: &'a str,
+    pub area_id: Option<&'a str>,
+    pub parent_id: Option<&'a str>,
+    pub item_id: &'a str,
+    pub neighbor_id: &'a str,
+    pub direction: &'a str,
+}
+
+pub(crate) async fn move_hierarchy_adjacent_checked(
+    pool: &SqlitePool,
+    request: AdjacentHierarchyMove<'_>,
+) -> Result<bool, AppError> {
+    let AdjacentHierarchyMove {
+        product_id,
+        area_id,
+        parent_id,
+        item_id,
+        neighbor_id,
+        direction,
+    } = request;
+    if product_id.is_empty()
+        || item_id.is_empty()
+        || neighbor_id.is_empty()
+        || item_id == neighbor_id
+        || (area_id.is_none() && parent_id.is_some())
+        || !matches!(direction, "up" | "down")
+    {
+        return Err(AppError::Validation("Invalid hierarchy move".into()));
+    }
+    let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
+    if let Some(area) = area_id {
+        let area_exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM product_areas WHERE id=? AND product_id=?)",
+        )
+        .bind(area)
+        .bind(product_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if !area_exists {
+            return Ok(false);
+        }
+        if let Some(parent) = parent_id {
+            let parent_exists: bool = sqlx::query_scalar(
+                "SELECT EXISTS(SELECT 1 FROM capabilities WHERE id=? AND product_area_id=?)",
+            )
+            .bind(parent)
+            .bind(area)
+            .fetch_one(&mut *tx)
+            .await?;
+            if !parent_exists {
+                return Ok(false);
+            }
+        }
+    }
+    let mut current: Vec<String> = if let Some(area) = area_id {
+        sqlx::query_scalar("SELECT c.id FROM capabilities c JOIN product_areas a ON a.id=c.product_area_id WHERE a.product_id=? AND c.product_area_id=? AND c.parent_capability_id IS ? ORDER BY c.sort_order, c.name")
+            .bind(product_id).bind(area).bind(parent_id).fetch_all(&mut *tx).await?
+    } else {
+        sqlx::query_scalar("SELECT id FROM product_areas WHERE product_id=? ORDER BY sort_order")
+            .bind(product_id)
+            .fetch_all(&mut *tx)
+            .await?
+    };
+    let Some(index) = current.iter().position(|id| id == item_id) else {
+        return Ok(false);
+    };
+    let neighbor_index = if direction == "up" {
+        index.checked_sub(1)
+    } else {
+        index.checked_add(1).filter(|next| *next < current.len())
+    };
+    let Some(neighbor_index) = neighbor_index else {
+        return Ok(false);
+    };
+    if current[neighbor_index] != neighbor_id {
+        return Ok(false);
+    }
+    current.swap(index, neighbor_index);
+    // Renumber the whole group, including ties, so the move has a stable order.
+    // The transaction also makes a failed update roll back all sibling changes.
+    for (position, id) in current.iter().enumerate() {
+        if let Some(area) = area_id {
+            sqlx::query("UPDATE capabilities SET sort_order=?, updated_at=datetime('now') WHERE id=? AND product_area_id=? AND parent_capability_id IS ?")
+                .bind(position as i64).bind(id).bind(area).bind(parent_id).execute(&mut *tx).await?;
+        } else {
+            sqlx::query("UPDATE product_areas SET sort_order=?, updated_at=datetime('now') WHERE id=? AND product_id=?")
+                .bind(position as i64).bind(id).bind(product_id).execute(&mut *tx).await?;
+        }
+    }
+    tx.commit().await?;
+    Ok(true)
+}
+
 pub async fn get_product_tree(
     pool: &SqlitePool,
     product_id: &str,

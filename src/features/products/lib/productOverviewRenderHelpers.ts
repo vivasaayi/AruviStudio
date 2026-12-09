@@ -1,5 +1,6 @@
 import type { CapabilityTree, ProductAreaTree, ProductReference, WorkItem } from "../../../lib/types";
 import { getHierarchyNodeKindLabel } from "../../../lib/hierarchyLabels";
+import { renderReferenceUri } from "./bookExportReferences";
 import {
   filterReferencesForScope,
   getCapabilityReferenceScope,
@@ -62,6 +63,9 @@ export function getCapabilityScopedWorkItems(capabilityTree: CapabilityTree, all
 }
 
 export function renderProductAreaHtml(productAreaTree: ProductAreaTree, chapterNumber: number, allWorkItems: WorkItem[], references: ProductReference[]): string {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_docs_chapter?: (input: unknown) => string }).__aruvi_product_docs_chapter;
+  if (native) return native({ area: productAreaTree, number: chapterNumber, work: allWorkItems, refs: references });
+
   const productAreaScopedItems = getProductAreaScopedWorkItems(productAreaTree, allWorkItems);
   const productAreaMetrics = buildWorkItemMetrics(productAreaScopedItems);
   const directProductAreaWorkItems = buildScopedWorkItemTree(
@@ -71,7 +75,7 @@ export function renderProductAreaHtml(productAreaTree: ProductAreaTree, chapterN
   const productAreaReferences = filterReferencesForScope(references, getProductAreaReferenceScope(productAreaTree.product_area.id));
 
   return `
-    <section class="chapter" id="${getProductAreaSectionId(productAreaTree.product_area)}">
+    <section class="chapter" id="${escapeHtml(getProductAreaSectionId(productAreaTree.product_area))}">
       <details open>
         <summary>
           <div class="chapter-header">
@@ -121,7 +125,7 @@ export function renderCapabilityHtml(capabilityTree: CapabilityTree, numbering: 
   const capabilityReferences = filterReferencesForScope(references, getCapabilityReferenceScope(capabilityTree.capability));
 
   return `
-    <section class="capability" id="${getCapabilitySectionId(capabilityTree.capability)}">
+    <section class="capability" id="${escapeHtml(getCapabilitySectionId(capabilityTree.capability))}">
       <details>
         <summary>
           <div class="capability-header">
@@ -191,7 +195,7 @@ export function renderReferenceListHtml(references: ProductReference[]): string 
           <h4>${escapeHtml(getReferenceKindLabel(reference.reference_kind))}</h4>
           <p><strong>${escapeHtml(reference.title)}</strong></p>
           ${reference.content ? `<p>${toHtmlParagraph(reference.content)}</p>` : ""}
-          ${reference.uri ? `<a href="${escapeHtml(reference.uri)}">${escapeHtml(reference.uri)}</a>` : ""}
+          ${renderReferenceUri(reference.uri, "web")}
         </div>
       `).join("")}
     </div>
@@ -207,7 +211,7 @@ export function renderWorkItemNodeHtml(node: WorkItemNode): string {
   const excerpt = summarizeText(node.workItem.description || node.workItem.problem_statement || node.workItem.acceptance_criteria || "No delivery notes captured yet.");
 
   return `
-    <article class="work-item ${presentation.toneClass}">
+    <article class="work-item ${presentation.toneClass}" data-work-item-id="${escapeHtml(node.workItem.id)}">
       <div class="work-item-header">
         <div>
           <h5>${escapeHtml(node.workItem.title)}</h5>
@@ -237,7 +241,7 @@ export function renderMetricHtml(label: string, value: number) {
 
 export function renderTocGroupHtml(group: ProductOverviewTocGroup): string {
   if (group.children.length === 0) {
-    return `<a href="#${group.item.id}" data-level="${group.item.level}">${escapeHtml(group.item.title)}</a>`;
+    return `<a href="#${escapeHtml(group.item.id)}" data-level="${group.item.level}">${escapeHtml(group.item.title)}</a>`;
   }
 
   return `
@@ -247,8 +251,8 @@ export function renderTocGroupHtml(group: ProductOverviewTocGroup): string {
         <span>${group.children.length}</span>
       </summary>
       <div class="toc-group-children">
-        <a href="#${group.item.id}" data-level="0">Section overview</a>
-        ${group.children.map((item) => `<a href="#${item.id}" data-level="${item.level}">${escapeHtml(item.title)}</a>`).join("")}
+        <a href="#${escapeHtml(group.item.id)}" data-level="0">Section overview</a>
+        ${group.children.map((item) => `<a href="#${escapeHtml(item.id)}" data-level="${item.level}">${escapeHtml(item.title)}</a>`).join("")}
       </div>
     </details>
   `;
@@ -276,7 +280,8 @@ export function summarizeText(text: string, maxLength = 220) {
   if (normalized.length <= maxLength) {
     return normalized;
   }
-  return `${normalized.slice(0, maxLength - 1).trimEnd()}…`;
+  const excerpt = normalized.slice(0, maxLength - 1).trimEnd().replace(/[\uD800-\uDBFF]$/, "\uFFFD");
+  return `${excerpt}…`;
 }
 
 export function toHtmlParagraph(text: string) {

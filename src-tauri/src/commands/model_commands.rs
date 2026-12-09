@@ -1,19 +1,17 @@
 use crate::domain::model::{ModelCall, ModelDefinition, ModelProvider, ProviderType};
 use crate::error::AppError;
 use crate::persistence::{model_call_repo, model_repo};
-use crate::services::model_service::create_gateway;
 use crate::providers::types::{ChatMessage, CompletionRequest, CompletionResponse};
 use crate::secrets;
+use crate::services::model_service::create_gateway;
 use crate::services::speech_service::resolve_local_runtime_model_path;
 use crate::state::AppState;
 use serde::Deserialize;
-use std::path::PathBuf;
 use std::time::Instant;
 use tauri::State;
 use tracing::warn;
 
 pub(crate) mod local_runtime;
-pub(crate) use local_runtime::{upsert_local_runtime_registration, LocalRuntimeRegistrationInput};
 pub(crate) mod stream;
 mod telemetry;
 use telemetry::{char_count_i64, elapsed_ms, record_model_command_call, ModelCommandCallRecord};
@@ -71,12 +69,14 @@ pub async fn create_provider(
     model_repo::create_provider_configured(
         &state.db,
         &id,
-        &name,
-        &provider_type,
-        &base_url,
-        stored_secret_ref.as_deref(),
-        protocol,
-        profile,
+        model_repo::ProviderConfig {
+            name: &name,
+            provider_type: &provider_type,
+            base_url: &base_url,
+            auth_secret_ref: stored_secret_ref.as_deref(),
+            protocol,
+            completion_profile: profile,
+        },
     )
     .await
 }
@@ -87,6 +87,10 @@ pub async fn list_providers(state: State<'_, AppState>) -> Result<Vec<ModelProvi
 }
 
 #[tauri::command]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "The desktop IPC command preserves its existing flat argument contract"
+)]
 pub async fn update_provider(
     state: State<'_, AppState>,
     id: String,
@@ -99,12 +103,23 @@ pub async fn update_provider(
     enabled: Option<bool>,
 ) -> Result<ModelProvider, AppError> {
     let existing = model_repo::get_provider(&state.db, &id).await?;
-    let next_type = provider_type.as_deref().unwrap_or(existing.provider_type.as_str());
+    let next_type = provider_type
+        .as_deref()
+        .unwrap_or(existing.provider_type.as_str());
     let next_protocol = protocol.as_deref().unwrap_or(&existing.protocol);
     model_repo::validate_provider_protocol(next_type, next_protocol)?;
-    model_repo::validate_completion_profile(next_type, next_protocol, completion_profile.as_deref().unwrap_or(&existing.completion_profile))?;
+    model_repo::validate_completion_profile(
+        next_type,
+        next_protocol,
+        completion_profile
+            .as_deref()
+            .unwrap_or(&existing.completion_profile),
+    )?;
     if base_url.is_some() || provider_type.is_some() {
-        model_repo::validate_provider_base_url(next_type, base_url.as_deref().unwrap_or(&existing.base_url))?;
+        model_repo::validate_provider_base_url(
+            next_type,
+            base_url.as_deref().unwrap_or(&existing.base_url),
+        )?;
     }
     let stored_secret_ref = if let Some(secret_input) = auth_secret_ref.as_deref() {
         secrets::store_updated_provider_secret(&id, secret_input)?
@@ -114,13 +129,15 @@ pub async fn update_provider(
     model_repo::update_provider(
         &state.db,
         &id,
-        name.as_deref(),
-        provider_type.as_deref(),
-        protocol.as_deref(),
-        completion_profile.as_deref(),
-        base_url.as_deref(),
-        stored_secret_ref.as_deref(),
-        enabled,
+        model_repo::ProviderUpdate {
+            name: name.as_deref(),
+            provider_type: provider_type.as_deref(),
+            protocol: protocol.as_deref(),
+            completion_profile: completion_profile.as_deref(),
+            base_url: base_url.as_deref(),
+            auth_secret_ref: stored_secret_ref.as_deref(),
+            enabled,
+        },
     )
     .await
 }
@@ -189,11 +206,17 @@ pub async fn delete_model_definition(
 
 #[tauri::command]
 pub async fn discover_provider_models(
-    state: State<'_, AppState>, id: String, cursor: Option<String>,
+    state: State<'_, AppState>,
+    id: String,
+    cursor: Option<String>,
 ) -> Result<aruvi_model_client::ModelPage, AppError> {
     let provider = model_repo::get_provider(&state.db, &id).await?;
-    if !provider.enabled { return Err(AppError::Validation("Selected provider is disabled".into())); }
-    create_gateway(&provider)?.list_models_page(cursor.as_deref()).await
+    if !provider.enabled {
+        return Err(AppError::Validation("Selected provider is disabled".into()));
+    }
+    create_gateway(&provider)?
+        .list_models_page(cursor.as_deref())
+        .await
 }
 
 #[tauri::command]
@@ -302,7 +325,14 @@ pub async fn list_model_calls(
     before_created_at: Option<String>,
     before_id: Option<String>,
 ) -> Result<Vec<ModelCall>, AppError> {
-    model_call_repo::list_model_calls_filtered(&state.db, limit.unwrap_or(200), None, before_created_at.as_deref(), before_id.as_deref()).await
+    model_call_repo::list_model_calls_filtered(
+        &state.db,
+        limit.unwrap_or(200),
+        None,
+        before_created_at.as_deref(),
+        before_id.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]
@@ -316,46 +346,7 @@ pub async fn read_model_call_snapshot(
     id: String,
     kind: String,
 ) -> Result<String, AppError> {
-    read_snapshot_for_state(&state, &id, &kind, None).await
-}
-
-pub(crate) async fn read_snapshot_for_state(state: &AppState, id: &str, kind: &str, limit: Option<u64>) -> Result<String, AppError> {
-    let call = model_call_repo::get_model_call(&state.db, id).await?;
-    let snapshot_path = match kind {
-        "request" => call.request_snapshot_path,
-        "response" => call.response_snapshot_path,
-        _ => {
-            return Err(AppError::Validation(
-                "snapshot kind must be request or response".to_string(),
-            ))
-        }
-    }
-    .ok_or_else(|| AppError::NotFound(format!("Model call {id} has no {kind} snapshot")))?;
-
-    read_snapshot_file(&state.artifact_base_path, &snapshot_path, limit).await
-}
-
-async fn read_snapshot_file(artifact_base: &std::path::Path, snapshot_path: &str, limit: Option<u64>) -> Result<String, AppError> {
-    use tokio::io::AsyncReadExt;
-    let requested_path = PathBuf::from(snapshot_path);
-    let canonical_path = tokio::fs::canonicalize(&requested_path).await?;
-    let canonical_artifact_base = tokio::fs::canonicalize(artifact_base).await?;
-    if !canonical_path.starts_with(&canonical_artifact_base) {
-        return Err(AppError::Validation(
-            "Snapshot path is outside the artifact directory".to_string(),
-        ));
-    }
-
-    if let Some(limit) = limit {
-        let file = tokio::fs::File::open(canonical_path).await?;
-        if !file.metadata().await?.is_file() { return Err(AppError::Validation("Snapshot is not a regular file".into())); }
-        let mut bytes = Vec::new();
-        file.take(limit + 1).read_to_end(&mut bytes).await?;
-        if bytes.len() as u64 > limit { return Err(AppError::Validation("Snapshot exceeds the remote read limit".into())); }
-        String::from_utf8(bytes).map_err(|_| AppError::Validation("Snapshot is not valid UTF-8".into()))
-    } else {
-        tokio::fs::read_to_string(canonical_path).await.map_err(AppError::from)
-    }
+    crate::services::model_call_snapshots::read_snapshot_for_state(&state, &id, &kind, None).await
 }
 
 #[cfg(test)]
@@ -374,17 +365,39 @@ mod provider_ipc_tests {
             }
             crate::state::AppState::new(db, directory.path().to_path_buf()).await.unwrap()
         });
-        let app = mock_builder().manage(state).invoke_handler(tauri::generate_handler![super::list_model_calls])
-            .build(mock_context(noop_assets())).unwrap();
-        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build().unwrap();
-        let invoke = |body| tauri::test::get_ipc_response(&webview, tauri::webview::InvokeRequest {
-            cmd: "list_model_calls".into(), callback: tauri::ipc::CallbackFn(0), error: tauri::ipc::CallbackFn(1),
-            url: "http://tauri.localhost".parse().unwrap(), body: tauri::ipc::InvokeBody::Json(body),
-            headers: Default::default(), invoke_key: INVOKE_KEY.to_string(),
-        });
-        let legacy = invoke(serde_json::json!({"limit":1})).unwrap().deserialize::<serde_json::Value>().unwrap();
+        let app = mock_builder()
+            .manage(state)
+            .invoke_handler(tauri::generate_handler![super::list_model_calls])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
+        let invoke = |body| {
+            tauri::test::get_ipc_response(
+                &webview,
+                tauri::webview::InvokeRequest {
+                    cmd: "list_model_calls".into(),
+                    callback: tauri::ipc::CallbackFn(0),
+                    error: tauri::ipc::CallbackFn(1),
+                    url: "http://tauri.localhost".parse().unwrap(),
+                    body: tauri::ipc::InvokeBody::Json(body),
+                    headers: Default::default(),
+                    invoke_key: INVOKE_KEY.to_string(),
+                },
+            )
+        };
+        let legacy = invoke(serde_json::json!({"limit":1}))
+            .unwrap()
+            .deserialize::<serde_json::Value>()
+            .unwrap();
         assert_eq!(legacy[0]["id"], "b");
-        let next = invoke(serde_json::json!({"limit":1,"beforeCreatedAt":"2026-01-01 00:00:00","beforeId":"b"})).unwrap().deserialize::<serde_json::Value>().unwrap();
+        let next = invoke(
+            serde_json::json!({"limit":1,"beforeCreatedAt":"2026-01-01 00:00:00","beforeId":"b"}),
+        )
+        .unwrap()
+        .deserialize::<serde_json::Value>()
+        .unwrap();
         assert_eq!(next[0]["id"], "a");
         assert!(invoke(serde_json::json!({"beforeId":"b"})).is_err());
     }
@@ -394,61 +407,79 @@ mod provider_ipc_tests {
         let directory = tempfile::tempdir().unwrap();
         let runtime = tokio::runtime::Runtime::new().unwrap();
         let state = runtime.block_on(async {
-            let db = crate::persistence::db::create_pool(&format!("sqlite:{}", directory.path().join("providers.db").display())).await.unwrap();
-            crate::state::AppState::new(db, directory.path().to_path_buf()).await.unwrap()
+            let db = crate::persistence::db::create_pool(&format!(
+                "sqlite:{}",
+                directory.path().join("providers.db").display()
+            ))
+            .await
+            .unwrap();
+            crate::state::AppState::new(db, directory.path().to_path_buf())
+                .await
+                .unwrap()
         });
-        let app = mock_builder().manage(state)
-            .invoke_handler(tauri::generate_handler![super::create_provider, super::update_provider, super::list_providers])
-            .build(mock_context(noop_assets())).unwrap();
-        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default()).build().unwrap();
+        let app = mock_builder()
+            .manage(state)
+            .invoke_handler(tauri::generate_handler![
+                super::create_provider,
+                super::update_provider,
+                super::list_providers
+            ])
+            .build(mock_context(noop_assets()))
+            .unwrap();
+        let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+            .build()
+            .unwrap();
         let invoke = |cmd: &str, body: serde_json::Value| {
-            tauri::test::get_ipc_response(&webview, tauri::webview::InvokeRequest {
-                cmd: cmd.into(), callback: tauri::ipc::CallbackFn(0), error: tauri::ipc::CallbackFn(1),
-                url: "http://tauri.localhost".parse().unwrap(), body: tauri::ipc::InvokeBody::Json(body),
-                headers: Default::default(), invoke_key: INVOKE_KEY.to_string(),
-            })
+            tauri::test::get_ipc_response(
+                &webview,
+                tauri::webview::InvokeRequest {
+                    cmd: cmd.into(),
+                    callback: tauri::ipc::CallbackFn(0),
+                    error: tauri::ipc::CallbackFn(1),
+                    url: "http://tauri.localhost".parse().unwrap(),
+                    body: tauri::ipc::InvokeBody::Json(body),
+                    headers: Default::default(),
+                    invoke_key: INVOKE_KEY.to_string(),
+                },
+            )
         };
         let created = invoke("create_provider", serde_json::json!({"name":"Reasoning IPC", "providerType":"openai_compatible", "protocol":"openai_compatible", "completionProfile":"openai_reasoning", "baseUrl":"https://example.invalid/v1"}))
             .unwrap().deserialize::<serde_json::Value>().unwrap();
         assert_eq!(created["completion_profile"], "openai_reasoning");
         let id = created["id"].as_str().unwrap();
-        let renamed = invoke("update_provider", serde_json::json!({"id":id,"name":"Renamed IPC"}))
-            .unwrap().deserialize::<serde_json::Value>().unwrap();
+        let renamed = invoke(
+            "update_provider",
+            serde_json::json!({"id":id,"name":"Renamed IPC"}),
+        )
+        .unwrap()
+        .deserialize::<serde_json::Value>()
+        .unwrap();
         assert_eq!(renamed["completion_profile"], "openai_reasoning");
-        assert!(invoke("update_provider", serde_json::json!({"id":id,"protocol":"anthropic"})).is_err());
-        let updated = invoke("update_provider", serde_json::json!({"id":id,"protocol":"anthropic","completionProfile":"standard"}))
-            .unwrap().deserialize::<serde_json::Value>().unwrap();
+        assert!(invoke(
+            "update_provider",
+            serde_json::json!({"id":id,"protocol":"anthropic"})
+        )
+        .is_err());
+        let updated = invoke(
+            "update_provider",
+            serde_json::json!({"id":id,"protocol":"anthropic","completionProfile":"standard"}),
+        )
+        .unwrap()
+        .deserialize::<serde_json::Value>()
+        .unwrap();
         assert_eq!(updated["protocol"], "anthropic");
         assert_eq!(updated["completion_profile"], "standard");
         let legacy = invoke("create_provider", serde_json::json!({"name":"Legacy IPC", "providerType":"openai_compatible", "baseUrl":"https://example.invalid/v1"}))
             .unwrap().deserialize::<serde_json::Value>().unwrap();
         assert_eq!(legacy["completion_profile"], "standard");
-        let listed = invoke("list_providers", serde_json::json!({})).unwrap().deserialize::<serde_json::Value>().unwrap();
-        assert!(listed.as_array().unwrap().iter().any(|p| p["id"] == id && p["completion_profile"] == "standard"));
-    }
-}
-
-#[cfg(test)]
-mod remote_snapshot_tests {
-    use super::*;
-
-    #[tokio::test]
-    async fn snapshot_reads_are_confined_and_bounded() {
-        let dir = std::env::temp_dir().join(format!("aruvi-snapshot-{}", uuid::Uuid::new_v4()));
-        let artifacts = dir.join("artifacts");
-        tokio::fs::create_dir_all(&artifacts).await.unwrap();
-        let valid = artifacts.join("request.json");
-        let outside = dir.join("outside.txt");
-        tokio::fs::write(&valid, "snapshot").await.unwrap();
-        tokio::fs::write(&outside, "private").await.unwrap();
-        assert_eq!(read_snapshot_file(&artifacts, valid.to_str().unwrap(), Some(8)).await.unwrap(), "snapshot");
-        assert!(read_snapshot_file(&artifacts, valid.to_str().unwrap(), Some(7)).await.is_err());
-        assert!(read_snapshot_file(&artifacts, outside.to_str().unwrap(), Some(100)).await.is_err());
-        #[cfg(unix)] {
-            let link = artifacts.join("escape");
-            std::os::unix::fs::symlink(&outside, &link).unwrap();
-            assert!(read_snapshot_file(&artifacts, link.to_str().unwrap(), Some(100)).await.is_err());
-        }
-        tokio::fs::remove_dir_all(dir).await.unwrap();
+        let listed = invoke("list_providers", serde_json::json!({}))
+            .unwrap()
+            .deserialize::<serde_json::Value>()
+            .unwrap();
+        assert!(listed
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|p| p["id"] == id && p["completion_profile"] == "standard"));
     }
 }

@@ -113,6 +113,7 @@ pub async fn rename_planner_draft_node(
         _ => json!({ "type": "update_node" }),
     };
     let plan = PlannerPlan {
+        proposal_id: None,
         assistant_response: format!(
             "Renamed draft {} to \"{}\".",
             renamed.node_type.replace('_', " "),
@@ -203,6 +204,7 @@ pub async fn add_planner_draft_child(
         service.save_session(&session_id, session.clone());
     }
     let plan = PlannerPlan {
+        proposal_id: None,
         assistant_response: format!(
             "Added draft {} \"{}\" under \"{}\".",
             created.node_type.replace('_', " "),
@@ -319,6 +321,7 @@ pub async fn delete_planner_draft_node(
         _ => json!({ "type": "delete_node" }),
     };
     let plan = PlannerPlan {
+        proposal_id: None,
         assistant_response: format!(
             "Removed draft {} \"{}\".",
             removed.node_type.replace('_', " "),

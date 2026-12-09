@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+"""Run a real Model Host coding workflow against an isolated native Studio database."""
+import argparse
+import contextlib
+import importlib.machinery
+import json
+import os
+import re
+from pathlib import Path
+import secrets
+import select
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from real_coding_review import build_multifile_review, build_multifile_syntax_check
+
+root = Path(__file__).resolve().parent.parent
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("binary", type=Path, help="Tauri-free server binary, or standalone MCP binary with --transport stdio")
+parser.add_argument("host_worktree", type=Path, help="Running native Model Host checkout")
+parser.add_argument("--model", default="qwen25-coder-7b-q4")
+parser.add_argument("--scenario", choices=("new-module", "extend-module", "multi-file"), default="new-module")
+parser.add_argument("--sdk-dir", type=Path, help="Official MCP TypeScript SDK package directory")
+parser.add_argument("--transport", choices=("http", "stdio"), default="http", help="stdio requires the official SDK and standalone MCP binary")
+parser.add_argument("--expect-test-failure", action="store_true", help="Require the test gate to reject an intentionally missing fixture file")
+args = parser.parse_args()
+if args.transport == "stdio" and not args.sdk_dir:
+    parser.error("--transport stdio requires --sdk-dir")
+
+
+def git(env, *args, check=True):
+    return subprocess.run(["git", *map(str, args)], env=env, check=check, text=True, capture_output=True)
+
+
+def stop(process):
+    if process and process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
+
+
+def stop_bridge(process):
+    if process and process.poll() is None:
+        if process.stdin:
+            process.stdin.close()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            stop(process)
+
+
+def cleanup_review(name, owner):
+    if not name or not owner:
+        return
+    inspected = subprocess.run(["docker", "inspect", "--format", '{{ index .Config.Labels "aruvi.fixture.owner" }}', name], text=True, capture_output=True, check=False)
+    if inspected.returncode == 0 and inspected.stdout.strip() == owner:
+        subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+
+
+server = None
+review_container = review_owner = None
+try:
+    binary = args.binary.resolve(strict=True)
+    host = args.host_worktree.resolve(strict=True)
+    sdk = args.sdk_dir.resolve(strict=True) if args.sdk_dir else None
+    config = importlib.machinery.SourceFileLoader("native_model_host_config", str(root / "scripts/configure-native-model-host")).load_module()
+    host_port, host_token = config.read_host(host, "worktree")
+    node = shutil.which("node")
+    if not node:
+        raise ValueError("Node is required for the non-executing syntax check")
+    image = subprocess.check_output(["docker", "image", "inspect", "node:22-bookworm-slim", "--format", "{{.Id}}"], text=True).strip()
+    if not image.startswith("sha256:"):
+        raise ValueError("A locally available Node review image is required")
+    with tempfile.TemporaryDirectory(prefix="aruvi-real-mcp-workflow-") as directory, contextlib.ExitStack() as cleanup:
+        data = Path(directory)
+        repo, origin = data / "repo", data / "origin.git"
+        repo.mkdir()
+        environment = {key: value for key, value in os.environ.items() if not key.startswith(("ARUVI_", "GIT_"))}
+        environment.update(XDG_CONFIG_HOME=str(data / "config"), GIT_CONFIG_GLOBAL=os.devnull,
+                           GIT_CONFIG_NOSYSTEM="1", GIT_TERMINAL_PROMPT="0")
+        git(environment, "-c", "init.templateDir=", "init", "-q", "-b", "main", repo)
+        git(environment, "-c", "init.templateDir=", "init", "-q", "--bare", origin)
+        git(environment, "-C", repo, "config", "user.name", "Isolated fixture")
+        git(environment, "-C", repo, "config", "user.email", "fixture@example.invalid")
+        (repo / "README.md").write_text("Isolated coding fixture\n")
+        original = "function sumEven(numbers) { return numbers.filter(n => n % 2 === 0).reduce((a, b) => a + b, 0); }\nmodule.exports = { sumEven };\n"
+        if args.scenario == "extend-module":
+            (repo / "src").mkdir()
+            (repo / "src/math.js").write_text(original)
+        git(environment, "-C", repo, "add", "README.md")
+        if args.scenario == "extend-module":
+            git(environment, "-C", repo, "add", "src/math.js")
+        git(environment, "-C", repo, "commit", "-q", "-m", "initial")
+        git(environment, "-C", repo, "remote", "add", "origin", origin)
+        git(environment, "-C", repo, "push", "-q", "-u", "origin", "main")
+        credential = data / "llm-config.json"
+        credential.write_text(json.dumps({"refs": {"real-workflow": host_token}}))
+        credential.chmod(0o600)
+        with socket.socket() as listener:
+            listener.bind(("127.0.0.1", 0))
+            port = listener.getsockname()[1]
+        token = secrets.token_urlsafe(32)
+        environment.update(ARUVI_APP_DATA_DIR=str(data), ARUVI_DB_PATH=str(data / "studio.db"),
+                           ARUVI_LLM_CONFIG_PATH=str(credential), ARUVI_WEBHOOK_HOST="127.0.0.1", ARUVI_WEBHOOK_PORT=str(port),
+                           ARUVI_MCP_API_TOKEN=token, ARUVI_MOBILE_API_TOKEN=token)
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        base = f"http://127.0.0.1:{port}"
+        if args.transport == "http":
+            server = subprocess.Popen([str(binary)], env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            cleanup.callback(stop, server)
+            for attempt in range(150):
+                if server.poll() is not None:
+                    raise RuntimeError("Studio exited during startup")
+                try:
+                    with opener.open(base + "/health", timeout=2) as response:
+                        if response.status == 200:
+                            break
+                except (OSError, urllib.error.URLError):
+                    time.sleep(0.1)
+            else:
+                raise RuntimeError("Studio did not become ready")
+
+        bridge = None
+        if sdk:
+            bridge = subprocess.Popen([node, str(root / "scripts/real-workflow-mcp-sdk-bridge.mjs"), str(sdk)],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                      text=True, bufsize=1, env=environment)
+            cleanup.callback(stop_bridge, bridge)
+
+            def sdk_request(message):
+                bridge.stdin.write(json.dumps(message) + "\n")
+                bridge.stdin.flush()
+                if not select.select([bridge.stdout], [], [], 320)[0]:
+                    raise RuntimeError("MCP SDK request timed out")
+                line = bridge.stdout.readline()
+                if not line:
+                    raise RuntimeError("MCP SDK bridge exited")
+                response = json.loads(line)
+                if not response.get("ok"):
+                    kind = response.get("kind")
+                    if kind not in ("tool_error", "invalid_result", "transport_or_client_error"):
+                        kind = "unknown"
+                    action = message.get("action", "connect")
+                    raise RuntimeError(f"MCP SDK {action} failed ({kind})")
+                return response.get("value")
+
+            sdk_request({"connect": True, **({"binary": str(binary)} if args.transport == "stdio" else {"url": base + "/api/mcp", "token": token})})
+
+        def call(tool, action, arguments):
+            if bridge:
+                return sdk_request({"tool": tool, "action": action, "arguments": arguments})
+            payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": {"action": action, "arguments": arguments}}}).encode()
+            request = urllib.request.Request(base + "/api/mcp", data=payload, headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"})
+            with opener.open(request, timeout=300) as response:
+                reply = json.load(response)
+            if "error" in reply or reply.get("result", {}).get("isError"):
+                raise RuntimeError("MCP action failed: " + action)
+            return reply["result"]["structuredContent"]["result"]
+
+        provider = call("aruvi_models", "create_provider", {"name": "Real model fixture", "base_url": f"http://127.0.0.1:{host_port}/v1", "auth_secret_ref": "ref:real-workflow"})
+        model = call("aruvi_models", "create_model_definition", {"provider_id": provider["id"], "name": args.model})
+        for agent in call("aruvi_agents", "list_agent_definitions", {}):
+            if agent["enabled"]:
+                call("aruvi_agents", "set_primary_agent_model_binding", {"agent_id": agent["id"], "model_id": model["id"]})
+        syntax_check = data / "check-multifile.cjs"
+        if args.scenario == "multi-file":
+            syntax_check.write_text(build_multifile_syntax_check())
+        test_argv = [node, str(syntax_check)] if args.scenario == "multi-file" else [node, "--check", "src/math.js"]
+        if args.expect_test_failure:
+            test_argv = [node, "--check", "src/aruvi-intentionally-missing.js"]
+        for key, value in [("workflow.auto_start_after_work_item_approval", "false"), ("workflow.auto_approve_plan", "false"),
+                           ("workflow.auto_approve_test_review", "false"), ("workflow.test_argv", json.dumps(test_argv))]:
+            call("aruvi_settings", "set_setting", {"key": key, "value": value})
+        product = call("aruvi_catalog", "create_product", {"name": "Isolated real coding workflow"})
+        registered = call("aruvi_repositories", "register_repository", {"name": "Real workflow fixture", "local_path": str(repo), "default_branch": "main"})
+        call("aruvi_repositories", "attach_repository", {"scope_type": "product", "scope_id": product["id"], "repository_id": registered["id"], "is_default": True})
+        description = ("Edit the existing src/math.js. Preserve sumEven and add clamp(value, min, max). Return min if value is below min, max if above max, otherwise return value. Throw RangeError if min is greater than max. Export both functions through module.exports."
+                       if args.scenario == "extend-module" else
+                       "Create src/math.js exporting sumEven(numbers), the sum of even integers, returning 0 for an empty array. Create src/index.js that imports sumEven from ./math and exports both sumEven and squareEvenSum(numbers). squareEvenSum must call the imported sumEven and return the square of its result. Use CommonJS module.exports."
+                       if args.scenario == "multi-file" else "Create src/math.js containing function sumEven(numbers) that returns the sum of even integers, and export it as module.exports = { sumEven }. Return 0 for an empty array.")
+        title = {"extend-module": "Extend math module", "multi-file": "Create linked math modules", "new-module": "Add sumEven"}[args.scenario]
+        item = call("aruvi_work_items", "create_work_item", {"product_id": product["id"], "title": title, "description": description, "work_item_type": "task"})
+        call("aruvi_checkpoints", "approve_work_item", {"work_item_id": item["id"]})
+        run_id = call("aruvi_workflows", "start_work_item_workflow", {"work_item_id": item["id"]})["workflow_run_id"]
+        run = call("aruvi_workflows", "get_workflow_run", {"workflow_run_id": run_id})
+        if run["current_stage"] != "pending_plan_approval":
+            raise RuntimeError("Workflow did not reach plan approval")
+        print("Real-model workflow reached plan approval.", flush=True)
+        def origin_unchanged():
+            listing = git(environment, "--git-dir", origin, "ls-tree", "-r", "--name-only", "main", "--", "src/math.js", "src/index.js", check=False)
+            if listing.returncode != 0:
+                raise RuntimeError("Could not inspect the disposable Git origin")
+            present = set(listing.stdout.splitlines())
+            if args.scenario == "extend-module":
+                if "src/math.js" not in present:
+                    return False
+                prior = git(environment, "--git-dir", origin, "show", "main:src/math.js", check=False)
+                return prior.returncode == 0 and prior.stdout == original
+            return not ({"src/math.js", "src/index.js"} if args.scenario == "multi-file" else {"src/math.js"}) & present
+
+        try:
+            call("aruvi_workflows", "handle_workflow_user_action", {"workflow_run_id": run_id, "action": "approve"})
+        except (RuntimeError, OSError, urllib.error.URLError) as failure:
+            if not origin_unchanged():
+                raise RuntimeError("Fixture origin changed during failed workflow")
+            print("Failed workflow left the disposable Git origin unchanged.", flush=True)
+            report = None
+            try:
+                artifacts = call("aruvi_checkpoints", "list_work_item_artifacts", {"work_item_id": item["id"]})
+                matches = [entry for entry in artifacts if entry.get("artifact_type") == "workflow_test_result" and entry.get("workflow_run_id") == run_id]
+                if len(matches) == 1:
+                    report = json.loads(call("aruvi_checkpoints", "read_artifact_content", {"artifact_id": matches[0]["id"]})["content"])
+                    status = report.get("status") if report.get("status") in ("passed", "failed", "skipped") else "unknown"
+                    exit_code = report.get("exit_code") if isinstance(report.get("exit_code"), int) else None
+                    print(f"Workflow test artifact: status={status}, exit_code={exit_code}, timed_out={report.get('timed_out') is True}", flush=True)
+            except (RuntimeError, OSError, ValueError, KeyError, TypeError, urllib.error.URLError):
+                print("Workflow test artifact unavailable.", flush=True)
+            if args.expect_test_failure:
+                if not report or report.get("status") != "failed" or "aruvi-intentionally-missing.js" not in report.get("stderr", ""):
+                    raise RuntimeError("Workflow failed for a reason other than the intentional missing file") from failure
+                print("The test gate rejected the intentionally missing file.", flush=True)
+                sys.exit(0)
+            raise
+        if args.expect_test_failure:
+            raise RuntimeError("Expected the intentionally missing file to fail the test gate")
+        run = call("aruvi_workflows", "get_workflow_run", {"workflow_run_id": run_id})
+        if run["current_stage"] != "pending_test_review":
+            raise RuntimeError("Workflow did not reach test review")
+        if not origin_unchanged():
+            raise RuntimeError("Fixture origin changed before test review")
+        code = call("aruvi_repositories", "read_repository_file", {"repository_id": registered["id"], "relative_path": "src/math.js"})["content"]
+        index_code = call("aruvi_repositories", "read_repository_file", {"repository_id": registered["id"], "relative_path": "src/index.js"})["content"] if args.scenario == "multi-file" else None
+        if any(not source or len(source.encode()) > 8192 for source in ([code, index_code] if index_code is not None else [code])):
+            raise RuntimeError("Generated file missing or oversized")
+        if any(len(re.findall(r"\bfunction\s+" + name + r"\s*\(", source)) > 1 for source in ([code, index_code] if index_code is not None else [code]) for name in ("sumEven", "clamp", "squareEvenSum")):
+            raise RuntimeError("Generated code contains duplicate fixture functions")
+        sentinel = "review-passed-" + secrets.token_hex(16)
+        clamp_assertions = "const c=module.exports.clamp;a.equal(c(-5,0,10),0);a.equal(c(5,0,10),5);a.equal(c(12,0,10),10);a.throws(()=>c(3,9,1),RangeError);" if args.scenario == "extend-module" else ""
+        assertions = "\n;(()=>{const a=require('node:assert/strict');a.equal(module.exports.sumEven([1,2,3,4]),6);a.equal(module.exports.sumEven([]),0);a.equal(module.exports.sumEven([-2,3,8]),6);" + clamp_assertions + "console.log(" + json.dumps(sentinel) + ");})();\n"
+        review_code = build_multifile_review(code, index_code) + "\nconsole.log(" + json.dumps(sentinel) + ");\n" if index_code is not None else code + assertions
+        review_container = "aruvi-native-review-" + secrets.token_hex(8)
+        review_owner = secrets.token_hex(16)
+        if subprocess.run(["docker", "inspect", review_container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False).returncode == 0:
+            raise RuntimeError("Review container name already exists")
+        try:
+            review = subprocess.run(["docker", "run", "--rm", "-i", "--name", review_container, "--label", "aruvi.fixture.owner=" + review_owner, "--network", "none", "--read-only", "--memory", "256m", "--cpus", "1", "--pids-limit", "32", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--user", "65534:65534", image, "node"], input=review_code, text=True, capture_output=True, timeout=30)
+            if review.returncode or sentinel not in review.stdout.splitlines():
+                if not origin_unchanged():
+                    raise RuntimeError("Fixture origin changed during failed behavioral review")
+                print("Failed behavioral review left the disposable Git origin unchanged.", flush=True)
+                detail = review.stderr.strip()[:1000] or "No successful review marker"
+                raise RuntimeError("Generated code failed isolated behavioral review: " + detail)
+        finally:
+            cleanup_review(review_container, review_owner)
+            review_container = review_owner = None
+        print("Generated code passed syntax and isolated behavioral checks; origin is unchanged.", flush=True)
+        call("aruvi_workflows", "handle_workflow_user_action", {"workflow_run_id": run_id, "action": "approve"})
+        run = call("aruvi_workflows", "get_workflow_run", {"workflow_run_id": run_id})
+        if run["current_stage"] != "done":
+            raise RuntimeError("Workflow did not finish")
+        delivered = git(environment, "--git-dir", origin, "show", "main:src/math.js").stdout
+        if delivered != code:
+            raise RuntimeError("Fixture origin did not receive the reviewed file")
+        if index_code is not None and git(environment, "--git-dir", origin, "show", "main:src/index.js").stdout != index_code:
+            raise RuntimeError("Fixture origin did not receive the reviewed entry file")
+        print("Real-model MCP workflow delivered the reviewed file to the disposable Git origin.")
+        stop(server)
+        server = None
+except (OSError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError, urllib.error.URLError) as error:
+    print(f"Native real-model workflow failed: {type(error).__name__}: {error if not isinstance(error, subprocess.CalledProcessError) else 'fixture command failed'}", file=sys.stderr)
+    sys.exit(1)
+finally:
+    stop(server)
+    cleanup_review(review_container, review_owner)

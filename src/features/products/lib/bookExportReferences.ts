@@ -13,6 +13,8 @@ export type ReferenceAtlasEntry = {
 };
 
 export function renderReferenceUri(uri: string, renderMode: BookExportRenderMode): string {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_reference_uri?: (uri: string, mode: string) => string }).__aruvi_product_book_reference_uri;
+  if (native) return native(uri, renderMode);
   if (!uri) return "";
   const escaped = escapeHtml(uri);
   const safeExternal = /^(?:https?:\/\/|mailto:|tel:)/i.test(uri) && !/[\u0000-\u0020\u007f]/.test(uri);
@@ -23,6 +25,8 @@ export function renderReferenceUri(uri: string, renderMode: BookExportRenderMode
 }
 
 export function renderBookReferencesHtml(references: ProductReference[], renderMode: BookExportRenderMode): string {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_references?: (references: ProductReference[], mode: string) => string }).__aruvi_product_book_references;
+  if (native) return native(references, renderMode);
   if (references.length === 0) {
     return "";
   }
@@ -46,6 +50,8 @@ export function filterBookReferences(
   tree: ProductTree | undefined,
   references: ProductReference[],
 ): ProductReference[] {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_filter_references?: (id: string, nodes: HierarchyTreeNode[], references: ProductReference[]) => string }).__aruvi_product_book_filter_references;
+  if (native) return (JSON.parse(native(product.id, tree?.roots ?? [], references)) as number[]).map((index) => references[index]);
   const scopeLabels = buildReferenceScopeLabels(product, tree);
   return references.filter((reference) => scopeLabels.has(getReferenceScopeKey(reference)));
 }
@@ -55,6 +61,8 @@ export function buildReferenceAtlas(
   tree: ProductTree | undefined,
   references: ProductReference[],
 ): ReferenceAtlasEntry[] {
+  const native = (globalThis as typeof globalThis & { __aruvi_product_book_reference_atlas?: (id: string, name: string, nodes: HierarchyTreeNode[], references: ProductReference[]) => string }).__aruvi_product_book_reference_atlas;
+  if (native) return JSON.parse(native(product.id, product.name, tree?.roots ?? [], references)) as ReferenceAtlasEntry[];
   const scopeLabels = buildReferenceScopeLabels(product, tree);
   return references.map((reference) => ({
     id: reference.id,

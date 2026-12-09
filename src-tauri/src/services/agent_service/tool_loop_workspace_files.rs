@@ -2,6 +2,7 @@ use crate::error::AppError;
 use crate::execution::workspace::WorkItemWorkspace;
 use crate::services::agent_execution_limits::{self, AgentExecutionBoundaries};
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 
 pub(super) async fn read_workspace_file(
@@ -23,6 +24,7 @@ pub(super) async fn read_workspace_file(
     }
 
     let content = workspace.read_file(&normalized).await?;
+    let sha256 = format!("{:x}", Sha256::digest(content.as_bytes()));
     let total_chars = agent_execution_limits::char_count(&content);
     let max_chars_per_read = agent_execution_limits::max_read_file_chars(boundaries);
     let requested_offset = arguments
@@ -80,6 +82,7 @@ pub(super) async fn read_workspace_file(
         "max_chars_per_read": max_chars_per_read,
         "selection_total_chars": selected_total_chars,
         "file_total_chars": total_chars,
+        "sha256": sha256,
         "selection_start_line": selected_start_line,
         "selection_end_line": selected_end_line,
         "file_total_lines": total_lines,
@@ -180,12 +183,22 @@ pub(super) async fn replace_workspace_range(
         )));
     }
 
-    if !arguments.get("allow_adjacent_duplicate").and_then(Value::as_bool).unwrap_or(false) {
+    if !arguments
+        .get("allow_adjacent_duplicate")
+        .and_then(Value::as_bool)
+        .unwrap_or(false)
+    {
         if let Some(line) = duplicated_boundary_line(&lines, start_line, end_line, replacement) {
             return Err(AppError::Validation(format!("Replacement repeats unchanged neighboring line {line}; reread the file and adjust the range or set allow_adjacent_duplicate=true if intentional.")));
         }
     }
-    let updated = merge_replacement_lines(&lines, start_line, end_line, replacement, had_trailing_newline);
+    let updated = merge_replacement_lines(
+        &lines,
+        start_line,
+        end_line,
+        replacement,
+        had_trailing_newline,
+    );
     agent_execution_limits::ensure_write_limit(&updated, boundaries)?;
     workspace.write_file(&normalized, &updated).await?;
     changed_files.insert(normalized.clone());
@@ -200,14 +213,29 @@ pub(super) async fn replace_workspace_range(
 
 // Catch substantial exact context accidentally included outside the selected
 // range. Short punctuation and deliberate duplication are not blocked.
-fn duplicated_boundary_line(lines: &[String], start: usize, end: usize, replacement: &str) -> Option<usize> {
+fn duplicated_boundary_line(
+    lines: &[String],
+    start: usize,
+    end: usize,
+    replacement: &str,
+) -> Option<usize> {
     let mut replacement_lines: Vec<&str> = replacement.split('\n').collect();
-    if replacement.ends_with('\n') { replacement_lines.pop(); }
+    if replacement.ends_with('\n') {
+        replacement_lines.pop();
+    }
     let substantial_match = |left: &str, right: &str| left.trim().len() >= 32 && left == right;
-    if start > 1 && replacement_lines.first().is_some_and(|line| substantial_match(&lines[start - 2], line)) {
+    if start > 1
+        && replacement_lines
+            .first()
+            .is_some_and(|line| substantial_match(&lines[start - 2], line))
+    {
         return Some(start - 1);
     }
-    if end < lines.len() && replacement_lines.last().is_some_and(|line| substantial_match(&lines[end], line)) {
+    if end < lines.len()
+        && replacement_lines
+            .last()
+            .is_some_and(|line| substantial_match(&lines[end], line))
+    {
         return Some(end + 1);
     }
     None
@@ -215,47 +243,29 @@ fn duplicated_boundary_line(lines: &[String], start: usize, end: usize, replacem
 
 // A final newline terminates the last replacement line; it is not an extra
 // empty line. Additional final newlines continue to represent blank lines.
-fn merge_replacement_lines(lines: &[String], start: usize, end: usize, replacement: &str, trailing_newline: bool) -> String {
-    let mut replacement_lines = replacement.split('\n').map(str::to_owned).collect::<Vec<_>>();
-    if replacement.ends_with('\n') { replacement_lines.pop(); }
+fn merge_replacement_lines(
+    lines: &[String],
+    start: usize,
+    end: usize,
+    replacement: &str,
+    trailing_newline: bool,
+) -> String {
+    let mut replacement_lines = replacement
+        .split('\n')
+        .map(str::to_owned)
+        .collect::<Vec<_>>();
+    if replacement.ends_with('\n') {
+        replacement_lines.pop();
+    }
     let mut merged = Vec::with_capacity(lines.len() - (end - start + 1) + replacement_lines.len());
     merged.extend_from_slice(&lines[..start - 1]);
     merged.extend(replacement_lines);
     merged.extend_from_slice(&lines[end..]);
     let mut updated = merged.join("\n");
-    if trailing_newline { updated.push('\n'); }
+    if trailing_newline {
+        updated.push('\n');
+    }
     updated
-}
-
-#[cfg(test)]
-mod replacement_line_tests {
-    use super::{duplicated_boundary_line, merge_replacement_lines};
-
-    #[test]
-    fn detects_substantial_neighboring_context_without_blocking_short_lines() {
-        let previous = "function sumEven(numbers) { return numbers.filter(n => n % 2 === 0); }";
-        let next = "module.exports = { sumEven, clamp, normalize, parse };";
-        let lines = vec![previous.into(), "replace".into(), next.into()];
-        assert_eq!(duplicated_boundary_line(&lines, 2, 2, &format!("{previous}\nreplacement")), Some(1));
-        assert_eq!(duplicated_boundary_line(&lines, 2, 2, &format!("replacement\n{next}\n")), Some(3));
-        assert_eq!(duplicated_boundary_line(&["}".into(), "replace".into()], 2, 2, "}\nnew"), None);
-        assert_eq!(duplicated_boundary_line(&lines, 2, 2, "different code"), None);
-    }
-
-    #[test]
-    fn newline_terminated_replacements_do_not_add_an_extra_blank_line() {
-        let lines = vec!["first".into(), "middle".into(), "last".into()];
-        for (start, end, replacement, expected) in [
-            (1, 1, "one\n", "one\nmiddle\nlast\n"),
-            (2, 2, "two\n", "first\ntwo\nlast\n"),
-            (3, 3, "three\n", "first\nmiddle\nthree\n"),
-            (2, 2, "two\n\n", "first\ntwo\n\nlast\n"),
-            (2, 2, "", "first\n\nlast\n"),
-        ] {
-            assert_eq!(merge_replacement_lines(&lines, start, end, replacement, true), expected);
-        }
-        assert_eq!(merge_replacement_lines(&lines, 3, 3, "three\n", false), "first\nmiddle\nthree");
-    }
 }
 
 fn select_line_range(
@@ -294,4 +304,53 @@ fn select_line_range(
         Some(end),
         total_lines,
     ))
+}
+
+#[cfg(test)]
+mod replacement_line_tests {
+    use super::{duplicated_boundary_line, merge_replacement_lines};
+
+    #[test]
+    fn detects_substantial_neighboring_context_without_blocking_short_lines() {
+        let previous = "function sumEven(numbers) { return numbers.filter(n => n % 2 === 0); }";
+        let next = "module.exports = { sumEven, clamp, normalize, parse };";
+        let lines = vec![previous.into(), "replace".into(), next.into()];
+        assert_eq!(
+            duplicated_boundary_line(&lines, 2, 2, &format!("{previous}\nreplacement")),
+            Some(1)
+        );
+        assert_eq!(
+            duplicated_boundary_line(&lines, 2, 2, &format!("replacement\n{next}\n")),
+            Some(3)
+        );
+        assert_eq!(
+            duplicated_boundary_line(&["}".into(), "replace".into()], 2, 2, "}\nnew"),
+            None
+        );
+        assert_eq!(
+            duplicated_boundary_line(&lines, 2, 2, "different code"),
+            None
+        );
+    }
+
+    #[test]
+    fn newline_terminated_replacements_do_not_add_an_extra_blank_line() {
+        let lines = vec!["first".into(), "middle".into(), "last".into()];
+        for (start, end, replacement, expected) in [
+            (1, 1, "one\n", "one\nmiddle\nlast\n"),
+            (2, 2, "two\n", "first\ntwo\nlast\n"),
+            (3, 3, "three\n", "first\nmiddle\nthree\n"),
+            (2, 2, "two\n\n", "first\ntwo\n\nlast\n"),
+            (2, 2, "", "first\n\nlast\n"),
+        ] {
+            assert_eq!(
+                merge_replacement_lines(&lines, start, end, replacement, true),
+                expected
+            );
+        }
+        assert_eq!(
+            merge_replacement_lines(&lines, 3, 3, "three\n", false),
+            "first\nmiddle\nthree"
+        );
+    }
 }

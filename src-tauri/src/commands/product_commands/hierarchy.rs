@@ -18,8 +18,17 @@ pub async fn render_product_book(
     format: crate::services::product_book_renderer::ProductBookFormat,
     render_mode: crate::services::product_book_renderer::ProductBookRenderMode,
     trim_preset: crate::services::product_book_renderer::ProductBookTrim,
+    locale: Option<String>,
 ) -> Result<serde_json::Value, crate::error::AppError> {
-    crate::services::product_book_renderer::render_product_book_for_product(&state.db, &product_id, format, render_mode, trim_preset).await
+    crate::services::product_book_renderer::render_product_book_for_product_with_locale(
+        &state.db,
+        &product_id,
+        format,
+        render_mode,
+        trim_preset,
+        locale,
+    )
+    .await
 }
 use crate::domain::product::{
     Capability, NodeKindConversionResult, ProductArea, ProductTree, ProductTreeSummary,

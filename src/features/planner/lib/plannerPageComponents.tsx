@@ -2,6 +2,7 @@ import React from "react";
 
 import { styles } from "./plannerPageStyles";
 import { getPlannerNodeType } from "./plannerDraftTree";
+import { hasPlannerOperation } from "./plannerConfirmation";
 import type { PendingPlan, PlannerTreeNode } from "./plannerPageTypes";
 
 export function TreeNodeView({ node }: { node: PlannerTreeNode }) {
@@ -128,7 +129,7 @@ export function PlannerComposer({
             Open Review
           </button>
           <button style={styles.btnGhost} onClick={onConfirm} disabled={isPlannerBusy}>
-            Apply Design
+            {hasPlannerOperation(pendingPlan?.plan) ? "Prepare Action Confirmation" : "Apply Design"}
           </button>
           <button style={styles.btnDanger} onClick={onDismiss} disabled={isPlannerBusy}>
             Clear Design

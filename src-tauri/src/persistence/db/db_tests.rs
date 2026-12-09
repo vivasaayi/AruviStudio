@@ -17,10 +17,23 @@ async fn create_test_pool(name: &str) -> SqlitePool {
 
 #[tokio::test]
 async fn linked_sqlite_includes_wal_disclosure_fix() {
-    let pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
-    let version: String = sqlx::query_scalar("SELECT sqlite_version()").fetch_one(&pool).await.unwrap();
-    let parts: Vec<u32> = version.split('.').map(|part| part.parse().unwrap()).collect();
-    assert!(parts.len() == 3 && (parts[0], parts[1], parts[2]) >= (3, 54, 0), "SQLite {version} predates the WAL disclosure fix");
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    let version: String = sqlx::query_scalar("SELECT sqlite_version()")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    let parts: Vec<u32> = version
+        .split('.')
+        .map(|part| part.parse().unwrap())
+        .collect();
+    assert!(
+        parts.len() == 3 && (parts[0], parts[1], parts[2]) >= (3, 54, 0),
+        "SQLite {version} predates the WAL disclosure fix"
+    );
 }
 
 #[tokio::test]
@@ -147,19 +160,51 @@ async fn migrate_through_version(pool: &SqlitePool, version: i64) {
 async fn channel_product_scope_migration_preserves_legacy_bindings() {
     let (pool, _) = create_unmigrated_test_pool("channel_product_scope").await;
     migrate_through_version(&pool, 52).await;
-    sqlx::query("INSERT INTO planner_sessions(id) VALUES('legacy-session')").execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO planner_sessions(id) VALUES('legacy-session')")
+        .execute(&pool)
+        .await
+        .unwrap();
     sqlx::query("INSERT INTO planner_channel_bindings(id,channel,remote_user_id,remote_conversation_id,planner_session_id) VALUES('legacy-binding','twilio_whatsapp','user','conversation','legacy-session')").execute(&pool).await.unwrap();
     sqlx::migrate!("./migrations").run(&pool).await.unwrap();
-    let binding = crate::persistence::planner_repo::get_channel_binding(&pool, "twilio_whatsapp", "conversation").await.unwrap().unwrap();
+    let binding = crate::persistence::planner_repo::get_channel_binding(
+        &pool,
+        "twilio_whatsapp",
+        "conversation",
+    )
+    .await
+    .unwrap()
+    .unwrap();
     assert_eq!(binding.planner_session_id, "legacy-session");
     assert_eq!(binding.product_id, None);
-    sqlx::query("INSERT INTO products(id,name) VALUES('channel-product','Channel product')").execute(&pool).await.unwrap();
+    sqlx::query("INSERT INTO products(id,name) VALUES('channel-product','Channel product')")
+        .execute(&pool)
+        .await
+        .unwrap();
     sqlx::query("UPDATE planner_channel_bindings SET product_id='channel-product' WHERE id='legacy-binding'").execute(&pool).await.unwrap();
-    assert!(sqlx::query("UPDATE planner_channel_bindings SET product_id='missing' WHERE id='legacy-binding'").execute(&pool).await.is_err());
-    sqlx::query("DELETE FROM products WHERE id='channel-product'").execute(&pool).await.unwrap();
-    let binding = crate::persistence::planner_repo::get_channel_binding(&pool, "twilio_whatsapp", "conversation").await.unwrap().unwrap();
+    assert!(sqlx::query(
+        "UPDATE planner_channel_bindings SET product_id='missing' WHERE id='legacy-binding'"
+    )
+    .execute(&pool)
+    .await
+    .is_err());
+    sqlx::query("DELETE FROM products WHERE id='channel-product'")
+        .execute(&pool)
+        .await
+        .unwrap();
+    let binding = crate::persistence::planner_repo::get_channel_binding(
+        &pool,
+        "twilio_whatsapp",
+        "conversation",
+    )
+    .await
+    .unwrap()
+    .unwrap();
     assert_eq!(binding.product_id, None);
-    assert!(sqlx::query("PRAGMA foreign_key_check").fetch_all(&pool).await.unwrap().is_empty());
+    assert!(sqlx::query("PRAGMA foreign_key_check")
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+        .is_empty());
 }
 
 #[tokio::test]
@@ -170,16 +215,62 @@ async fn local_speech_binding_guard_preserves_legacy_data_and_blocks_new_incompa
     sqlx::query("INSERT INTO model_definitions(id,provider_id,name) VALUES('legacy-speech','local-speech','Legacy speech')").execute(&pool).await.unwrap();
     sqlx::query("INSERT INTO agent_model_bindings(id,agent_id,model_id,priority) VALUES('legacy-speech-binding','coding-agent','legacy-speech',2)").execute(&pool).await.unwrap();
     sqlx::migrate!("./migrations").run(&pool).await.unwrap();
-    assert_eq!(sqlx::query_scalar::<_, String>("SELECT model_id FROM agent_model_bindings WHERE id='legacy-speech-binding'").fetch_one(&pool).await.unwrap(), "legacy-speech");
-    sqlx::query("UPDATE model_definitions SET name='Renamed' WHERE id='legacy-speech'").execute(&pool).await.unwrap();
+    assert_eq!(
+        sqlx::query_scalar::<_, String>(
+            "SELECT model_id FROM agent_model_bindings WHERE id='legacy-speech-binding'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        "legacy-speech"
+    );
+    sqlx::query("UPDATE model_definitions SET name='Renamed' WHERE id='legacy-speech'")
+        .execute(&pool)
+        .await
+        .unwrap();
     assert!(sqlx::query("INSERT INTO agent_model_bindings(id,agent_id,model_id) VALUES('bad','coding-agent','legacy-speech')").execute(&pool).await.is_err());
-    assert!(sqlx::query("UPDATE agent_model_bindings SET model_id='legacy-speech' WHERE id='coding-binding'").execute(&pool).await.is_err());
-    assert!(sqlx::query("UPDATE model_definitions SET provider_id='local-speech' WHERE id='deepseek-coder'").execute(&pool).await.is_err());
-    assert!(sqlx::query("UPDATE model_providers SET provider_type='local_runtime' WHERE id='lm-studio-default'").execute(&pool).await.is_err());
-    assert_eq!(sqlx::query_scalar::<_, String>("SELECT provider_id FROM model_definitions WHERE id='deepseek-coder'").fetch_one(&pool).await.unwrap(), "lm-studio-default");
-    assert_eq!(sqlx::query_scalar::<_, String>("SELECT model_id FROM agent_model_bindings WHERE id='coding-binding'").fetch_one(&pool).await.unwrap(), "deepseek-coder");
+    assert!(sqlx::query(
+        "UPDATE agent_model_bindings SET model_id='legacy-speech' WHERE id='coding-binding'"
+    )
+    .execute(&pool)
+    .await
+    .is_err());
+    assert!(sqlx::query(
+        "UPDATE model_definitions SET provider_id='local-speech' WHERE id='deepseek-coder'"
+    )
+    .execute(&pool)
+    .await
+    .is_err());
+    assert!(sqlx::query(
+        "UPDATE model_providers SET provider_type='local_runtime' WHERE id='lm-studio-default'"
+    )
+    .execute(&pool)
+    .await
+    .is_err());
+    assert_eq!(
+        sqlx::query_scalar::<_, String>(
+            "SELECT provider_id FROM model_definitions WHERE id='deepseek-coder'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        "lm-studio-default"
+    );
+    assert_eq!(
+        sqlx::query_scalar::<_, String>(
+            "SELECT model_id FROM agent_model_bindings WHERE id='coding-binding'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        "deepseek-coder"
+    );
     sqlx::query("UPDATE agent_model_bindings SET model_id='deepseek-coder' WHERE id='legacy-speech-binding'").execute(&pool).await.unwrap();
-    assert!(sqlx::query("PRAGMA foreign_key_check").fetch_all(&pool).await.unwrap().is_empty());
+    assert!(sqlx::query("PRAGMA foreign_key_check")
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+        .is_empty());
 }
 
 #[tokio::test]
@@ -201,7 +292,15 @@ async fn protocol_migration_preserves_providers_models_and_bindings() {
         .unwrap();
     assert!(providers > 0 && models > 0 && bindings > 0);
     sqlx::migrate!("./migrations").run(&pool).await.unwrap();
-    assert_eq!(sqlx::query_scalar::<_, i64>("SELECT count(*) FROM model_providers WHERE completion_profile != 'standard'").fetch_one(&pool).await.unwrap(), 0);
+    assert_eq!(
+        sqlx::query_scalar::<_, i64>(
+            "SELECT count(*) FROM model_providers WHERE completion_profile != 'standard'"
+        )
+        .fetch_one(&pool)
+        .await
+        .unwrap(),
+        0
+    );
     assert_eq!(
         sqlx::query_scalar::<_, i64>("SELECT count(*) FROM model_providers")
             .fetch_one(&pool)

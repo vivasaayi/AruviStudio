@@ -2,6 +2,7 @@ use crate::domain::repository::{Repository, RepositoryAttachment};
 use crate::error::AppError;
 use sqlx::SqlitePool;
 
+#[cfg(test)]
 pub async fn create_repository(
     pool: &SqlitePool,
     id: &str,
@@ -18,41 +19,6 @@ pub async fn create_repository(
 pub async fn list_repositories(pool: &SqlitePool) -> Result<Vec<Repository>, AppError> {
     sqlx::query_as::<_, Repository>("SELECT id,name,local_path,remote_url,default_branch,auth_profile,created_at,updated_at FROM repositories ORDER BY name")
         .fetch_all(pool).await.map_err(|e| e.into())
-}
-
-pub async fn find_repository_by_local_path(
-    pool: &SqlitePool,
-    local_path: &str,
-) -> Result<Option<Repository>, AppError> {
-    sqlx::query_as::<_, Repository>("SELECT id,name,local_path,remote_url,default_branch,auth_profile,created_at,updated_at FROM repositories WHERE local_path=? ORDER BY created_at,id LIMIT 1")
-        .bind(local_path)
-        .fetch_optional(pool)
-        .await
-        .map_err(Into::into)
-}
-
-pub async fn update_repository(
-    pool: &SqlitePool,
-    id: &str,
-    name: &str,
-    local_path: &str,
-    remote_url: &str,
-    default_branch: &str,
-) -> Result<Repository, AppError> {
-    sqlx::query_as::<_, Repository>(
-        "UPDATE repositories
-         SET name=?, local_path=?, remote_url=?, default_branch=?, updated_at=datetime('now')
-         WHERE id=?
-         RETURNING id,name,local_path,remote_url,default_branch,auth_profile,created_at,updated_at",
-    )
-    .bind(name)
-    .bind(local_path)
-    .bind(remote_url)
-    .bind(default_branch)
-    .bind(id)
-    .fetch_one(pool)
-    .await
-    .map_err(|e| e.into())
 }
 
 pub async fn delete_repository(pool: &SqlitePool, id: &str) -> Result<(), AppError> {
@@ -122,7 +88,12 @@ pub async fn list_all_repository_attachments(
         .map_err(Into::into)
 }
 
-pub async fn set_default_repository(pool: &SqlitePool, scope_type: &str, scope_id: &str, repository_id: &str) -> Result<(), AppError> {
+pub async fn set_default_repository(
+    pool: &SqlitePool,
+    scope_type: &str,
+    scope_id: &str,
+    repository_id: &str,
+) -> Result<(), AppError> {
     let mut transaction = pool.begin().await?;
     // Acquire the write lock before testing existence, and roll the change back if the target is absent.
     sqlx::query("UPDATE repository_attachments SET is_default=0 WHERE scope_type=? AND scope_id=? AND is_default=1")
@@ -130,7 +101,9 @@ pub async fn set_default_repository(pool: &SqlitePool, scope_type: &str, scope_i
     let result = sqlx::query("UPDATE repository_attachments SET is_default=1 WHERE scope_type=? AND scope_id=? AND repository_id=?")
         .bind(scope_type).bind(scope_id).bind(repository_id).execute(&mut *transaction).await?;
     if result.rows_affected() == 0 {
-        return Err(AppError::Validation("Workspace is not attached to this scope".into()));
+        return Err(AppError::Validation(
+            "Workspace is not attached to this scope".into(),
+        ));
     }
     transaction.commit().await?;
     Ok(())

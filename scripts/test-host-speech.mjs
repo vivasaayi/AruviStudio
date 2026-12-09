@@ -28,5 +28,20 @@ try {
   await page.waitForFunction(() => document.querySelector("#voiceMeta").textContent === "Speech ready to play.", null, { timeout: 60000 });
   await page.waitForFunction(() => Number.isFinite(document.querySelector("#generatedSpeech").duration) && document.querySelector("#generatedSpeech").duration > 0, null, { timeout: 10000 });
   assert.equal(await page.locator("#generatedSpeech").isVisible(), true);
-  console.log("Browser generated and loaded real WAV audio from native Model Host.");
+  const decoded = await page.evaluate(async () => {
+    const player = document.querySelector("#generatedSpeech");
+    const bytes = await (await fetch(player.src)).arrayBuffer();
+    const context = new AudioContext();
+    try {
+      const audio = await context.decodeAudioData(bytes);
+      let peak = 0;
+      for (let channel = 0; channel < audio.numberOfChannels; channel++) {
+        for (const sample of audio.getChannelData(channel)) peak = Math.max(peak, Math.abs(sample));
+      }
+      return { duration: audio.duration, channels: audio.numberOfChannels, peak };
+    } finally { await context.close(); }
+  });
+  assert.ok(decoded.duration > 0 && decoded.channels > 0, "Generated audio did not decode");
+  assert.ok(decoded.peak > 0.001, "Generated audio contained no detectable signal");
+  console.log("Browser generated and decoded non-silent WAV audio from native Model Host.");
 } finally { await browser.close(); }

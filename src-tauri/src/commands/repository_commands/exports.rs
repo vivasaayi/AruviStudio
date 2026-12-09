@@ -57,9 +57,21 @@ pub async fn export_product_overview_epub(
     let safe_name = sanitize_export_file_name_with_extension(&file_name, "product-book", "epub");
     let destination = export_dir.join(safe_name);
     let bytes = tokio::task::spawn_blocking(move || {
-        let (html, images) = crate::services::product_book_images::prepare_book_images(&html, crate::services::product_book_images::ImageTarget::Epub)?;
-        render_epub_archive_with_images(&title, &html, &toc_items, author.as_deref().unwrap_or("Aruvi Studio"), language.as_deref().unwrap_or("en"), &images)
-    }).await.map_err(|error| AppError::Internal(format!("EPUB export task failed: {error}")))??;
+        let (html, images) = crate::services::product_book_images::prepare_book_images(
+            &html,
+            crate::services::product_book_images::ImageTarget::Epub,
+        )?;
+        render_epub_archive_with_images(
+            &title,
+            &html,
+            &toc_items,
+            author.as_deref().unwrap_or("Aruvi Studio"),
+            language.as_deref().unwrap_or("en"),
+            &images,
+        )
+    })
+    .await
+    .map_err(|error| AppError::Internal(format!("EPUB export task failed: {error}")))??;
     fs::write(&destination, bytes)?;
 
     Ok(destination.to_string_lossy().to_string())
@@ -85,8 +97,14 @@ async fn render_desktop_pdf(request: ExportProductOverviewPdfCommand) -> Result<
         "marginTop":request.margin_top,"marginRight":request.margin_right,"marginBottom":request.margin_bottom,
         "marginLeft":request.margin_left,"label":request.header_right.unwrap_or_else(|| "Aruvi Studio Book".into())});
     let html = request.html;
-    let (html, _) = tokio::task::spawn_blocking(move || crate::services::product_book_images::prepare_book_images(&html, crate::services::product_book_images::ImageTarget::Pdf)).await
-        .map_err(|error| AppError::Internal(format!("PDF image task failed: {error}")))??;
+    let (html, _) = tokio::task::spawn_blocking(move || {
+        crate::services::product_book_images::prepare_book_images(
+            &html,
+            crate::services::product_book_images::ImageTarget::Pdf,
+        )
+    })
+    .await
+    .map_err(|error| AppError::Internal(format!("PDF image task failed: {error}")))??;
     crate::services::product_book_pdf::render_pdf(&html, &request.header_title, &trim).await
 }
 
@@ -137,10 +155,18 @@ mod tests {
     use super::*;
 
     fn pdf_request(html: String) -> ExportProductOverviewPdfCommand {
-        ExportProductOverviewPdfCommand { file_name: "fixture.pdf".into(), html,
-            page_width: "6in".into(), page_height: "9in".into(), margin_top: "0.75in".into(),
-            margin_right: "0.72in".into(), margin_bottom: "0.85in".into(), margin_left: "0.82in".into(),
-            header_title: "Fixture".into(), header_right: Some("Trade".into()) }
+        ExportProductOverviewPdfCommand {
+            file_name: "fixture.pdf".into(),
+            html,
+            page_width: "6in".into(),
+            page_height: "9in".into(),
+            margin_top: "0.75in".into(),
+            margin_right: "0.72in".into(),
+            margin_bottom: "0.85in".into(),
+            margin_left: "0.82in".into(),
+            header_title: "Fixture".into(),
+            header_right: Some("Trade".into()),
+        }
     }
 
     #[tokio::test]
@@ -157,7 +183,13 @@ mod tests {
         let html = format!("<html><head><style>@import url('{url}');</style></head><body><script>fetch('{url}')</script><p>Safe fixture</p></body></html>");
         let bytes = render_desktop_pdf(pdf_request(html)).await.unwrap();
         assert!(bytes.starts_with(b"%PDF-"));
-        if let Ok(path) = std::env::var("ARUVI_DESKTOP_PDF_TEST_OUTPUT") { std::fs::write(path, &bytes).unwrap(); }
-        assert!(tokio::time::timeout(std::time::Duration::from_secs(2), listener.accept()).await.is_err());
+        if let Ok(path) = std::env::var("ARUVI_DESKTOP_PDF_TEST_OUTPUT") {
+            std::fs::write(path, &bytes).unwrap();
+        }
+        assert!(
+            tokio::time::timeout(std::time::Duration::from_secs(2), listener.accept())
+                .await
+                .is_err()
+        );
     }
 }

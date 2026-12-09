@@ -132,27 +132,12 @@ pub(crate) async fn execute_work_item_action(
                 target_field(action, "productName"),
             )
             .await?;
-            approval_repo::create_approval(
+            crate::services::approval_service::record_task_decision(
                 &state.db,
-                &uuid::Uuid::new_v4().to_string(),
                 &work_item.id,
-                None,
-                "task_approval",
-                "approved",
+                true,
                 &string_field(action, "notes").unwrap_or_default(),
-            )
-            .await?;
-            work_item_repo::update_work_item(
-                &state.db,
-                work_item_repo::UpdateWorkItemPatch {
-                    id: &work_item.id,
-                    status: Some("approved"),
-                    title: None,
-                    description: None,
-                    problem_statement: None,
-                    acceptance_criteria: None,
-                    constraints: None,
-                },
+                None,
             )
             .await?;
             let auto_start = settings_repo::get_bool_setting(
@@ -176,28 +161,13 @@ pub(crate) async fn execute_work_item_action(
                 target_field(action, "productName"),
             )
             .await?;
-            approval_repo::create_approval(
+            crate::services::approval_service::record_task_decision(
                 &state.db,
-                &uuid::Uuid::new_v4().to_string(),
                 &work_item.id,
-                None,
-                "task_approval",
-                "rejected",
+                false,
                 &string_field(action, "notes")
                     .unwrap_or_else(|| "Rejected from planner.".to_string()),
-            )
-            .await?;
-            work_item_repo::update_work_item(
-                &state.db,
-                work_item_repo::UpdateWorkItemPatch {
-                    id: &work_item.id,
-                    status: Some("draft"),
-                    title: None,
-                    description: None,
-                    problem_statement: None,
-                    acceptance_criteria: None,
-                    constraints: None,
-                },
+                None,
             )
             .await?;
             Ok(vec![format!("Rejected work item \"{}\".", work_item.title)])
@@ -323,5 +293,102 @@ pub(crate) async fn execute_work_item_action(
             "Unsupported planner action {}",
             other
         ))),
+    }
+}
+
+#[cfg(test)]
+mod task_decision_tests {
+    use super::execute_work_item_action;
+    use crate::persistence::{approval_repo, settings_repo, work_item_repo};
+    use crate::test_helpers::make_test_state;
+    use serde_json::json;
+
+    #[tokio::test]
+    async fn planner_task_decisions_are_atomic_on_database_failures() {
+        for (action_type, initial_status, expected_status) in [
+            ("approve_work_item", "draft", "approved"),
+            ("reject_work_item", "approved", "draft"),
+        ] {
+            let state = make_test_state(action_type).await;
+            sqlx::query("INSERT INTO products (id,name) VALUES ('p','Product')")
+                .execute(&state.db)
+                .await
+                .unwrap();
+            sqlx::query(
+                "INSERT INTO work_items (id,product_id,title,status) VALUES ('w','p','Work',?)",
+            )
+            .bind(initial_status)
+            .execute(&state.db)
+            .await
+            .unwrap();
+            settings_repo::set_setting(
+                &state.db,
+                "workflow.auto_start_after_work_item_approval",
+                "false",
+            )
+            .await
+            .unwrap();
+            sqlx::query("CREATE TRIGGER fail_planner_status BEFORE UPDATE ON work_items BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+                .execute(&state.db).await.unwrap();
+            let action = json!({"target":{"productName":"Product","workItemTitle":"Work"},"notes":"Reviewed"});
+            assert!(execute_work_item_action(&state, action_type, &action)
+                .await
+                .is_err());
+            assert_eq!(
+                work_item_repo::get_work_item(&state.db, "w")
+                    .await
+                    .unwrap()
+                    .status
+                    .to_string(),
+                initial_status
+            );
+            assert!(approval_repo::list_approvals(&state.db, "w")
+                .await
+                .unwrap()
+                .is_empty());
+            sqlx::query("DROP TRIGGER fail_planner_status")
+                .execute(&state.db)
+                .await
+                .unwrap();
+            sqlx::query("CREATE TRIGGER fail_planner_approval BEFORE INSERT ON approvals BEGIN SELECT RAISE(ABORT, 'fixture'); END")
+                .execute(&state.db).await.unwrap();
+            assert!(execute_work_item_action(&state, action_type, &action)
+                .await
+                .is_err());
+            assert_eq!(
+                work_item_repo::get_work_item(&state.db, "w")
+                    .await
+                    .unwrap()
+                    .status
+                    .to_string(),
+                initial_status
+            );
+            assert!(approval_repo::list_approvals(&state.db, "w")
+                .await
+                .unwrap()
+                .is_empty());
+            sqlx::query("DROP TRIGGER fail_planner_approval")
+                .execute(&state.db)
+                .await
+                .unwrap();
+            execute_work_item_action(&state, action_type, &action)
+                .await
+                .unwrap();
+            assert_eq!(
+                work_item_repo::get_work_item(&state.db, "w")
+                    .await
+                    .unwrap()
+                    .status
+                    .to_string(),
+                expected_status
+            );
+            assert_eq!(
+                approval_repo::list_approvals(&state.db, "w")
+                    .await
+                    .unwrap()
+                    .len(),
+                1
+            );
+        }
     }
 }

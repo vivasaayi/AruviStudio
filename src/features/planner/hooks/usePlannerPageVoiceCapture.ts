@@ -6,6 +6,7 @@ import { usePlannerVoiceCapture } from "./usePlannerVoiceCapture";
 import { usePlannerVoiceSubmission } from "./usePlannerVoiceSubmission";
 import { usePlannerVoiceTranscriptHandler } from "./usePlannerVoiceTranscriptHandler";
 import type {
+  PendingPlan,
   PlannerMessage,
   PlannerMutationResult,
   PlannerSpeechModelSelection,
@@ -41,7 +42,6 @@ export function usePlannerPageVoiceCapture({
     voiceEnabled,
     reviewVoiceBeforeSend,
     getSpeechModelSelection: () => speechModelSelectionRef.current,
-    speechLocaleSetting,
     isPlannerBusy: () => plannerBusyRef.current,
     onSubmitVoiceTranscript: (transcript) => submitVoiceTranscriptRef.current(transcript),
   });
@@ -53,6 +53,7 @@ export function usePlannerPageVoiceCapture({
 }
 
 type PlannerPageVoiceSubmissionInput = {
+  pendingPlan: PendingPlan | null;
   autoSpeak: boolean;
   clearPendingVoiceReview: () => void;
   collapseAllDraftNodes: () => void;
@@ -83,6 +84,7 @@ type PlannerPageVoiceSubmissionInput = {
 };
 
 export function usePlannerPageVoiceSubmission({
+  pendingPlan,
   autoSpeak,
   clearPendingVoiceReview,
   collapseAllDraftNodes,
@@ -112,6 +114,7 @@ export function usePlannerPageVoiceSubmission({
   submitVoiceTranscriptRef,
 }: PlannerPageVoiceSubmissionInput) {
   const handleVoiceTranscript = usePlannerVoiceTranscriptHandler({
+    pendingPlan,
     autoSpeak,
     draftTreeNodes,
     latestTraceEvents,

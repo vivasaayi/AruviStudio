@@ -1,8 +1,6 @@
 import type {
   PlannerDraftChildType,
   PlannerTraceEvent,
-  Product,
-  ProductTree,
   WorkItem,
 } from "../../../lib/types";
 
@@ -29,6 +27,7 @@ export type PlannerMessage = {
   meta?: string;
   kind?: PlannerMessageKind;
   plan?: PlannerPlan;
+  proposalDraftSnapshot?: PlannerTreeNode[];
   treeNodes?: PlannerTreeNode[];
   traceEvents?: PlannerTraceEvent[];
 };
@@ -116,6 +115,7 @@ export type PlannerAction =
   | { type: "report_tree"; target?: { productName?: string } };
 
 export type PlannerPlan = {
+  proposal_id?: string | null;
   assistant_response: string;
   needs_confirmation: boolean;
   clarification_question: string | null;
@@ -125,16 +125,6 @@ export type PlannerPlan = {
 export type PendingPlan = {
   sourceText: string;
   plan: PlannerPlan;
-};
-
-export type ResolverContext = {
-  products: Product[];
-  productTrees: ProductTree[];
-  workItems: WorkItem[];
-  activeProductId: string | null;
-  activeProductAreaId: string | null;
-  activeCapabilityId: string | null;
-  activeWorkItemId: string | null;
 };
 
 export type ExecutionResult = {
