@@ -1,5 +1,57 @@
 # Shared model client and Aruvi Model Host integration
 
+## Integration and VPS staging deployment — 2026-12-09
+
+PR #8 was merged as `797357d0c96af43e7d5bbddd99c7f7594a423546`.
+The previous branch revision passed both test jobs and clean ARM64/AMD64
+images. The merged revision then passed clean image builds and image-validation
+suites for both platforms in run `48311030963`.
+
+Mac integration was built from a clean checkout of that merge commit and runs
+image `sha256:ea10acf5fd44ff4a5a966ee2ee3459c51f27e53632d64a0f598d0aa257488270`
+(`linux/arm64`) in its own Compose project and persistent volumes. App and PDF
+health, authenticated browser navigation of all operational sections,
+product/area/task creation through the official MCP SDK, mobile and MCP
+authorization, PDF, browser-origin rejection and persistence across restart
+passed. A temporary provider also completed MCP inference through the isolated
+VPS 7B model, then was removed. A persistent Mac integration provider points
+to the local Model Host via `host.docker.internal:20680`; MCP inference passed
+with its installed `qwen-05b-comparison` text fixture. This Mac host currently
+has no dedicated coding model. The tailnet proxy is
+`http://rajans-mac-studio.tail822ba3.ts.net:20280/remote`; its exact origin is
+allowlisted, and a same-origin MCP request succeeded from the Mac. A second
+tailnet device was not available for verification. Tailscale reported that the
+account cannot obtain TLS certificates, so this HTTP URL is not a secure browser
+context for remote microphone capture.
+
+VPS staging runs `linux/amd64` image
+`sha256:d82714ad3882a3aa0b6fa90a0304b97dea8db376548e2515071060b97e3ba882`,
+loaded from the checked clean-image archive SHA-256
+`2e2176b7520e048ff3fc571d89cac62200606929a67fd374ef1ef4bfa15d9dd2`.
+The archive's config digest was
+`sha256:51ba3afd22e7ac9fa16ab2dea3881edb37e61d70c42ee52738fdf326e08368f5`;
+the imported image ID is its OCI manifest digest. The archive recorded the
+merged source revision and was checksum-verified on both hosts. App and PDF
+health, browser section navigation, official MCP SDK product/area/task flow,
+authorization, PDF export and persistence across restart passed. Staging has
+its own data, credentials and loopback port 20280. It has no new public ingress;
+an SSH tunnel on the Mac currently exposes it at `http://127.0.0.1:20281/remote`
+and same-origin authenticated MCP through that tunnel passed.
+
+The isolated 7B Model Host is attached to the staging Compose network and the
+staging provider `Isolated Staging 7B Model Host` registers
+`qwen25-coder-7b-q4`. Real MCP completion passed and was repeated after
+restarting both the Studio app and the model host. This network attachment is
+manual and must be restored if the model-host container is recreated. The
+separate Model Host uses its isolated validation credential and data. The shared
+production services and legacy staging service were not changed. Deployment
+identity and acceptance records are also stored in the private per-environment
+state directories.
+
+These checks do not establish complete action-by-action desktop/web/MCP parity,
+physical audio, a real Aruvici integration or live third-party providers.
+Additional native window checks were unavailable during this deployment.
+
 ## Native chat permission check (2026-12-08)
 
 The disposable native window displayed the product book, provider setup,
