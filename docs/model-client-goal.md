@@ -16005,3 +16005,30 @@ checkpoint at the top of this file for the completed Linux and branch checks.
 This adds call summaries; it is not proof
 of complete desktop workflow-review parity. The query currently returns all
 calls in the workflow, as does the desktop query, without pagination.
+
+## Isolated VPS coding-model validation — 2026-12-08
+
+With explicit user authorization, started a separate rootless Docker container
+`aruvi-studio-7b-validation` on VPS loopback port 21681, with an independent
+`aruvi-studio-7b-validation-data` volume and owner-only credentials under
+`/home/dockerapps/aruvi-studio-7b-validation/env`. It uses existing AMD64 image
+`sha256:8e710ebdc38360da6e4388b5fa669a9c01be1a1539229f025dd73216be8e2a41`,
+a 10 GiB container memory cap and four CPU quota. The pinned
+`Qwen/Qwen2.5-Coder-7B-Instruct-GGUF` revision
+`13fb94bfda8c8cf22497dc57b78f391a9acb426a` Q4_K_M artifact installed at
+4,683,073,536 bytes with SHA-256
+`509287f78cb4d4cf6b3843734733b914b2c158e43e22a7f4bf5e963800894d3c`.
+The model remained discoverable after a container restart. A real first coding
+request returned JavaScript in 42.2 seconds but reached its 128-token limit;
+it is not by itself acceptance evidence. The service is an isolated validation
+instance, not the standard staged Model Host or Studio staging deployment.
+
+A native debug fixture rendered its disposable product, area, capability,
+product-book vision and delivery task. This checks specific native navigation
+and shared fixture data, not complete desktop parity. A post-restart request completed in 15.2 seconds with `finish_reason=stop`
+and returned the requested Python square function. A disposable native Studio
+fixture reached this loopback-only VPS instance over a private SSH tunnel:
+MCP model discovery and completion succeeded, generated JavaScript passed three
+assertions in a network-isolated container, and an intentionally limited
+completion returned the expected truncation error. This validates that fixture,
+not the eventual stable Studio staging deployment. Existing shared Model Host services were not modified.
