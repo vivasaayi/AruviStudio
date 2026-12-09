@@ -11,12 +11,15 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
 default = ["desktop"]
-desktop = ["dep:tauri", "dep:tauri-plugin-shell", "dep:tauri-plugin-fs"]
+desktop = ["dep:tauri-build", "dep:tauri", "dep:tauri-plugin-shell", "dep:tauri-plugin-fs"]
 
 [[bin]]
 name = "aruvi-studio"
 path = "src/main.rs"
 required-features = ["desktop"]
+
+[build-dependencies]
+tauri-build = { version = "2", optional = true }
 
 [dependencies]
 aruvi-model-client = { git = "https://github.com/vivasaayi/aruvi-model-client.git", rev = "cefeb7a8be69b1bcf0d7fbc9d02714fc1171c4e3" }

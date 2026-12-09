@@ -1,5 +1,22 @@
 # Shared model client and Aruvi Model Host integration
 
+## Native chat permission check (2026-12-08)
+
+The disposable native window displayed the product book, provider setup,
+agent management, workspaces and settings. Provider discovery and model
+registration reached the isolated VPS 7B fixture. Native chat initially failed
+with `event.listen not allowed. Plugin not found`: the project did not invoke
+`tauri-build` from its build script, so desktop permission metadata was absent.
+A disposable debug rebuild with the Tauri build step generated the capability
+and core-event manifests. Its native chat streamed `NATIVE_OK` from the real
+7B fixture. This is a single desktop conversation, not complete parity or
+physical audio acceptance. The fixture's re-signed binary initially stalled on
+a prior keychain reference; a fixture-only fallback credential allowed the
+stream to start. The keychain behavior with signed builds remains unverified.
+The debug fixture uses a source copy with `rlib` only, and its frontend was
+temporarily instrumented to diagnose stream startup; it is not a release build.
+Integration and staging deployment remain pending.
+
 ## Provider transport source audit (2026-12-08)
 
 A source search for direct `reqwest::Client`, `reqwest::get` and
