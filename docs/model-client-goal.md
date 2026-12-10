@@ -2,6 +2,13 @@
 
 ## Guarded product-plan reset deployment — 2026-12-10
 
+The isolated VPS 7B validation container was subsequently confirmed healthy
+with Docker restart policy `unless-stopped`. Its rootless Docker user has
+systemd linger enabled and its user Docker service was enabled and active.
+This configuration supports service recovery, but no VPS reboot or end-to-end
+post-reboot model request was performed; it is still an isolated validation
+host, not the standard Model Host deployment.
+
 PR #28 merged as `ceb02593bc92106425e4c7873bdf309762828d8f`. Both PR test
 jobs, merged application CI `48513644775`, and clean ARM64/AMD64 exact-image
 suites `48513673548` passed. The isolated worktree runs branch image
