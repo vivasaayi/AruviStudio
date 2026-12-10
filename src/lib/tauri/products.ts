@@ -75,7 +75,7 @@ export const updateProduct = (data: {
     },
   });
 export const archiveProduct = (id: string) => invoke<Product>("archive_product", { id });
-export const resetProductPlan = (data: { productId: string; deleteDelivery: boolean }) =>
+export const resetProductPlan = (data: { productId: string; deleteDelivery: boolean; expectedName: string }) =>
   invoke<{
     productId: string;
     productAreasDeleted: number;
@@ -93,6 +93,7 @@ export const resetProductPlan = (data: { productId: string; deleteDelivery: bool
     productId: data.productId,
     delete_delivery: data.deleteDelivery,
     deleteDelivery: data.deleteDelivery,
+    expectedName: data.expectedName,
   });
 
 // ProductArea commands

@@ -1,5 +1,16 @@
 import { test, expect } from "./support/test.js";
 
+test("desktop reset sends the displayed product name to the backend", async ({ page }) => {
+  await page.goto("/products");
+  await page.getByRole("button", { name: "Product Management" }).click();
+  await page.getByRole("button", { name: "Reset Plan", exact: true }).click();
+  await page.getByPlaceholder("Calculator", { exact: true }).fill("Calculator");
+  await page.getByLabel("I understand the product areas, capabilities, and features will be deleted.").check();
+  await page.getByRole("button", { name: "Reset Plan", exact: true }).last().click();
+  await expect.poll(() => page.evaluate(() => window.__ARUVI_E2E__.getInvokeCalls("reset_product_plan")))
+    .toEqual([expect.objectContaining({ args: expect.objectContaining({ expectedName: "Calculator" }) })]);
+});
+
 test("product overview opens the selected nested delivery task", async ({ page }) => {
   await page.goto("/products");
   await page.getByRole("button", { name: "Product Overview", exact: true }).click();

@@ -226,7 +226,7 @@ type ResetProductPlanModalProps = {
   onConfirmNameChange: (confirmName: string) => void;
   onConfirmTreeChange: (confirmTree: boolean) => void;
   onDeleteDeliveryChange: (deleteDelivery: boolean) => void;
-  onReset: (data: { productId: string; deleteDelivery: boolean }) => void;
+  onReset: (data: { productId: string; deleteDelivery: boolean; expectedName: string }) => void;
 };
 
 export function ResetProductPlanModal({
@@ -281,7 +281,7 @@ export function ResetProductPlanModal({
         <button style={styles.ghostBtn} onClick={onClose}>Cancel</button>
         <button
           style={styles.btnDanger}
-          onClick={() => onReset({ productId: product.id, deleteDelivery })}
+          onClick={() => onReset({ productId: product.id, deleteDelivery, expectedName: product.name })}
           disabled={!isReady || isPending}
         >
           {isPending ? "Resetting..." : "Reset Plan"}

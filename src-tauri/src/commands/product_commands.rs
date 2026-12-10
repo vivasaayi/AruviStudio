@@ -115,11 +115,18 @@ pub async fn reset_product_plan(
     state: State<'_, AppState>,
     product_id: Option<String>,
     delete_delivery: Option<bool>,
+    expected_name: Option<String>,
 ) -> Result<ProductPlanResetResult, AppError> {
     let product_id =
         product_id.ok_or_else(|| AppError::Validation("missing product id".to_string()))?;
     let delete_delivery = delete_delivery.unwrap_or(false);
-    product_repo::reset_product_plan(&state.db, &product_id, delete_delivery).await
+    product_repo::reset_product_plan_checked(
+        &state.db,
+        &product_id,
+        delete_delivery,
+        expected_name.as_deref(),
+    )
+    .await
 }
 
 #[tauri::command]

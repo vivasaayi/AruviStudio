@@ -4,6 +4,73 @@ use crate::persistence::settings_repo;
 use tauri::test::MockRuntime;
 use tauri::Manager;
 
+#[test]
+fn desktop_reset_ipc_checks_expected_name_and_accepts_legacy_calls() {
+    use tauri::test::{mock_builder, mock_context, noop_assets, INVOKE_KEY};
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let state = runtime.block_on(async {
+        let db = crate::persistence::db::create_pool(&format!(
+            "sqlite:{}",
+            directory.path().join("db.sqlite").display()
+        ))
+        .await
+        .unwrap();
+        let state = AppState::new(db, directory.path().to_path_buf())
+            .await
+            .unwrap();
+        product_repo::create_product(
+            &state.db,
+            product_repo::CreateProductInput {
+                id: "reset-ipc-product",
+                name: "Current name",
+                description: "",
+                vision: "",
+                goals: "[]",
+                tags: "[]",
+                lifecycle: None,
+                health: None,
+                owner_label: None,
+                investment_status: None,
+                roadmap: None,
+                evidence: None,
+            },
+        )
+        .await
+        .unwrap();
+        state
+    });
+    let app = mock_builder()
+        .manage(state)
+        .invoke_handler(tauri::generate_handler![super::reset_product_plan])
+        .build(mock_context(noop_assets()))
+        .unwrap();
+    let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let invoke = |body| {
+        tauri::test::get_ipc_response(
+            &webview,
+            tauri::webview::InvokeRequest {
+                cmd: "reset_product_plan".into(),
+                callback: tauri::ipc::CallbackFn(0),
+                error: tauri::ipc::CallbackFn(1),
+                url: "http://tauri.localhost".parse().unwrap(),
+                body: tauri::ipc::InvokeBody::Json(body),
+                headers: Default::default(),
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+    };
+    let stale = invoke(serde_json::json!({"productId":"reset-ipc-product", "deleteDelivery":false, "expectedName":"stale"})).unwrap_err();
+    assert!(format!("{stale:?}").contains("Product name changed"));
+    assert!(invoke(serde_json::json!({"productId":"reset-ipc-product", "deleteDelivery":false, "expectedName":"Current name"})).is_ok());
+    assert!(
+        invoke(serde_json::json!({"productId":"reset-ipc-product", "deleteDelivery":false}))
+            .is_ok()
+    );
+}
+
 #[tokio::test]
 async fn create_product_and_product_area_accepts_optional_detail_fields() {
     let app: tauri::App<MockRuntime> = make_test_app("product_commands_create_product_area").await;
