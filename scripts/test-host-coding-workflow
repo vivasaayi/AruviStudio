@@ -33,9 +33,12 @@ parser.add_argument("--other-stage-model", help="Use another installed model for
 parser.add_argument("--workspace-override", action="store_true", help="Run against a work-item workspace distinct from the product default")
 parser.add_argument("--non-coding-max-tokens", type=int, help="Set the response budget for non-coding agents in the disposable fixture")
 parser.add_argument("--workflow-timeout-seconds", type=int, default=240, help="Overall timeout for a workflow action (30–1800 seconds; default 240)")
+parser.add_argument("--model-request-timeout-seconds", type=int, help="Override the fixture's per-model-request timeout (30–86400 seconds)")
 args = parser.parse_args()
 if not 30 <= args.workflow_timeout_seconds <= 1800:
     parser.error("--workflow-timeout-seconds must be between 30 and 1800")
+if args.model_request_timeout_seconds is not None and not 30 <= args.model_request_timeout_seconds <= 86400:
+    parser.error("--model-request-timeout-seconds must be between 30 and 86400")
 if args.require_missing_tree and args.scenario != "new-module":
     parser.error("--require-missing-tree requires new-module")
 if args.verify_duplicate_rejection and (args.scenario != "extend-module" or args.verify_behavior_rejection or args.verify_gate_rejects_invalid):
@@ -85,7 +88,8 @@ try:
     image = os.environ.get("ARUVI_TEST_APP_IMAGE") or studio_env["APP_IMAGE"]
     compose_env = dict(os.environ, APP_IMAGE=image, PRODUCT_SOURCE=str(root), TEST_SOCKET_NAME=volume, TEST_PDF_SOCKET_NAME=pdf_volume, COMPOSE_IGNORE_ORPHANS="true")
     compose = ["docker", "compose", "--project-name", studio["project"], "--project-directory", str(root), "--env-file", str(envfile), "-f", str(root / "deploy/compose.test.yaml")]
-    command(compose + ["run", "--rm", "-d", "--name", container, "-p", "127.0.0.1::8787", "fixture"], env=compose_env)
+    run_options = ["-e", f"ARUVI_MODEL_REQUEST_TIMEOUT_SECS={args.model_request_timeout_seconds}"] if args.model_request_timeout_seconds is not None else []
+    command(compose + ["run", "--rm", "-d", "--name", container, "-p", "127.0.0.1::8787"] + run_options + ["fixture"], env=compose_env)
     container_created = True
     subprocess.run(["docker", "exec", "-i", container, "sh", "-c", "umask 077; cat > /data/llm-config.json"], input=json.dumps({"refs": {"coding-fixture": token}}), text=True, check=True)
     # Syntax checking does not execute model-generated code. Copy only the Node
