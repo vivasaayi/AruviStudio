@@ -3903,6 +3903,55 @@ test("reference drafts survive pending saves and guard navigation", async ({ pag
   } finally { await catalog('archive_product',{id:product.id}); await catalog('archive_product',{id:other.id}); }
 });
 
+test("catalog settings retain unsaved hierarchy drafts", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
+  async function catalog(action, args) {
+    const response = await request.post('/api/mcp', {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'aruvi_catalog',arguments:{action,arguments:args}}}});
+    const result = (await response.json()).result; expect(result.isError).not.toBeTruthy(); return result.structuredContent.result;
+  }
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === '1') {
+    const html = await readFile('src-tauri/src/services/remote_app.html','utf8'); await page.route('**/remote', route => route.fulfill({contentType:'text/html',body:html}));
+  }
+  const product = await catalog('create_product',{name:`Catalog draft ${Date.now()}`});
+  try {
+    const area = await catalog('create_product_area',{product_id:product.id,name:'Catalog draft area'});
+    await page.goto('/remote'); await page.locator('#tokenInput').fill(token); await page.locator('#saveButton').click();
+    await page.getByRole('button',{name:'Products',exact:true}).click(); await page.locator('#productList .product-card').filter({hasText:product.name}).click();
+    await page.getByRole('button',{name:'Load product tree'}).click();
+    const areaNode = page.locator(`#productTree details[data-hierarchy-id="${area.id}"]`);
+    await areaNode.locator(':scope > summary').click(); await areaNode.locator(':scope > details[data-hierarchy-edit] > summary').click();
+    await page.getByLabel('Edit name for Catalog draft area').fill('Unsaved catalog draft');
+    await page.getByRole('button',{name:'Routing',exact:true}).click();
+    const toggle = page.locator('#hideExampleProducts'); await expect(toggle).toBeEnabled();
+    const wasChecked = await toggle.isChecked(); await toggle.setChecked(!wasChecked);
+    await expect(page.locator('#status')).toContainText('Catalog setting saved; unsaved product changes retained');
+    page.once('dialog', dialog => dialog.accept()); await page.locator('#seedExampleProducts').click();
+    await expect(page.locator('#status')).toContainText('Examples seeded / repaired; unsaved product changes retained');
+    await page.getByRole('button',{name:'Products',exact:true}).click();
+    await expect(page.getByLabel('Edit name for Catalog draft area')).toHaveValue('Unsaved catalog draft');
+    const tree = await (await request.get(`/api/mobile/products/${product.id}/tree`,{headers:{Authorization:`Bearer ${token}`}})).json();
+    expect(tree.product_areas[0].product_area.name).toBe('Catalog draft area');
+    await areaNode.locator(':scope > details[data-hierarchy-edit]').getByRole('button',{name:'Save details'}).click();
+    await expect(page.locator('#status')).toHaveText('Hierarchy details saved');
+    await areaNode.locator(':scope > summary').click(); await areaNode.locator(':scope > details[data-hierarchy-edit] > summary').click();
+    await page.getByRole('button',{name:'Routing',exact:true}).click();
+    let releaseUpdate, signalUpdate;
+    const heldUpdate = new Promise(resolve => { signalUpdate = resolve; });
+    await page.route('**/api/mobile/catalog-settings', async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      await new Promise(resolve => { releaseUpdate = resolve; signalUpdate(); });
+      await route.continue();
+    });
+    await toggle.setChecked(wasChecked); await heldUpdate;
+    await page.getByRole('button',{name:'Products',exact:true}).click();
+    await page.getByLabel('Edit name for Unsaved catalog draft').fill('Edited during update');
+    releaseUpdate();
+    await expect(page.locator('#status')).toContainText('Catalog setting saved; unsaved product changes retained');
+    await expect(page.getByLabel('Edit name for Unsaved catalog draft')).toHaveValue('Edited during update');
+    await page.unroute('**/api/mobile/catalog-settings');
+  } finally { await catalog('archive_product',{id:product.id}); }
+});
+
 test("hierarchy mutations preserve other unsaved forms", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
   async function catalog(action, args) {

@@ -1,5 +1,12 @@
 # Web and MCP parity audit
 
+Changing example-catalog visibility or repairing examples now retains unsaved
+product, hierarchy and reference forms instead of automatically refreshing them.
+A disposable browser fixture checked an existing hierarchy draft for both actions
+and an edit made while the setting update was pending. The setting still takes
+effect; refresh the product view after saving the draft. This is source-served
+browser coverage, not native-window or deployed-image acceptance.
+
 Planner voice matching recognizes canonically equivalent Unicode names and
 rejects ambiguous existing or staged names. A disposable native-server browser
 and MCP fixture checked decomposed accents and duplicate rejection. This is a
