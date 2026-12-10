@@ -23,13 +23,19 @@ private SSH tunnel, while the scoped credential was denied host management.
 Each environment has a fresh checked SQLite backup and retains its prior image;
 private deployment records identify the rollback resources.
 
-The real 7B product-to-delivery fixture did not pass. One run exceeded its
-overall fixture deadline; a lower-budget run was truncated. A longer run reached
-coding and test generation but failed on a later truncated model response, and
-the coding output was inconsistent. The disposable Git remote remained
-unchanged. `PR #15` adjusts fixture deadlines for further investigation; it does
-not alter the Model Host's per-request limit. Full desktop/web/MCP action parity,
-native-window and physical-audio checks, and live external services remain open.
+Earlier real 7B product-to-delivery attempts exceeded their fixture deadline or
+encountered truncated model responses. A subsequent disposable new-module run
+passed with a 2,048-token non-coding budget, a 600-second model request timeout,
+and a 1,800-second workflow-action timeout. It completed requirement analysis,
+planning, browser plan approval, coding, test generation, UI test planning,
+the configured test command, QA and security review, browser test approval,
+and delivery to its disposable Git remote. Generated-code assertions and enabled
+and disabled skill isolation passed; the remote was unchanged before test review.
+This is one successful synthetic workflow, not a guarantee of model reliability.
+PR #15 merged the bounded fixture timeout options after both hosted test jobs
+passed; it does not change the Model Host request limit. Full desktop/web/MCP
+action parity, native-window and physical-audio checks, and live external
+services remain open.
 
 ## Canonical Unicode voice selection — 2026-12-09
 
