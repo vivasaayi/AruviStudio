@@ -13,7 +13,8 @@ The macOS headless Rust library suite passed 415 tests with eight ignored, and
 the frontend suite passed 146 tests. Disposable native-server and branch Docker
 browser/MCP fixtures selected an existing catalog item using decomposed accents
 and rejected a canonically equivalent duplicate. The dedicated branch stack is
-healthy on loopback port 55170, and its published-origin MCP checks passed. Its
+healthy on a dynamic loopback port, and its published-origin MCP checks passed.
+The port can change after restart; check `bash scripts/env worktree status`. Its
 app and PDF use image `sha256:75a48909a0fc3c0e344f496699672bda5f25b445c288ed62e79cfadd6184b422`;
 the checkpoint text was updated after that build. The native desktop window,
 physical audio and stable deployments have not yet been checked for this change.
