@@ -31,6 +31,15 @@ companion app still needs scene-lifecycle support before it can launch.
 
 ## Dependency security checkpoint — 2026-12-10
 
+The current Studio manifest was also checked with Cargo's offline dependency
+graph using `--all-features --target all -e all -i rsa`; Cargo reported no
+selected reverse dependencies. This broadens the earlier target-specific graph
+checks but does not remove the lockfile advisory or establish safety for a
+different manifest or resolution. In a temporary manifest/lockfile copy,
+disabling SQLx defaults while explicitly retaining its macros did not remove
+the RSA advisory or the 14 unmaintained and two unsound warnings from the same
+RustSec database snapshot. No SQLx feature change was adopted on that evidence.
+
 The merged application CI run `48496354671` for the legacy reorder deployment
 completed successfully. A fresh RustSec database at revision `33837d4d9887db71855120f476f7d72bcfc9dc50`
 reported RSA advisory `RUSTSEC-2023-0071` and unmaintained/unsound dependency
