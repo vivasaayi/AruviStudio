@@ -59,7 +59,8 @@ LaunchAgent now maintains the forward from `127.0.0.1:20281` to the VPS staging
 loopback port, with host-key checking, a pinned key path, keepalives and retry
 on failure. It runs in the signed-in user's launchd domain and writes connection
 diagnostics to the private integration state directory. It was verified healthy
-after an explicit LaunchAgent restart. The repository includes a sanitized
+after both an explicit LaunchAgent restart and automatic recovery when the SSH
+process was terminated. The repository includes a sanitized
 example and installation notes; no SSH credentials are stored in the repository.
 It does not provide public ingress and has not been tested across a full reboot.
 
