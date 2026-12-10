@@ -15,8 +15,8 @@ repository paths and a real staged product pipeline remain unverified.
 ## Legacy reorder deployment — 2026-12-10
 
 PR #22 merged as `31bde76cbe69869e88f0f1bb2b12f6f1cf29791e`. Both PR test
-jobs and the clean ARM64/AMD64 exact-image suites passed. The separate merged
-application CI run `48496354671` was still running at this checkpoint.
+jobs, the clean ARM64/AMD64 exact-image suites and merged application CI run
+`48496354671` passed.
 Integration runs manifest
 `sha256:3ec5912872f9c902ac3ae66ec510911ce1a126acb3d899d87803948d579ae7ca`;
 staging runs manifest
@@ -4591,29 +4591,29 @@ An individual passing scenario does not prove the whole row.
 
 | Requirement | Current evidence | Still needed |
 | --- | --- | --- |
-| Reusable Rust model client | The independent `aruvi-model-client` repository is consumed by Studio at a pinned Git revision, with a vendored private-client copy for the container build. Its security PR #2 was merged to `main` as `a165bf1`; the pinned commit is an ancestor. The client and independent consumer passed their recorded tests. | Finish ownership/versioning and dependency review; do not publish a release under this goal. |
-| Local Model Host text and speech | Real local coding, discovery, streaming and synthetic Piper/Whisper scenarios passed through the client and Studio, including MCP and browser checks. A disposable candidate host also passed real 7B coding with an inference-only token and denied management access. | Revalidate the accepted merged integration and VPS staging deployments; the running coding host and watcher still use a management-capable credential and are not durable. |
+| Reusable Rust model client | The independent `aruvi-model-client` repository is consumed by Studio at a pinned Git revision, with a vendored private-client copy for the container build. Client PRs #2 and #3 are merged; Studio pins tested commit `9f5f71be9de362126ffbd7055fa65d2f0d184c3d`, an ancestor of client `main`. The client and independent consumer passed their recorded tests. | Finish ownership/versioning and dependency review; do not publish a release under this goal. |
+| Local Model Host text and speech | Real local coding, discovery, streaming and synthetic Piper/Whisper scenarios passed through the client and Studio, including MCP and browser checks. The deployed `31bde76` integration passed a real 0.5B MCP request and staging passed a scoped 7B MCP request. | Physical audio, broader model behavior, and durable host lifecycle remain open; the isolated 7B validation host is not the standard Model Host deployment. |
 | OpenAI, Anthropic, DeepSeek and existing providers | Protocol and failure-path fixtures exercise simulated services. | Real third-party credentials and services were not configured in the checked worktree; live-provider behavior remains unverified. |
 | Desktop, web and MCP workflows | `web-parity-audit.md` maps many actions and records browser/MCP fixtures and actual local-model samples. A disposable native window and browser displayed the same copied product and area; the official MCP SDK exercised an isolated product-to-delivery workflow over HTTP and, in Linux CI, standalone stdio. | Finish the complete action-level comparison and resolve outstanding differences. The window sample was limited, physical audio remains unverified, and the stdio workflow uses a simulated provider. |
 | Product Book migration | Shared Rust assembly serves desktop, browser and MCP exports; typed production Docs and Book rendering, renderer comparison, EPUB and PDF fixtures and guarded browser preview editing are recorded above. | Broad native-window, visual and reader checks and additional interactions are not complete. Browser editing opens separate forms rather than desktop's inline interactions. |
-| Builds, tests and security | Runtime `7d52c17c` is deployed in the worktree and passed clean ARM64 and AMD64 image validation and worktree acceptance. Both hosted test runs passed. The desktop-feature Rust library suite passed 455 tests (nine ignored); the headless library suite passed 413 (eight ignored). The independent client package and consumer passed 67 and 33 tests in their recorded runs. | Pass checks for the final merged revision and finish dependency/security review. The remaining RSA lockfile advisory and RustSec warnings are recorded above. |
-| Integration and staging | Separate Mac and VPS adapters, isolation checks, HTTPS probe and draft infrastructure routing are prepared. | Merge only after readiness, accept the exact default-branch revision on Mac integration, then deploy and validate its target-compatible artifact on isolated VPS staging. No staging deployment has been claimed. |
+| Builds, tests and security | Merged runtime `31bde76` passed clean ARM64 and AMD64 image suites and merged application CI. Desktop-feature and headless Rust suites, the independent client and its consumer have passing runs recorded in checkpoints. | Finish dependency/security review. The RSA lockfile advisory, RustSec warnings and mobile npm findings remain; passing tests do not establish complete parity. |
+| Integration and staging | Runtime `31bde76` was deployed and accepted on Mac integration and isolated VPS staging. Both passed health, authenticated product and MCP/mobile, origin, PDF, persistence and browser smoke checks; real model MCP requests passed as recorded above. On 2026-12-10 the running image IDs matched the recorded integration and staging IDs and both were healthy. | Complete action-level parity and any new changes' applicable validation; verify native audio and third-party credentials where available. The staged 7B service is isolated validation, not a production promotion. |
 
 ## Remaining acceptance work
 
 - [x] Reconcile the merged revision and repeat ARM64/AMD64 clean image checks.
-  Revision `797357d0` passed both clean image suites and is deployed to Mac
-  integration and VPS staging; the December 9 deployment checkpoint records
-  artifact identities and acceptance evidence.
+  Revision `31bde76` passed both clean image suites and is deployed to Mac
+  integration and VPS staging; the December 10 checkpoint records artifact
+  identities and acceptance evidence.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
   behavior. Expand the limited native-window comparison and validate physical
   audio when a suitable input device is available.
 - [ ] Validate live third-party provider and real Aruvici paths where available;
   retain explicit limitations where credentials or external services are absent.
-- [ ] Reconcile the final branch with `main` and run all required checks. Merge
-  only when the parity and validation work is ready, then build the exact merged
-  revision and pass the Mac integration environment acceptance.
+- [ ] Complete outstanding parity and security work, reconcile its branches with
+  `main`, and run applicable checks. Rebuild and accept any new runtime revision
+  on Mac integration and staging before treating it as deployed.
 - [x] Deploy the accepted revision to isolated VPS staging and check private
   SSH-tunnel access, persistence, authentication, MCP, PDF and 7B Model Host
   connectivity. No public staging ingress was added. Production promotion and
