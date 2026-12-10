@@ -5,6 +5,39 @@ use crate::domain::product::{Capability, Product, ProductArea};
 use tauri::test::MockRuntime;
 use tauri::Manager;
 
+#[test]
+fn desktop_move_ipc_accepts_frontend_argument_names() {
+    use tauri::test::{mock_builder, mock_context, noop_assets, INVOKE_KEY};
+    let directory = tempfile::tempdir().unwrap();
+    let runtime = tokio::runtime::Runtime::new().unwrap();
+    let state = runtime.block_on(async {
+        let db = crate::persistence::db::create_pool(&format!(
+            "sqlite:{}",
+            directory.path().join("db.sqlite").display()
+        ))
+        .await
+        .unwrap();
+        AppState::new(db, directory.path().to_path_buf())
+            .await
+            .unwrap()
+    });
+    let app = mock_builder()
+        .manage(state)
+        .invoke_handler(tauri::generate_handler![super::move_work_item])
+        .build(mock_context(noop_assets()))
+        .unwrap();
+    let webview = tauri::WebviewWindowBuilder::new(&app, "main", Default::default())
+        .build()
+        .unwrap();
+    let error = tauri::test::get_ipc_response(&webview, tauri::webview::InvokeRequest {
+        cmd: "move_work_item".into(), callback: tauri::ipc::CallbackFn(0), error: tauri::ipc::CallbackFn(1),
+        url: "http://tauri.localhost".parse().unwrap(),
+        body: tauri::ipc::InvokeBody::Json(serde_json::json!({"productId":"product", "offset":0, "items":[], "sourceId":"item"})),
+        headers: Default::default(), invoke_key: INVOKE_KEY.to_string(),
+    }).unwrap_err();
+    assert!(format!("{error:?}").contains("Invalid work item ordering interval"));
+}
+
 async fn create_test_product(state: State<'_, AppState>, name: &str) -> Product {
     product_commands::create_product(
         state,
