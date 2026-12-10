@@ -883,6 +883,22 @@ saves. A derived Linux candidate passed the 45-test browser suite (one skipped)
 and 53 workflow tests; its deployed branch browser edit was verified through MCP
 and rejected a stale snapshot. Physical desktop acceptance remains open.
 
+### Product plan reset
+
+Desktop and browser both offer a product-plan reset with name and destructive
+action confirmation; delivery work can optionally be deleted. Both send the
+displayed name to the backend, which checks it under the same SQLite write
+transaction as the reset. The MCP `aruvi_catalog` `reset_product_plan`
+action now also accepts optional `expected_name` (or `expectedName`) for that
+check. Older MCP and desktop calls that omit it retain the legacy unguarded
+behavior; MCP clients must supply the displayed name to detect a rename.
+The MCP test checks stale-name rejection without deletion, a guarded reset,
+isolation of another product, and compatibility with a legacy call. A Tauri
+mock-runtime IPC test checks desktop argument names, stale rejection and legacy
+calls; a mocked desktop browser test checks the confirmation form forwards the
+displayed name. This does not protect against changes that do not rename the
+product or establish native-window interaction or complete catalog parity.
+
 ### Catalog bulk import
 
 Browser Products and MCP can submit up to 1 MiB of inline UTF-8 JSON or CSV to

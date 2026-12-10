@@ -280,7 +280,7 @@ export function useProductHierarchyMutations({
   });
 
   const resetProductPlanMutation = useMutation({
-    mutationFn: async (data: { productId: string; deleteDelivery: boolean }) => {
+    mutationFn: async (data: { productId: string; deleteDelivery: boolean; expectedName: string }) => {
       if (data.productId !== selectedProductId) {
         throw new Error("Select the product before resetting its plan.");
       }

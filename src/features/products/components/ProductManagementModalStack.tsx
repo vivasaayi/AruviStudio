@@ -72,7 +72,7 @@ export type ProductManagementModalStackProps = {
   onResetPlanConfirmNameChange: (value: string) => void;
   onResetPlanConfirmTreeChange: (value: boolean) => void;
   onResetPlanDeleteDeliveryChange: (value: boolean) => void;
-  onResetPlan: (data: { productId: string; deleteDelivery: boolean }) => void;
+  onResetPlan: (data: { productId: string; deleteDelivery: boolean; expectedName: string }) => void;
   deleteHierarchyCandidate: DeleteHierarchyCandidate | null;
   deleteHierarchyConfirmName: string;
   deleteHierarchyConfirmChecked: boolean;

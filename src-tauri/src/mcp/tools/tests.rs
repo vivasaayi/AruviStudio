@@ -69,6 +69,55 @@ async fn create_test_work_item(state: &AppState, id: &str, product_id: &str, tit
 }
 
 #[tokio::test]
+async fn reset_product_plan_checks_optional_expected_name_and_keeps_legacy_calls() {
+    async fn count(state: &AppState, product_id: &str) -> i64 {
+        sqlx::query_scalar("SELECT COUNT(*) FROM product_areas WHERE product_id = ?")
+            .bind(product_id)
+            .fetch_one(&state.db)
+            .await
+            .unwrap()
+    }
+    let state = create_test_state("reset_product_name_guard").await;
+    create_test_product(&state, "reset-product").await;
+    create_test_product(&state, "other-product").await;
+    for id in ["reset-product", "other-product"] {
+        dispatch_tool(
+            &state,
+            "catalog.product_areas.create",
+            json!({"productId": id, "name": "Keep until reset"}),
+        )
+        .await
+        .unwrap();
+    }
+    let reset = |arguments| json!({"action": "reset_product_plan", "arguments": arguments});
+    assert!(dispatch_tool(
+        &state,
+        "aruvi_catalog",
+        reset(json!({"product_id": "reset-product", "expected_name": "stale"})),
+    )
+    .await
+    .is_err());
+    assert_eq!(count(&state, "reset-product").await, 1);
+    dispatch_tool(
+        &state,
+        "aruvi_catalog",
+        reset(json!({"productId": "reset-product", "expectedName": "MCP Test Product"})),
+    )
+    .await
+    .unwrap();
+    assert_eq!(count(&state, "reset-product").await, 0);
+    assert_eq!(count(&state, "other-product").await, 1);
+    dispatch_tool(
+        &state,
+        "aruvi_catalog",
+        reset(json!({"product_id": "other-product"})),
+    )
+    .await
+    .unwrap();
+    assert_eq!(count(&state, "other-product").await, 0);
+}
+
+#[tokio::test]
 async fn catalog_exposes_desktop_capability_reads_and_tree_summary() {
     let state = create_test_state("catalog_read_parity").await;
     create_test_product(&state, "catalog-product-a").await;

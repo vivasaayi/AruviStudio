@@ -4465,7 +4465,16 @@ test("browser resets a product plan with and without delivery", async ({ page, r
     expect(list.items).toEqual([]);
     work = null; secondWork = null;
     await call("aruvi_catalog", "create_product_area", { product_id: product.id, name: "MCP reset area" });
-    const result = await call("aruvi_catalog", "reset_product_plan", { product_id: product.id, delete_delivery: false });
+    const stale = await request.post("/api/mcp", {
+      headers: { Authorization: `Bearer ${mcpToken}`, Accept: "application/json, text/event-stream" },
+      data: { jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "aruvi_catalog", arguments: {
+        action: "reset_product_plan", arguments: { product_id: product.id, expected_name: "stale", delete_delivery: false }
+      } } },
+    });
+    expect((await stale.json()).result.isError).toBeTruthy();
+    const unchanged = await call("aruvi_catalog", "get_product_tree", { product_id: product.id });
+    expect(unchanged.product_areas).toHaveLength(1);
+    const result = await call("aruvi_catalog", "reset_product_plan", { product_id: product.id, expected_name: product.name, delete_delivery: false });
     expect(result.productAreasDeleted).toBe(1);
   } finally {
     if (work) await call("aruvi_work_items", "delete_work_item", { id: work.id });
