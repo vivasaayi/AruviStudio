@@ -1,5 +1,22 @@
 # Shared model client and Aruvi Model Host integration
 
+## Guarded backlog deployment — 2026-12-10
+
+PR #20 merged as `c90c99e8aa4d0d906b9cf311c78ec52a76d9f035`. Both PR
+test jobs, the merged application test, and clean ARM64/AMD64 exact-image
+suites passed. Integration runs manifest
+`sha256:317d3b60dd65cf333e17c7baf5594cdc59433cfa1bd2d0abd07e088e3652b2ae`;
+staging runs manifest
+`sha256:1523b1c6baf9c74202a304ba9f59929a276f10dd971012046cf5283846645e52`.
+Both archives and 24 OCI blobs per archive were verified; AMD64 was rechecked
+after transfer. Both environments passed health, authenticated product,
+MCP/mobile, origin, PDF, restart persistence and operational-section browser
+checks. Integration completed a real local 0.5B model MCP request; staging
+completed a real inference-scoped 7B MCP request. Checked SQLite backups and
+previous image tags are recorded privately for rollback. The desktop ordering
+change has native IPC and mock-browser coverage; physical native-window and
+audio checks and complete desktop/web/MCP parity remain open.
+
 ## Merged draft-preservation deployment — 2026-12-10
 
 PR #18 merged as `0a0f67d575b52fb88918b2b61b78f4852a3ccf74`; both PR test
