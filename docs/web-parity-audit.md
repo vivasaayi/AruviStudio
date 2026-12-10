@@ -434,13 +434,12 @@ relay transfer. The clean `51ca5189` ARM64 image subsequently passed the real
 large-file transfer through Docker and the relay; the same application code is
 now deployed in the worktree. The intermittent networking cause remains unknown.
 
-The `promotion_readiness` operation used by Studio exists in the separate
-`codex/studio-ci-protocol` Aruvici branch but was not found in the
-local Aruvici `main` checkout when checked. It is proposed in draft
-[#1](https://github.com/vivasaayi/aruvici/pull/1), and its eleven CI API tests
-passed locally, including cross-run artifact rejection. A simulated CI service or the presence of a socket does not
-establish compatibility with the actually deployed Aruvici version. Reconcile
-and validate the service protocol before claiming staging CI parity.
+The `promotion_readiness` operation used by Studio was merged into Aruvici
+`main` in [#1](https://github.com/vivasaayi/aruvici/pull/1). Its full locked
+Rust suite passed on macOS on 2026-12-10, including eleven CI API tests and the
+private-socket service test. A simulated CI service or the presence of a socket
+does not establish compatibility with an actually deployed Aruvici version;
+service connectivity and staging CI parity remain unverified.
 
 #### IDE action comparison — 2026-12-04
 
