@@ -37,7 +37,10 @@ network, project and full image ID. Run `bash scripts/test model-host-network`
 on a Docker host to exercise the identity checks and replacement scenario in
 disposable resources. A timer may briefly leave inference unavailable while
 waiting for the next reconciliation. Record the service configuration and
-review the pinned image ID when intentionally upgrading the Model Host.
+review the pinned image ID when intentionally upgrading the Model Host. The
+attachment keeps the Compose network in use: before deliberately removing the
+staging network, stop the timer and disconnect the explicitly identified Model
+Host container. Otherwise Compose may be unable to remove that network.
 
 ## Local Docker deployment (in progress)
 
