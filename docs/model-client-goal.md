@@ -4479,9 +4479,10 @@ An individual passing scenario does not prove the whole row.
 
 ## Remaining acceptance work
 
-- [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `7d52c17c` is deployed and validated in the Mac
-  worktree; the merged integration and staging revisions remain to be checked.
+- [x] Reconcile the merged revision and repeat ARM64/AMD64 clean image checks.
+  Revision `797357d0` passed both clean image suites and is deployed to Mac
+  integration and VPS staging; the December 9 deployment checkpoint records
+  artifact identities and acceptance evidence.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
   behavior. Expand the limited native-window comparison and validate physical
@@ -4491,9 +4492,10 @@ An individual passing scenario does not prove the whole row.
 - [ ] Reconcile the final branch with `main` and run all required checks. Merge
   only when the parity and validation work is ready, then build the exact merged
   revision and pass the Mac integration environment acceptance.
-- [ ] Promote that accepted revision to the isolated VPS staging environment,
-  including ingress, persistence, authentication, MCP, PDF and Model Host
-  connectivity checks. Production promotion and release require separate work.
+- [x] Deploy the accepted revision to isolated VPS staging and check private
+  SSH-tunnel access, persistence, authentication, MCP, PDF and 7B Model Host
+  connectivity. No public staging ingress was added. Production promotion and
+  release require separate work.
 
 ## Checkpoints
 
