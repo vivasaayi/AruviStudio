@@ -2,9 +2,63 @@ use crate::error::AppError;
 use crate::services::planner_draft::build_draft_node_path;
 use crate::services::planner_service::{PlannerDraftNode, PlannerDraftPlan};
 use std::collections::BTreeMap;
+use unicode_normalization::UnicodeNormalization;
+
+pub(crate) fn canonical_case_name(value: &str) -> String {
+    value
+        .nfc()
+        .collect::<String>()
+        .to_lowercase()
+        .nfc()
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn area(id: &str, name: &str) -> PlannerDraftNode {
+        PlannerDraftNode {
+            id: id.into(),
+            parent_id: None,
+            node_type: "product_area".into(),
+            name: name.into(),
+            summary: None,
+            details: serde_json::json!({}),
+        }
+    }
+
+    #[test]
+    fn canonical_voice_names_match_and_still_reject_ambiguity() {
+        let mut plan = PlannerDraftPlan {
+            nodes: vec![area("one", "Été")],
+        };
+        let selected = resolve_voice_draft_node_reference(
+            &plan,
+            None,
+            "e\u{301}te\u{301}",
+            Some("product_area"),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(selected.id, "one");
+        assert!(
+            resolve_voice_draft_node_reference(&plan, None, "ete", Some("product_area"))
+                .unwrap()
+                .is_none()
+        );
+        plan.nodes.push(area("two", "E\u{301}te\u{301}"));
+        assert!(
+            resolve_voice_draft_node_reference(&plan, None, "été", Some("product_area"))
+                .unwrap_err()
+                .to_string()
+                .contains("Multiple draft")
+        );
+    }
+}
 
 fn normalize_text(value: Option<&str>) -> String {
-    value.unwrap_or_default().trim().to_lowercase()
+    canonical_case_name(value.unwrap_or_default().trim())
 }
 
 fn planner_draft_node_type_label(node_type: &str) -> &'static str {

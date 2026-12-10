@@ -58,7 +58,7 @@ async fn voice_existing_selection_uses_unicode_case_and_rejects_ambiguity() {
         state.planner_service.clone(),
         &state,
         session.session_id.clone(),
-        "Select existing product area été".into(),
+        "Select existing product area e\u{301}te\u{301}".into(),
         None,
         Some("unicode-product".into()),
     )
@@ -84,7 +84,7 @@ async fn voice_existing_selection_uses_unicode_case_and_rejects_ambiguity() {
     assert!(unmatched.to_string().contains("No matching existing item"));
     product_repo::create_product_area(
         &state.db,
-        area("unicode-duplicate", "unicode-product", "été"),
+        area("unicode-duplicate", "unicode-product", "e\u{301}te\u{301}"),
     )
     .await
     .unwrap();

@@ -1,5 +1,23 @@
 # Shared model client and Aruvi Model Host integration
 
+## Canonical Unicode voice selection — 2026-12-09
+
+Planner voice selection now matches canonically equivalent Unicode spellings in
+both existing catalog names and staged draft names. Matching remains
+case-insensitive by Unicode lowercase mapping, preserves accent distinctions,
+and rejects multiple matches. Staging a catalog node also rejects a sibling
+whose name differs only by canonical encoding. This does not add locale-specific
+case folding or accent-insensitive matching.
+
+The macOS headless Rust library suite passed 415 tests with eight ignored, and
+the frontend suite passed 146 tests. Disposable native-server and branch Docker
+browser/MCP fixtures selected an existing catalog item using decomposed accents
+and rejected a canonically equivalent duplicate. The dedicated branch stack is
+healthy on loopback port 55170, and its published-origin MCP checks passed. Its
+app and PDF use image `sha256:75a48909a0fc3c0e344f496699672bda5f25b445c288ed62e79cfadd6184b422`;
+the checkpoint text was updated after that build. The native desktop window,
+physical audio and stable deployments have not yet been checked for this change.
+
 ## Integration and VPS staging deployment — 2026-12-09
 
 PR #8 was merged as `797357d0c96af43e7d5bbddd99c7f7594a423546`.
