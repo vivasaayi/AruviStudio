@@ -31,6 +31,17 @@ companion app still needs scene-lifecycle support before it can launch.
 
 ## Dependency security checkpoint — 2026-12-10
 
+An isolated lockfile-resolution experiment changed `keyring` 2.3.3 to 3.6.3
+with explicit Apple, Windows and async Secret Service backends. Against the
+same RustSec snapshot, the lockfile's unmaintained warnings fell from 14 to 12,
+but the RSA advisory and both unsound warnings remained. The Linux headless
+graph still selected the unmaintained `zvariant` family through `keyring` and
+Secret Service. The experiment did not compile or access credentials, and no
+application dependency was changed. [Keyring's migration guidance](https://docs.rs/crate/keyring/3.6.3)
+requires explicit backend features for v3 and describes forward-compatible v2
+data; actual macOS Keychain and Linux Secret Service behavior, error/fallback
+handling and existing credential access must be validated before adopting it.
+
 The same audit's warning packages were compared with Cargo's offline
 `--locked -e normal,build` graphs for the current manifest. Both Linux ARM64
 and AMD64 headless graphs select the unmaintained `chrono`, `derivative`,
