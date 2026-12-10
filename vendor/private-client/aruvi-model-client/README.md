@@ -289,12 +289,13 @@ vendored dependency; a public repository's default GitHub token does not provide
 access to this private repository. For example, Studio's tested source pin is:
 
 ```toml
-aruvi-model-client = { git = "https://github.com/vivasaayi/aruvi-model-client.git", rev = "604d75801cdc4f74ff3046ed74902b07a4468e36" }
+aruvi-model-client = { git = "https://github.com/vivasaayi/aruvi-model-client.git", rev = "cefeb7a8be69b1bcf0d7fbc9d02714fc1171c4e3" }
 ```
 
-That Studio pin predates the current manifest's `serde_json` 1.0.157 minimum;
-a consumer using it must resolve and audit its own lockfile for the patched
-dependency. Use a later tested revision to receive the minimum automatically.
+This tested Studio pin includes the `serde_json` 1.0.157 minimum. Consumers must
+still resolve and audit their own lockfiles, including other dependencies that
+may select vulnerable versions. Check Studio's current manifest and lockfile
+before using this example; the pin can change independently of this document.
 
 The manifest's `0.1.0`
 version is provisional and does not by itself establish compatibility. Do not
