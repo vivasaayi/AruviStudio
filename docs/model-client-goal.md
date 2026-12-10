@@ -1,5 +1,25 @@
 # Shared model client and Aruvi Model Host integration
 
+## Dependency security checkpoint — 2026-12-10
+
+The merged application CI run `48496354671` for the legacy reorder deployment
+completed successfully. A fresh RustSec database at revision `33837d4d9887db71855120f476f7d72bcfc9dc50`
+reported RSA advisory `RUSTSEC-2023-0071` and unmaintained/unsound dependency
+warnings in the Studio lockfile; the pinned shared-client and consumer lockfiles
+reported no advisories or warnings. This was an offline lockfile audit without a
+yanked-version check, not a claim that all deployed dependency graphs are clean.
+
+An npm audit reported no vulnerabilities for the Studio root and MCP SDK
+validation lockfiles. The mobile lockfile reported 46 findings, including three
+critical and 12 high. A transitive lockfile refresh, keeping the existing direct
+Expo, React and React Native requirements, reduced this to 31 findings: three
+high and 28 moderate, with no critical findings in this audit snapshot. The
+refresh used npm's legacy peer resolution to avoid adding an incompatible
+React Native peer; a clean default `npm ci`, `npm ls --all`, TypeScript check,
+and iOS JavaScript export passed. A native device build and runtime validation
+remain outstanding, as do the remaining dependency findings. This change does
+not constitute a mobile release or complete native parity validation.
+
 ## Aruvici protocol integration checkpoint — 2026-12-10
 
 Aruvici [PR #1](https://github.com/vivasaayi/aruvici/pull/1), which adds the
