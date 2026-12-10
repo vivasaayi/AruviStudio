@@ -280,9 +280,16 @@ pub(super) async fn handle(state: &AppState, payload: Value) -> Result<Value, Ap
             let product_id = args.required_string(&["product_id", "productId"], "product_id")?;
             let delete_delivery =
                 args.bool_or_default(&["delete_delivery", "deleteDelivery"], false)?;
+            let expected_name = args.optional_string(&["expected_name", "expectedName"])?;
             action_result(
                 "reset_product_plan",
-                product_repo::reset_product_plan(&state.db, &product_id, delete_delivery).await?,
+                product_repo::reset_product_plan_checked(
+                    &state.db,
+                    &product_id,
+                    delete_delivery,
+                    expected_name.as_deref(),
+                )
+                .await?,
             )
         }
         action @ "create_product_area" => {
