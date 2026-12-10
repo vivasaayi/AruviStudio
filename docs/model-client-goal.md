@@ -71,8 +71,8 @@ Compose network project label before attaching the inspected container ID to
 the inspected bridge network ID. It refuses missing or stopped containers,
 image or project mismatches, and non-bridge networks. Repeated runs are
 idempotent. Disposable Docker fixtures passed identity rejection, no-op and
-recreated-container recovery on Mac Docker Desktop and the VPS rootless
-daemon. A separate timed user-systemd run attached a disposable rootless
+recreated-container recovery and container-name DNS on Mac Docker Desktop and
+the VPS rootless daemon. A separate timed user-systemd run attached a disposable rootless
 container to its guarded network. The live staging configuration uses a user-systemd oneshot and a
 30-second timer with the currently deployed isolated 7B host image pinned.
 The installed script matched the tested checksum and an initial live no-op

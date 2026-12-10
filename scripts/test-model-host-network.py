@@ -59,7 +59,10 @@ try:
     assert not attached()
     run(*args)
     assert attached()
-    print('Model Host network: identity guards, idempotency and recreated-container recovery passed.')
+    # The consumer resolves the host by container name after it is recreated.
+    output = docker('run', '--rm', '--network', network, image, 'getent', 'hosts', container)
+    assert container in output
+    print('Model Host network: identity guards, idempotency, replacement recovery and DNS passed.')
 finally:
     subprocess.run(['docker', 'stop', container], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     subprocess.run(['docker', 'network', 'rm', unlabelled], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
