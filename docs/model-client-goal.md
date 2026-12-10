@@ -1,5 +1,24 @@
 # Shared model client and Aruvi Model Host integration
 
+## Legacy reorder deployment — 2026-12-10
+
+PR #22 merged as `31bde76cbe69869e88f0f1bb2b12f6f1cf29791e`. Both PR test
+jobs and the clean ARM64/AMD64 exact-image suites passed. The separate merged
+application CI run `48496354671` was still running at this checkpoint.
+Integration runs manifest
+`sha256:3ec5912872f9c902ac3ae66ec510911ce1a126acb3d899d87803948d579ae7ca`;
+staging runs manifest
+`sha256:4ad6046fed7f7363571a3880b1be481fd8f36139931daf843f92e16d27bb7059`.
+Both archives and 24 OCI blobs per archive were verified, with AMD64 rechecked
+after transfer. Both environments passed health, authenticated product,
+MCP/mobile, origin, PDF, restart persistence and operational-section browser
+checks. A disposable MCP fixture on each verified valid legacy reorder and
+rejected duplicate, unknown and cross-product IDs without writes. Integration
+completed a real local 0.5B model MCP request; staging completed a real scoped
+7B MCP request. Private environment records identify checked SQLite backups and
+retained rollback images. Native-window and physical audio checks and complete
+desktop/web/MCP parity remain open.
+
 ## Guarded backlog deployment — 2026-12-10
 
 PR #20 merged as `c90c99e8aa4d0d906b9cf311c78ec52a76d9f035`. Both PR
