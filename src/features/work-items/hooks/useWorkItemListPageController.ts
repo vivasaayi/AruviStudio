@@ -322,6 +322,8 @@ export function useWorkItemListPageController() {
   return {
     actionError,
     actionInfo,
+    selectedProductId,
+    canReorderBacklog: !!selectedProductId && !activeNodeId && !activeNodeType && !statusFilter,
     activeCapability,
     activeExternalCliRun,
     activeExternalCliRunId,

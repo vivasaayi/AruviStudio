@@ -20,6 +20,8 @@ export function WorkItemListPageBody({ controller }: WorkItemListPageBodyProps) 
   const {
     actionError,
     actionInfo,
+    selectedProductId,
+    canReorderBacklog,
     activeCapability,
     activeExternalCliRun,
     activeExternalCliRunId,
@@ -100,7 +102,6 @@ export function WorkItemListPageBody({ controller }: WorkItemListPageBodyProps) 
     setShowCreateForm,
     setStatusFilter,
     setWorkItemDraft,
-    setWorkItemOrderIds,
     setWorkItemPageIndex,
     setWorkItemWorkspaceTab,
     showCreateForm,
@@ -114,7 +115,6 @@ export function WorkItemListPageBody({ controller }: WorkItemListPageBodyProps) 
     updateWorkItemMutation,
     workItemCreateDialogOpen,
     workItemDraft,
-    workItemOrderIds,
     workItemOwnerMap,
     workItemPageEnd,
     workItemPageIndex,
@@ -159,6 +159,9 @@ export function WorkItemListPageBody({ controller }: WorkItemListPageBodyProps) 
                 openWorkItemCreateDialog();
               }}
               activeProductId={activeProductId}
+              selectedProductId={selectedProductId}
+              canReorderBacklog={canReorderBacklog}
+              reorderPending={reorderWorkItemsMutation.isPending}
               actionError={actionError}
               statusFilter={statusFilter}
               onStatusFilterChange={setStatusFilter}
@@ -179,9 +182,7 @@ export function WorkItemListPageBody({ controller }: WorkItemListPageBodyProps) 
               selectedWorkItemId={selectedWorkItemId}
               draggedWorkItemId={draggedWorkItemId}
               onDraggedWorkItemIdChange={setDraggedWorkItemId}
-              workItemOrderIds={workItemOrderIds}
-              onWorkItemOrderIdsChange={setWorkItemOrderIds}
-              onReorderWorkItems={(orderedIds) => reorderWorkItemsMutation.mutate(orderedIds)}
+              onReorderWorkItems={(move) => reorderWorkItemsMutation.mutate(move)}
               onSelectWorkItem={(workItemId) => {
                 setActiveWorkItem(workItemId);
                 setWorkItemWorkspaceTab("detail");
