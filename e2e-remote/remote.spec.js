@@ -3952,6 +3952,36 @@ test("catalog settings retain unsaved hierarchy drafts", async ({ page, request 
   } finally { await catalog('archive_product',{id:product.id}); }
 });
 
+test("catalog setting changes retain product and reference drafts", async ({ page, request }) => {
+  test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
+  async function catalog(action, args) {
+    const response = await request.post('/api/mcp', {headers:{Authorization:`Bearer ${mcpToken}`},data:{jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'aruvi_catalog',arguments:{action,arguments:args}}}});
+    const result = (await response.json()).result; expect(result.isError).not.toBeTruthy(); return result.structuredContent.result;
+  }
+  if (process.env.ARUVI_TEST_REMOTE_HTML_SOURCE === '1') {
+    const html = await readFile('src-tauri/src/services/remote_app.html','utf8'); await page.route('**/remote', route => route.fulfill({contentType:'text/html',body:html}));
+  }
+  const product = await catalog('create_product',{name:`Catalog forms ${Date.now()}`});
+  try {
+    await page.goto('/remote'); await page.locator('#tokenInput').fill(token); await page.locator('#saveButton').click();
+    await page.getByRole('button',{name:'Products',exact:true}).click(); await page.locator('#productList .product-card').filter({hasText:product.name}).click();
+    await page.locator('#productEditSection > summary').click(); await page.getByLabel('Product description').fill('Unsaved product description');
+    await page.getByRole('button',{name:'Routing',exact:true}).click();
+    const toggle = page.locator('#hideExampleProducts'); await expect(toggle).toBeEnabled();
+    const original = await toggle.isChecked(); await toggle.setChecked(!original);
+    await expect(page.locator('#status')).toContainText('Catalog setting saved; unsaved product changes retained');
+    await page.getByRole('button',{name:'Products',exact:true}).click();
+    await expect(page.getByLabel('Product description')).toHaveValue('Unsaved product description');
+    await page.locator('#productEditSave').click(); await expect(page.locator('#status')).toHaveText('Product saved');
+    const references = page.locator('#productReferences'); await references.getByText('References',{exact:true}).click();
+    await references.getByLabel('Reference title').fill('Unsaved reference');
+    await page.getByRole('button',{name:'Routing',exact:true}).click(); await toggle.setChecked(original);
+    await expect(page.locator('#status')).toContainText('Catalog setting saved; unsaved product changes retained');
+    await page.getByRole('button',{name:'Products',exact:true}).click();
+    await expect(references.getByLabel('Reference title')).toHaveValue('Unsaved reference');
+  } finally { await catalog('archive_product',{id:product.id}); }
+});
+
 test("hierarchy mutations preserve other unsaved forms", async ({ page, request }) => {
   test.skip(!token || !mcpToken, "Requires disposable authenticated fixture");
   async function catalog(action, args) {

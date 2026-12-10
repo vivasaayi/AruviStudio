@@ -2,8 +2,9 @@
 
 Changing example-catalog visibility or repairing examples now retains unsaved
 product, hierarchy and reference forms instead of automatically refreshing them.
-A disposable browser fixture checked an existing hierarchy draft for both actions
-and an edit made while the setting update was pending. The setting still takes
+A disposable browser fixture checked an existing hierarchy draft for both actions,
+an edit made while the setting update was pending, and separate product and
+reference drafts. The setting still takes
 effect; refresh the product view after saving the draft. This is source-served
 browser coverage, not native-window or deployed-image acceptance.
 
