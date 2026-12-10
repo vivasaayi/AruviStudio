@@ -754,7 +754,11 @@ registered and the default LM Studio endpoint was unavailable.
 - The desktop IDE, native file reveal, local model runtime management, channel
   routing and remaining settings need action-by-action comparison or a documented
   browser alternative. Passing section navigation does not establish full parity.
-- Staging, production promotion and release acceptance have not been validated.
+- Integration and staging were subsequently deployed and tested, including
+  authenticated product and MCP access, browser smoke checks, restart persistence
+  and real model requests. The exact revisions, checks and remaining limitations
+  are recorded in the [model-client goal checkpoint](model-client-goal.md#guarded-product-plan-reset-deployment--2026-12-10).
+  This does not establish complete parity, production promotion or release acceptance.
   The worktree build uses its own image, loopback port and persistent worktree volumes.
 
 #### Model and provider action comparison — 2026-12-04
