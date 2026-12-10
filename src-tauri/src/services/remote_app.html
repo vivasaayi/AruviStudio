@@ -6154,6 +6154,16 @@
     });
 
     let catalogSettings = null, catalogSettingsSequence = 0, catalogSettingsBusy = false;
+    async function refreshProductsAfterCatalogChange(message) {
+      const revision = productTreeInputRevision, productId = state.selectedProductId;
+      const mayReplace = () => {
+        if (revision === productTreeInputRevision && productId === state.selectedProductId &&
+            !productTreeDirty && !referenceDrafts.size && !productEditDirty()) return true;
+        setStatus(message + "; unsaved product changes retained; refresh after saving", "warn");
+        return false;
+      };
+      if (mayReplace()) await loadProducts(mayReplace);
+    }
     async function loadCatalogSettings() {
       if (catalogSettingsBusy) return;
       const sequence = ++catalogSettingsSequence;
@@ -6173,14 +6183,14 @@
       try {
         catalogSettings = await request("/api/mobile/catalog-settings", { method: "POST", body: { expected_raw: catalogSettings.raw, enabled: toggle.checked } });
         setStatus("Catalog setting saved", "ok");
-        await loadProducts();
+        await refreshProductsAfterCatalogChange("Catalog setting saved");
       } catch (error) { toggle.checked = catalogSettings.enabled; setStatus(error.message || String(error), "error"); }
       finally { catalogSettingsBusy = false; toggle.disabled = false; document.getElementById("refreshCatalogSettings").disabled = false; }
     });
     document.getElementById("seedExampleProducts").addEventListener("click", async (event) => {
       if (catalogSettingsBusy || !window.confirm("Create missing examples and repair the built-in catalog?")) return;
       catalogSettingsBusy = true; event.currentTarget.disabled = true;
-      try { await request("/api/mobile/catalog-seed-examples", { method: "POST" }); setStatus("Examples seeded / repaired", "ok"); await loadProducts(); }
+      try { await request("/api/mobile/catalog-seed-examples", { method: "POST" }); setStatus("Examples seeded / repaired", "ok"); await refreshProductsAfterCatalogChange("Examples seeded / repaired"); }
       catch (error) { setStatus(error.message || String(error), "error"); }
       finally { catalogSettingsBusy = false; event.currentTarget.disabled = false; }
     });
