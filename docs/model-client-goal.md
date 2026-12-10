@@ -31,6 +31,20 @@ companion app still needs scene-lifecycle support before it can launch.
 
 ## Dependency security checkpoint — 2026-12-10
 
+The same audit's warning packages were compared with Cargo's offline
+`--locked -e normal,build` graphs for the current manifest. Both Linux ARM64
+and AMD64 headless graphs select the unmaintained `chrono`, `derivative`,
+`pin-utils`, `zbus_names`, `zvariant` and `zvariant_derive` versions from that
+snapshot. The macOS ARM64 desktop graph selects unmaintained `chrono`,
+`fxhash`, `pin-utils` and five `unic-*` packages, plus unsound `rand` 0.7.3.
+That `rand` version enters through `phf_generator` and `phf_codegen` as a build
+dependency of Tauri's selector tooling. Cargo's feature graph for this target
+does not show `rand`'s `log` feature, which is one of the advisory's stated
+conditions; this is not a general safety guarantee. The unsound `glib` 0.18.5
+is not selected by those three target graphs but is selected when checking all
+targets and Studio features. These are dependency-selection observations, not
+proof of vulnerable code execution or a substitute for remediation and review.
+
 The current Studio manifest was also checked with Cargo's offline dependency
 graph using `--all-features --target all -e all -i rsa`; Cargo reported no
 selected reverse dependencies. This broadens the earlier target-specific graph
