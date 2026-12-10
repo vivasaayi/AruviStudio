@@ -20,6 +20,18 @@ and iOS JavaScript export passed. A native device build and runtime validation
 remain outstanding, as do the remaining dependency findings. This change does
 not constitute a mobile release or complete native parity validation.
 
+## Aruvici protocol integration checkpoint — 2026-12-10
+
+Aruvici [PR #1](https://github.com/vivasaayi/aruvici/pull/1), which adds the
+Studio CI protocol operations and guarded artifact reads, was merged as
+`7bb5c152345811ec904206d531d1dcb3b340dc2b` after re-running its full locked
+Rust test suite on macOS. The suite included eleven CI API tests and the live
+private-socket service test, including artifact ownership, symlink and hard-link
+rejection, retry policy and bounded chunks. The existing disposable Studio and
+Aruvici large-artifact fixture is described below. This merge does not install
+or configure a deployed Aruvici service: actual service connectivity, shared
+repository paths and a real staged product pipeline remain unverified.
+
 ## Legacy reorder deployment — 2026-12-10
 
 PR #22 merged as `31bde76cbe69869e88f0f1bb2b12f6f1cf29791e`. Both PR test
