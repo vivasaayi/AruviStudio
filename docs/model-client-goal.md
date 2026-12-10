@@ -1,5 +1,36 @@
 # Shared model client and Aruvi Model Host integration
 
+## Merged integration and staging update — 2026-12-10
+
+The Unicode voice-selection fix and the non-yanked shared-client pin are merged
+in application revision `0ba7f038a4b2029b0ffb9d364d391b118b63e420`. Both clean
+ARM64 and AMD64 hosted image jobs passed their exact-image browser fixtures.
+Mac integration runs image
+`sha256:88a6589948d4d4b9bc1bebdd9f6798a9554800024c8c0b83d80bfe0cab6f47c5`
+and passed app/PDF health, authenticated product, MCP, browser navigation,
+published-origin rejection, PDF and persistence after restart. Its existing
+local Model Host provider completed a real `qwen-05b-comparison` MCP request.
+
+VPS staging runs AMD64 image
+`sha256:36ae275ba745bdd886b9abf1639a099abef6ca497dd438dee91f518f09d08d04`.
+The transferred archive SHA-256 was
+`8bea425def0d6f02e9f62277d47fed4afef03f752c6d1358cb8ac67a375ff7b0`;
+all 24 OCI blobs, architecture, source label and archive checksums were checked.
+Staging passed health, authentication, product, MCP, PDF, browser navigation
+and persistence after restart. Its inference-scoped isolated 7B provider passed
+real MCP completion and browser Chat and Workspace Copilot streaming over the
+private SSH tunnel, while the scoped credential was denied host management.
+Each environment has a fresh checked SQLite backup and retains its prior image;
+private deployment records identify the rollback resources.
+
+The real 7B product-to-delivery fixture did not pass. One run exceeded its
+overall fixture deadline; a lower-budget run was truncated. A longer run reached
+coding and test generation but failed on a later truncated model response, and
+the coding output was inconsistent. The disposable Git remote remained
+unchanged. `PR #15` adjusts fixture deadlines for further investigation; it does
+not alter the Model Host's per-request limit. Full desktop/web/MCP action parity,
+native-window and physical-audio checks, and live external services remain open.
+
 ## Canonical Unicode voice selection — 2026-12-09
 
 Planner voice selection now matches canonically equivalent Unicode spellings in
