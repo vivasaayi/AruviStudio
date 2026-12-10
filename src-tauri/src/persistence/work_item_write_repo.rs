@@ -310,7 +310,36 @@ pub async fn delete_work_item(pool: &SqlitePool, id: &str) -> Result<(), AppErro
 
 pub async fn reorder_work_items(pool: &SqlitePool, ordered_ids: &[String]) -> Result<(), AppError> {
     debug!(item_count = ordered_ids.len(), "persist reorder_work_items");
-    let mut transaction = pool.begin().await?;
+    let mut unique = std::collections::HashSet::with_capacity(ordered_ids.len());
+    if ordered_ids
+        .iter()
+        .any(|id| id.trim().is_empty() || !unique.insert(id))
+    {
+        return Err(AppError::Validation(
+            "Work item order contains an empty or duplicate ID".into(),
+        ));
+    }
+    let mut transaction = pool.begin_with("BEGIN IMMEDIATE").await?;
+    let mut product_scope: Option<Option<String>> = None;
+    for id in ordered_ids {
+        let product: Option<String> =
+            sqlx::query_scalar("SELECT product_id FROM work_items WHERE id=?")
+                .bind(id)
+                .fetch_optional(&mut *transaction)
+                .await?
+                .ok_or_else(|| {
+                    AppError::Validation("Work item order contains an unknown ID".into())
+                })?;
+        if let Some(expected) = &product_scope {
+            if expected != &product {
+                return Err(AppError::Validation(
+                    "Work item order spans multiple products".into(),
+                ));
+            }
+        } else {
+            product_scope = Some(product);
+        }
+    }
     for (index, id) in ordered_ids.iter().enumerate() {
         sqlx::query("UPDATE work_items SET sort_order=?, updated_at=datetime('now') WHERE id=?")
             .bind(index as i64)
