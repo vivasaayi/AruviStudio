@@ -21,6 +21,41 @@ its own stop deadline. Background workflows, imports and external CLI processes
 are not drained by this HTTP shutdown; check for active work before restarting,
 and review recovery state afterward.
 
+## Optional Mac staging SSH tunnel
+
+A private staging service can be reached from the Mac through a loopback SSH
+forward. `deploy/launchd/staging-tunnel.plist.example` shows the LaunchAgent
+used for an optional persistent connection on port 20281. Replace the home
+directory, SSH user, host and key with the intended values, confirm the host key
+independently, and ensure the local port is free before installing. Place the
+result in `~/Library/LaunchAgents`, create its log directory, and load it with
+`launchctl bootstrap gui/$(id -u) <plist-path>`. To stop it, use
+`launchctl bootout gui/$(id -u) <plist-path>`. It retries after failure while
+the user is signed in, and forwards only Mac loopback traffic; it does not make
+the VPS port public. The log can contain connection diagnostics and belongs in
+the user's private environment state.
+
+## Optional isolated staging Model Host network recovery
+
+When a separately managed Model Host container must join the staging Compose
+network, `scripts/reconcile-model-host-network.py` can restore the connection
+after that container is recreated. It requires the exact container image ID,
+the network name and its expected Compose project label; it refuses a stopped
+container, unexpected image, non-bridge network or mismatched project. It uses
+the inspected IDs when attaching and is safe to repeat. It does not create or
+manage the model container, rotate credentials, or verify model inference.
+
+For unattended recovery on a rootless Linux host, an operator can install a
+user-systemd oneshot and timer that invoke the script with the local container,
+network, project and full image ID. Run `bash scripts/test model-host-network`
+on a Docker host to exercise the identity checks and replacement scenario in
+disposable resources. A timer may briefly leave inference unavailable while
+waiting for the next reconciliation. Record the service configuration and
+review the pinned image ID when intentionally upgrading the Model Host. The
+attachment keeps the Compose network in use: before deliberately removing the
+staging network, stop the timer and disconnect the explicitly identified Model
+Host container. Otherwise Compose may be unable to remove that network.
+
 ## Local Docker deployment (in progress)
 
 The repository includes a Compose configuration for a local, ARM64 Docker Desktop

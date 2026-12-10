@@ -41,8 +41,8 @@ and same-origin authenticated MCP through that tunnel passed.
 The isolated 7B Model Host is attached to the staging Compose network and the
 staging provider `Isolated Staging 7B Model Host` registers
 `qwen25-coder-7b-q4`. Real MCP completion passed and was repeated after
-restarting both the Studio app and the model host. This network attachment is
-manual and must be restored if the model-host container is recreated. The
+restarting both the Studio app and the model host. An opt-in user-systemd timer now restores this network attachment after
+recreation with the pinned image, as recorded in the later checkpoint above. The
 separate Model Host uses its isolated validation credential and data. The shared
 production services and legacy staging service were not changed. Deployment
 identity and acceptance records are also stored in the private per-environment
@@ -51,6 +51,38 @@ state directories.
 These checks do not establish complete action-by-action desktop/web/MCP parity,
 physical audio, a real Aruvici integration or live third-party providers.
 Additional native window checks were unavailable during this deployment.
+
+## Mac staging tunnel recovery — 2026-12-09
+
+The previously temporary Mac loopback SSH tunnel had stopped. A dedicated user
+LaunchAgent now maintains the forward from `127.0.0.1:20281` to the VPS staging
+loopback port, with host-key checking, a pinned key path, keepalives and retry
+on failure. It runs in the signed-in user's launchd domain and writes connection
+diagnostics to the private integration state directory. It was verified healthy
+after both an explicit LaunchAgent restart and automatic recovery when the SSH
+process was terminated. The repository includes a sanitized
+example and installation notes; no SSH credentials are stored in the repository.
+It does not provide public ingress and has not been tested across a full reboot.
+
+## Staging Model Host network recovery — 2026-12-09
+
+An opt-in reconciler now checks the Model Host container image ID and the
+Compose network project label before attaching the inspected container ID to
+the inspected bridge network ID. It refuses missing or stopped containers,
+image or project mismatches, and non-bridge networks. Repeated runs are
+idempotent. Disposable Docker fixtures passed identity rejection, no-op and
+recreated-container recovery and container-name DNS on Mac Docker Desktop and
+the VPS rootless daemon. A separate timed user-systemd run attached a disposable rootless
+container to its guarded network. The live staging configuration uses a user-systemd oneshot and a
+30-second timer with the currently deployed isolated 7B host image pinned.
+The installed script matched the tested checksum and an initial live no-op
+completed successfully. A future intentional model-host image upgrade requires
+updating the timer's pinned ID; recreation with the same image is reconciled
+at the next timer run. The live container was not disconnected for this test, so recovery evidence
+comes from the disposable replacement and timed fixtures and the live timer's
+successful no-op, not from disrupting a staging model request.
+The timer and private script live under the dockerapps user configuration and
+staging state; they do not manage the model-host container or credentials.
 
 ## Native chat permission check (2026-12-08)
 
@@ -4447,9 +4479,10 @@ An individual passing scenario does not prove the whole row.
 
 ## Remaining acceptance work
 
-- [ ] Reconcile and repeat the ARM64/AMD64 build and acceptance for the eventual
-  merged revision. Runtime `7d52c17c` is deployed and validated in the Mac
-  worktree; the merged integration and staging revisions remain to be checked.
+- [x] Reconcile the merged revision and repeat ARM64/AMD64 clean image checks.
+  Revision `797357d0` passed both clean image suites and is deployed to Mac
+  integration and VPS staging; the December 9 deployment checkpoint records
+  artifact identities and acceptance evidence.
 - [ ] Complete the action-by-action desktop/web/MCP parity inventory, including
   direct voice selection edge cases, native dialogs and deliberately platform-specific
   behavior. Expand the limited native-window comparison and validate physical
@@ -4459,9 +4492,10 @@ An individual passing scenario does not prove the whole row.
 - [ ] Reconcile the final branch with `main` and run all required checks. Merge
   only when the parity and validation work is ready, then build the exact merged
   revision and pass the Mac integration environment acceptance.
-- [ ] Promote that accepted revision to the isolated VPS staging environment,
-  including ingress, persistence, authentication, MCP, PDF and Model Host
-  connectivity checks. Production promotion and release require separate work.
+- [x] Deploy the accepted revision to isolated VPS staging and check private
+  SSH-tunnel access, persistence, authentication, MCP, PDF and 7B Model Host
+  connectivity. No public staging ingress was added. Production promotion and
+  release require separate work.
 
 ## Checkpoints
 
