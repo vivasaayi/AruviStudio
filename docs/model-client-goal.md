@@ -52,6 +52,17 @@ These checks do not establish complete action-by-action desktop/web/MCP parity,
 physical audio, a real Aruvici integration or live third-party providers.
 Additional native window checks were unavailable during this deployment.
 
+## Mac staging tunnel recovery — 2026-12-09
+
+The previously temporary Mac loopback SSH tunnel had stopped. A dedicated user
+LaunchAgent now maintains the forward from `127.0.0.1:20281` to the VPS staging
+loopback port, with host-key checking, a pinned key path, keepalives and retry
+on failure. It runs in the signed-in user's launchd domain and writes connection
+diagnostics to the private integration state directory. It was verified healthy
+after an explicit LaunchAgent restart. The repository includes a sanitized
+example and installation notes; no SSH credentials are stored in the repository.
+It does not provide public ingress and has not been tested across a full reboot.
+
 ## Staging Model Host network recovery — 2026-12-09
 
 An opt-in reconciler now checks the Model Host container image ID and the

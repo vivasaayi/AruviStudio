@@ -21,6 +21,20 @@ its own stop deadline. Background workflows, imports and external CLI processes
 are not drained by this HTTP shutdown; check for active work before restarting,
 and review recovery state afterward.
 
+## Optional Mac staging SSH tunnel
+
+A private staging service can be reached from the Mac through a loopback SSH
+forward. `deploy/launchd/staging-tunnel.plist.example` shows the LaunchAgent
+used for an optional persistent connection on port 20281. Replace the home
+directory, SSH user, host and key with the intended values, confirm the host key
+independently, and ensure the local port is free before installing. Place the
+result in `~/Library/LaunchAgents`, create its log directory, and load it with
+`launchctl bootstrap gui/$(id -u) <plist-path>`. To stop it, use
+`launchctl bootout gui/$(id -u) <plist-path>`. It retries after failure while
+the user is signed in, and forwards only Mac loopback traffic; it does not make
+the VPS port public. The log can contain connection diagnostics and belongs in
+the user's private environment state.
+
 ## Optional isolated staging Model Host network recovery
 
 When a separately managed Model Host container must join the staging Compose
