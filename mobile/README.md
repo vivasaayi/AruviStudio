@@ -32,6 +32,12 @@ npm install
 npm run ios
 ```
 
+For Xcode 27 or newer, the checked-in iOS Podfile applies a compatibility
+workaround to the generated `fmt` 11.0.2 pod during installation. It leaves
+other `fmt` versions and older Xcode versions alone. If you regenerate the
+native iOS directory with `expo prebuild --clean`, restore the checked-in
+Podfile and its `fix_fmt_xcode27.rb` helper before installing pods.
+
 The app stores the base URL, bearer token, provider id, model name, locale, and reply read-aloud preference in secure storage on the device.
 
 ## App Store release
