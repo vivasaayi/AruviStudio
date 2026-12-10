@@ -7,6 +7,54 @@ use sqlx::SqlitePool;
 mod read_queries;
 
 #[tokio::test]
+async fn legacy_reorder_rejects_invalid_ids_and_cross_product_without_writes() {
+    let pool = create_test_pool("legacy_order_validation").await;
+    create_test_product(&pool, "order-one").await;
+    create_test_product(&pool, "order-two").await;
+    for (id, product) in [
+        ("first", "order-one"),
+        ("second", "order-one"),
+        ("other", "order-two"),
+    ] {
+        create_work_item(&pool, test_work_item_input(id, product, id))
+            .await
+            .unwrap();
+    }
+    let read = || async {
+        sqlx::query_as::<_, (String, i64, String)>(
+            "SELECT id,sort_order,updated_at FROM work_items ORDER BY id",
+        )
+        .fetch_all(&pool)
+        .await
+        .unwrap()
+    };
+    let original = read().await;
+    for ids in [
+        vec!["first", "first"],
+        vec!["first", "missing"],
+        vec!["first", "other"],
+        vec!["first", " "],
+    ] {
+        let ids = ids.into_iter().map(str::to_owned).collect::<Vec<_>>();
+        assert!(matches!(
+            reorder_work_items(&pool, &ids).await,
+            Err(AppError::Validation(_))
+        ));
+        assert_eq!(read().await, original);
+    }
+    reorder_work_items(&pool, &["second".into(), "first".into()])
+        .await
+        .unwrap();
+    let changed = read().await;
+    assert_eq!(changed.iter().find(|row| row.0 == "second").unwrap().1, 0);
+    assert_eq!(changed.iter().find(|row| row.0 == "first").unwrap().1, 1);
+    assert_eq!(
+        changed.iter().find(|row| row.0 == "other"),
+        original.iter().find(|row| row.0 == "other")
+    );
+}
+
+#[tokio::test]
 async fn concurrent_creation_resolves_parent_scope_under_write_lock() {
     let pool = create_test_pool("create_parent_scope_lock").await;
     create_test_product(&pool, "scope-product").await;

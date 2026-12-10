@@ -2784,6 +2784,41 @@ async fn work_order_moves_are_atomic_scoped_and_available_to_mcp() {
             &original[3].0
         ]
     );
+    let (_, other_body) = send_json(
+        &router,
+        Method::POST,
+        "/api/mobile/products",
+        Some("order-token"),
+        Some(json!({"name":"Other order product"})),
+    )
+    .await;
+    let other_product = parse_json(&other_body);
+    let (_, other_item_body) = send_json(
+        &router,
+        Method::POST,
+        "/api/mobile/work-items",
+        Some("order-token"),
+        Some(json!({"product_id":other_product["id"],"title":"Other item"})),
+    )
+    .await;
+    let other_item = parse_json(&other_item_body);
+    for ids in [
+        vec![final_order[0].0.clone(), final_order[0].0.clone()],
+        vec![final_order[0].0.clone(), "missing-id".into()],
+        vec![
+            final_order[0].0.clone(),
+            other_item["id"].as_str().unwrap().into(),
+        ],
+    ] {
+        assert!(crate::mcp::dispatch_tool(
+            &state,
+            "aruvi_work_items",
+            json!({"action":"reorder_work_items","arguments":{"ordered_ids":ids}})
+        )
+        .await
+        .is_err());
+        assert_eq!(read().await, final_order);
+    }
     sqlx::query("WITH RECURSIVE n(x) AS (VALUES(1) UNION ALL SELECT x+1 FROM n WHERE x<105) INSERT INTO work_items(id,product_id,title,work_item_type,priority,complexity,status,sort_order) SELECT printf('order-extra-%03d',x),?,printf('Extra %03d',x),'task','medium','medium','draft',100+x FROM n")
         .bind(product_id).execute(&state.db).await.unwrap();
     let before_page_move = read().await;
