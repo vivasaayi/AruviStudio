@@ -32,7 +32,10 @@ parser.add_argument("--verify-duplicate-rejection", action="store_true", help="P
 parser.add_argument("--other-stage-model", help="Use another installed model for non-coding agents in this disposable fixture")
 parser.add_argument("--workspace-override", action="store_true", help="Run against a work-item workspace distinct from the product default")
 parser.add_argument("--non-coding-max-tokens", type=int, help="Set the response budget for non-coding agents in the disposable fixture")
+parser.add_argument("--workflow-timeout-seconds", type=int, default=240, help="Overall timeout for a workflow action (30–1800 seconds; default 240)")
 args = parser.parse_args()
+if not 30 <= args.workflow_timeout_seconds <= 1800:
+    parser.error("--workflow-timeout-seconds must be between 30 and 1800")
 if args.require_missing_tree and args.scenario != "new-module":
     parser.error("--require-missing-tree requires new-module")
 if args.verify_duplicate_rejection and (args.scenario != "extend-module" or args.verify_behavior_rejection or args.verify_gate_rejects_invalid):
@@ -122,7 +125,7 @@ try:
     def call(tool, action, arguments):
         payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": {"action": action, "arguments": arguments}}}).encode()
         request = urllib.request.Request(f"http://{address}/api/mcp", data=payload, headers={"Authorization": "Bearer workflow-mcp-test", "Content-Type": "application/json", "Accept": "application/json"})
-        with urllib.request.urlopen(request, timeout=240) as response:
+        with urllib.request.urlopen(request, timeout=args.workflow_timeout_seconds) as response:
             result = json.load(response)
         if "error" in result: raise ValueError(result["error"].get("message", "MCP failed"))
         result = result["result"]
@@ -208,10 +211,11 @@ try:
         if not args.browser_approvals:
             return call("aruvi_workflows", "handle_workflow_user_action", {"workflow_run_id": run_id, "action": "approve"})
         browser_env = dict(os.environ, ARUVI_FIXTURE_URL=f"http://{address}", ARUVI_FIXTURE_TOKEN="workflow-mobile-test",
-                           ARUVI_FIXTURE_PRODUCT=product["id"], ARUVI_FIXTURE_TITLE=title, ARUVI_FIXTURE_GATE=stage)
+                           ARUVI_FIXTURE_PRODUCT=product["id"], ARUVI_FIXTURE_TITLE=title, ARUVI_FIXTURE_GATE=stage,
+                           ARUVI_FIXTURE_WORKFLOW_TIMEOUT_MS=str(args.workflow_timeout_seconds * 1000))
         try:
             subprocess.run(["node", str(root / "scripts/test-host-coding-workflow-browser.mjs")],
-                           cwd=root, env=browser_env, check=True, timeout=300)
+                           cwd=root, env=browser_env, check=True, timeout=args.workflow_timeout_seconds + 90)
         except subprocess.SubprocessError as error:
             raise ValueError("Browser workflow approval failed") from error
     def print_coding_trace():
