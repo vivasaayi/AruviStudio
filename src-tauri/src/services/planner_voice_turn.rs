@@ -1,7 +1,8 @@
 use crate::error::AppError;
 use crate::services::planner_draft::find_draft_node_by_id;
 use crate::services::planner_draft_voice::{
-    parse_voice_node_reference, resolve_voice_draft_node_reference, summarize_selected_draft_node,
+    canonical_case_name, parse_voice_node_reference, resolve_voice_draft_node_reference,
+    summarize_selected_draft_node,
 };
 use crate::services::planner_response::{build_session_state_response, push_trace};
 use crate::services::planner_session::{
@@ -34,16 +35,16 @@ async fn find_existing_voice_nodes(
         "task" => "SELECT id, title FROM work_items WHERE product_id=? AND work_item_type='task'",
         _ => "SELECT id, title FROM work_items WHERE product_id=?",
     };
-    // SQLite NOCASE handles ASCII only. Compare Unicode lowercase mappings in
-    // Rust, streaming rows so duplicate detection never loads the full catalog.
-    // Preserve SQLite trim()'s space-only behavior and do not fold accents.
-    let wanted = name.trim_matches(' ').to_lowercase();
+    // SQLite NOCASE handles ASCII only. Match Unicode lowercase and canonical
+    // equivalents while streaming rows and preserving accent distinctions.
+    // Preserve SQLite trim()'s space-only behavior.
+    let wanted = canonical_case_name(name.trim_matches(' '));
     let mut rows = sqlx::query_as::<_, (String, String)>(sql)
         .bind(product_id)
         .fetch(conn);
     let mut matches = Vec::new();
     while let Some((id, candidate)) = rows.try_next().await? {
-        if candidate.trim_matches(' ').to_lowercase() == wanted {
+        if canonical_case_name(candidate.trim_matches(' ')) == wanted {
             matches.push(id);
             if matches.len() == 2 {
                 break;

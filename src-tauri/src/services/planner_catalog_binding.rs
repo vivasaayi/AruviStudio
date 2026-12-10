@@ -3,6 +3,7 @@ use crate::domain::work_item::{WorkItem, WorkItemStatus};
 use crate::error::AppError;
 use crate::persistence::product_core_repo;
 use crate::services::planner_action_fields::string_field;
+use crate::services::planner_draft_voice::canonical_case_name;
 use crate::services::planner_response::build_session_state_response;
 use crate::services::planner_session::{get_or_load_session, lock_planner_session, PlannerService};
 use crate::services::planner_turn_policy::seed_draft_with_product;
@@ -64,15 +65,38 @@ fn stage_node(draft: &mut PlannerDraftPlan, proposed: PlannerDraftNode) -> Resul
         }
         return Ok(());
     }
+    let proposed_name = canonical_case_name(proposed.name.trim());
     if draft.nodes.iter().any(|node| {
         node.node_type == proposed.node_type
             && node.parent_id == proposed.parent_id
-            && node.name.trim().to_lowercase() == proposed.name.trim().to_lowercase()
+            && canonical_case_name(node.name.trim()) == proposed_name
     }) {
         return Err(AppError::Validation("A different staged sibling has the same name; resolve the draft before staging this node.".into()));
     }
     draft.nodes.push(proposed);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn staging_rejects_canonically_equivalent_sibling_names() {
+        let node = |id: &str, name: &str| PlannerDraftNode {
+            id: id.into(),
+            parent_id: None,
+            node_type: "product_area".into(),
+            name: name.into(),
+            summary: None,
+            details: json!({}),
+        };
+        let mut draft = PlannerDraftPlan {
+            nodes: vec![node("one", "Été")],
+        };
+        assert!(stage_node(&mut draft, node("two", "e\u{301}te\u{301}")).is_err());
+        assert_eq!(draft.nodes.len(), 1);
+    }
 }
 
 /// Stages a snapshot of an existing area or capability and its ancestors.

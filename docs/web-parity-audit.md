@@ -1,5 +1,11 @@
 # Web and MCP parity audit
 
+Planner voice matching recognizes canonically equivalent Unicode names and
+rejects ambiguous existing or staged names. A disposable native-server browser
+and MCP fixture checked decomposed accents and duplicate rejection. This is a
+specific text-transcript scenario; physical microphone and native-window
+behavior remain unverified.
+
 The new product-area form retains newer input when a save completes, warns on
 reload or product-scope changes, and ignores a late response after switching
 away and back. A disposable browser/MCP fixture verified these cases and

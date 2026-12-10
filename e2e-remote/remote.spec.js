@@ -1702,7 +1702,7 @@ test("voice stages an existing catalog node through browser and MCP", async ({ p
     await page.locator("#plannerProductSelect").selectOption(product.id);
     await page.getByRole("button",{name:"Voice",exact:true}).click();
     await page.getByLabel("Send transcript to").selectOption("planner");
-    await page.locator("#voiceComposer").fill("Select existing product area été inventory.");
+    await page.locator("#voiceComposer").fill("Select existing product area e\u0301te\u0301 inventory.");
     const submitted=page.waitForResponse(response=>response.url().endsWith("/voice-turn"));
     await page.locator("#voiceSendButton").click();
     const response=await submitted; expect(response.status()).toBe(200);
@@ -1718,7 +1718,10 @@ test("voice stages an existing catalog node through browser and MCP", async ({ p
     await expect(page.locator("#voiceComposer")).toHaveValue(foreignRequest);
     await expect.poll(() => page.evaluate(() => localStorage.getItem("aruvi.remote.selected_node"))).toBe(area.id);
     await expect(page.locator("#draftTree")).not.toContainText("Foreign voice area");
-    await mcp("aruvi_catalog","create_product_area",{product_id:product.id,name:"été inventory"});
+    const accentSession=await mcp("aruvi_planner","create_planner_session",{});
+    const accentSelected=await mcp("aruvi_planner","submit_planner_voice_turn",{session_id:accentSession.session_id,product_id:product.id,transcript:"Select existing product area e\u0301te\u0301 inventory"});
+    expect(accentSelected.selected_draft_node_id).toBe(area.id);
+    await mcp("aruvi_catalog","create_product_area",{product_id:product.id,name:"e\u0301te\u0301 inventory"});
     await page.getByRole("button",{name:"Voice",exact:true}).click();
     const duplicateRequest="Select existing product area été inventory";
     await page.locator("#voiceComposer").fill(duplicateRequest);
