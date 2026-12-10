@@ -1,5 +1,23 @@
 # Shared model client and Aruvi Model Host integration
 
+## Merged draft-preservation deployment — 2026-12-10
+
+PR #18 merged as `0a0f67d575b52fb88918b2b61b78f4852a3ccf74`; both PR test
+jobs, the merged application test and the clean ARM64 and AMD64 image suites
+passed. Mac integration now runs manifest
+`sha256:50eacc1933ab2d55628bcccfed91b761869fb88f05c56434a0049d8959039102`;
+VPS staging runs manifest
+`sha256:791dd6b63b2edf02552a01f7333cb2eb9a47a0411299fd16dd8be9cd052396cc`.
+The platform archive checksums and 24 OCI blobs per archive were verified,
+including the AMD64 archive after transfer. Both environments passed app/PDF
+health, authenticated product, MCP and mobile checks, origin protection, PDF,
+restart persistence and the operational-section browser smoke test. Integration
+completed a real local `qwen-05b-comparison` MCP request; staging completed a
+real inference-scoped `qwen25-coder-7b-q4` MCP request. Both have checked
+predeployment database backups and retained rollback images in their private
+environment records. Native-window interaction, physical audio and complete
+desktop/web/MCP action parity remain unverified.
+
 ## Merged integration and staging update — 2026-12-10
 
 The Unicode voice-selection fix and the non-yanked shared-client pin are merged
