@@ -41,8 +41,8 @@ and same-origin authenticated MCP through that tunnel passed.
 The isolated 7B Model Host is attached to the staging Compose network and the
 staging provider `Isolated Staging 7B Model Host` registers
 `qwen25-coder-7b-q4`. Real MCP completion passed and was repeated after
-restarting both the Studio app and the model host. This network attachment is
-manual and must be restored if the model-host container is recreated. The
+restarting both the Studio app and the model host. An opt-in user-systemd timer now restores this network attachment after
+recreation with the pinned image, as recorded in the later checkpoint above. The
 separate Model Host uses its isolated validation credential and data. The shared
 production services and legacy staging service were not changed. Deployment
 identity and acceptance records are also stored in the private per-environment
@@ -51,6 +51,26 @@ state directories.
 These checks do not establish complete action-by-action desktop/web/MCP parity,
 physical audio, a real Aruvici integration or live third-party providers.
 Additional native window checks were unavailable during this deployment.
+
+## Staging Model Host network recovery — 2026-12-09
+
+An opt-in reconciler now checks the Model Host container image ID and the
+Compose network project label before attaching the inspected container ID to
+the inspected bridge network ID. It refuses missing or stopped containers,
+image or project mismatches, and non-bridge networks. Repeated runs are
+idempotent. Disposable Docker fixtures passed identity rejection, no-op and
+recreated-container recovery on Mac Docker Desktop and the VPS rootless
+daemon. A separate timed user-systemd run attached a disposable rootless
+container to its guarded network. The live staging configuration uses a user-systemd oneshot and a
+30-second timer with the currently deployed isolated 7B host image pinned.
+The installed script matched the tested checksum and an initial live no-op
+completed successfully. A future intentional model-host image upgrade requires
+updating the timer's pinned ID; recreation with the same image is reconciled
+at the next timer run. The live container was not disconnected for this test, so recovery evidence
+comes from the disposable replacement and timed fixtures and the live timer's
+successful no-op, not from disrupting a staging model request.
+The timer and private script live under the dockerapps user configuration and
+staging state; they do not manage the model-host container or credentials.
 
 ## Native chat permission check (2026-12-08)
 

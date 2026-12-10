@@ -21,6 +21,24 @@ its own stop deadline. Background workflows, imports and external CLI processes
 are not drained by this HTTP shutdown; check for active work before restarting,
 and review recovery state afterward.
 
+## Optional isolated staging Model Host network recovery
+
+When a separately managed Model Host container must join the staging Compose
+network, `scripts/reconcile-model-host-network.py` can restore the connection
+after that container is recreated. It requires the exact container image ID,
+the network name and its expected Compose project label; it refuses a stopped
+container, unexpected image, non-bridge network or mismatched project. It uses
+the inspected IDs when attaching and is safe to repeat. It does not create or
+manage the model container, rotate credentials, or verify model inference.
+
+For unattended recovery on a rootless Linux host, an operator can install a
+user-systemd oneshot and timer that invoke the script with the local container,
+network, project and full image ID. Run `bash scripts/test model-host-network`
+on a Docker host to exercise the identity checks and replacement scenario in
+disposable resources. A timer may briefly leave inference unavailable while
+waiting for the next reconciliation. Record the service configuration and
+review the pinned image ID when intentionally upgrading the Model Host.
+
 ## Local Docker deployment (in progress)
 
 The repository includes a Compose configuration for a local, ARM64 Docker Desktop
