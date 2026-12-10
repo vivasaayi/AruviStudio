@@ -328,6 +328,17 @@ pub async fn reorder_work_items(
     result
 }
 
+#[tauri::command]
+pub async fn move_work_item(
+    state: State<'_, AppState>,
+    product_id: String,
+    offset: i64,
+    items: Vec<work_item_repo::WorkOrderEntry>,
+    source_id: String,
+) -> Result<(), AppError> {
+    work_item_repo::move_work_item(&state.db, &product_id, offset, &items, &source_id).await
+}
+
 #[cfg(test)]
 mod tests;
 

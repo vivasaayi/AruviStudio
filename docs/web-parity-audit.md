@@ -1,5 +1,13 @@
 # Web and MCP parity audit
 
+Desktop backlog drag ordering now calls the same guarded contiguous-interval
+operation as web and MCP, using the page's absolute offset and displayed sort
+values. Status or hierarchy filters disable drag, and stale orders return an
+error and refresh rather than applying a partial legacy reorder. Mock-runtime
+browser tests cover a stale response, filtering and second-page offset; native
+command and deployment validation are tracked separately. The legacy MCP/IPC
+reorder action is retained for compatibility and does not gain these guards.
+
 Changing example-catalog visibility or repairing examples now retains unsaved
 product, hierarchy and reference forms instead of automatically refreshing them.
 A disposable browser fixture checked an existing hierarchy draft for both actions,

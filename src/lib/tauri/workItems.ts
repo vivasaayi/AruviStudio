@@ -106,3 +106,6 @@ export const getSubWorkItems = (
     offset: options?.offset,
   });
 export const reorderWorkItems = (orderedIds: string[]) => invoke("reorder_work_items", { ordered_ids: orderedIds });
+export type WorkItemMove = { productId: string; offset: number; items: { id: string; sort_order: number }[]; sourceId: string };
+export const moveWorkItem = ({ productId, offset, items, sourceId }: WorkItemMove) =>
+  invoke<void>("move_work_item", { productId, offset, items, sourceId });

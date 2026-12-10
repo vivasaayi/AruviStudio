@@ -77,6 +77,85 @@ async fn create_test_capability(
 }
 
 #[tokio::test]
+async fn desktop_move_rejects_stale_order_and_preserves_other_products() {
+    let app: tauri::App<MockRuntime> = make_test_app("work_item_commands_move").await;
+    let state = app.state::<AppState>();
+    let product = create_test_product(state.clone(), "Move Product").await;
+    let other = create_test_product(state.clone(), "Other Product").await;
+    let mut ids = Vec::new();
+    for (product_id, title) in [
+        (&product.id, "First"),
+        (&product.id, "Second"),
+        (&other.id, "Other"),
+    ] {
+        let item = create_work_item(
+            state.clone(),
+            CreateWorkItemCommand {
+                product_id: Some(product_id.clone()),
+                product_area_id: None,
+                capability_id: None,
+                source_node_id: None,
+                source_node_type: None,
+                parent_work_item_id: None,
+                title: title.into(),
+                problem_statement: "".into(),
+                description: "".into(),
+                acceptance_criteria: "".into(),
+                constraints: "".into(),
+                work_item_type: "story".into(),
+                priority: "medium".into(),
+                complexity: "medium".into(),
+            },
+        )
+        .await
+        .unwrap();
+        ids.push(item.id);
+    }
+    let rows: Vec<(String, i64)> = sqlx::query_as("SELECT id,sort_order FROM work_items WHERE product_id=? ORDER BY sort_order,created_at DESC,id")
+        .bind(&product.id).fetch_all(&state.db).await.unwrap();
+    let entries = || {
+        rows.iter()
+            .map(|(id, sort_order)| work_item_repo::WorkOrderEntry {
+                id: id.clone(),
+                sort_order: *sort_order,
+            })
+            .collect::<Vec<_>>()
+    };
+    move_work_item(
+        state.clone(),
+        product.id.clone(),
+        0,
+        entries(),
+        rows[0].0.clone(),
+    )
+    .await
+    .unwrap();
+    let reordered: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM work_items WHERE product_id=? ORDER BY sort_order,created_at DESC,id",
+    )
+    .bind(&product.id)
+    .fetch_all(&state.db)
+    .await
+    .unwrap();
+    assert_eq!(reordered, vec![rows[1].0.clone(), rows[0].0.clone()]);
+    assert!(move_work_item(
+        state.clone(),
+        product.id.clone(),
+        0,
+        entries(),
+        rows[0].0.clone()
+    )
+    .await
+    .is_err());
+    let other_order: i64 = sqlx::query_scalar("SELECT sort_order FROM work_items WHERE id=?")
+        .bind(&ids[2])
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+    assert_eq!(other_order, 0);
+}
+
+#[tokio::test]
 async fn create_work_item_accepts_canonical_scope_fields() {
     let app: tauri::App<MockRuntime> = make_test_app("work_item_commands_create").await;
     let state = app.state::<AppState>();

@@ -2,11 +2,12 @@ import type React from "react";
 
 import { ScopeBreadcrumb } from "../../../app/layout/ScopeBreadcrumb";
 import type { Capability, Product, ProductArea, WorkItem, WorkflowRun } from "../../../lib/types";
+import type { WorkItemMove } from "../../../lib/tauri/workItems";
 import {
   describeWorkItemRuntime,
   formatWorkItemTypeLabel,
   getToneBadgeStyle,
-  moveTaskIdToIndex,
+  WORK_ITEM_PAGE_SIZE,
   statusColors,
 } from "../lib/workItemListPageHelpers";
 import { styles } from "../lib/workItemListPageStyles";
@@ -36,6 +37,9 @@ type WorkItemBacklogTabProps = {
   onRunBulkApprovalAction: (action: BacklogApprovalAction) => void;
   onOpenCreateStory: () => void;
   activeProductId: string | null;
+  selectedProductId: string | null;
+  canReorderBacklog: boolean;
+  reorderPending: boolean;
   actionError: string | null;
   statusFilter: string;
   onStatusFilterChange: (status: string) => void;
@@ -56,9 +60,7 @@ type WorkItemBacklogTabProps = {
   selectedWorkItemId: string | null;
   draggedWorkItemId: string | null;
   onDraggedWorkItemIdChange: (workItemId: string | null) => void;
-  workItemOrderIds: string[];
-  onWorkItemOrderIdsChange: (orderedIds: string[]) => void;
-  onReorderWorkItems: (orderedIds: string[]) => void;
+  onReorderWorkItems: (move: WorkItemMove) => void;
   onSelectWorkItem: (workItemId: string) => void;
   selectedBacklogItemIds: string[];
   onSelectedBacklogItemIdsChange: React.Dispatch<React.SetStateAction<string[]>>;
@@ -78,6 +80,9 @@ export function WorkItemBacklogTab({
   onRunBulkApprovalAction,
   onOpenCreateStory,
   activeProductId,
+  selectedProductId,
+  canReorderBacklog,
+  reorderPending,
   actionError,
   statusFilter,
   onStatusFilterChange,
@@ -98,8 +103,6 @@ export function WorkItemBacklogTab({
   selectedWorkItemId,
   draggedWorkItemId,
   onDraggedWorkItemIdChange,
-  workItemOrderIds,
-  onWorkItemOrderIdsChange,
   onReorderWorkItems,
   onSelectWorkItem,
   selectedBacklogItemIds,
@@ -155,6 +158,7 @@ export function WorkItemBacklogTab({
       <div style={styles.smallText}>
         Showing stories for: {scopeDescriptor}. Page {workItemPageIndex + 1}, rows {workItemPageStart}-{workItemPageEnd}. Rendering visible rows {backlogRenderedRangeLabel}.
       </div>
+      {!canReorderBacklog && <div style={styles.smallText}>Clear status and scope filters to reorder the product backlog.</div>}
       <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 10 }}>
         <button
           style={styles.ghostBtn}
@@ -195,17 +199,24 @@ export function WorkItemBacklogTab({
                     ...(selectedWorkItemId === workItem.id ? styles.taskCardActive : styles.taskCard),
                     ...(draggedWorkItemId === workItem.id ? styles.dropTarget : null),
                   }}
-                  draggable
+                  draggable={canReorderBacklog && !reorderPending}
                   onDragStart={() => onDraggedWorkItemIdChange(workItem.id)}
                   onDragEnd={() => onDraggedWorkItemIdChange(null)}
                   onDragOver={(event) => event.preventDefault()}
                   onDrop={() => {
-                    if (!draggedWorkItemId || draggedWorkItemId === workItem.id) {
+                    if (!canReorderBacklog || reorderPending || !selectedProductId || !draggedWorkItemId || draggedWorkItemId === workItem.id) {
                       return;
                     }
-                    const nextOrder = moveTaskIdToIndex(workItemOrderIds, draggedWorkItemId, workItemIndex);
-                    onWorkItemOrderIdsChange(nextOrder);
-                    onReorderWorkItems(nextOrder);
+                    const sourceIndex = orderedWorkItems.findIndex((item) => item.id === draggedWorkItemId);
+                    if (sourceIndex < 0) return;
+                    const start = Math.min(sourceIndex, workItemIndex);
+                    const end = Math.max(sourceIndex, workItemIndex);
+                    onReorderWorkItems({
+                      productId: selectedProductId,
+                      offset: workItemPageIndex * WORK_ITEM_PAGE_SIZE + start,
+                      items: orderedWorkItems.slice(start, end + 1).map(({ id, sort_order }) => ({ id, sort_order })),
+                      sourceId: draggedWorkItemId,
+                    });
                     onDraggedWorkItemIdChange(null);
                   }}
                   onClick={() => onSelectWorkItem(workItem.id)}

@@ -9,11 +9,12 @@ import {
   markWorkflowRunFailed,
   rejectWorkItem,
   rejectWorkItemPlan,
-  reorderWorkItems,
+  moveWorkItem,
   restartWorkflowRun,
   startWorkItemWorkflow,
 } from "../../../lib/tauri";
 import type { ExternalCliProvider } from "../lib/workItemListPageHelpers";
+import type { WorkItemMove } from "../../../lib/tauri/workItems";
 
 type WorkItemWorkspaceTab = "backlog" | "detail" | "external_cli" | "review";
 
@@ -204,8 +205,9 @@ export function useWorkItemActionMutations({
   });
 
   const reorderWorkItemsMutation = useMutation({
-    mutationFn: (orderedIds: string[]) => reorderWorkItems(orderedIds),
-    onSuccess: async () => invalidateTasks(),
+    mutationFn: (move: WorkItemMove) => moveWorkItem(move),
+    onSuccess: async () => { setActionError(null); await invalidateTasks(); },
+    onError: async (error) => { setActionError(String(error)); await invalidateTasks(); },
   });
 
   return {

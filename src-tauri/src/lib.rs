@@ -138,6 +138,7 @@ pub fn run() {
             commands::work_item_commands::delete_work_item,
             commands::work_item_commands::get_sub_work_items,
             commands::work_item_commands::reorder_work_items,
+            commands::work_item_commands::move_work_item,
             // Repository commands
             commands::repository_commands::register_repository,
             commands::repository_commands::update_repository,
