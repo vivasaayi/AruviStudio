@@ -1,5 +1,31 @@
 # Shared model client and Aruvi Model Host integration
 
+## Native desktop and browser comparison — 2026-12-11
+
+A disposable macOS ARM64 debug application was built from merged revision
+`0a733d5e3d40ad4348fbc4887c2b36e69d2aab24` with a separate database, loopback
+bridge, ad-hoc signature and source-copy Vite frontend. The source copy used
+only the `rlib` crate type and disabled debug information and incremental
+compilation; this was not a packaged release build. Cargo completed with two
+warnings. Runtime sources at this revision match deployed revision `ceb0259`.
+
+In the native window, a tester created a disposable product, product area and
+capability with purpose, acceptance criteria and technical notes. MCP read back
+the same product and fields. The browser displayed the hierarchy and edited the
+technical notes; the desktop editor displayed the update after its explicit
+Refresh Capabilities action. Before refreshing it displayed cached older notes.
+Both the native Product Book and browser Docs HTML preview showed the product
+vision, area purpose, capability criteria and updated technical notes. The native
+reset dialog kept its destructive action disabled for an incorrect product name
+even after acknowledgement; the correct name enabled it, and the dialog was
+cancelled. Native settings saved `en-GB` and `Samantha` in the fixture database.
+The test closed its interfaces and removed its temporary Cargo target directory.
+
+This is a specific cross-interface scenario, not complete parity, native audio
+capture/playback, a real provider session, or release acceptance. The older
+native fixture's blank Voice page was observed while its development frontend
+was stopped; the current fixture's Voice page loaded with the frontend running.
+
 ## Guarded product-plan reset deployment — 2026-12-10
 
 The isolated VPS 7B validation container was subsequently confirmed healthy
