@@ -108,7 +108,7 @@ try {
   await page.getByRole("button", { name: "Workspaces", exact: true }).click();
   await page.getByText("Import a local Git folder", { exact: true }).click();
   const importForm = page.locator("#importWorkspaceForm");
-  await importForm.getByLabel("Workspace name").fill("Imported local");
+  await importForm.getByLabel("Imported folder name").fill("Imported local");
   await importForm.getByLabel("Git folder").setInputFiles(local);
   const importing = page.waitForResponse(response => response.url().includes("/workspaces/import"));
   await importForm.getByRole("button", { name: "Import workspace" }).click();
@@ -123,7 +123,7 @@ try {
 
   await page.getByText("Clone a Git repository", { exact: true }).click();
   const cloneForm = page.locator("#cloneWorkspaceForm");
-  await cloneForm.getByLabel("Workspace name").fill("Cloned private");
+  await cloneForm.getByLabel("Clone name").fill("Cloned private");
   const url = "https://127.0.0.1:" + origin.address().port + "/fixture.git";
   await cloneForm.getByLabel("HTTPS Git URL").fill(url);
   await cloneForm.getByLabel("Git username (private repository)").fill("fixture");

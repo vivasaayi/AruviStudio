@@ -714,7 +714,7 @@
                 <details>
                   <summary>Clone a Git repository</summary>
                   <form id="cloneWorkspaceForm" class="stack">
-                    <label><span class="label">Workspace name</span><input name="name" required maxlength="200" /></label>
+                    <label><span class="label">Clone name</span><input name="name" required maxlength="200" /></label>
                     <label><span class="label">HTTPS Git URL</span><input name="url" type="url" required placeholder="https://github.com/org/project.git" /></label>
                     <label><span class="label">Git username (private repository)</span><input name="username" autocomplete="off" /></label>
                     <label><span class="label">Git access token</span><input name="token" type="password" autocomplete="off" /></label>
@@ -725,7 +725,7 @@
                 <details>
                   <summary>Import a local Git folder</summary>
                   <form id="importWorkspaceForm" class="stack">
-                    <label><span class="label">Workspace name</span><input name="name" required maxlength="200" /></label>
+                    <label><span class="label">Imported folder name</span><input name="name" required maxlength="200" /></label>
                     <label><span class="label">Git folder</span><input name="folder" type="file" webkitdirectory multiple required /></label>
                     <p class="empty">Choose a standalone Git folder. This copies its files, including untracked and ignored files, and preserves the checked-out branch and Git index. Review the folder for secrets before importing. Git hooks, settings and remotes stay on your computer. Linked worktrees, symlinks and submodules are unsupported. Limit 64 MiB and 10,000 files.</p>
                     <button type="submit">Import workspace</button>
