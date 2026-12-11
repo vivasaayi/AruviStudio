@@ -1,5 +1,10 @@
 # Web and MCP parity audit
 
+The current goal is web-first retirement of the desktop application. See the
+[retirement checklist](web-retirement-checklist.md) for the acceptance gates,
+server-workspace migration gap and current priority. The desktop is a feature
+reference; further native-window testing is not a gate on its own.
+
 Desktop backlog drag ordering now calls the same guarded contiguous-interval
 operation as web and MCP, using the page's absolute offset and displayed sort
 values. Status or hierarchy filters disable drag, and stale orders return an
