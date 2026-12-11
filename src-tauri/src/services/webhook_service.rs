@@ -705,6 +705,14 @@ pub(crate) fn build_webhook_router(app_state: AppState) -> Router {
             "/api/mobile/repositories/:repository_id/update",
             post(mobile_update_repository),
         )
+        .route(
+            "/api/mobile/workspaces/clone",
+            post(super::workspace_onboarding::clone_workspace),
+        )
+        .route(
+            "/api/mobile/workspaces/import",
+            post(super::workspace_onboarding::import_workspace),
+        )
         .route("/api/mobile/workspaces", post(mobile_create_workspace))
         .route(
             "/api/mobile/repository-inspect",
