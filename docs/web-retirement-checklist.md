@@ -37,6 +37,47 @@ and test approvals, generated JavaScript, syntax and behavioral assertions,
 and delivery of the verified file to a disposable bare Git remote. This is one
 real-model sample, not a guarantee for other prompts, models or providers.
 
+## Onboarding deployment and validation — 2026-12-11
+
+[PR #37](https://github.com/vivasaayi/AruviStudio/pull/37) merged as
+`a4016376a94ae2e1e3810c9c1688a26fc9a4f085`. Both Linux branch-image jobs,
+the two PR checks, and both Linux jobs for the merged revision passed.
+The initial branch build exposed duplicate form labels during browser
+acceptance. Distinct labels fixed the ambiguity.
+
+Mac integration runs ARM64 image
+`sha256:15a514c9379069543151dc96da83c0f977214a3d8603f3407c197fe1e931735f`.
+VPS staging runs AMD64 image
+`sha256:c5b666e2c6661af053836981ec579687710e49fd421b3ac0324d86cf43656fd8`.
+The archives, source labels, platforms, OCI blob checksums and imported layer
+identities were verified. The AMD64 archive was checked again after transfer.
+Both environments have checked predeployment SQLite backups and previous
+images retained for rollback.
+
+On both hosts, a disposable copy of the exact deployed image passed a
+private HTTPS clone against an authenticated Git server, wrong-token cleanup,
+and a local Git import with staged, unstaged and untracked changes. The
+imported files and workspace records survived restart and were available
+through MCP. A separate import against each live deployment preserved the
+same Git states and passed MCP readback. The synthetic fixture workspaces
+were then removed. The live browser showed both onboarding forms and all
+13 sections at 390 and 1280 pixels with no document overflow or page errors.
+
+The live services passed product, mobile and MCP authorization, origin,
+PDF and persistence checks after restart. Real MCP model requests passed
+on each deployment with `qwen-05b-comparison` in integration and
+`qwen25-coder-7b-q4` in staging. A separate test against a disposable real
+Aruvici service verified CI reads, artifact integrity, browser downloads, and
+guarded retry. The worker was locked for that test.
+
+The exact integration image also completed a disposable MCP product-to-delivery
+workflow with the real local 7B model. Browser plan and test approvals passed,
+the generated file passed syntax and behavioral assertions, and the verified
+file reached a disposable Git remote. The deployed integration browser
+recorded synthetic Piper audio and transcribed it through real Model Host
+Whisper with zero errors in the nine-word fixture. The Mac reported no
+microphone input. Physical recording and audible playback remain unverified.
+
 ## Current feature map
 
 | Desktop capability | Web / Rust / MCP status | Open issue |
@@ -44,7 +85,7 @@ real-model sample, not a guarantee for other prompts, models or providers.
 | Product catalog, hierarchy and Product Book | Browser forms and exports use Rust services also exposed through catalog MCP; the isolated suite exercised creation, editing, ordering and conflicts. | Complete action-level and export/reader coverage. |
 | Planner and design drafts | Browser and MCP use server-side sessions, draft operations and confirmation. | Validate all desktop actions and failure cases; live-model output remains variable. |
 | Work items and delivery | Browser and MCP provide work, approvals, workflow review and delivery. A real local-model sample passed both browser gates. | Broaden real-world workflow and recovery coverage. |
-| Workspace and IDE | Browser and MCP use server repositories, file operations, Git views and Copilot. | Existing local-folder onboarding is not equivalent; document and validate a web/server workflow. |
+| Workspace and IDE | Browser and MCP use server repositories, file operations, Git views and Copilot. | Both onboarding paths are deployed. Linked worktrees, tracked symlinks and submodules are outside the supported folder-import format. |
 | Models, chat and speech | Provider setup, local-host access, chat and speech have browser and MCP paths backed by Rust. | Physical browser audio and live external-provider behavior need validation. |
 | Agents, teams, skills and routing | Browser management and MCP actions are available. | Complete field and execution parity; live outbound channels are unverified. |
 | CI and artifacts | Browser and MCP can inspect CI and retrieve verified artifacts. | A deployed Aruvici service and real staged product pipeline remain unverified. |
@@ -56,21 +97,15 @@ real-model sample, not a guarantee for other prompts, models or providers.
   operation and, where relevant, MCP equivalent. Record missing behavior and
   intentional differences, then test success, errors, authorization and
   persistence for each consequential workflow.
-- [ ] Make existing projects usable from the web deployment: desktop's native
-  folder picker accesses the Mac filesystem, while the browser currently
-  registers an existing Git repository on the server or creates a new server
-  workspace. Document and validate a practical path for existing repositories,
-  including container mounts, permissions, credentials and persistence. The
-  web now has HTTPS Git cloning and standalone local Git folder import. Verify
-  the accepted Docker builds, restart behavior and private remote credentials
-  in the deployment environments. See the
-  [onboarding checkpoint](web-repository-onboarding-design.md).
+- [x] Deploy and validate private HTTPS clone and standalone local Git folder
+  import on the accepted images. The onboarding runbook describes the
+  supported inputs and how to attach an imported workspace.
 - [ ] Validate browser Planner, product management, Product Book, work and
   delivery, workspace editing, model setup, chat, voice, agents, settings and CI
   using representative real journeys and failure cases, beyond route smoke
   tests. Validate browser microphone and playback on supported devices when
   available, and live external providers where configured.
-- [ ] Validate the Model Host and MCP product-to-delivery cycle, including a
+- [x] Validate the Model Host and MCP product-to-delivery cycle, including a
   real coding model and browser review gates; retain isolated simulated-provider
   tests for unavailable services and failure paths.
 - [ ] Verify data migration, backup, rollback, authentication, origin protection,
