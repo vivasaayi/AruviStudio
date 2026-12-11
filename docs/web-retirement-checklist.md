@@ -62,6 +62,9 @@ real-model sample, not a guarantee for other prompts, models or providers.
   workspace. Document and validate a practical path for existing repositories,
   including container mounts, permissions, credentials and persistence. The
   current UI does not supply a browser-device folder picker or Git clone flow.
+  The [onboarding design checkpoint](web-repository-onboarding-design.md)
+  separates remote clones from local working-tree transfer and lists the
+  required safety and acceptance checks.
 - [ ] Validate browser Planner, product management, Product Book, work and
   delivery, workspace editing, model setup, chat, voice, agents, settings and CI
   using representative real journeys and failure cases, beyond route smoke
