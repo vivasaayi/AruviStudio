@@ -1,0 +1,84 @@
+# Web-first desktop retirement checklist
+
+The target is a web application and MCP service backed by the shared Rust
+server. Native-window testing is no longer a prerequisite in itself; the
+desktop remains a reference for identifying user-facing behavior until web
+coverage and a migration path are established. Browser-specific presentation,
+device APIs and server-side paths will differ from native macOS behavior.
+Do not remove desktop code or declare complete parity based only on a route,
+an MCP tool name, or a passing navigation test.
+
+The detailed action comparison and its historical fixture evidence are in
+[web-parity-audit.md](web-parity-audit.md); the model and deployment checkpoints
+are in [model-client-goal.md](model-client-goal.md). The headless dependency
+guard currently confirms that the server graph excludes Tauri. This establishes
+runtime independence, not feature completeness.
+
+## Web validation — 2026-12-11
+
+An isolated temporary database and workspace ran the Mac integration image
+`sha256:b089f1f2da234303c937d568870cd3e0f32fa0bb557578e66a1611e40fb7636b`
+with the browser/MCP remote suite: 91 passed and four were skipped. The skips
+were the opt-in large Product Book fixture, token-rotation fixture, and two
+Planner confirmation cases requiring their dedicated workflow setup. The PDF
+outage check also passed. This was the exact image in a disposable container,
+not a mutation of the integration database. A subsequent dedicated fixture
+passed both Planner confirmation cases through browser and MCP; the other two
+opt-in cases were not run in this check.
+
+A separate isolated workflow/provider browser suite passed all 73 selected
+tests using simulated services. Explicit test arguments caused its optional
+full-workflow delivery postchecks to be skipped; this result does not claim
+those postchecks ran.
+
+A second disposable container using that image and the local
+`qwen25-coder-7b-q4` Model Host completed a real coding workflow: browser plan
+and test approvals, generated JavaScript, syntax and behavioral assertions,
+and delivery of the verified file to a disposable bare Git remote. This is one
+real-model sample, not a guarantee for other prompts, models or providers.
+
+## Current feature map
+
+| Desktop capability | Web / Rust / MCP status | Open issue |
+| --- | --- | --- |
+| Product catalog, hierarchy and Product Book | Browser forms and exports use Rust services also exposed through catalog MCP; the isolated suite exercised creation, editing, ordering and conflicts. | Complete action-level and export/reader coverage. |
+| Planner and design drafts | Browser and MCP use server-side sessions, draft operations and confirmation. | Validate all desktop actions and failure cases; live-model output remains variable. |
+| Work items and delivery | Browser and MCP provide work, approvals, workflow review and delivery. A real local-model sample passed both browser gates. | Broaden real-world workflow and recovery coverage. |
+| Workspace and IDE | Browser and MCP use server repositories, file operations, Git views and Copilot. | Existing local-folder onboarding is not equivalent; document and validate a web/server workflow. |
+| Models, chat and speech | Provider setup, local-host access, chat and speech have browser and MCP paths backed by Rust. | Physical browser audio and live external-provider behavior need validation. |
+| Agents, teams, skills and routing | Browser management and MCP actions are available. | Complete field and execution parity; live outbound channels are unverified. |
+| CI and artifacts | Browser and MCP can inspect CI and retrieve verified artifacts. | A deployed Aruvici service and real staged product pipeline remain unverified. |
+| Native platform controls | Browser downloads and device APIs cover some use cases. | Finder reveal, desktop folder picking and local OS voice choices are not direct equivalents. |
+
+## Retirement gates
+
+- [ ] For each desktop action, establish its browser workflow, shared Rust
+  operation and, where relevant, MCP equivalent. Record missing behavior and
+  intentional differences, then test success, errors, authorization and
+  persistence for each consequential workflow.
+- [ ] Make existing projects usable from the web deployment: desktop's native
+  folder picker accesses the Mac filesystem, while the browser currently
+  registers an existing Git repository on the server or creates a new server
+  workspace. Document and validate a practical path for existing repositories,
+  including container mounts, permissions, credentials and persistence. The
+  current UI does not supply a browser-device folder picker or Git clone flow.
+- [ ] Validate browser Planner, product management, Product Book, work and
+  delivery, workspace editing, model setup, chat, voice, agents, settings and CI
+  using representative real journeys and failure cases, beyond route smoke
+  tests. Validate browser microphone and playback on supported devices when
+  available, and live external providers where configured.
+- [ ] Validate the Model Host and MCP product-to-delivery cycle, including a
+  real coding model and browser review gates; retain isolated simulated-provider
+  tests for unavailable services and failure paths.
+- [ ] Verify data migration, backup, rollback, authentication, origin protection,
+  deployment and restart persistence for the accepted web revision. Complete
+  dependency/security review and document residual findings.
+- [ ] Recheck integration and staging on the accepted revision and resolve or
+  explicitly accept remaining platform differences before removing desktop
+  code or preparing a release.
+
+The desktop Docker-host and maximum-retry settings are saved but do not control
+execution in the current backend. They must not be counted as working web
+features merely because the desktop form exists. Native Finder reveal has no
+direct server-side equivalent; browser file browsing and downloads address some,
+but not all, of that workflow.
