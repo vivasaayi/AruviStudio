@@ -134,5 +134,6 @@ pub mod workflow_user_action;
 
 pub mod workflow_readiness;
 
+pub(crate) mod workspace_onboarding;
 pub(crate) mod workspace_provision;
 pub(crate) mod workspace_registry;

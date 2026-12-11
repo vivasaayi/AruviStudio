@@ -67,11 +67,29 @@ the database, artifacts, and fallback provider configuration across container re
 do not delete the volume unless that data is no longer needed. `docker compose logs -f`
 shows server logs, and `docker compose down` stops the service without deleting the volume.
 
-The separate `aruvi-repositories` volume is mounted at `/repositories`. For example,
-after starting the service, `docker compose exec aruvi-studio git clone <repository-url> /repositories/my-project`
-clones a repository into that persistent volume. In **Workspaces**, register its container
-path and attach it to a product. Use the repository's normal authentication method for
-private remotes. The workspace must be accessible to the container's `aruvi` user.
+The separate `aruvi-repositories` volume is mounted at `/repositories`. In
+**Workspaces**, choose **Clone a Git repository** to copy an HTTPS Git repository
+into that volume. For a private repository, use its Git username and a
+read-scoped access token. The clone uses the token for that request only.
+Configure separate Git credentials on the server if workflows need to push to
+the private remote. Studio accepts GitHub, GitLab and Bitbucket HTTPS URLs by
+default. Set `ARUVI_WORKSPACE_GIT_HOSTS` to a comma-separated list of trusted
+hosts or explicit host:port pairs to use another server or limit the allowed
+hosts. Redirects and URLs containing credentials are rejected. Use HTTPS or
+loopback to open Studio before entering a token.
+
+Choose **Import a local Git folder** to copy a standalone, checked-out worktree
+from the browser, including its Git index, staged and unstaged file contents,
+and untracked and ignored files. The folder picker must include the hidden
+`.git` directory. Review the folder for secrets before selecting it. Imports
+support up to 64 MiB and 10,000 files. They omit Git hooks, configuration and
+remotes, and do not support linked worktrees, tracked symlinks or submodules.
+The browser sends file contents rather than platform permissions or timestamps.
+Tracked executable permissions on Unix are restored from the Git index.
+Use **Register workspace** for repositories an operator has already made
+accessible inside the container. After any of these operations, select a
+product or area and attach the workspace. The browser and MCP can then use the
+same server copy.
 
 This container does not automatically include the Mac's repositories, credentials,
 coding CLIs, or Docker socket. Configure explicit mounts and install or provide the

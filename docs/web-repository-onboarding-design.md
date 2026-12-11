@@ -36,8 +36,11 @@ private authentication, failed transfers, unauthorized requests, collisions,
 unsafe paths and links, oversized inputs and cleanup. Integration and staging
 must use their own repositories volumes and must not change production data.
 
-No browser import or clone implementation is present yet. This file is a
-design checkpoint, not evidence that the onboarding gap has been closed.
+The implementation adds both operations under Workspaces and shares the
+existing Rust workspace registry. A fresh standalone repository receives the
+selected Git metadata during folder import. Read-only clone credentials are
+used only during transfer. See [the server runbook](headless-server.md) for
+supported inputs and private push setup.
 
 ## Transfer probe — 2026-12-11
 
@@ -50,3 +53,17 @@ did not cover linked worktrees, ignored files, submodules, symlinks, auth,
 registration, restart persistence or failure recovery. In a separate probe,
 `docker cp` reported success to a tmpfs mount but the copied files were not
 visible inside the running container. An importer must verify its actual target.
+
+## Browser acceptance
+
+A disposable headless Studio instance and an HTTPS Git fixture that requires
+authentication passed private clone and failed-credential cleanup. Chrome
+imported a folder with staged, unstaged, untracked and ignored files. Git
+status and staged contents matched the source, and the original hook was
+excluded. The browser attached the imported repository to a product and
+saved an edit, and MCP read the updated file. Both records and workspace
+files were available after a server restart. To repeat this check with a
+built headless server and installed Playwright browser, run
+`node scripts/test-web-workspace-onboarding.mjs /path/to/aruvi-studio-server`.
+Hosted Linux images, deployed private Git and the remaining web retirement
+gates are tracked separately.

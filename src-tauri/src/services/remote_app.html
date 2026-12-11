@@ -711,6 +711,26 @@
                   <label><span class="label">Container repository path</span><input id="repositoryPath" required placeholder="/repositories/my-project" /></label>
                   <button id="registerRepositoryButton" type="submit">Register workspace</button>
                 </form>
+                <details>
+                  <summary>Clone a Git repository</summary>
+                  <form id="cloneWorkspaceForm" class="stack">
+                    <label><span class="label">Workspace name</span><input name="name" required maxlength="200" /></label>
+                    <label><span class="label">HTTPS Git URL</span><input name="url" type="url" required placeholder="https://github.com/org/project.git" /></label>
+                    <label><span class="label">Git username (private repository)</span><input name="username" autocomplete="off" /></label>
+                    <label><span class="label">Git access token</span><input name="token" type="password" autocomplete="off" /></label>
+                    <p class="empty">Use a read token for a private repository. Studio uses it for this clone only.</p>
+                    <button type="submit">Clone workspace</button>
+                  </form>
+                </details>
+                <details>
+                  <summary>Import a local Git folder</summary>
+                  <form id="importWorkspaceForm" class="stack">
+                    <label><span class="label">Workspace name</span><input name="name" required maxlength="200" /></label>
+                    <label><span class="label">Git folder</span><input name="folder" type="file" webkitdirectory multiple required /></label>
+                    <p class="empty">Choose a standalone Git folder. This copies its files, including untracked and ignored files, and preserves the checked-out branch and Git index. Review the folder for secrets before importing. Git hooks, settings and remotes stay on your computer. Linked worktrees, symlinks and submodules are unsupported. Limit 64 MiB and 10,000 files.</p>
+                    <button type="submit">Import workspace</button>
+                  </form>
+                </details>
                 <div id="repositoryList" class="tool-list"></div>
               </div>
             </section>
@@ -1781,10 +1801,10 @@
       const response = await fetch(path, {
         method: options.method || "GET",
         headers: {
-          "Content-Type": "application/json",
+          "Content-Type": options.rawBody ? "application/octet-stream" : "application/json",
           "Authorization": "Bearer " + token
         },
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: options.rawBody ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
         signal: options.signal
       });
       if (!response.ok) {
@@ -5968,6 +5988,63 @@
       finally { el.registerRepositoryButton.disabled = false; }
     }
 
+    async function onboardWorkspace(event, mode) {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const submit = form.querySelector("button[type=submit]");
+      if (submit.disabled) return;
+      const name = form.elements.namedItem("name").value.trim();
+      let created;
+      submit.disabled = true;
+      try {
+        if (mode === "clone") {
+          const url = form.elements.namedItem("url").value.trim();
+          const username = form.elements.namedItem("username").value.trim();
+          const tokenInput = form.elements.namedItem("token");
+          if (tokenInput.value && !window.isSecureContext) {
+            throw new Error("Open Studio over HTTPS to clone a private repository");
+          }
+          const token = tokenInput.value;
+          tokenInput.value = "";
+          setStatus("Cloning workspace…");
+          created = await request("/api/mobile/workspaces/clone", {
+            method: "POST", body: { name, url, username, token }
+          });
+        } else {
+          if (!window.isSecureContext) {
+            throw new Error("Open Studio over HTTPS to import a local folder");
+          }
+          const files = Array.from(form.elements.namedItem("folder").files);
+          const selected = files.map(file => ({ file, path: file.webkitRelativePath.split("/").slice(1).join("/") }));
+          if (!selected.some(entry => entry.path === ".git/HEAD")) {
+            throw new Error("The selected folder must include its .git directory. Linked worktrees are not supported.");
+          }
+          const included = selected.filter(({path}) =>
+            !path.startsWith(".git/") || /^\.git\/(HEAD|index|packed-refs|shallow|refs\/.+|objects\/pack\/[^/]+\.(pack|idx)|objects\/[0-9a-f]{2}\/[0-9a-f]{38})$/.test(path));
+          const manifest = new TextEncoder().encode(JSON.stringify(included.map(({file, path}) => ({path, size: file.size}))));
+          if (included.length > 10000 || manifest.length > 2 * 1024 * 1024 ||
+              included.reduce((total, {file}) => total + file.size, manifest.length + 4) > 64 * 1024 * 1024) {
+            throw new Error("Folder exceeds the workspace import limits");
+          }
+          const prefix = new DataView(new ArrayBuffer(4));
+          prefix.setUint32(0, manifest.length);
+          setStatus("Importing workspace…");
+          created = await request("/api/mobile/workspaces/import?" + new URLSearchParams({ name }), {
+            method: "POST",
+            rawBody: new Blob([prefix.buffer, manifest, ...included.map(({file}) => file)])
+          });
+        }
+        form.reset();
+        await loadWorkspaces();
+        el.repositorySelect.value = created.id;
+        setStatus("Workspace ready. Select a product or area to attach it.", "ok");
+      } catch (error) {
+        setStatus(created ? "Workspace was saved. Refresh the workspace list to find it." : error.message || String(error), "error");
+      } finally {
+        submit.disabled = false;
+      }
+    }
+
     async function attachWorkspace(event) {
       event.preventDefault();
       el.attachRepositoryButton.disabled = true;
@@ -7769,6 +7846,8 @@
     }
     window.addEventListener("beforeunload", (event) => { if (modelSetupHasDraft() || bridgeBindDirty || productTreeDirty || referenceDrafts.size || productEditDirty() || productAreaDraftDirty() || workEditDirty() || openRepositoryFiles.some((file) => fileIsDirty(file)) || [el.composer, el.chatComposer, el.voiceComposer].some((box) => box.value.trim())) { event.preventDefault(); event.returnValue = ""; } });
     el.repositoryForm.addEventListener("submit", registerWorkspace);
+    document.getElementById("cloneWorkspaceForm").addEventListener("submit", event => void onboardWorkspace(event, "clone"));
+    document.getElementById("importWorkspaceForm").addEventListener("submit", event => void onboardWorkspace(event, "import"));
     el.repositoryAttachForm.addEventListener("submit", attachWorkspace);
     el.createWorkspaceForm.addEventListener("submit", createWorkspace);
     el.repositoryProduct.addEventListener("change", loadWorkspaces);
