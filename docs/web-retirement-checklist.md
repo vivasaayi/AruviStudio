@@ -79,6 +79,37 @@ recorded synthetic Piper audio and transcribed it through real Model Host
 Whisper with zero errors in the nine-word fixture. The Mac reported no
 microphone input. Physical recording and audible playback remain unverified.
 
+## Catalog deployment and rollback rehearsal — 2026-12-12
+
+[PR #39](https://github.com/vivasaayi/AruviStudio/pull/39) merged as
+`094c5a592ba8da7f6900272f895040fd874432ae` after both Linux acceptance jobs
+and both PR checks passed. The merged application CI and the ARM64/AMD64
+image run `48933952970` passed. Both archives, source labels and OCI blobs
+were verified. The AMD64 artifact was rechecked on the VPS.
+
+Mac integration runs image
+`sha256:9920d5c68ff1db3b1bcac6e2f68e048a93630e682b20f639e51743cd588c6680`.
+VPS staging runs image
+`sha256:fe5552cc1d5ae05616f0f012779bfd15e1426119f915d4b3f16955c899a35f0b`.
+Both have checked SQLite backups and retained rollback tags. The live services
+passed product and PDF checks, mobile and MCP authorization, origin protection,
+and persistence after restart. The browser covered 13 sections at phone and
+desktop widths, plus the new catalog filters, sorting and authenticated work
+totals. Private HTTPS clone and dirty Git folder import passed on disposable
+copies of the exact deployed images.
+
+The migration rehearsal used disposable data. A synthetic schema-42 snapshot
+upgraded to schema 53 on the exact integration image and preserved the
+recorded product, area, capability, work and model identities. The SQLite
+integrity and foreign-key checks passed. The original backup was restored
+byte for byte before the preceding integration image started and opened the
+data through authenticated browser API and MCP. A separate synthetic
+schema-53 test verified a repository mount and path remap through MCP and
+restored the original snapshot on rollback. These rehearsals ran with
+networking disabled. The real desktop database or approved backup is still
+needed for the actual cutover rehearsal, including its repository and artifact
+paths and credential needs.
+
 ## Current feature map
 
 | Desktop capability | Web / Rust / MCP status | Open issue |
