@@ -170,9 +170,10 @@ if (suite === "integration") {
   }
 }
 
-const cargoArgs = suite === "unit"
-  ? ["test", "--manifest-path", "src-tauri/Cargo.toml", "--lib"]
-  : ["test", "--manifest-path", "src-tauri/Cargo.toml", "--tests"];
+const cargoArgs = [
+  "test", "--locked", "--manifest-path", "src-tauri/Cargo.toml", "--no-default-features",
+  suite === "unit" ? "--lib" : "--tests",
+];
 
 const result = spawnSync("cargo", cargoArgs, {
   cwd: workspaceRoot,

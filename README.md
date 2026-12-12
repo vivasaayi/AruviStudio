@@ -1,12 +1,14 @@
 # Aruvi Studio
 
-Aruvi Studio is a local-first product planning and workflow application with web, MCP, and desktop interfaces.
+Aruvi Studio is a local-first product planning and workflow application with a web interface,
+an authenticated mobile API, and MCP.
+
+The Tauri desktop app is deprecated. Its source and release tooling are kept in the
+repository for [historical reference](docs/legacy-desktop/README.md).
 
 ## Headless server and remote Studio
 
-AruviStudio can also run without a desktop window. The headless server uses the same database,
-planner, agents, workflows, authenticated mobile API, remote web interface, and HTTP MCP bridge
-as the Tauri application.
+The Rust server hosts the web application, planner, agents, workflows, mobile API, and HTTP MCP bridge.
 
 ```bash
 ARUVI_APP_DATA_DIR="$PWD/.aruvi-server" \

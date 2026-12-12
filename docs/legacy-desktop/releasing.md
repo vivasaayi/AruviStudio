@@ -1,5 +1,7 @@
 # Releasing AruviStudio
 
+> Archived desktop release instructions. See the [web deployment guide](../headless-server.md) for current builds.
+
 Desktop releases use a build-once, promote-without-rebuilding factory in GitHub Actions.
 
 ## 1. Prepare the version and tag
