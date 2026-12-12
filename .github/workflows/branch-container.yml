@@ -2,7 +2,7 @@ name: Branch container
 
 on:
   push:
-    branches: [codex/aruvi-web-docker]
+    branches: [main, codex/aruvi-web-docker]
     paths:
       - .github/workflows/branch-container.yml
       - Dockerfile

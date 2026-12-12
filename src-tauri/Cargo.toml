@@ -3,14 +3,14 @@ name = "aruvi-studio"
 version = "0.1.10"
 edition = "2021"
 license-file = "../LICENSE"
-default-run = "aruvi-studio"
+default-run = "aruvi-studio-server"
 
 [lib]
 name = "aruvi_studio_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [features]
-default = ["desktop"]
+default = []
 desktop = ["dep:tauri-build", "dep:tauri", "dep:tauri-plugin-shell", "dep:tauri-plugin-fs"]
 
 [[bin]]

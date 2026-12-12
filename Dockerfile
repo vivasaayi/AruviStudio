@@ -1,12 +1,7 @@
-FROM node:22-bookworm-slim AS frontend
+FROM node:22-bookworm-slim AS node-assets
 WORKDIR /build
 COPY package.json package-lock.json ./
 RUN npm ci
-COPY index.html tsconfig*.json vite.config.ts ./
-COPY src ./src
-COPY src-tauri/resources/workflow-topology.json ./src-tauri/resources/workflow-topology.json
-COPY src-tauri/resources/product_docs_styles.json ./src-tauri/resources/product_docs_styles.json
-RUN npm run build
 
 FROM rust:1-bookworm AS build
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -18,7 +13,6 @@ COPY vendor ./vendor
 COPY src-tauri ./src-tauri
 COPY docs ./docs
 COPY LICENSE NOTICE ./
-COPY --from=frontend /build/dist ./dist
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,id=aruvistudio-cargo-target,target=/build/src-tauri/target \
     GGML_NATIVE=OFF cargo build --locked --release --manifest-path src-tauri/Cargo.toml --no-default-features --bin aruvi-studio-server && \
@@ -30,11 +24,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     rm -rf /var/lib/apt/lists/* && \
     useradd --create-home --uid 10001 aruvi && mkdir -p /data /repositories /pdf-socket && chown aruvi:aruvi /data /repositories /pdf-socket
 COPY --from=build /tmp/aruvi-studio-server /usr/local/bin/aruvi-studio-server
-COPY --from=frontend /usr/local/bin/node /usr/local/bin/node
-COPY --from=frontend /build/node_modules/playwright-core /usr/local/lib/aruvi-pdf/playwright-core
-COPY --from=frontend /build/node_modules/monaco-editor/min/vs /usr/local/share/aruvi-monaco/vs
-COPY --from=frontend /build/node_modules/monaco-editor/LICENSE /usr/local/share/aruvi-monaco/LICENSE
-COPY --from=frontend /build/node_modules/monaco-editor/ThirdPartyNotices.txt /usr/local/share/aruvi-monaco/ThirdPartyNotices.txt
+COPY --from=node-assets /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-assets /build/node_modules/playwright-core /usr/local/lib/aruvi-pdf/playwright-core
+COPY --from=node-assets /build/node_modules/monaco-editor/min/vs /usr/local/share/aruvi-monaco/vs
+COPY --from=node-assets /build/node_modules/monaco-editor/LICENSE /usr/local/share/aruvi-monaco/LICENSE
+COPY --from=node-assets /build/node_modules/monaco-editor/ThirdPartyNotices.txt /usr/local/share/aruvi-monaco/ThirdPartyNotices.txt
 COPY src-tauri/resources/render-product-book-pdf.cjs src-tauri/resources/product-book-pdf-server.cjs /usr/local/lib/aruvi-pdf/
 COPY LICENSE NOTICE src-tauri/resources/UNICODE-3.0.txt /usr/share/doc/aruvi-studio/
 USER aruvi

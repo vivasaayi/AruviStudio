@@ -95,10 +95,13 @@ function htmlEscape(value) {
 const summaries = [
   summarizeJunit("Rust Unit Tests", path.join("rust-unit", "junit.xml")),
   summarizeJunit("Rust Integration Tests", path.join("rust-integration", "junit.xml")),
-  summarizeJunit("Playwright UI Tests", path.join("playwright", "junit.xml")),
 ];
 
-const artifactSummary = summarizePlaywrightArtifacts();
+const playwright = summarizeJunit("Playwright UI Tests", path.join("playwright", "junit.xml"));
+if (playwright.available) {
+  summaries.push(playwright);
+}
+const artifactSummary = playwright.available ? summarizePlaywrightArtifacts() : null;
 
 const markdown = [
   "## Test Reports",
@@ -110,9 +113,11 @@ const markdown = [
     return `| ${summary.label} | ${status} | ${summary.passed} | ${summary.failures} | ${summary.skipped} | ${summary.tests} | \`${summary.relativePath}\` |`;
   }),
   "",
-  `Playwright artifacts: ${artifactSummary.screenshots} screenshots, ${artifactSummary.videos} videos, ${artifactSummary.traces} traces`,
-  "",
-  "Download the `test-reports` artifact to inspect the HTML dashboard, JUnit XML, Playwright HTML report, screenshots, videos, and traces.",
+  ...(artifactSummary ? [
+    `Playwright artifacts: ${artifactSummary.screenshots} screenshots, ${artifactSummary.videos} videos, ${artifactSummary.traces} traces`,
+    "",
+  ] : []),
+  "Download the `test-reports` artifact to inspect the HTML dashboard and test reports.",
   "",
 ].join("\n");
 
@@ -244,7 +249,7 @@ const html = `<!doctype html>
   <body>
     <main>
       <h1>AruviStudio Test Reports</h1>
-      <p>Aggregated report bundle for Rust unit tests, Rust integration tests, and Playwright UI tests.</p>
+      <p>Test results and diagnostics for this run.</p>
       <div class="grid">
         ${summaries
           .map(
@@ -266,7 +271,7 @@ const html = `<!doctype html>
           )
           .join("")}
       </div>
-      <section class="artifact-card">
+      ${artifactSummary ? `<section class="artifact-card">
         <div class="suite-title">
           <h2>UI Debug Artifacts</h2>
           <span class="badge badge-muted">playwright</span>
@@ -282,7 +287,7 @@ const html = `<!doctype html>
           <li>Failure screenshots, videos, and traces: <code>reports/playwright/artifacts/</code></li>
           <li>Raw JUnit XML: <code>reports/playwright/junit.xml</code></li>
         </ul>
-      </section>
+      </section>` : ""}
     </main>
   </body>
 </html>`;
