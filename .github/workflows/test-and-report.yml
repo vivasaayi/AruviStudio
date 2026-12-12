@@ -76,6 +76,9 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Install Chromium for the MCP browser fixture
+        run: npx playwright install --with-deps chromium
+
       - name: Prepare report directories
         run: mkdir -p reports/rust-unit reports/rust-integration
 
