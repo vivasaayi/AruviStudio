@@ -772,6 +772,10 @@ pub(crate) fn build_webhook_router(app_state: AppState) -> Router {
             get(mobile_bulk_import_status),
         )
         .route(
+            "/api/mobile/product-catalog-work",
+            get(super::webhook_mobile_api::mobile_catalog_work_summary),
+        )
+        .route(
             "/api/mobile/products",
             get(mobile_list_products).post(mobile_create_product),
         )

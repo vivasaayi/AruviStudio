@@ -4513,21 +4513,44 @@ pub(crate) async fn mobile_list_products(
     if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await {
         return response;
     }
-    let hide_examples =
-        match settings_repo::get_bool_setting(&state.app_state.db, HIDE_EXAMPLE_PRODUCTS_KEY, true)
-            .await
-        {
-            Ok(value) => value,
-            Err(error) => return (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
-        };
-    let mut products = match product_repo::list_products(&state.app_state.db).await {
-        Ok(products) => products,
-        Err(error) => return (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
-    };
+    match visible_catalog_products(&state.app_state.db).await {
+        Ok(products) => Json(products).into_response(),
+        Err(error) => (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
+    }
+}
+
+async fn visible_catalog_products(
+    db: &sqlx::SqlitePool,
+) -> Result<Vec<crate::domain::product::Product>, crate::error::AppError> {
+    let hide_examples = settings_repo::get_bool_setting(db, HIDE_EXAMPLE_PRODUCTS_KEY, true).await?;
+    let mut products = product_repo::list_products(db).await?;
     if hide_examples {
         products.retain(|product| !product.is_example_product());
     }
-    Json(products).into_response()
+    Ok(products)
+}
+
+pub(crate) async fn mobile_catalog_work_summary(
+    State(state): State<WebhookState>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if let Err(response) = ensure_mobile_api_authorized(&state.app_state, &headers).await {
+        return response;
+    }
+    let db = &state.app_state.db;
+    let products = match visible_catalog_products(db).await {
+        Ok(products) => products,
+        Err(error) => return (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
+    };
+    let visible_ids: std::collections::HashSet<_> =
+        products.into_iter().map(|product| product.id).collect();
+    match crate::persistence::work_item_repo::summarize_work_items_by_product(db).await {
+        Ok(mut rows) => {
+            rows.retain(|row| visible_ids.contains(&row.product_id));
+            Json(rows).into_response()
+        }
+        Err(error) => (StatusCode::BAD_REQUEST, error.to_string()).into_response(),
+    }
 }
 
 #[derive(Deserialize)]

@@ -8,6 +8,7 @@ device APIs and server-side paths will differ from native macOS behavior.
 Do not remove desktop code or declare complete parity based only on a route,
 an MCP tool name, or a passing navigation test.
 
+The current action map and cutover blockers are in [web-action-signoff.md](web-action-signoff.md).
 The detailed action comparison and its historical fixture evidence are in
 [web-parity-audit.md](web-parity-audit.md); the model and deployment checkpoints
 are in [model-client-goal.md](model-client-goal.md). The headless dependency
