@@ -591,6 +591,17 @@
                   <button type="button" class="secondary" id="bulkImportRefresh">Refresh imports</button>
                   <div id="bulkImportJobs" class="stack" aria-live="polite"></div>
                 </details>
+                <details>
+                  <summary>Filter and sort products</summary>
+                  <div class="stack">
+                    <label><span class="label">Search products</span><input id="catalogSearch" type="search" placeholder="Name, description, or tag" /></label>
+                    <label><span class="label">Product status</span><select id="catalogStatus"><option value="">All statuses</option><option value="active">Active</option><option value="archived">Archived</option></select></label>
+                    <label><span class="label">Product source</span><select id="catalogSource"><option value="">All sources</option><option value="custom">Custom</option><option value="default">Default</option></select></label>
+                    <label><span class="label">Product tag</span><select id="catalogTag"><option value="">All tags</option></select></label>
+                    <label><span class="label">Sort products</span><select id="catalogSort"><option value="">Catalog order</option><option value="name">Name</option><option value="updated">Recently updated</option><option value="progress">Progress</option><option value="work">Work items</option></select></label>
+                    <div id="catalogSortStatus" role="status"></div>
+                  </div>
+                </details>
                 <div class="product-list" id="productList"></div>
               </div>
             </section>
@@ -3398,6 +3409,75 @@
       finally { button.disabled = false; }
     }
 
+    const catalogControl = (id) => document.getElementById(id);
+    let catalogWork = null, catalogWorkRequest = 0;
+
+    function catalogSource(product) {
+      return product.id.startsWith("example-") || product.tags?.some(tag => tag === "example_product" || tag === "seeded_catalog")
+        ? "default" : "custom";
+    }
+
+    async function loadCatalogSort() {
+      const id = ++catalogWorkRequest;
+      const sort = catalogControl("catalogSort").value;
+      const status = catalogControl("catalogSortStatus");
+      if (sort !== "progress" && sort !== "work") {
+        status.textContent = "";
+        renderProducts();
+        return;
+      }
+      status.textContent = "Loading work totals…";
+      try {
+        const rows = await request("/api/mobile/product-catalog-work");
+        if (id !== catalogWorkRequest) return;
+        catalogWork = new Map(rows.map(row => [row.product_id, row]));
+        status.textContent = "";
+      } catch {
+        if (id !== catalogWorkRequest) return;
+        catalogWork = null;
+        status.textContent = "Work totals are unavailable. Refresh Products to retry.";
+      }
+      renderProducts();
+    }
+
+    function catalogProducts() {
+      const tagControl = catalogControl("catalogTag");
+      const previousTag = tagControl.value;
+      const tags = [...new Set(state.products.flatMap(product => product.tags || []))].sort((a, b) => a.localeCompare(b));
+      if (previousTag && !tags.includes(previousTag)) tags.push(previousTag);
+      const values = Array.from(tagControl.options, option => option.value);
+      if (values.length !== tags.length + 1 || tags.some((tag, index) => values[index + 1] !== tag)) {
+        tagControl.replaceChildren(new Option("All tags", ""), ...tags.map(tag => new Option(tag, tag)));
+        tagControl.value = previousTag;
+      }
+      const search = catalogControl("catalogSearch").value.trim().toLowerCase();
+      const status = catalogControl("catalogStatus").value;
+      const source = catalogControl("catalogSource").value;
+      const sort = catalogControl("catalogSort").value;
+      const products = state.products.filter(product => {
+        const origin = catalogSource(product);
+        return (!status || product.status === status)
+          && (!source || origin === source)
+          && (!previousTag || product.tags?.includes(previousTag))
+          && (!search || [product.name, product.description, product.vision, product.status,
+            product.lifecycle, product.health, product.owner_label, product.investment_status,
+            product.roadmap, product.evidence, origin, ...(product.tags || [])].join(" ").toLowerCase().includes(search));
+      });
+      const byName = (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+      const count = product => catalogWork?.get(product.id)?.total_count || 0;
+      const progress = product => count(product) ? Math.round(100 * catalogWork.get(product.id).done_count / count(product)) : 0;
+      if (sort === "name") products.sort(byName);
+      if (sort === "updated") products.sort((a,b) => (b.updated_at || "").localeCompare(a.updated_at || "") || byName(a,b));
+      if (sort === "work" && catalogWork) products.sort((a,b) => count(b)-count(a) || byName(a,b));
+      if (sort === "progress" && catalogWork) products.sort((a,b) => progress(b)-progress(a) || byName(a,b));
+      return products;
+    }
+
+    for (const id of ["catalogSearch", "catalogStatus", "catalogSource", "catalogTag"]) {
+      catalogControl(id).addEventListener(id === "catalogSearch" ? "input" : "change", () => renderProducts());
+    }
+    catalogControl("catalogSort").addEventListener("change", () => void loadCatalogSort());
+
     async function loadProducts(mayReplace = null, selectedProductId = null) {
       try {
         setBusy(true);
@@ -3405,6 +3485,8 @@
         const products = await request("/api/mobile/products");
         if (mayReplace && !mayReplace()) return false;
         state.products = products;
+        catalogWork = null;
+        if (["progress", "work"].includes(catalogControl("catalogSort").value)) void loadCatalogSort();
         const retainedWorkEdit = selectedProductId && selectedProductId !== state.selectedProductId && workEditDirty();
         if (retainedWorkEdit) selectedProductId = null;
         const missingWorkProduct = state.selectedProductId && (workEditDirty() || productAreaDraftDirty()) && !products.some((product) => product.id === state.selectedProductId);
@@ -3471,7 +3553,14 @@
         el.productList.appendChild(empty);
         return;
       }
-      state.products.forEach((product) => {
+      const visible = catalogProducts();
+      if (!visible.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = "No products match these filters.";
+        el.productList.appendChild(empty);
+      }
+      visible.forEach((product) => {
         const card = document.createElement("button");
         card.type = "button";
         card.className = "product-card" + (product.id === state.selectedProductId ? " selected" : "");
@@ -3491,6 +3580,13 @@
         summary.textContent = product.description || product.status || product.id;
         card.appendChild(title);
         card.appendChild(summary);
+        if (catalogWork && ["progress", "work"].includes(catalogControl("catalogSort").value)) {
+          const totals = catalogWork.get(product.id);
+          const detail = document.createElement("div");
+          detail.className = "product-summary";
+          detail.textContent = `${totals?.done_count || 0} of ${totals?.total_count || 0} work items done`;
+          card.appendChild(detail);
+        }
         el.productList.appendChild(card);
       });
     }

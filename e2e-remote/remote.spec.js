@@ -5599,3 +5599,53 @@ test("planner voice confirms a reviewed operation through browser and MCP", asyn
     await call("aruvi_models","delete_provider",{id:provider.id});
   }
 });
+
+test("catalog filters and work sorts preserve the selected product", async ({page, request}) => {
+  test.skip(!token || !mcpToken || process.env.ARUVI_TEST_INSPECT !== "1", "Requires a disposable catalog");
+  const headers = {Authorization: `Bearer ${token}`};
+  const call = async (name, action, args) => {
+    const reply = await request.post("/api/mcp", {
+      headers: {Authorization: `Bearer ${mcpToken}`, Accept: "application/json, text/event-stream"},
+      data: {jsonrpc: "2.0", id: 1, method: "tools/call", params: {name, arguments: {action, arguments: args}}},
+    });
+    const {result} = await reply.json();
+    expect(result.isError, JSON.stringify(result)).not.toBeTruthy();
+    return result.structuredContent.result;
+  };
+  const key = "catalog-filter-" + Date.now();
+  const alpha = await call("aruvi_catalog", "create_product", {name: key + "-Alpha", tags: [key]});
+  const beta = await call("aruvi_catalog", "create_product", {name: key + "-Beta", description: key + " description"});
+  for (const [product, status, suffix] of [[alpha,"done","one"], [beta,"todo","two"], [beta,"todo","three"]]) {
+    const item = await call("aruvi_work_items", "create_work_item", {product_id: product.id, title: "Catalog work " + suffix});
+    if (status === "done") await call("aruvi_work_items", "update_work_item", {id: item.id, status});
+  }
+  await call("aruvi_catalog", "archive_product", {id: beta.id});
+  expect((await request.get("/api/mobile/product-catalog-work")).status()).toBe(401);
+  const totals = await (await request.get("/api/mobile/product-catalog-work", {headers})).json();
+  expect(totals.find(row => row.product_id === alpha.id)).toMatchObject({total_count: 1, done_count: 1});
+  expect(totals.find(row => row.product_id === beta.id)).toMatchObject({total_count: 2, done_count: 0});
+  await page.goto("/remote");
+  await page.locator("#tokenInput").fill(token);
+  await page.locator("#saveButton").click();
+  await page.getByRole("button", {name:"Products", exact:true}).click();
+  await page.getByText("Filter and sort products", {exact:true}).click();
+  const rows = page.locator("#productList .product-title");
+  await page.getByLabel("Search products", {exact:true}).fill(key);
+  await page.locator("#productList").getByRole("button", {name: alpha.name}).click();
+  await expect(rows).toHaveCount(2);
+  await page.getByRole("combobox", {name:"Product status", exact:true}).selectOption("archived");
+  await expect(rows).toHaveText([beta.name]);
+  await expect(page.locator("#productStatus")).toHaveText(alpha.name);
+  await page.getByRole("combobox", {name:"Product status", exact:true}).selectOption("");
+  await page.getByRole("combobox", {name:"Product tag", exact:true}).selectOption(key);
+  await expect(rows).toHaveText([alpha.name]);
+  await page.getByRole("combobox", {name:"Product tag", exact:true}).selectOption("");
+  await page.getByRole("combobox", {name:"Product source", exact:true}).selectOption("default");
+  await expect(rows).toHaveCount(0);
+  await page.getByRole("combobox", {name:"Product source", exact:true}).selectOption("custom");
+  await page.getByRole("combobox", {name:"Sort products", exact:true}).selectOption("work");
+  await expect(rows).toHaveText([beta.name, alpha.name]);
+  await page.getByRole("combobox", {name:"Sort products", exact:true}).selectOption("progress");
+  await expect(rows).toHaveText([alpha.name, beta.name]);
+  await expect(page.locator("#productList").getByRole("button", {name: /Alpha.*1 of 1 work items done/})).toBeVisible();
+});
