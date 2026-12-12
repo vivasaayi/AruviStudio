@@ -3,8 +3,8 @@
 This audit uses the desktop routes as the feature inventory and evaluates the
 browser, its Rust HTTP backend and the shared MCP operations. The detailed
 source comparisons and fixture results are recorded in
-[web-parity-audit.md](web-parity-audit.md). The deployed baseline is
-`a4016376`. The catalog change in this branch needs its own image acceptance.
+[web-parity-audit.md](web-parity-audit.md). The accepted deployment is
+`094c5a59`. See the [catalog deployment and rehearsal record](web-retirement-checklist.md#catalog-deployment-and-rollback-rehearsal--2026-12-12).
 
 | Desktop actions | Web path and evidence | Remaining difference or decision |
 | --- | --- | --- |
@@ -29,9 +29,6 @@ source comparisons and fixture results are recorded in
 
 ## Retirement blockers
 
-- **Promote the catalog parity fix.** It needs clean ARM64 and AMD64 checks and
-  acceptance in integration and staging. The onboarding revision is already
-  deployed in both environments.
 - **Rehearse the actual cutover.** Synthetic legacy database migrations and
   isolated imports have passed. An approved backup of the real desktop data
   still needs rehearsal for database upgrade, registered path remapping,
